@@ -1,0 +1,42 @@
+# ADR-014: Extensible file format adapters and CSV-first implementation
+
+- **Status:** Accepted scope: CSV-first and future extensibility (owner confirmed); implementation design proposed
+- **Baseline:** v0.3
+- **Date:** 2026-12-15
+- **Decision owner:** Project owner
+- **Gate:** M0–M2; M6 export
+- **Open decisions:** OD-17, OD-18, OD-20 ([register](../Open_Decisions.md))
+
+## Context
+
+Owner explicitly wants multiple formats eventually, but CSV input/output only for first version. Bank-specific layouts and budgeting app mappings differ independently of format.
+
+## Alternatives considered
+
+One parser per bank: duplicated format handling. Implement all formats now: delays usable release. CSV-specific core model: makes future formats expensive.
+
+## Decision
+
+Implement separate format reader/writer ports, versioned institution import profiles and target export profiles, and canonical transaction DTOs. P0 CSV only, generic CSV export plus targeted MMEX CSV. Configurable encoding/delimiter/header/date/column mapping and debit/credit or signed amount handling; preview validation, provenance and reconciliation. Reject unsupported formats explicitly; future OFX/QFX/QIF/XLSX/JSON candidates not commitments. No dynamic executable parsers from packs.
+
+## Rationale and consequences
+
+Requires clear interfaces and safe CSV formula handling; actual profile schema and limits pending. CSV is not complete backup. MMEX compatibility must be demonstrated on target version or owner approves scope exception; no unsupported claim.
+
+## Implementation and verification gate
+
+M0 synthetic MMEX spike; M2 parser/profile contract tests, malformed inputs, exact money and duplicates; M6 generic export reconciliation and real target-version MMEX import with synthetic data, signs/dates/payees/categories/currency checks.
+
+Evidence is pending. Record test results and owner approval before marking the applicable gate complete.
+
+## Related design documents
+
+- [Development Roadmap](../Transaction_Classification_Development_Roadmap.md)
+- [Requirements](../Transaction_Classification_Requirements.md)
+- [System Architecture](../Transaction_Classification_System_Architecture.md)
+- [API Specification](../Transaction_Classification_API_Specification.md)
+- [Testing Strategy](../Transaction_Classification_Testing_Strategy.md)
+
+## Decision history
+
+- 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
