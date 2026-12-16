@@ -1,8 +1,8 @@
 # AGENTS.md — Transaction Classification
 
-Instructions for human and AI contributors. **Design baseline:** v0.8. **Code status:** none yet; start at M0.
+Instructions for human and AI contributors. **Design baseline:** v0.9. **Code status:** none yet; start at M0.
 
-Build a program for one person's own computer that reads raw bank CSV files and writes clean QIF or CSV files, so that nothing needs editing after import into Money Manager Ex (MMEX). It cleans and forgets: transactions are never stored. It is a personal tool first, then an open-source project and a portfolio piece; do not add technology for show.
+Build a program for one person's own computer that reads raw bank CSV files and writes a clean file for a budget program, so that nothing needs editing after the import. Money Manager Ex (MMEX) is the first supported program, not the only one. It cleans and forgets: transactions are never stored. It is a personal tool first, then an open-source project and a portfolio piece; do not add technology for show.
 
 ## Before changing anything
 
@@ -14,9 +14,10 @@ If documents conflict, stop on that point, name the conflict, propose a fix and 
 
 ## Scope
 
-- Build M0–M5 first: open files, payees and categories, review with remembered choices, export to MMEX. Then rules (M6) and release (M7).
+- Build M0–M5 first: open files, payees and categories, review with remembered choices, export. Then rules (M6) and release (M7).
 - Do not start later milestones without a task that asks for them.
 - Not wanted: stored transactions, login, users or workspaces, Docker, a database server, background jobs, telemetry, cloud services, AI in P0.
+- **No budget program and no bank may be named in `core`, `application` or `adapters`.** Their differences belong in target profiles and bank layouts under `packs/`. If a profile cannot express something, extend the profile schema for everyone.
 - Everything must work offline after installation.
 
 ## Rules that are never traded away
@@ -35,7 +36,7 @@ If documents conflict, stop on that point, name the conflict, propose a fix and 
 - Never write one transfer twice.
 
 **Transaction numbers**
-- Follow MMEX Integration §4.1 exactly, including its test values. Never change the recipe, the original text or the reference key of an account without an approved decision: MMEX would add everything again.
+- Follow Export Design §3 exactly, including its test values. Never change the recipe, the original text or the reference key of an account without an approved decision: budget programs would add everything again.
 
 **Classification**
 - Order: the user's choice, rule for the account, general rule, "always" choice, possible categories, mapped bank category, otherwise review.
@@ -56,7 +57,7 @@ If documents conflict, stop on that point, name the conflict, propose a fix and 
 - Add the named tests of the issue, including failures and limits. Core tests run without files, database or network.
 - The marker test (Testing Strategy §6) must pass for every change that touches files, logs, errors or storage.
 - Never weaken, skip or delete a test to get a green result. Say plainly what was not run.
-- Support for an MMEX version is claimed only after a recorded import.
+- Support for a budget program and version is claimed only after a recorded import.
 
 ## Git
 

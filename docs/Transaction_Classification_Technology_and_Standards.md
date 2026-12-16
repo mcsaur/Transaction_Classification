@@ -1,6 +1,6 @@
 # Transaction Classification — Technology and Engineering Standards
 
-**Draft v0.8 | 2026-12-16 | SQLite instead of PostgreSQL and Docker is an owner decision; versions are checked in M0**
+**Draft v0.9 | 2026-12-16 | SQLite is an owner decision; all Python packages were found for Python 3.14 on Windows, macOS and Linux**
 
 ## 1. Principles
 
@@ -23,7 +23,7 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 | Page | React, strict TypeScript, Vite | P0 | Typed and widely known |
 | Page data and forms | TanStack Query, React Hook Form | P0 | Less code for lists and the review form |
 | File reading | Python `csv` and `decimal` | P0 | No table library needed |
-| Text patterns | An engine with guaranteed running time, such as RE2; chosen in M6 | P0 | A bad pattern must not hang the program |
+| Text patterns | RE2 (`google-re2`), which has a guaranteed running time; confirmed in M6 | P0 | A bad pattern must not hang the program |
 | Tests | pytest, Hypothesis, HTTPX, Vitest, Testing Library, Playwright, axe-core | P0 | From single functions to the whole month |
 | Quality | Ruff, mypy, ESLint, Prettier | P0 | Same style everywhere |
 | Contract | OpenAPI 3.1, openapi-typescript | P0 | Page and program cannot drift apart |
@@ -34,7 +34,7 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 
 Removed in v0.8: PostgreSQL, psycopg, pg_trgm, pgvector, Docker, Testcontainers, Argon2, OpenTelemetry, the job worker.
 
-Before coding, check that every dependency supports Python 3.14, and record exact versions in the lock files.
+**Checked on 2026-12-16:** for every Python package above that is used in P0, and for RapidFuzz, a ready-made version for Python 3.14 exists on Windows, macOS and Linux. They can be installed together. Whether they also work together is shown by the first tests in M0. Exact versions go into the lock files.
 
 ## 3. Structure
 
@@ -44,7 +44,7 @@ backend/
   src/transaction_classification/
     core/          money, numbers, text, payees, engine, pairing
     application/   session, settings, learning, export
-    adapters/      csv_reader, qif_writer, csv_writer, sqlite
+    adapters/      csv_reader, csv_writer, qif_writer, sqlite
     api/           routes, schemas, access control
     main.py        start, port, browser, shutdown
   migrations/
@@ -52,13 +52,13 @@ backend/
 frontend/
   package.json  package-lock.json  src/  tests/
 packs/
-  import-profiles/   starter-categories/
+  import-profiles/   target-profiles/   starter-categories/
 contracts/openapi.json
 fixtures/synthetic/  invented files and expected results
 docs/
 ```
 
-`core` MUST NOT import from the other packages or from FastAPI, SQLAlchemy or Pydantic. A test enforces this.
+`core` MUST NOT import from the other packages or from FastAPI, SQLAlchemy or Pydantic. A test enforces this. Another test makes sure that no budget program or bank is named in `core`, `application` or `adapters`; those names belong in `packs`.
 
 ## 4. Money, dates and text
 
@@ -70,7 +70,7 @@ docs/
 | Currency | ISO 4217 code beside every amount; taken from the account; no conversion |
 | Dates | ISO 8601 dates without a time zone; the format is set per profile, never guessed |
 | Text | The original is kept; cleanup uses a copy with Unicode NFKC |
-| Identifiers | UUIDs, except transaction numbers (MMEX Integration §4.1) |
+| Identifiers | UUIDs, except transaction numbers (Export Design §3) |
 | CSV | RFC 4180 as a base; bank differences are profile settings |
 
 ## 5. API rules

@@ -1,6 +1,6 @@
 # Transaction Classification — Engine Design
 
-**Draft v0.8 | 2026-12-16 | Proposed; tested only with a script on history, see MMEX Integration §8**
+**Draft v0.9 | 2026-12-16 | Proposed; tested only with a script on history, see MMEX Integration §6**
 
 ## 1. What the engine does
 
@@ -33,7 +33,7 @@ flowchart TD
 | Step | Phase |
 |---|---|
 | Cleanup, payee, type, rules, "always" choices, hints, bank category | P0 |
-| Past choices from an MMEX export, similar spelling | P1 |
+| Past choices from an existing budget, similar spelling | P1 |
 | Conventional classifier, embeddings, local model | P2 experiments |
 
 The first step that gives a result ends the search. Later steps never overrule it.
@@ -70,7 +70,7 @@ Cleanup works on a copy:
 | POS PURCHASE DISNEY PLUS | disney plus |
 | EFT DEBIT EXAMPLE PROPERTY MGMT | example property mgmt |
 
-The cleaned text is only for matching. The transaction number always uses the original text, so better cleanup never changes a number (MMEX Integration §4.1).
+The cleaned text is only for matching. The transaction number always uses the original text, so better cleanup never changes a number (Export Design §3).
 
 ### 4.1 Identifying the transaction type
 
@@ -192,7 +192,7 @@ For stores that sell everything, the page says that one category may not fit.
 
 **People are asked about each time,** even when earlier payments all had the same category. Choosing "repays something I bought" makes the row a refund and asks for that category. The question can be turned off for one person, for example for a monthly shared bill.
 
-**Learning from MMEX (FR-038):** propose an "always" choice when a payee has at least two past transactions in one direction and all have the same category. The user approves the list ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §7).
+**Learning from an existing budget (FR-038):** propose an "always" choice when a payee has at least two past transactions in one direction and all have the same category. The user approves the list ([Export Design](Transaction_Classification_Export_Design.md) §6).
 
 ### 8.2 Suggestions
 
@@ -235,7 +235,7 @@ Each row can answer "why?" in one sentence, for example:
 
 ## 11. Learning from past choices (P1)
 
-The program keeps no history, but MMEX does. When the user opens an MMEX export, count past categories by payee, direction, currency and amount range, and suggest the most common one. Starting values to be tested: at least five past transactions, a share of at least 70% and a lead of 20 points. Suggestions only. When a correction repeats three times, offer a rule or an "always" choice.
+The program keeps no history, but the budget program does. When the user opens an export of it, count past categories by payee, direction, currency and amount range, and suggest the most common one. Starting values to be tested: at least five past transactions, a share of at least 70% and a lead of 20 points. Suggestions only. When a correction repeats three times, offer a rule or an "always" choice.
 
 ## 12. AI experiments (P2)
 

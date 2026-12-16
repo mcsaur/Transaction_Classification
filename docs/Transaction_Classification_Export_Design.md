@@ -1,0 +1,220 @@
+# Transaction Classification — Export Design
+
+**Draft v0.9 | 2026-12-16 | Works with any budget program (owner decision, ADR-019); Money Manager Ex is the first one supported**
+
+This document describes what every export has in common. What is special about one program is in that program's own document, for now [MMEX Integration](Transaction_Classification_MMEX_Integration.md).
+
+## 1. Three layers
+
+```mermaid
+flowchart LR
+    A[Reviewed transactions<br/>neutral] --> B[Target profile<br/>data file per program]
+    B --> C[Writer<br/>code per format]
+    C --> D[File]
+```
+
+| Layer | Knows | Does not know |
+|---|---|---|
+| Transactions | Account, date, exact amount, currency, payee, type, category, transfer, original text, number | Any budget program or file format |
+| **Target profile** | What one program expects: format, columns, date style, category style, how it treats duplicates and transfers, the import steps for the user | How to write a file |
+| **Writer** | How to write CSV, QIF or OFX correctly | Any budget program |
+
+So a new program usually needs a new profile, not new code. A new format needs one new writer, which every profile can use. **No name of a budget program appears in the core, the services or the writers**; a test checks this (TGT-01).
+
+## 2. Target profiles
+
+A target profile is checked data, like a bank layout. The shipped ones live in `packs/target-profiles/`. Shortened example:
+
+```json
+{
+  "schema_version": 1,
+  "key": "mmex-qif",
+  "program": "Money Manager Ex",
+  "tested_versions": [],
+  "format": "qif",
+  "options": {
+    "date_format": "YYYY-MM-DD",
+    "accounts_per_file": "many",
+    "category_style": {"levels": 2, "separator": ":", "replace": {"/": "-"}},
+    "note": "original_text"
+  },
+  "capabilities": {
+    "categories": true,
+    "linked_transfers": "same_currency",
+    "duplicates": "by_number"
+  },
+  "import_steps": "mmex-qif.md"
+}
+```
+
+| Capability | Values | Effect |
+|---|---|---|
+| `categories` | yes, no | If no, the page says before the export that categories will not arrive |
+| `linked_transfers` | none, same currency, all | Decides how transfers are written (§4) |
+| `duplicates` | `by_number`, `by_content`, `none` | Decides what the page tells the user about overlapping periods (§5) |
+
+Users can copy a profile and change it on a screen like the mapping screen for bank files: choose the fields, their order, names, date format and amount style, with a preview. That covers most programs that read CSV.
+
+`tested_versions` stays empty until a real import has been recorded. The page shows untested profiles as "not tested yet".
+
+## 3. Transaction numbers
+
+Bank downloads overlap, and this program remembers nothing. So every transaction gets a number that is **computed from the bank row itself**. The same row always gets the same number. Programs that compare numbers can then skip what they already have.
+
+| Part | Value | Example |
+|---|---|---|
+| Scheme | `TC1` | `TC1` |
+| Account | The account's reference key, which never changes | `simplii-chequing` |
+| Date | As `YYYY-MM-DD` | `2026-10-02` |
+| Amount | Signed, with the currency's number of decimals | `-41.23` |
+| Text | The bank's original text: Unicode NFC, trimmed, single spaces, otherwise unchanged | `POS MERCHANDISE EXAMPLE GROCER` |
+| Counter | 1 for the first row with the same account, date, amount and text in a file, 2 for the second, and so on | `1` |
+
+These six values are written as a JSON list without extra spaces, hashed with SHA-256, shortened to 80 bits and written in Base32:
+
+```text
+["TC1","simplii-chequing","2026-10-02","-41.23","POS MERCHANDISE EXAMPLE GROCER",1]
+-> TC1-AHTRXSOBAV4MHFBU      (second identical purchase: TC1-JNJP7LJFGYDKYRAO)
+```
+
+**Why the counter works.** Two coffees for the same price on one day are two real purchases: numbers 1 and 2. If the first download ends after the first coffee and the next one contains both, number 1 is already known and number 2 is new.
+
+**Transfers between own accounts** appear in two bank files but must become one entry. Their number uses both accounts in the direction of the money, the date of the money-out side, the amount without sign and the counter:
+
+```text
+["TC1-transfer","example-us-checking","example-us-savings","2026-12-08","200.00",1]
+-> TC1-276J6QRVUMLUHB3N
+```
+
+**Where the number goes:**
+
+| Format | Field |
+|---|---|
+| QIF | `N`. Some programs show it as a check number |
+| CSV | A column, named as the profile says |
+| OFX | `FITID`, the field made for exactly this purpose |
+
+**Rules that keep it stable:**
+
+- The bank's cleaned name and category, the program's cleanup, the payee, the chosen category and the target program are never part of the number. They can change.
+- Pending rows are never exported, because their text and amount can still change.
+- If a bank layout would read another column as the original text, or the date differently, the numbers change. Such an edit shows a warning.
+- The scheme is frozen once it has been used for real data. Another scheme needs a new decision and a new changeover date.
+- If two different rows in a session get the same number, the export stops and says so.
+
+**Checked so far:** with a script and three real files, all 621 rows got different numbers; 7 of them needed the counter. In a simulated second download of 266 overlapping rows, exactly the 92 new rows had new numbers. The simulation assumes that a bank repeats its text unchanged. That still has to be checked with two real downloads (OD-31).
+
+## 4. Transfers between own accounts
+
+Two rows are paired when they are in two different own accounts, have the same currency and amount, opposite directions, the same date, and both look like own transfers. Equal pairs are matched by count. Up to three days apart is proposed, not paired automatically. In a check on real files, 19 of the 20 transfers in one account matched the other account on the same day.
+
+| The target program | What is written |
+|---|---|
+| Links transfers | One entry, in the account the money leaves |
+| Does not | Two ordinary entries, one per account, each with its own number and a transfer category |
+
+**Open the files of all accounts together.** When one side is missing and the program links transfers:
+
+| Situation | What happens |
+|---|---|
+| The money-out side is open; the other account is known | Written as a transfer |
+| Only the money-in side is open | Waits. The other account's file will bring it. The user can write it anyway; if both sides have the same date, the number is the same and the second one is recognized |
+| The other account exists only in the budget program, such as a credit card paid from here | Written from the side that is open. Same currency only |
+| The other account is unknown | The user names it once, or writes an ordinary row with a transfer category |
+
+Two cases at the edges:
+
+- **Waiting in the first days of a file.** The other side was probably exported last time. The page marks such rows and suggests leaving them out.
+- **Around the changeover date.** The date of the money-out side decides. If it is before the changeover date, the transfer is already in the budget program and neither side is exported.
+
+Cash moved between accounts does not match one to one ([Import Profiles](Transaction_Classification_Import_Profiles.md) §6). It stays as ordinary rows.
+
+## 5. Avoiding duplicates
+
+| The target program | What the user can do |
+|---|---|
+| Compares numbers (`by_number`) | Export overlapping periods freely |
+| Compares date, amount or payee (`by_content`) | Overlaps usually work, but identical purchases can be lost. The page warns when the export contains such rows |
+| Does not compare (`none`) | Choose the dates for the export. Later (P1): open the last exported file as well; the program reads its numbers and leaves those rows out. Nothing is stored |
+
+### 5.1 The changeover date
+
+Everything entered in the budget program before this program was used has no such number. Each account therefore gets a changeover date:
+
+1. Pick a date, for example the first of a month.
+2. Everything before it stays as it is. The program shows these rows but does not export them.
+3. Delete entries in the budget program that are dated on or after it and were imported or typed by hand. The program writes them again, categorized and with numbers.
+
+This also settles rows that were imported while still pending, and expected payments typed in advance: choose a date before them.
+
+**Changing to another budget program** works the same way: move the old data with that program's own tools, set a changeover date, choose the other target profile. Categories, payees, rules and "always" choices stay.
+
+## 6. Learning from an existing budget (FR-038)
+
+Months that someone has already categorized by hand are the best starting point. They are read once from an export of the budget program:
+
+1. Export the old transactions as CSV. The columns are mapped on the same screen as a bank file: date, account, payee, category, amount. A ready-made layout for Money Manager Ex is included.
+2. Open this file together with the bank files of the same period. Rows are matched by account, date and amount; equal rows by count. Unmatched rows are listed, not guessed.
+3. Every category name is listed with its count. The user keeps, renames or merges names. A vague one, such as Miscellaneous, is decided payee by payee. Placeholders such as `Unknown` are ignored.
+4. For each bank text, the program proposes a payee, an identifying text and, where past choices agree, an "always" choice. Payees with mixed categories and people get none.
+5. The user approves. Only approved settings are saved; the file is discarded with the session.
+6. Set the changeover date (§5.1).
+
+## 7. File formats
+
+| Format | Read | Write | Notes |
+|---|---|---|---|
+| CSV | **P0** | **P0** | Every program differs, so columns are always a profile setting |
+| QIF | P1 | **P0** | Old, but carries categories and transfers |
+| OFX | P1 | P1 | Carries a transaction ID, but has no place for a category |
+| QFX, QBO | P1 | No | Like OFX with additions from Intuit. Reading is fine; writing needs a bank ID from Intuit |
+| Excel (XLSX) | P1 | P2 | Some banks offer nothing else |
+| CAMT.053 | P2 | P2 | Bank standard, common in Europe |
+| MT940 | P2 | No | Older bank standard |
+| Plain-text accounting (Beancount, hledger) | No | P2 | Popular with developers |
+
+P1 and P2 formats are added one at a time, each with invented test files and a program that uses it.
+
+## 8. Budget programs
+
+What their documentation says they read. This decides the order of work; it is not a promise of support.
+
+| Program | Reads | Categories | Duplicates | Phase |
+|---|---|---|---|---|
+| Money Manager Ex | QIF, CSV, OFX | QIF, CSV | By number with QIF | **P0** |
+| HomeBank | OFX, QFX, QIF, its own CSV | QIF, CSV | By ID with OFX, otherwise by content | P1 |
+| GnuCash | OFX, QFX, QIF, CSV and others | QIF, CSV | By ID with OFX, otherwise by comparison | P1 |
+| Actual Budget | OFX, QFX, QIF, CAMT, CSV | To be tested | By ID with OFX, then by comparison | P1 |
+| Firefly III | CSV, CAMT.053 | CSV | By an ID column or by content | P1 |
+| KMyMoney | OFX, QIF, CSV | To be tested | To be tested | On request |
+| YNAB | CSV, OFX, QFX, QIF | To be tested | To be tested | On request |
+| Quicken | CSV in a fixed layout, QFX | CSV | To be tested | On request |
+
+**What this shows:**
+
+- The transaction number is useful far beyond MMEX: OFX has a field for it, and several programs compare it.
+- No single format does everything. OFX is best against duplicates but loses categories. QIF and CSV keep them. The page shows this choice for programs where it matters.
+
+Sources, read on 2026-12-16: [Actual Budget](https://actualbudget.org/docs/transactions/importing), [HomeBank import](https://gethomebank.org/help/use-import.html), [GnuCash manual](https://code.gnucash.org/docs/C/gnucash-manual/trans-import.html), [Firefly III duplicates](https://docs.firefly-iii.org/references/data-importer/duplicate-detection/), [YNAB](https://support.ynab.com/en_us/file-based-import-a-guide-Bkj4Sszyo), [Quicken CSV](https://info.quicken.com/win/import-transactions-from-csv-file). MMEX was checked in its source code and by a test. The rest has not been tried.
+
+## 9. Adding a program
+
+1. Find out what it reads, and how it treats categories, transfers and duplicates.
+2. Copy the closest target profile and adjust it.
+3. Write the import steps for the user.
+4. Import an invented test file into a fresh copy of the program, then an overlapping one.
+5. Record version, counts, balances and anything unusual. Only then is the version listed in `tested_versions`.
+
+Contributors can do this without writing code, unless the program needs a new format.
+
+## 10. Tests
+
+| ID | Phase | Check |
+|---|---|---|
+| TGT-01 | P0 | No budget program is named in the core, services or writers |
+| TGT-02 | P0 | An invented second program with another date format, separator, column order and no linked transfers works with a profile only |
+| TGT-03 | P0 | A profile with unknown fields, code or a missing writer is refused |
+| TGT-04 | P0 | The same session exported to two targets has the same transactions, amounts and numbers |
+| TGT-05 | P0 | The page warns when the target loses categories, transfers or duplicate protection |
+| TGT-06 | P1 | Numbers read from an earlier export leave out exactly those rows |
+| TGT-07 | P1 | OFX: valid file, number in `FITID`, right account and currency |

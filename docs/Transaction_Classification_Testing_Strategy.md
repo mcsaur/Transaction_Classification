@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.8 | 2026-12-16 | Plan only; no test has been written or run**
+**Draft v0.9 | 2026-12-16 | Plan only; no test has been written or run**
 
 ## 1. What must never go wrong
 
@@ -21,7 +21,7 @@ These four come before everything else. A failure in one of them stops a release
 | Contract | OpenAPI comparison, generated types | Page and program agree |
 | Page | Vitest, Testing Library, axe-core | Mapping, review, rule editor, messages |
 | Whole month | Playwright | Open, review, export, restart, next month |
-| MMEX | Written steps, by hand, on a copy of the database | Real imports of the tested version |
+| Budget programs | Written steps, by hand, on a copy of the data | Real imports of the tested version |
 | Speed | A script with 10,000 invented rows | NFR-07 |
 
 Core tests run without files, network or database. Clock, random values and folders are passed in, so that results repeat.
@@ -39,7 +39,8 @@ Core tests run without files, network or database. Clock, random values and fold
 | `three_months` | Overlapping downloads with repeated payees, salary, card payments, friends and refunds |
 | `same_day` | Identical purchases, and a download that ends between them |
 | `rule_cases` | Gas station and drugstore amounts at and around the limits |
-| `mmex_history` | An invented MMEX export that matches part of the bank files |
+| `budget_history` | An invented export of a budget program that matches part of the bank files |
+| `second_target` | A target profile for an invented program that differs from MMEX in every option |
 | `hostile` | HTML, formulas, QIF control lines, strange encodings, slow patterns |
 | `ten_thousand` | Generated with a fixed seed |
 
@@ -66,17 +67,18 @@ Real files may be used only by the owner on their own computer, outside the proj
 | FIN-18 | Bank changes its cleaned name or category | Same transaction number |
 | FIN-20 | Known, unknown and changed headers | Right profile, or the mapping screen |
 | FIN-21 | Cash withdrawn in USD with rebates, part of it deposited in CAD later | All under payee Cash, nothing counted as income or spending |
-| FIN-22 | Learning from an MMEX export with equal and missing rows | Matched by count; the rest listed; nothing kept but approved settings |
+| FIN-22 | Learning from a budget export with equal and missing rows | Matched by count; the rest listed; nothing kept but approved settings |
 | FIN-23 | MMEX CSV | One file per account, right columns, signs and quoting |
-| FIN-24 | Transfers: same day, two equal ones, three days apart, other currency, one side missing | As in MMEX Integration §5; no amount twice |
+| FIN-24 | Transfers: same day, two equal ones, three days apart, other currency, one side missing | As in Export Design §4; no amount twice |
 | FIN-25 | QIF with two accounts, a transfer, a slash in a category and line breaks in a text | Valid entries, one line per field, totals agree |
 | FIN-27 | A friend repays a purchase, sends help and gets help back | Each is asked about; only the repayment lowers a spending category |
 | FIN-28 | Refund from a known and from a general store | Suggest the original category, or ask; never income |
-| FIN-29 | Number test values in MMEX Integration §4.1 | Exactly these numbers |
+| FIN-29 | Number test values in Export Design §3 | Exactly these numbers |
 | FIN-30 | Change cleanup, payee, category, account name or order of rows | Numbers stay the same |
 | FIN-31 | Change the profile's text column or a date | Warning; numbers change |
 | FIN-32 | Changeover date and rows left out by hand | Not exported, but listed and counted |
 | FIN-33 | Two rows with the same number (forced in the test) | Export stops and names them |
+| FIN-34 | A transfer across the changeover date, and one whose other side was exported last time | Money-out date decides; the second is marked and suggested to be left out |
 
 FIN-09, FIN-11, FIN-13, FIN-14, FIN-15, FIN-19 and FIN-26 were withdrawn with stored imports and exports.
 
@@ -98,7 +100,7 @@ CE-01 to CE-27 in [Engine Design](Transaction_Classification_Engine_Design.md) �
 
 ## 6. Settings, API and security
 
-DB-01 to DB-07 in [Settings Storage](Transaction_Classification_Database_Design.md) §6, API-01 to API-07 in [API](Transaction_Classification_API_Specification.md) §7, SEC-01 to SEC-13 in [Security](Transaction_Classification_Security_and_Privacy_Design.md) §10.
+DB-01 to DB-07 in [Settings Storage](Transaction_Classification_Database_Design.md) §6, API-01 to API-08 in [API](Transaction_Classification_API_Specification.md) §7, SEC-01 to SEC-14 in [Security](Transaction_Classification_Security_and_Privacy_Design.md) §10, TGT-01 to TGT-07 in [Export Design](Transaction_Classification_Export_Design.md) §10.
 
 **The marker test** (SEC-04, SEC-05, DB-01) is the most important one for privacy. Invented files contain unique marker words and amounts. After a full session, an error and a forced stop, the test searches the settings file, temporary folders, logs and console output. Finding one marker fails the build.
 
@@ -115,11 +117,11 @@ flowchart LR
     G --> H[Export: old numbers equal,<br/>new rows new]
 ```
 
-Also: unknown layout, broken file, conflict between rules, undo, friends, refund, waiting transfer, learning from MMEX, two tabs, finishing a session. Everything once with the keyboard only.
+Also: unknown layout, broken file, conflict between rules, undo, friends, refund, waiting transfer, learning from an existing budget, two tabs, closing and reopening the browser, finishing a session. Everything once with the keyboard only.
 
-## 8. MMEX by hand
+## 8. Budget programs by hand
 
-For each supported MMEX version, on a copy of a database: accounts, dates, signs, payees, categories, notes, one linked transfer, second import adds only new entries, the other side of a transfer in a later file, accents and special characters. Record the version, the file, the expected and actual balances, and a screenshot without real data. Support is claimed only for versions with such a record.
+For each supported program and version, starting with MMEX, on a copy of its data: accounts, dates, signs, payees, categories, notes, one linked transfer, second import adds only new entries, the other side of a transfer in a later file, accents and special characters. Record the version, the file, the expected and actual balances, and a screenshot without real data. Support is claimed only for versions with such a record.
 
 ## 9. Speed
 
@@ -130,13 +132,13 @@ Measure opening, classifying, one "always" choice and exporting with 100, 1,000 
 | Requirements | Tests |
 |---|---|
 | FR-001–003 | FIN-01 to 05, FIN-20 |
-| FR-004, FR-040 | FIN-06, 07, 18, 29 to 31, 33; generated overlap test; MMEX by hand |
+| FR-004, FR-040 | FIN-06, 07, 18, 29 to 31, 33; generated overlap test; Budget programs by hand |
 | FR-005, FR-006 | FIN-02, 03, 10, 16, 28; CE-04 |
 | FR-007, FR-008 | CE-01, 02, 24 |
 | FR-009, FR-030 | DB-04, TAX-07, TAX-08 |
 | FR-010–012 | CE-03, 05 to 07, 10 to 12; TAX-05; SEC-08 |
 | FR-013, FR-014 | CE-12, CE-14; API-03, API-04; whole month |
-| FR-015 | FIN-12, 23, 25; API-07; MMEX by hand |
+| FR-015 | FIN-12, 23, 25; TGT-04, 05; API-07; Budget programs by hand |
 | FR-018 (P0 part) | FIN-21, FIN-24 |
 | FR-033 | CE-23; DB-05; FIN-27 |
 | FR-036, FR-037 | FIN-17; CE-25 |
@@ -144,9 +146,11 @@ Measure opening, classifying, one "always" choice and exporting with 100, 1,000 
 | FR-039 | SEC-04, SEC-05; DB-01 |
 | FR-041 | FIN-32 |
 | FR-042 | SEC-13 |
+| FR-043 | TGT-01 to TGT-05 |
+| FR-044 (P1) | TGT-06 |
 | NFR-01–08 | SEC-01 to 11; DB-02, 06, 07; speed; axe-core and keyboard run |
 | P1 and P2 | CE-17 to 20, 22; TAX-02 to 04, 09, 10, 12, 13; SEC-12 |
 
 ## 11. In CI
 
-Every pull request runs everything except MMEX by hand and the speed test. The whole-month test also runs on Windows. A release needs all of it, the MMEX record and the speed result. A test that fails now and then is fixed or removed, not repeated until it passes.
+Every pull request runs everything except Budget programs by hand and the speed test. The whole-month test also runs on Windows. A release needs all of it, the record of the hand test and the speed result. A test that fails now and then is fixed or removed, not repeated until it passes.

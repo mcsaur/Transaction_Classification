@@ -1,6 +1,6 @@
 # Transaction Classification — API Specification
 
-**Draft v0.8 | 2026-12-16 | REST style approved by the owner (ADR-007); paths are a working proposal until M1**
+**Draft v0.9 | 2026-12-16 | REST style approved by the owner (ADR-007); paths are a working proposal until M1**
 
 ## 1. What it is for
 
@@ -54,7 +54,7 @@ There are two groups: the **session** (open files, in memory) and the **settings
 |---|---|
 | `GET /session` | Revision, open files, counts per state, totals per account and currency |
 | `DELETE /session` | Finish: discard everything |
-| `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`. Answers with the recognized profile, the header and the first rows |
+| `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`, percent-encoded, because file names can contain accents. Answers with the recognized profile, the header and the first rows |
 | `GET /session/files/{file_id}` | Rows read, skipped and invalid, with reasons |
 | `PATCH /session/files/{file_id}` | Set the account, and a profile or a mapping that is still being edited; rows are read again |
 | `DELETE /session/files/{file_id}` | Close one file and drop its rows |
@@ -102,19 +102,21 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 
 ```json
 {
-  "format": "mmex_qif",
+  "target_profile": "mmex-qif",
   "account_ids": ["…", "…"],
+  "from_date": null,
+  "to_date": null,
   "include_unresolved": false
 }
 ```
 
-Formats are `mmex_qif`, `mmex_csv` (one account per file) and `generic_csv`. The answer is the file with `Content-Disposition: attachment` and the headers `X-TC-Transactions` and `X-TC-Transfers` with the counts that MMEX should show. The program keeps no copy. The same session can be exported again; the numbers stay the same.
+`target_profile` is the key of any installed profile; the first ones are `mmex-qif`, `mmex-csv` and `general-csv`. Dates are optional and never reach before the changeover date. A profile that allows one account per file accepts one account. The preview lists what the target cannot keep, such as categories or linked transfers. The answer is the file with `Content-Disposition: attachment` and the headers `X-TC-Transactions` and `X-TC-Transfers` with the counts to compare after the import. The program keeps no copy. The same session can be exported again; the numbers stay the same.
 
-### 3.3 Learning from MMEX
+### 3.3 Learning from an existing budget
 
 | Method and path | Purpose |
 |---|---|
-| `POST /session/history` | Open an MMEX CSV export |
+| `POST /session/history` | Open a CSV export of a budget program, with a known or new column mapping |
 | `GET /session/history` | Matched and unmatched rows per account, category names with counts |
 | `PUT /session/history/category-map` | Old name to new name, or "decide per payee" |
 | `GET /session/history/proposals` | Payees, identifying texts and "always" choices, with how often each was used |
@@ -127,6 +129,7 @@ Formats are `mmex_qif`, `mmex_csv` (one account per file) and `generic_csv`. The
 |---|---|---|
 | `/accounts` | GET, POST, PATCH | `reference_key` only when creating |
 | `/import-profiles` | GET, POST | A change creates a new version |
+| `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
 | `/categories` | GET, POST, PATCH | `POST /categories/{id}/merge` moves everything to another category |
 | `/payees`, `/payees/{id}/aliases` | GET, POST, PATCH, DELETE | Creating an alias shows what else it would match |
 | `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices |
@@ -174,5 +177,6 @@ sequenceDiagram
 | API-05 | Amounts are text in every request and answer |
 | API-06 | Requests without cookie, with another Host or Origin, or without the change header are refused |
 | API-07 | Export is refused while something blocks it, and the reason names the rows |
+| API-08 | A program started twice opens the running session again; nobody else can ask for a new start key |
 
 A public interface for scripts is P2 (FR-028) and would most likely be a command line that uses the same services directly.

@@ -1,8 +1,8 @@
 # Transaction Classification — Import Profiles
 
-**Draft v0.8 | 2026-12-16 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
+**Draft v0.9 | 2026-12-16 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
 
-This document describes each supported bank file and how its rows become transactions in the open session. [Engine Design](Transaction_Classification_Engine_Design.md) covers classification, [MMEX Integration](Transaction_Classification_MMEX_Integration.md) the output.
+This document describes each supported bank file and how its rows become transactions in the open session. [Engine Design](Transaction_Classification_Engine_Design.md) covers classification, [Export Design](Transaction_Classification_Export_Design.md) the output.
 
 All sample rows are invented. Never paste rows from a real statement here.
 
@@ -44,11 +44,11 @@ Header names are compared after trimming spaces and ignoring case, because Simpl
 
 ## 3. Rules for every bank
 
-**Pending rows are skipped.** A pending row can change its text, amount and date when it posts. Its number would change too, and MMEX would keep both versions. Skipped rows are counted and shown, and are not errors. The posted version arrives with a later download.
+**Pending rows are skipped.** A pending row can change its text, amount and date when it posts. Its number would change too, and the budget program would keep both versions. Skipped rows are counted and shown, and are not errors. The posted version arrives with a later download.
 
-**The transaction number uses the bank's original text only.** The cleaned payee name and category can change between downloads of the same transaction ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §4.1).
+**The transaction number uses the bank's original text only.** The cleaned payee name and category can change between downloads of the same transaction ([Export Design](Transaction_Classification_Export_Design.md) §3).
 
-**Overlapping downloads are normal.** If two open files of one account contain the same transaction, it is kept once. Across months, MMEX skips what it already has.
+**Overlapping downloads are normal.** If two open files of one account contain the same transaction, it is kept once. Across months, the budget program skips what it already has, if it can compare numbers (Export Design §5).
 
 **The user picks the account.** Neither bank names the account in the file, and two USAA accounts produce identical layouts and file names. The wrong account gives wrong numbers and wrong entries, so the page shows account name, currency, date range and totals prominently before the export. The same file opened for two accounts gives a warning.
 
@@ -121,7 +121,7 @@ Type patterns, first match wins:
 
 Do not use the bank category `Transfer` as a type pattern: it was seen on an ordinary purchase. Fallback: money out is `expense`; money in is `unknown`, because it is usually a merchant refund.
 
-A transfer between two USAA accounts appears once in each file, with opposite signs. Both rows are kept, one per account, and filed under a transfer category. They are paired so that the QIF export can write one linked transfer ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §5).
+A transfer between two USAA accounts appears once in each file, with opposite signs. Both rows are kept, one per account, and filed under a transfer category. They are paired so that the QIF export can write one linked transfer ([Export Design](Transaction_Classification_Export_Design.md) §4).
 
 ## 6. Moving cash between accounts
 
@@ -189,7 +189,7 @@ Rules:
 - The result is the profile file of §7. The user can export it, share it and import it. It contains no transactions.
 - Editing a saved profile creates a new version. If the edit changes the original text, date or amount, the page warns that transaction numbers change.
 
-The same screen layout serves the **output** side: choose which fields to write, their order, names and formats, and preview the file. The MMEX layout ships ready to use ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §3).
+The same screen layout serves the **output** side: choose which fields to write, their order, names and formats, and preview the file. Profiles for MMEX ship ready to use ([Export Design](Transaction_Classification_Export_Design.md) §2).
 
 To add a bank: open its file here, map the columns, compare the totals with the bank's website, add patterns for texts whose type came out wrong, and save. To contribute a profile, write an invented sample file and expected results; real rows are never accepted.
 

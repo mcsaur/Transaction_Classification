@@ -1,6 +1,6 @@
 # Transaction Classification — System Architecture
 
-**Draft v0.8 | 2026-12-16 | Proposed; no code exists yet**
+**Draft v0.9 | 2026-12-16 | Proposed; no code exists yet**
 
 ## 1. The shape
 
@@ -13,8 +13,8 @@ flowchart LR
     A --> M[Working session<br/>in memory]
     A <--> S[(Settings file<br/>SQLite)]
     F[Bank files] -->|opened by the user| W
-    W -->|saved by the user| Q[QIF or CSV]
-    Q --> X[Money Manager Ex]
+    W -->|saved by the user| Q[Clean file]
+    Q --> X[Budget program]
 ```
 
 There is no database server, container, login, background service or internet connection.
@@ -24,9 +24,9 @@ There is no database server, container, login, background service or internet co
 | Need | Consequence |
 |---|---|
 | Transactions are not stored (FR-039) | The session lives in memory; the settings file has no table for transactions |
-| MMEX handles duplicates (FR-004, FR-040) | Transaction numbers must be the same in every download |
+| The budget program recognizes duplicates (FR-004, FR-040) | Transaction numbers must be the same in every download |
 | Used once a month by one person | One process, one session, simple start and stop |
-| More banks and formats later (FR-021) | Reading, classifying and writing are separate parts |
+| More banks, formats and budget programs (FR-021, FR-043) | Reading, classifying and writing are separate parts; banks and programs are described in data files |
 | The result must be explainable (FR-014) | Every choice carries its method and reason |
 | Can be tested without a browser or files | The core has no knowledge of HTTP, SQLite or CSV |
 
@@ -65,9 +65,9 @@ flowchart TB
 | Core | Pure rules of the domain: exact money, text cleanup, payee matching, type, category, pairing, transaction numbers | Import FastAPI, SQLAlchemy or file handling |
 | Session service | Open files, hold rows, apply decisions, undo, discard | Write rows to disk or to the log |
 | Settings service | Categories, payees, choices, rules, profiles, accounts | Accept or keep a transaction |
-| Learning service | Compare an MMEX export with open bank files and propose settings | Save anything without approval |
-| Export service | Check that the result is complete, pair transfers, hand over to a writer | Change rows |
-| Readers and writers | One per format, behind a small interface | Contain bank-specific or category logic |
+| Learning service | Compare an export of a budget program with open bank files and propose settings | Save anything without approval |
+| Export service | Check that the result is complete, pair transfers, apply the target profile, hand over to a writer | Change rows, or contain a rule for one budget program |
+| Readers and writers | One per format, behind a small interface | Know a bank, a budget program or a category |
 
 This is a modular monolith with ports and adapters (ADR-001). Interfaces exist only where a second implementation is expected: file reader, file writer, settings storage and classification step.
 
@@ -76,8 +76,10 @@ class FileReader(Protocol):
     def read(self, content: bytes, options: ReadOptions) -> Iterator[SourceRow]: ...
 
 class FileWriter(Protocol):
-    def write(self, batch: ExportBatch, layout: ExportLayout) -> bytes: ...
+    def write(self, batch: ExportBatch, options: WriteOptions) -> bytes: ...
 ```
+
+Two kinds of data files keep the code general: **bank layouts** say how to read a bank's file ([Import Profiles](Transaction_Classification_Import_Profiles.md)), **target profiles** say what a budget program expects (Export Design §2).
 
 ## 4. The working session
 
@@ -88,7 +90,7 @@ One running program has one session.
 | Opened files: name, account, profile, rows as read | Until the file is closed or the session ends |
 | Transactions with cleaned text, payee, type, category, reason, state and number | Same |
 | Decisions of this session and the undo list | Same |
-| An opened MMEX export, if any | Until learning is finished or the session ends |
+| An opened export of a budget program, if any | Until learning is finished or the session ends |
 
 A row is in one of these states:
 
@@ -109,9 +111,11 @@ stateDiagram-v2
 
 Ready and Confirmed rows are exported. When a setting changes, all rows except Confirmed and LeftOut are classified again at once; with a few thousand rows this takes moments and needs no background job.
 
+**Changing the mapping of an open file** reads it again. Decisions stay with rows whose transaction number is unchanged; the page says how many could not be kept.
+
 **Changes from two browser tabs.** The session has a revision number. A change based on an old revision is refused and the page reloads its data.
 
-**Ending.** "Finish" discards the session. Closing the program does the same. After an export, the session stays open so that the user can check the MMEX import first.
+**Ending.** "Finish" discards the session. Closing the program does the same. After an export, the session stays open so that the user can check the import first.
 
 **What memory-only does and does not mean.** The program never writes transactions to disk. The operating system may still move memory to its page file, and the browser holds the visible rows while the page is open. The page uses no browser storage, and answers are marked as not to be cached.
 
@@ -121,13 +125,13 @@ Ready and Confirmed rows are exported. When a setting changes, all rows except C
 2. The header is compared with the known profiles. No match opens the mapping screen.
 3. The user confirms the account. Neither Simplii nor USAA names it in the file.
 4. Each row is read and checked. Pending rows are skipped. An amount with more decimals than its currency allows is invalid, never rounded.
-5. Each transaction gets its number (MMEX Integration §4.1). If two open files contain the same transaction, it is kept once.
+5. Each transaction gets its number (Export Design §3). If two open files contain the same transaction, it is kept once.
 6. Text is cleaned and the payee recognized.
 7. Type, then category, with method and reason (Engine Design).
 8. Transfers between own accounts are paired across the open files.
 9. The user reviews. "Always" and rules are saved to the settings as they are made.
-10. Export checks: no unresolved row, no repeated number, all transfers settled, totals per account shown.
-11. The browser saves the file where the user chooses. The page shows the MMEX import steps.
+10. The user chooses the target and the dates. Checks: no unresolved row, no repeated number, all transfers settled. Invalid rows do not block, but are listed again, because the user has to enter them by hand. Totals per account and everything the target cannot keep are shown.
+11. The browser saves the file where the user chooses. The page shows the import steps of that program.
 
 Open the files of all accounts together when possible. Transfers can then be paired by the program.
 
@@ -135,12 +139,12 @@ Open the files of all accounts together when possible. Transfers can then be pai
 
 The order is fixed: the user's choice, rules, "always" choices, then suggestions (merchant hints, the bank's category). Only rules marked as automatic and "always" choices skip the review. [Engine Design](Transaction_Classification_Engine_Design.md) has the details.
 
-Later steps plug in at the suggestion stage and are off unless installed: past choices from an MMEX export (P1), similar spelling (P1), and AI experiments on the user's own computer (P2).
+Later steps plug in at the suggestion stage and are off unless installed: past choices from an export of the budget program (P1), similar spelling (P1), and AI experiments on the user's own computer (P2).
 
 ## 7. Starting and stopping
 
 - The program listens on `127.0.0.1` with a free port, then opens the browser with a one-time start key. The key becomes a session cookie and cannot be used again ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4). The user never sees a login.
-- A second start finds the first one and says that the program is already running.
+- **Coming back.** The cookie disappears when the whole browser is closed. Starting the program again finds the running one and opens the page again with a new start key. The open review is still there. To do this safely, the running program keeps a small file with its port and a random secret that only this user can read; it is deleted at the end.
 - Settings live in the user's own application data folder, not in the project folder and not in a synchronized folder.
 - Stopping: a "Quit" button in the page, or closing the program window. Closing only the browser tab keeps the session, so an accidental close loses nothing.
 
@@ -154,7 +158,7 @@ Logs hold event names, counts, durations and error codes. They never hold text, 
 |---|---|---|
 | PostgreSQL, Docker Compose | One SQLite file, normal installation | Only settings are stored (ADR-016) |
 | Login, sessions, password hashing | One-time start key | One user on one computer, no stored transactions (ADR-018) |
-| Import batches, overlap check, reversal | Open and close files | MMEX skips duplicates (ADR-015, ADR-017) |
+| Import batches, overlap check, reversal | Open and close files | The budget program skips duplicates (ADR-015, ADR-017) |
 | Export history | Stable numbers | Same |
 | Job table and worker | Direct calls | A month of rows is processed at once |
 | Workspaces, members, tenant isolation | None | One settings file per person |

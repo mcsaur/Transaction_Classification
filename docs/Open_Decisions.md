@@ -1,12 +1,12 @@
-# Open decisions — v0.8.1
+# Open decisions — v0.9
 
-Updated 2026-12-16. Numbers are permanent. Coding starts when §1 is done, not when everything is.
+Updated 2026-12-16. Numbers are permanent. M0 and M1 can start now; §1 must be done before transaction numbers are coded.
 
-## 1. Before coding
+## 1. Before transaction numbers are coded (M2-05)
 
 | ID | What is open | Who | Why it matters |
 |---|---|---|---|
-| OD-31 | Download the same period twice from each bank, some days apart, and compare the posted rows. Report only whether the texts are identical | Owner | If a bank changes its texts, the transaction numbers change and MMEX would add those rows again |
+| OD-31 | Download the same period twice from each bank, some days apart, and compare the posted rows. Report only whether the texts are identical | Owner | If a bank changes its texts, the transaction numbers change and the budget program would add those rows again |
 
 ## 2. Soon after
 
@@ -35,7 +35,7 @@ Updated 2026-12-16. Numbers are permanent. Coding starts when §1 is done, not w
 |---|---|---|
 | OD-12 | Rules for shared files: source, license, review | P1 |
 | OD-15, OD-16 | Merchant and bank codes, and which lists may be used | P1 |
-| OD-17 | Second file format; QFX/OFX preferred | P1 |
+| OD-17 | Which formats and which second budget program come first in M8 | P1. Working answer: OFX, then one free program by demand |
 | OD-21 | Starter list for other countries and languages | P1 |
 
 ## 5. Closed
@@ -46,11 +46,12 @@ Updated 2026-12-16. Numbers are permanent. Coding starts when §1 is done, not w
 | OD-02, OD-14 | SQLite settings file; no PostgreSQL, no Docker (ADR-016) | Owner, 2026-12-16 |
 | OD-03 | No background jobs (ADR-015) | Follows from no storage |
 | OD-04, OD-05 | No login, no users or workspaces (ADR-018) | Owner, 2026-12-16 |
-| OD-06 | MMEX skips duplicates by transaction number (ADR-017) | Owner, 2026-12-16, subject to §1 |
+| OD-34 | Not tied to one budget program; target profiles and an invented second program from the start (ADR-019) | Owner, 2026-12-16 |
+| OD-06 | The budget program skips duplicates by transaction number (ADR-017) | Owner, 2026-12-16, subject to §1 |
 | OD-10 | REST with OpenAPI (ADR-007) | Owner, 2026-12-16 |
 | OD-11 | Transactions are not stored (ADR-015) | Owner, 2026-12-16 |
 | OD-12 | License: Apache-2.0 | Owner, 2026-12-16 |
-| OD-18 | MMEX skips known transaction numbers: tested with two invented QIF files. The second import added only the 2 new entries, also with the other side of a transfer ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §9) | Test by the owner, 2026-12-16 |
+| OD-18 | MMEX skips known transaction numbers: tested with two invented QIF files. The second import added only the 2 new entries, also with the other side of a transfer ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §7) | Test by the owner, 2026-12-16 |
 | OD-25 | Cash moved between own accounts is a transfer, never income or spending | Owner, 2026-12-15 |
 | OD-26 | Pending rows are skipped | Design, 2026-12-15 |
 | OD-27 | QIF and CSV output in the first version | Owner, 2026-12-15 |
@@ -58,6 +59,23 @@ Updated 2026-12-16. Numbers are permanent. Coding starts when §1 is done, not w
 | OD-29 | The category list is accepted as a starting point. It can change when there is more data | Owner, 2026-12-16 |
 | OD-30 | Refunds return to the original category | Owner, 2026-12-16 |
 
-## 6. Never traded away
+## 6. Final design review, 2026-12-16
+
+**Result: ready for M0 and M1.** The design fits the goal, and nothing found requires another large change. OD-31 can change the number recipe, so it must be answered before M2-05, not before the first code.
+
+| Found | Fixed in |
+|---|---|
+| Too many parts knew only MMEX | Target profiles, Export Design, ADR-019 |
+| After closing the whole browser there was no way back to an open review | System Architecture §7, SEC-14 |
+| The CSV advice said "set the dates", but no date choice existed | FR-015, API §3.2 |
+| Programs that do not recognize duplicates had no solution | Choice of dates in P0, FR-044 in P1 |
+| Transfers at the changeover date, or exported last month, were unclear | Export Design §4 |
+| Changing a file's mapping during the review could lose decisions silently | System Architecture §4 |
+| Unreadable rows could be forgotten | Listed again before the export |
+| Support for Python 3.14 was assumed | Checked for all Python packages |
+
+Not checked: a working installation, the page tools, speed, and every budget program except MMEX.
+
+## 7. Never traded away
 
 Exact amounts, no lost or doubled rows, no stored transactions, no real data in public, and no claim that something works before it has been tested. MMEX compatibility is claimed only for a version with a recorded test of the real output.

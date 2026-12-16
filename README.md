@@ -12,7 +12,7 @@ Every bank exports transactions differently. One gives separate columns for mone
 10/02/2026, POS MERCHANDISE EXAMPLE GROCER #0421,41.23,
 ```
 
-I use [Money Manager Ex](https://www.moneymanagerex.org/) for my budget. Importing a bank file is easy. The work comes afterwards: fixing the payee names and choosing a category for each transaction, one by one, every month. Banks do offer categories, but they are often too general, and some banks give none at all.
+I use [Money Manager Ex](https://www.moneymanagerex.org/) for my budget, so that is the first program it supports. It is built to work with others too: what a budget program expects is described in a small file, not in the code. Importing a bank file is easy. The work comes afterwards: fixing the payee names and choosing a category for each transaction, one by one, every month. Banks do offer categories, but they are often too general, and some banks give none at all.
 
 This program takes over that manual step. It reads the raw files from different banks and writes one clean file with the missing information filled in:
 
@@ -32,8 +32,8 @@ flowchart LR
     B --> C[Recognize the payee]
     C --> D[Choose a category]
     D --> E[You check only<br/>what is uncertain]
-    E --> F[Clean file<br/>QIF or CSV]
-    F --> G[Money Manager Ex<br/>skips duplicates]
+    E --> F[Clean file<br/>for your program]
+    F --> G[Your budget program]
     E -. remembers your choices .-> C
 ```
 
@@ -41,9 +41,9 @@ flowchart LR
 2. **Clean up** names, so that `EXAMPLE GROCER #0421` and `EXAMPLE GROCER 17 ANYTOWN` become one payee.
 3. **Categorize** using your own rules and earlier choices. Every result shows its reason.
 4. **Review** the uncertain ones. Say "just this one" or "always for this payee", and the program remembers.
-5. **Save** one clean file and import it into Money Manager Ex.
+5. **Save** one clean file and import it into your budget program.
 
-Downloads may overlap. Every transaction gets a number computed from its own content, so the same bank row always has the same number, and Money Manager Ex can skip what it already has.
+Downloads may overlap. Every transaction gets a number computed from its own content, so the same bank row always has the same number. Programs that compare these numbers can skip what they already have.
 
 ## Planned for the first release
 
@@ -51,12 +51,14 @@ Downloads may overlap. Every transaction gets a number computed from its own con
 - Payee cleanup and your own categories, with a starter list
 - Remembered corrections, and rules such as "a small purchase at a gas station is probably a snack"
 - A button to look up a store you do not recognize
-- Learning from transactions you already categorized in Money Manager Ex
+- Learning from transactions you already categorized in your budget program
 - Transfers, cash withdrawals and refunds handled correctly, so they do not distort income or spending
-- QIF output with linked transfers, and CSV output
+- Output for Money Manager Ex (QIF with linked transfers, or CSV), and a general CSV that you can adjust for other programs
 - Canadian and US dollars, never mixed or converted silently
 
-**Later:** more file formats, better suggestions, shared bank layouts, and optional AI that runs on your own computer. AI is added only if it measurably beats the simple methods.
+**Next after the first release:** OFX, QFX and QIF files, and a second budget program, such as HomeBank, GnuCash or Actual Budget.
+
+**Later:** better suggestions, shared bank layouts, and optional AI that runs on your own computer. AI is added only if it measurably beats the simple methods.
 
 ## It does not keep your transactions
 
@@ -78,9 +80,9 @@ For readers interested in the third goal, good places to start:
 | Turning a need into requirements | [Requirements](docs/Transaction_Classification_Requirements.md) |
 | Architecture and trade-offs | [System Architecture](docs/Transaction_Classification_System_Architecture.md), [decision records](docs/adr/README.md) |
 | Simplifying a design | [Why it stores nothing](docs/adr/ADR-015-clean-do-not-store.md), [why SQLite instead of PostgreSQL](docs/adr/ADR-016-sqlite-settings-file.md) |
-| Solving one problem in detail | [Transaction numbers](docs/Transaction_Classification_MMEX_Integration.md#41-transaction-numbers) |
+| Solving one problem in detail | [Transaction numbers](docs/Transaction_Classification_Export_Design.md#3-transaction-numbers) |
 | API design | [API Specification](docs/Transaction_Classification_API_Specification.md) |
-| Testing an idea before building it | [Test against real history](docs/Transaction_Classification_MMEX_Integration.md#8-test-against-a-real-history) |
+| Testing an idea before building it | [Test against real history](docs/Transaction_Classification_MMEX_Integration.md#6-test-against-a-real-history) |
 | Security and privacy | [Security and Privacy Design](docs/Transaction_Classification_Security_and_Privacy_Design.md) |
 | Planning | [Roadmap](docs/Transaction_Classification_Development_Roadmap.md) |
 
@@ -107,9 +109,10 @@ Then open the [documentation index](docs/README.md), which lists every document 
 | M2 | Open bank files | Planned |
 | M3 | Payees and categories | Planned |
 | M4 | Review and remembered corrections | Planned |
-| M5 | Export to Money Manager Ex: **first useful version** | Planned |
+| M5 | Export: **first useful version** | Planned |
 | M6 | Rules based on amount, account and more | Planned |
 | M7 | First public release | Planned |
+| M8 | More formats and a second budget program | Planned |
 
 Details are in the [Roadmap](docs/Transaction_Classification_Development_Roadmap.md), and changes are in the [Changelog](docs/CHANGELOG.md).
 

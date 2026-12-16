@@ -1,6 +1,6 @@
 # Transaction Classification — Settings Storage (Database Design)
 
-**Draft v0.8 | 2026-12-16 | Proposed; no migration exists yet**
+**Draft v0.9 | 2026-12-16 | Proposed; no migration exists yet**
 
 ## 1. One small file
 
@@ -37,8 +37,9 @@ erDiagram
 
 | Table | Columns | Rules |
 |---|---|---|
-| `accounts` | id, reference_key, name, institution, currency_code, import_profile_id?, changeover_date?, is_imported, is_active | `reference_key` and `name` unique. `name` is the exact MMEX name. `is_imported` is false for accounts that exist only in MMEX, such as a credit card paid from here |
+| `accounts` | id, reference_key, name, institution, currency_code, import_profile_id?, changeover_date?, is_imported, is_active | `reference_key` and `name` unique. `name` is the exact name in the budget program. `is_imported` is false for accounts that exist only there, such as a credit card paid from here |
 | `import_profiles` | id, key, version, institution, definition, is_builtin | Unique key and version. Built-in profiles come from the repository and cannot be edited, only copied |
+| `target_profiles` | id, key, version, program, definition, is_builtin | Same rules as import profiles (Export Design §2) |
 | `categories` | id, template_key?, parent_id?, name, kind, is_active | Name unique under its parent, ignoring case. Two levels. Kind is expense, income, transfer or neutral and matches the parent |
 | `payees` | id, name, kind, merchant_type?, ask_each_time, is_active | Name unique, ignoring case. Kind is merchant, person, own_account, cash or other. `ask_each_time` starts as true for a person |
 | `payee_aliases` | id, payee_id, institution?, match, text | Match is `exact` or `prefix`. Unique institution, match and text. A prefix has at least five characters |
@@ -46,13 +47,13 @@ erDiagram
 | `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee". One enabled choice per payee, direction and account |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |
 | `bank_category_mappings` | institution, bank_category, category_id | Unique institution and bank category, ignoring case |
-| `app_settings` | key, value | For example the preferred export format |
+| `app_settings` | key, value | For example the preferred target profile |
 
 IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one place only, as limits inside rule conditions, and are stored as decimal text, never as floating-point numbers.
 
 ### The reference key of an account
 
-`reference_key` is part of every transaction number (MMEX Integration §4.1), so it must never change. It is suggested when the account is created, for example `example-us-checking`, and cannot be edited afterwards. Renaming the account changes only `name`. If the settings file is lost, create the account again with the same reference key and the numbers stay the same. The key is therefore shown on the account page and included in the exported settings. Do not put a real account number in it.
+`reference_key` is part of every transaction number (Export Design §3), so it must never change. It is suggested when the account is created, for example `example-us-checking`, and cannot be edited afterwards. Renaming the account changes only `name`. If the settings file is lost, create the account again with the same reference key and the numbers stay the same. The key is therefore shown on the account page and included in the exported settings. Do not put a real account number in it.
 
 ## 3. Integrity
 
@@ -91,4 +92,6 @@ A readable JSON file with a schema version, for moving and sharing. The user pic
 
 ## 7. Later
 
-P1 ideas need little storage: code lists and category references (FR-029, FR-031) are read-only files shipped or installed separately. Suggestions from past choices (FR-016) read an MMEX export in memory. If an AI experiment (P2) needs an index, it is built in memory from the same export, or the decision to store it goes through a new record, because embeddings of transactions are financial data.
+**Different names in two budget programs** (P1): if someone uses two at once, a table can hold another name per target for accounts and categories. Until then, the names are those of the one program in use.
+
+Other P1 ideas need little storage: code lists and category references (FR-029, FR-031) are read-only files shipped or installed separately. Suggestions from past choices (FR-016) read an export of the budget program in memory. If an AI experiment (P2) needs an index, it is built in memory from the same export, or the decision to store it goes through a new record, because embeddings of transactions are financial data.

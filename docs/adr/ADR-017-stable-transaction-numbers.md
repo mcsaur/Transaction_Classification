@@ -18,17 +18,17 @@ Bank downloads overlap. Neither checked bank supplies a transaction ID. The prog
 
 ## Decision
 
-The number is a hash of account reference key, date, amount, original bank text and a counter for identical rows; transfers use both accounts and the direction. The exact recipe and test values are in MMEX Integration §4.1. The recipe is frozen after first real use. Entries made before the program was used are handled by a changeover date per account.
+The number is a hash of account reference key, date, amount, original bank text and a counter for identical rows; transfers use both accounts and the direction. The exact recipe and test values are in Export Design §3. The recipe is frozen after first real use. Entries made before the program was used are handled by a changeover date per account.
 
 ## Consequences
 
-Good: no memory needed; the same file can be exported again at any time; identical purchases stay separate.
+Good: works with every program that compares numbers, not only MMEX: QIF has a number field, OFX has `FITID`, and CSV can have a column. No memory needed; the same file can be exported again at any time; identical purchases stay separate.
 
 Accepted:
 
 - The user must tick Duplicates in MMEX at every import.
 - If a bank changes the text of a posted transaction, its number changes and MMEX adds it again.
-- CSV export has no such protection.
+- Programs that do not compare numbers need another way (Export Design §5).
 - An entry deleted in MMEX returns when its period is imported again.
 
 ## Verification

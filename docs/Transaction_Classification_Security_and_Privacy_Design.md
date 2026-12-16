@@ -1,6 +1,6 @@
 # Transaction Classification — Security and Privacy Design
 
-**Draft v0.8 | 2026-12-16 | Proposed; no audit or certification is claimed**
+**Draft v0.9 | 2026-12-16 | Proposed; no audit or certification is claimed**
 
 ## 1. The main protection
 
@@ -46,7 +46,7 @@ There is no password. One person uses the program on their own computer, and not
 | No CORS permissions | Other sites reading answers |
 | Content Security Policy that allows only the program's own files; no framing | Injected scripts, clickjacking |
 
-The cookie cannot carry `Secure`, because the connection is plain HTTP inside the computer. If the page is opened without a valid cookie, it says to open it from the program again.
+The cookie cannot carry `Secure`, because the connection is plain HTTP inside the computer. If the page is opened without a valid cookie, it says to start the program again. The second start asks the running program for a new start key, using a secret from a file that only this user can read. The file holds the port and the secret, no financial data, and is deleted at the end.
 
 A login, encryption of the settings file and access from other devices are not planned. Each would need a new decision record.
 
@@ -58,12 +58,12 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 |---|---|
 | Very large or broken file | 20 MiB and 50,000 rows at most; limits for columns and field length; clear errors |
 | Text that looks like HTML | Shown as plain text; never inserted as markup |
-| Text that starts a spreadsheet formula | Neutralized in the general CSV. The MMEX CSV keeps it and warns not to open the file in a spreadsheet |
+| Text that starts a spreadsheet formula | Neutralized in the general CSV. Profiles for budget programs can keep it; the page then warns not to open the file in a spreadsheet |
 | Text that breaks a QIF entry | Line breaks and control characters are removed from every field |
 | Text pattern that runs forever | A pattern engine with guaranteed running time, or no pattern support |
 | SQL injection | Bound parameters only |
 | File names | Shown as text, never used as a path |
-| Shared profiles and rules | Checked against a schema, previewed, cannot contain code |
+| Shared bank layouts, target profiles and rules | Checked against a schema, previewed, cannot contain code |
 
 ## 6. Threats
 
@@ -74,7 +74,7 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 | T03 | Another computer connects | Loopback only |
 | T04 | Transactions end up on disk | Memory-only session, no temporary files, no table for them, tests SEC-04 and DB-01 |
 | T05 | Transactions end up in logs, errors or bug reports | Allowed fields only; marker test SEC-05 |
-| T06 | A crafted file harms the program, the page, MMEX or a spreadsheet | §5 |
+| T06 | A crafted file harms the program, the page, the budget program or a spreadsheet | §5 |
 | T07 | Wrong output changes someone's budget | Exact amounts, checks before export, totals shown; Testing Strategy §4 |
 | T08 | Real data reaches the public repository | Invented data only, `.gitignore`, secret and marker scan in CI, review |
 | T09 | A dependency or release is compromised | Lock files, scans, pinned CI actions, checksums for releases |
@@ -118,6 +118,7 @@ Off unless the user installs a local model. The program sends only the cleaned p
 | SEC-11 | Export settings for sharing | No payee or account unless chosen |
 | SEC-12 | Model answers with an unknown category or follows text in a row (P2) | Ignored; the row goes to review |
 | SEC-13 | Look up a store with a name, city and amount in the row; try it on a payment to a person | The search holds the cleaned store name only; nothing is sent before the button is pressed; no button for people |
+| SEC-14 | Read the file with the port and secret as another user; use an old secret after a restart | Refused |
 
 SEC-01 to SEC-07 and SEC-09 must pass before the owner uses real bank files (Roadmap, end of M5).
 

@@ -1,5 +1,18 @@
 # Documentation changelog
 
+## v0.9 — 2026-12-16
+
+Final design review before coding. Results are in Open Decisions §6.
+
+- Owner decision: the program must not depend on Money Manager Ex (OD-34, ADR-019). New document Export Design; the MMEX document now holds only what is special about MMEX.
+- New: target profiles describe a budget program in a data file (FR-043). An invented second program is part of the tests.
+- New: formats and programs with their order; OFX and a second program come first after the release (M8).
+- New (P1): leave out what an earlier exported file contains (FR-044).
+- Learning works with a CSV export of any budget program.
+- Fixed gaps: coming back after closing the browser, choice of dates, transfers at the edges, changed mappings, unreadable rows.
+- All Python packages were found for Python 3.14 on Windows, macOS and Linux.
+- Later milestones were reordered: M8 formats and programs, M9 suggestions, M10 sharing, M11 AI, M12 the rest.
+
 ## v0.8.1 — 2026-12-16
 
 - MMEX import test passed (OD-18): the second import added only the new entries.

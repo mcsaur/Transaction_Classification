@@ -1,6 +1,6 @@
 # Transaction Classification — Development Roadmap
 
-**Draft v0.8 | 2026-12-16 | Issue numbers are new in v0.8; none has been created on GitHub yet**
+**Draft v0.9 | 2026-12-16 | Issue numbers are new since v0.8; none has been created on GitHub yet**
 
 ## 1. The plan in one picture
 
@@ -10,7 +10,7 @@ flowchart LR
     M1 --> M2[M2<br/>Open files]
     M2 --> M3[M3<br/>Payees and<br/>categories]
     M3 --> M4[M4<br/>Review and<br/>remember]
-    M4 --> M5[M5<br/>Export to MMEX]
+    M4 --> M5[M5<br/>Export]
     M5 --> U([First useful version])
     U --> M6[M6<br/>Rules]
     M6 --> M7[M7<br/>First release]
@@ -19,7 +19,7 @@ flowchart LR
 
 M0 to M5 are the shortest way to something the owner can use every month. Milestones have an order, not dates. After M5, use it for a month or two and let that decide what comes next.
 
-| Size | v0.7 | v0.8 |
+| Size | v0.7 | Now |
 |---|---|---|
 | Issues for the first release (M0–M7) | 37 | 30 |
 
@@ -38,7 +38,7 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 
 | Issue | What | Done when |
 |---|---|---|
-| M1-01 | Start, free local port, open the browser with a start key, quit, one instance only | SEC-01 to 03; a closed tab keeps the session, quitting ends it |
+| M1-01 | Start, free local port, open the browser with a start key, come back after closing the browser, quit | SEC-01 to 03, SEC-14, API-08 |
 | M1-02 | Settings file with first tables, upgrades and automatic copy | DB-02, 03, 07 |
 | M1-03 | API skeleton, errors, contract and generated types | API-01, 02, 06 |
 | M1-04 | Page skeleton with accounts, including reference key and changeover date | Keyboard use; accounts survive a restart |
@@ -68,16 +68,16 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 | M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; usable with the keyboard only |
 | M4-02 | "Always for this payee" | CE-23, DB-05: next month's rows are ready |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
-| M4-04 | Learn from an MMEX export | CE-26, 27; FIN-22 |
+| M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
 
-## 7. M5 — Export to MMEX: first useful version
+## 7. M5 — Export: first useful version
 
 | Issue | What | Done when |
 |---|---|---|
 | M5-01 | Transfers between own accounts | FIN-21, FIN-24 |
-| M5-02 | Export check and QIF | FIN-12, 25, 32; API-07 |
-| M5-03 | CSV for MMEX and general CSV | FIN-23; SEC-07 |
+| M5-02 | Target profiles, export check and choice of dates | TGT-01 to 05; FIN-12, 32, 34; API-07 |
+| M5-03 | QIF and CSV writers, with the profiles `mmex-qif`, `mmex-csv` and `general-csv` | FIN-23, 25; SEC-07 |
 | M5-04 | Import steps in the page, and a recorded MMEX test of the real output | Testing Strategy §8 |
 
 **Before real bank files are used:** SEC-01 to 07 and SEC-09 pass, and the first import goes into a copy of the database.
@@ -101,10 +101,13 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 
 | Idea | Phase | Requirements |
 |---|---|---|
-| M8: read QFX/OFX; suggestions from an MMEX export; similar spelling; recurring payments; balance per person; offline list of known brands | P1 | FR-016 to 021, 042 |
-| M9: share bank layouts and rule files; other budgeting programs; merchant codes; more languages | P1 | FR-021, 023, 029, 031; NFR-10, 11 |
-| M10: compare a conventional classifier, embeddings and a small local model with the simple methods | P2 | FR-024 to 026 |
-| M11: splits, command line, industry codes | P2 | FR-027, 028, 032 |
+| **M8: other programs and formats.** Read OFX, QFX, QBO and QIF; write OFX; leave out what an earlier export contains; a second budget program, fully tested; Excel files | P1 | FR-021, 044 |
+| M9: better suggestions. Past choices from an existing budget, similar spelling, recurring payments, balance per person, offline list of known brands | P1 | FR-016 to 020, 042 |
+| M10: sharing. Bank layouts, target profiles and rules as files; merchant codes; more languages | P1 | FR-023, 029, 031; NFR-10, 11 |
+| M11: AI experiments. Compare a conventional classifier, embeddings and a small local model with the simple methods | P2 | FR-024 to 026 |
+| M12: splits, command line, more formats, industry codes | P2 | FR-021, 027, 028, 032 |
+
+M8 comes first, because the program should be useful for people who do not use MMEX, and for the owner after a change of program. The second program is chosen by demand; HomeBank, GnuCash and Actual Budget are free and can be tested by anyone.
 
 These are options, not promises. Each starts only when the one before has shown its value.
 
@@ -118,7 +121,7 @@ These are options, not promises. Each starts only when the one before has shown 
 | FR-007–009, 030 | M3 |
 | FR-010–012 | M6 |
 | FR-013, 014, 033, 037, 038, 042 | M4 |
-| FR-015, 018 (P0 part), 041 | M5 |
+| FR-015, 018 (P0 part), 041, 043 | M5 |
 | NFR-01–03, 06, 08 | All, from the start |
 | NFR-04 | M1 |
 | NFR-05, 07 | M7 |
@@ -136,10 +139,10 @@ These are options, not promises. Each starts only when the one before has shown 
 |---|---|
 | A bank does not repeat its texts exactly | M0-03 checks this first. Other ways exist: ignore the changing part in the profile, or a changeover date per download |
 | MMEX behaves differently from its source code | M0-02 now, M5-04 with real output |
-| Design without end | Coding starts when the items in [Open Decisions](Open_Decisions.md) are settled, not when everything is |
+| Design without end | M0 and M1 can start now. [Open Decisions](Open_Decisions.md) lists what must be settled before which issue |
 | One person, limited time | M5 is useful on its own |
 
 ## 14. Next
 
-1. Owner: compare two downloads of the same period from each bank (M0-03).
-2. Then M0-04, the tools.
+1. M0-04, the tools. Nothing blocks this.
+2. Owner: compare two downloads of the same period from each bank (M0-03). Needed before M2-05.

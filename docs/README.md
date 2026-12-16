@@ -1,4 +1,4 @@
-# Documentation index — v0.8.1
+# Documentation index — v0.9
 
 New here? Start with the [project README](../README.md), which explains what the program is for.
 
@@ -10,7 +10,8 @@ New here? Start with the [project README](../README.md), which explains what the
 |---|---|
 | [Requirements](Transaction_Classification_Requirements.md) | What should it do, and what not? |
 | [System Architecture](Transaction_Classification_System_Architecture.md) | How is it built, and what happens from file to file? |
-| [MMEX Integration](Transaction_Classification_MMEX_Integration.md) | What does it write, and how are duplicates avoided? |
+| [Export Design](Transaction_Classification_Export_Design.md) | What does it write, for which programs, and how are duplicates avoided? |
+| [MMEX Integration](Transaction_Classification_MMEX_Integration.md) | What is special about Money Manager Ex, the first supported program? |
 | [Import Profiles](Transaction_Classification_Import_Profiles.md) | How are the bank files read? |
 | [Engine Design](Transaction_Classification_Engine_Design.md) | How does it find payee, type and category? |
 | [Categories and Standards](Transaction_Classification_Standards_and_Taxonomy_Design.md) | Which categories, and why these? |
