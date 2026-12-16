@@ -1,4 +1,4 @@
-# Documentation index — v0.7
+# Documentation index — v0.7.1
 
 New here? Start with the [project README](../README.md), which explains what the program is for.
 

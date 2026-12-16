@@ -65,7 +65,7 @@ flowchart LR
 ## Project goals
 
 1. **Solve my own problem.** I built the plan around my own monthly routine, and I will be its first user.
-2. **Be useful to others.** The project is meant to be open source, so that anyone can use it, add their bank or improve it.
+2. **Be useful to others.** The project is open source, so that anyone can use it, add their bank or improve it.
 3. **Show how I work.** This is also a portfolio project. It shows how I take a real problem from requirements through design to tested software.
 
 For readers interested in the third goal, good places to start:
@@ -115,7 +115,7 @@ The project is not ready for code contributions yet, but questions and ideas are
 
 ## License
 
-Not chosen yet. Apache-2.0 is proposed. Until a `LICENSE` file is added, nobody has formal permission to reuse this work.
+Copyright 2026 Mark Saur. Licensed under the [Apache License 2.0](LICENSE): you may use, change and share this work, including commercially, if you keep the license and copyright notices and say what you changed.
 
 ## Author
 

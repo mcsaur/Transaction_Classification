@@ -12,7 +12,7 @@ These records explain the design baseline, not a blanket approval or implementat
 | [ADR-006: Classification precedence and acceptance policies](ADR-006-classification-precedence-acceptance-policies.md) | M4; rule precedence M6 | Proposed |
 | [ADR-007: REST and OpenAPI contract governance](ADR-007-rest-openapi-contract-governance.md) | M1 | Proposed |
 | [ADR-008: Financial data retention, storage and recovery](ADR-008-financial-data-retention-storage-recovery.md) | M2/M7 | Proposed |
-| [ADR-009: Community pack licensing and trust](ADR-009-community-pack-licensing-trust.md) | M0 license; M9 packs | Proposed |
+| [ADR-009: Community pack licensing and trust](ADR-009-community-pack-licensing-trust.md) | M0 license; M9 packs | License accepted; packs proposed |
 | [ADR-010: AI model selection and evaluation](ADR-010-ai-model-selection-evaluation.md) | M8–M11 | Proposed |
 | [ADR-011: Deployment architecture and optional SQLite support](ADR-011-deployment-architecture-optional-sqlite-support.md) | M0/M7 | Proposed |
 | [ADR-012: Multi-dimensional classification and industry standards](ADR-012-multi-dimensional-classification-industry-standards.md) | M3 categories; M9 external codes | Proposed |

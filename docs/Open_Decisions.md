@@ -1,4 +1,4 @@
-# Open decisions and validation register — v0.7
+# Open decisions and validation register — v0.7.1
 
 Status: proposed baseline, not blanket approval. The owner confirmed CSV input, and CSV and QIF output, for the first version, and future extensibility. On 2026-12-15 the owner also asked for the v0.4 scope changes: a thinner first release, remembered corrections, reversible imports, one-step overlap confirmation and export tracking. The other choices below are proposed working designs or validation gates. ADRs must record alternatives, rationale and approval. Resolve items before the indicated milestone or capability; do not block P0 on P2 research.
 
@@ -15,7 +15,7 @@ Status: proposed baseline, not blanket approval. The owner confirmed CSV input, 
 | OD-09 | Rule precedence and execution bounds | Account scope then priority, ties with conflicts review, rules above remembered payee defaults, bounded regex and three-valued logic | M6 / 006 |
 | OD-10 | API contracts | REST/OpenAPI 3.1, RFC 9457, ETags, typed PATCH; validate schemas, generated clients, exact endpoints | M1 / 007 |
 | OD-11 | Retention and purge | Temporary files after commit/cancel; failed uploads/exports seven days; logs 30 days; proposed backups 30 days; finalize purge ledger, encryption, session invalidation on restore | M2/M7 / 008 |
-| OD-12 | Open-source license and community governance | Apache-2.0 proposed. The repository is not open source until a LICENSE file is added; declarative packs, provenance and separate data license; review redistribution and model terms | M0 license; M9 packs / 009 |
+| OD-12 | Open-source license and community governance | **License decided by owner, 2026-12-16:** Apache-2.0. Still open for community packs: provenance, separate data license, redistribution and model terms | License closed; M9 packs / 009 |
 | OD-13 | Evaluation and learned acceptance | 95% proposed precision, report coverage and sample size; learned auto-accept disabled until validated; experiment with 60/20/20 split where sufficient, similarity 0.85, historical support 5, retrieval 5–10, LLM timeout 30s | M8–M11 / 010 |
 | OD-14 | Packaging and hosting | Docker Compose, loopback, Windows-friendly; SQLite and hosting deferred, separate security/legal gate for hosting | M0/M7 / 011 |
 | OD-15 | External code evidence | Reported, catalog-validated, unambiguous codes only for positive reported-code predicates; raw/unvalidated predicates deferred; the whole capability moved to P1 because no code list ships with P0 | M9 / 012,013 |
@@ -31,9 +31,23 @@ Status: proposed baseline, not blanket approval. The owner confirmed CSV input, 
 | OD-25 | Cash deposits and withdrawals | **Decided by owner, 2026-12-15:** cash moved between own accounts is a transfer, never income or spending. Rules in [Import Profiles](Transaction_Classification_Import_Profiles.md) §6 | Closed / 006 |
 | OD-26 | Pending rows | Skipped until posted (FR-036) | M2 / 005 |
 | OD-27 | QIF output for MMEX | **Decided by owner, 2026-12-15:** QIF and CSV are both first-version outputs. Includes pairing of same-currency transfers between own accounts. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §4 and §5 | Closed / 014 |
-| OD-28 | Money between friends | **Direction decided by owner, 2026-12-16:** these payments are repayments for purchases, or friends helping each other, so they are not income. Proposed tracking: ask each time, repayments return to the purchase category, the rest is `Transfer:Friends`. See [Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3. Owner to confirm the tracking | M4 / 006 |
-| OD-29 | Category list | Owner wants a sensible list rather than merged defaults, and will update Money Manager Ex to match. Proposed list: [Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6. Owner to approve | M3 / 006, 012 |
+| OD-28 | Money between friends | **Decided by owner, 2026-12-16:** ask each time; repayments return to the purchase category, the rest is `Transfer:Friends`. See [Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3 | Closed / 006 |
+| OD-29 | Category list | Owner wants a sensible list rather than merged defaults, and will update Money Manager Ex to match. Proposed list: [Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6. Owner is reviewing the list | M3 / 006, 012 |
 | OD-30 | Category for refunds | **Decided by owner, 2026-12-16:** the category of the original purchase, so that the budget is right; never income | Closed / 006 |
+
+## What to settle before coding
+
+Design is still being finalized. Of the open items above, only these matter before the first code. The rest have a later milestone and can wait.
+
+| Item | What is needed | Recommendation |
+|---|---|---|
+| Test import into MMEX (OD-18) | Owner imports an invented QIF and CSV file into a copy of the database | Do this first. It is the only open item that could change the design |
+| Docker and PostgreSQL (OD-01, 02, 03, 14) | Owner accepts running Docker Desktop on the computer | Approve. One application and one database, both started with one command |
+| Login (OD-04) | Owner accepts a password, sign-out after 30 idle minutes, and first setup by command | Approve. The data is financial, even on a private computer |
+| Import rules (OD-06, 07, 17) | Owner accepts count-based overlap proposals, reversible imports and no rounding | Approve. An amount with more decimals than its currency allows is reported as a row error |
+| API style (OD-10) | Owner accepts REST with a generated description | Approve |
+
+Useful early, but not blocking: the category list (OD-29, needed at M3), whether USAA money in stays `unknown` (OD-23, M2), and whether the banks offer QFX downloads with stable transaction IDs (OD-17). The working name can stay until the first public release (OD-22).
 
 ## Hard gates versus experimental targets
 

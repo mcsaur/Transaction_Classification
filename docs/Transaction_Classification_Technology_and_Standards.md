@@ -44,7 +44,7 @@ Companion to [Software Requirements v0.6](Transaction_Classification_Requirement
 | Releases | Conventional Commits, semantic-release or compatible Python release tooling | P0 | Automated versioning and changelog |
 | Observability | Python logging (JSON); OpenTelemetry SDK and optional local collector | P0 logs / P1 telemetry | Privacy-safe diagnostics and performance measurement |
 | Documentation | Markdown, Mermaid, ADRs, GitHub | P0 | Contributor-friendly documentation |
-| Code license | Apache-2.0 proposed | P0 | Permissive distribution with patent grant; data/model licenses separate |
+| Code license | Apache-2.0 | P0 | Permissive distribution with patent grant; data/model licenses separate |
 
 Version choices are conservative starting baselines, not claims of latest releases. Before scaffolding, verify compatibility and support windows, pin exact resolved dependencies and container digests, and record them in an ADR. Upgrade routinely. Do not require Ollama, pgvector, Kubernetes, Kafka, Redis, cloud services or a paid license for the MVP. SQLite and public hosting are deferred decisions.
 
@@ -299,7 +299,7 @@ A change is done when linked to a requirement or issue, tested, documented, form
 ### 14. Outstanding decisions and validation
 
 - Approve stack and conservative runtime baselines; compatibility matrix and exact dependency versions not yet tested.
-- Confirm license and contributor/data license policy before public contributions.
+- Confirm contributor and data license policy before public contributions.
 - Choose local session mechanism, authentication strategy for P1, and job execution details through ADRs.
 - Verify API generator/linter/client compatibility; design endpoint schemas in a separate contract artifact.
 - Validate Money Manager Ex imports; additional integration formats remain unverified.

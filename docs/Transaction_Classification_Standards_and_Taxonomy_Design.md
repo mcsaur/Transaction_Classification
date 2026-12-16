@@ -123,7 +123,7 @@ Proposed original starter categories (not a reproduction of a third-party taxono
 | expense | bills.rent | Bills:Rent | 04 Housing and utilities |
 | expense | bills.utilities | Bills:Utilities | 04 |
 | expense | bills.internet | Bills:Internet | 08 Information and communication |
-| expense | bills.telephone | Bills:Telephone | 08 |
+| expense | bills.mobile | Bills:Mobile | 08 |
 | expense | bills.insurance | Bills:Insurance | 12 Insurance and financial services |
 | expense | home.improvement | Home:Improvement | 04 or 05, by item |
 | expense | home.furnishings | Home:Furnishings | 05 Household goods |
@@ -299,7 +299,7 @@ Group repeated unresolved or corrected transactions by confirmed merchant, finan
 
 ## 12. Reference data lifecycle and open-source governance
 
-Each distributable dataset requires explicit license/permission assessment separate from the proposed Apache-2.0 code license. Public accessibility does not imply redistribution rights. Do not bundle ISO publications, payment-network tables, Plaid tables or other third-party catalogs until permission, attribution and derivative-work conditions are verified. This document does not establish such rights. Use original starter categories and synthetic fixtures. If permitted, support user-provided reference files locally without publishing them; never bypass access restrictions.
+Each distributable dataset requires explicit license/permission assessment separate from the Apache-2.0 code license. Public accessibility does not imply redistribution rights. Do not bundle ISO publications, payment-network tables, Plaid tables or other third-party catalogs until permission, attribution and derivative-work conditions are verified. This document does not establish such rights. Use original starter categories and synthetic fixtures. If permitted, support user-provided reference files locally without publishing them; never bypass access restrictions.
 
 A dataset manifest should include scheme, authority, release, jurisdiction, source URL, retrieval date, checksum, format/schema version, license expression or `LicenseRef` with terms, attribution and provenance. Record approval before redistribution. Keep code-list releases immutable; stage imports, validate code uniqueness, parent integrity, valid BTC combinations and mapping targets; preview additions/deprecations/changes; activate explicitly; retain historical releases while referenced. Rollback changes the active pointer, not past decisions. Never auto-download or upload private data. Reject malformed, oversized or executable packs; use existing declarative pack trust model. Review licensing and source provenance on community pull requests; separate public merchant facts from private aliases and personal transactions, corrections, embeddings and amounts. Publish no real user transaction fixtures.
 

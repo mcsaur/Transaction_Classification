@@ -121,12 +121,12 @@ Each issue below is a proposed deliverable. Split oversized items during refinem
 
 | Issue | Deliverable | Acceptance evidence |
 |---|---|---|
-| M0-01 | Repository on GitHub with README, docs, proposed Apache-2.0 license review, CONTRIBUTING, SECURITY, AGENTS, `.gitignore` for private data | Design docs linked; no personal statements, secrets or private fixtures in Git history |
+| M0-01 | Repository on GitHub with README, docs, Apache-2.0 LICENSE, CONTRIBUTING, SECURITY, AGENTS, `.gitignore` for private data | Design docs linked; no personal statements, secrets or private fixtures in Git history |
 | M0-02 | **Mostly done:** a replay of a real history supports the approach (MMEX Integration §8); layouts, type patterns and payee counts are in [Import Profiles](Transaction_Classification_Import_Profiles.md) §9. Remaining, optional: local statement profile over a full year: a small script the owner runs on about a year of real statements, stored outside the repository | Aggregate findings only: number of distinct payees, how many payees cover 80% of transactions, share of rows each type pattern recognizes, overlap between downloads. No rows, names or amounts are committed or shared with an AI tool |
 | M0-03 | **Partly done:** importer behavior read from source ([MMEX Integration](Transaction_Classification_MMEX_Integration.md)). Remaining: MMEX import test with synthetic CSV on the installed version, in a copy of the database (FR-015) | Transfers and card payments tested first, then dates, signs, payees, category hierarchy, repeated import. Written decision on how transfers are exported |
 | M0-04 | Check Simplii and USAA QFX downloads, if offered, locally by the owner | Whether each entry has a stable transaction ID; decides the priority of M9-01 |
 | M0-05 | Pinned toolchain (Python 3.14, uv, Node LTS, PostgreSQL 17), Compose, sample config, CI with lint, types, tests and secret scan | Clean setup on Windows/Docker; dependencies confirmed on Python 3.14; failing checks block merge |
-| M0-06 | Approve the decisions M1 and M2 need: ADR-001 to 005, 007 and 014 | Status and date recorded; everything else stays open |
+| M0-06 | Approve the decisions M1 and M2 need: ADR-001 to 005, 007, 011 (Docker Compose part) and 014 | Status and date recorded; everything else stays open |
 
 Exit: reproducible setup, a page of aggregate findings about real statements, and a documented MMEX result. If MMEX fails, keep generic CSV as working output and explicitly revise FR-015 before claiming the full MVP. If the findings contradict the plan, change the plan before M1.
 
@@ -194,7 +194,7 @@ Exit: a month's statements go from download to MMEX offline. Before the owner us
 |---|---|---|
 | M6-01 | Typed JSON rule schema, operators, evaluation and immutable versions (FR-010/011) | True/false/unknown logic; bounded regex; no arbitrary code |
 | M6-02 | Scope, priority, conflicts and precedence over remembered defaults (FR-012) | Account rule before workspace; equal-rank conflict goes to review; rule beats payee default |
-| M6-03 | Rule editor with dry run, and the small gas-station scenario | CAD <15 suggestion; exactly 15, USD, refund and transfer do not match; dry run changes nothing |
+| M6-03 | Rule editor with dry run, and the small gas-station scenario | CAD <15 suggestion; exactly 15, USD, refund and transfer do not match; two amount rules for one drugstore split cleanly at CAD 50; dry run changes nothing |
 
 Exit: the P0 pipeline works without history, AI or internet; applicable P0 CE tests pass.
 
@@ -372,13 +372,13 @@ Record release evidence under docs/testing and release notes: commit, version, f
 
 All ten companion documents form the v0.6 baseline. See [CHANGELOG](CHANGELOG.md) for what changed and [Open Decisions](Open_Decisions.md) for implementation blockers.
 
-Approve ADR-001 to 005, 007 and 014 in M0. ADR-006 is needed at M4 (remembered defaults, undo) and M6 (rule precedence), ADR-008 at M2 and M7, ADR-011 at M7, ADR-009 for the license in M0 and for packs in M9, ADR-010, 012 and 013 not before P1. Each ADR lists its gate.
+Approve ADR-001 to 005, 007, the Docker Compose part of ADR-011, and 014 in M0. ADR-006 is needed at M4 (remembered defaults, undo) and M6 (rule precedence), ADR-008 at M2 and M7, the rest of ADR-011 at M7, ADR-009 for packs in M9 (its license part is approved), ADR-010, 012 and 013 not before P1. Each ADR lists its gate.
 
-Still to settle: session bootstrap and purge bookkeeping, Decimal scale rejection, unlock/undo semantics, MMEX compatibility and licenses. These are design tasks, not tested or approved outcomes.
+Still to settle: session bootstrap and purge bookkeeping, Decimal scale rejection, unlock/undo semantics, MMEX compatibility and licenses of reference data. These are design tasks, not tested or approved outcomes.
 
 ## 11. Immediate next actions
 
-1. Push the repository to GitHub as private. Choose the license before making it public.
+1. Done: the repository is on GitHub, public, under Apache-2.0.
 2. Run the local statement profile (M0-02) and the QFX check (M0-04) on your own computer.
 3. Test MMEX import with synthetic CSV, transfers first (M0-03).
 4. Review and approve the ADRs listed in M0-06.

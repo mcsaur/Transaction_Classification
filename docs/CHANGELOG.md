@@ -1,5 +1,14 @@
 # Documentation changelog
 
+## v0.7.1 — 2026-12-16
+
+- Owner decision (OD-12): the license is Apache-2.0. Added the LICENSE file.
+- Owner decision (OD-28, closed): money between friends is tracked as proposed in v0.7.
+- Added "What to settle before coding" to Open Decisions.
+- Added the Docker Compose part of ADR-011 to the approvals needed in M0. Setup in M0 depends on it, but it was missing from the list.
+- Added an example and a test for two amount rules on one store.
+- Renamed the starter category `Bills:Telephone` to `Bills:Mobile`.
+
 ## v0.7 — 2026-12-16
 
 Changed: Requirements, Standards and Taxonomy Design, Engine Design, Import Profiles, MMEX Integration, Testing Strategy and the indexes. Other documents keep the v0.6 label.

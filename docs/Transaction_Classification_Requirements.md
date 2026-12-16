@@ -132,6 +132,8 @@ Stages may short-circuit on an unambiguous accepted result. Transaction type det
 
 This is an illustrative rule, not a universal default. Rules saved in a workspace refer to a category by `category_id`. Portable templates and packs use `category_key` (here `food.snacks`), which is resolved to an ID when adopted. A CAD 8.75 Mobil purchase might be gas or snacks; CAD 15.00 does not satisfy the less-than condition. USD thresholds must be configured independently. Rules may target a merchant type or a specific merchant. Merchant defaults should be weaker than explicit contextual rules. No numerical confidence should be presented as a calibrated probability until tested.
 
+Amount rules also help with stores that sell several kinds of things. Example: at a drugstore, most purchases under CAD 50 are snacks and larger ones are beauty products. That takes two rules for the same payee: `expense_amount` less than 50.00 suggests `food.snacks`, and 50.00 or more suggests `personal.beauty`. The two ranges must meet without a gap or an overlap; the rule editor shows amounts that neither or both would match. Both rules only suggest, because an exception such as medicine is always possible. The user can switch them to automatic once the suggestions prove right.
+
 ### 5.3 Learning and knowledge sharing
 
 Separate public merchant facts (canonical name, aliases, merchant type, geography, provenance) from private user behavior (category selections, amounts, account data, custom rules). A merchant may have several plausible categories. Public packs may offer category hints mapped to local category IDs, but must never override personal preferences. Regional aliases may collide; use country and institution context where available. Public submissions are opt-in, reviewed, versioned and licensed; never upload actual transaction records or feedback automatically.
@@ -186,7 +188,7 @@ Modular monolith initially; no Kafka, Kubernetes, dedicated vector database or m
 
 ## 9. Open-source distribution and governance
 
-- Recommend Apache-2.0 for code (provisional; MIT is a simpler alternative, AGPL-3.0 if reciprocal hosted modifications are a priority). Decide before accepting contributions. Verify dependency, model and data licenses separately; do not assume code license covers merchant datasets.
+- The license is Apache-2.0 (owner decision, 2026-12-16). Verify dependency, model and data licenses separately; do not assume code license covers merchant datasets.
 - Include README, LICENSE, CONTRIBUTING, SECURITY, issue templates, architecture decisions, adapter examples, release notes and a synthetic quick-start dataset.
 - Publish versioned JSON schemas for import profiles, rule packs and merchant packs. Contributions should include tests, provenance, geography and license information. Reject private bank descriptions and unauthorized proprietary datasets.
 - Maintain separate public starter packs and private user configuration. No central service required to use the product; community pack download is voluntary and must not send transaction data.
@@ -235,7 +237,7 @@ Additional gates for FR-001/002/015 and NFR-03/04/06: CSV import and generic CSV
 | Model or vector method adds little value | Compare against simpler baselines and omit if not justified. |
 | Duplicate detection mistakes | Expose candidates and preserve legitimate repeated purchases. |
 | Money Manager Ex compatibility | Test exact version and import mapping; integration is not yet verified. |
-| License, final product name, packaging, authentication implementation details | Decisions deferred for owner review. |
+| Final product name, packaging, authentication implementation details | Decisions deferred for owner review. |
 | Hosting and ongoing support | Local-first, no required operating cost; public hosting is optional and unbudgeted. |
 
 ## 14. Market references (preliminary)

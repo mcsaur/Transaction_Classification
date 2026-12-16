@@ -1,6 +1,6 @@
 # ADR-009: Community pack licensing and trust
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** License accepted by the owner, 2026-12-16 (Apache-2.0); pack design proposed, owner approval pending
 - **Baseline:** v0.3
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -17,7 +17,7 @@ Executable plugins: flexible but arbitrary code risk. Central crowdsourced trans
 
 ## Decision
 
-Use declarative versioned packs for merchants, categories, rules and profiles. Validate schema, size, provenance, checksums, compatibility and license; preview activation and preserve private overrides and confirmed decisions. No personal transactions, aliases containing identifiers, models or feedback in public packs. Apache-2.0 is proposed for code, not yet approved; data/model rights separately verified.
+Use declarative versioned packs for merchants, categories, rules and profiles. Validate schema, size, provenance, checksums, compatibility and license; preview activation and preserve private overrides and confirmed decisions. No personal transactions, aliases containing identifiers, models or feedback in public packs. The project license is Apache-2.0; data/model rights separately verified.
 
 ## Rationale and consequences
 
@@ -25,7 +25,7 @@ Community review and release management require effort. A checksum alone does no
 
 ## Implementation and verification gate
 
-M0: approve license and contribution policy. M9: reject malicious/oversized packs, verify rollback, ensure no private data export or silent rule activation; document provenance and license.
+M0: license approved and LICENSE file added; contribution policy still to be written. M9: reject malicious/oversized packs, verify rollback, ensure no private data export or silent rule activation; document provenance and license.
 
 Evidence is pending. Record test results and owner approval before marking the applicable gate complete.
 
@@ -38,3 +38,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-16: Owner chose Apache-2.0.

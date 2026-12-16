@@ -107,6 +107,7 @@ Use existing CE-01–22 and TAX-01–13 acceptance IDs from their companion desi
 | P1: validated reported MCC 5542 | Evidence of automated fuel dispenser; not proof of category |
 | P1: inferred MCC 5541 with reported-code predicate | No match on inferred evidence |
 | P1: reported MCC without a catalog | Preserve raw/unverified evidence; validated predicate does not match |
+| Two amount rules for one drugstore: CAD -49.99, -50.00 and -50.01 | Snacks, beauty, beauty; exactly one rule matches each amount |
 | Equal scope/priority, differing categories or modes | Conflict, review required |
 | Account-specific versus workspace rule | Account-specific wins under proposed precedence |
 | Confirmed and locked category | Preserve regardless of new rule or model |
