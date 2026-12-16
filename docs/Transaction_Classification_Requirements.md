@@ -1,10 +1,10 @@
 # Open-source Financial Transaction Classification Engine
 
-**Software requirements document | Draft v0.4 | 2026-12-15**
+**Software requirements document | Draft v0.5 | 2026-12-15**
 
 Status: Proposed for review. Requirements describe intended behavior, not implemented capabilities. Working product name is descriptive and not final.
 
-> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and product vision
 
@@ -37,13 +37,13 @@ Full budgeting, account balance management, bill payments, bank credential colle
 
 | ID | Priority | Requirement / acceptance condition |
 |---|---|---|
-| FR-001 | P0 | Import CSV statements via a shared CSV format adapter and versioned institution profiles; ship a Simplii-style profile and generic CSV mapping wizard. CSV is the only P0 transaction input format. Preview rows before committing. |
-| FR-002 | P0 | Support date, description, separate debit/credit columns or signed amount, optional bank transaction ID, account identifier, and currency; configure date format, delimiter, encoding and decimal conventions. Unmapped columns are kept in the raw source row. Mapping MCC, BTC and proprietary code columns is P1 (FR-029). |
+| FR-001 | P0 | Import CSV statements via a shared CSV format adapter and versioned institution profiles; ship Simplii and USAA profiles and a generic CSV mapping wizard ([Import Profiles](Transaction_Classification_Import_Profiles.md)). CSV is the only P0 transaction input format. Preview rows before committing. |
+| FR-002 | P0 | Support date, description, separate debit/credit columns or signed amount, optional bank transaction ID, account identifier, and currency; configure date format, delimiter, encoding and decimal conventions. Also support optional bank status, cleaned payee name and bank category columns. Unmapped columns are kept in the raw source row. Mapping MCC, BTC and proprietary code columns is P1 (FR-029). |
 | FR-003 | P0 | Store original source row and import lineage; validate fields, report row-level errors, and preserve rejected records for correction without silently discarding them. |
-| FR-004 | P0 | Reimporting the same file must not create duplicates. For overlapping statements, use trusted source IDs where available; otherwise compare how many identical rows the account already has with how many the file contains, propose which rows are already imported, and let the user confirm the whole proposal in one step. Do not silently merge legitimate identical transactions. |
+| FR-004 | P0 | Reimporting the same file must not create duplicates. For overlapping statements, use trusted source IDs where available; otherwise compare how many identical rows the account already has with how many the file contains, propose which rows are already imported, and let the user confirm the whole proposal in one step. Warn when a file matches another account better than the chosen one, because bank files may not name the account. Do not silently merge legitimate identical transactions. |
 | FR-005 | P0 | Support multiple accounts, institutions and ISO currency codes (initially CAD/USD). Preserve original amounts as decimal values; do not convert amounts implicitly. |
-| FR-006 | P0 | Identify transaction direction and type independently of category: expense, income, transfer candidate, refund, fee, unknown. Use the documented order: user choice, remembered payee default, profile text patterns, then an account-type and sign fallback that is labelled as assumed (Engine Design §4.1). Recognized transfers and card payments must not be treated as spending. |
-| FR-007 | P0 | Normalize descriptions using adapter-specific cleanup while retaining original text; resolve known aliases to canonical payees. Preserve useful merchant/location identifiers separately where possible. |
+| FR-006 | P0 | Identify transaction direction and type independently of category: expense, income, transfer candidate, refund, fee, unknown. Use the documented order: user choice, remembered payee default, profile patterns, then the profile's fallback for money out and money in, labelled as assumed (Engine Design §4.1). Recognized transfers and card payments must not be treated as spending. |
+| FR-007 | P0 | Normalize descriptions using adapter-specific cleanup while retaining original text; resolve known aliases to canonical payees, matching either the whole text or its start, because some banks cut names short or append changing references. Preserve useful merchant/location identifiers separately where possible. |
 | FR-008 | P0 | Manage payees, aliases, merchant types and many-to-many possible categories. Merchant type must remain independent of spending category. Payees need not be merchants. |
 | FR-009 | P0 | Provide editable hierarchical income/expense categories, stable IDs, optional starter taxonomy, and import/export of category mappings. Renaming categories must not break historical references. Use expense/income/transfer/neutral kinds and an original starter template; external crosswalks are optional P1. |
 | FR-010 | P0 | Provide configurable classification rules with priority, enabled state, scope, conditions, and actions. Conditions include payee, merchant type, raw text, transaction type, account, amount, currency and date. Reported-code predicates are P1 with FR-029. |
@@ -72,8 +72,10 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | FR-033 | P0 | Remember a correction: "always for this payee" stores a payee default (transaction type and category) for money out or money in, optionally limited to one account. Confirm the payee and the text that identifies it first. Later matching transactions are accepted automatically, show the reason, stay unlocked and can be changed. Contextual rules outrank payee defaults. Nothing is remembered unless the user chooses it. |
 | FR-034 | P0 | Reverse a committed import after a preview of what it affects, including reviewed and already exported transactions, then allow the same file to be imported again with a corrected profile. Allow rejected or skipped rows of a committed file to be retried without reversing it. |
 | FR-035 | P0 | Track which transactions were exported to each target. New exports select only transactions not yet exported to that target by default, flag those changed since export, and let the user void an export that was never used. |
+| FR-036 | P0 | Skip rows the bank marks as pending. Count and show them in the preview; do not create transactions, report errors or block the import. |
+| FR-037 | P0 | Use the bank's cleaned payee name and category, where supplied, as suggestions. Let the user map each bank category to one of their own. A bank category never overrides a user decision and is never accepted automatically. |
 
-See [Classification Standards and Taxonomy Design v0.4](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 5. Classification design
 
@@ -189,7 +191,7 @@ Use synthetic fixtures for public tests and a separately retained, manually labe
 Additional gates for FR-001/002/015 and NFR-03/04/06: CSV import and generic CSV export round-trip with reconciliation; reject unsupported formats; no silent row or field loss; authenticated local owner and cross-workspace denial tests; backup/restore and deletion verification. CSV is not a complete database backup. MMEX compatibility is conditional on a verified target-version round-trip.
 
 
-1. Import a synthetic Simplii-style file with separate incoming/outgoing columns, malformed rows and repeated imports; preserve valid records and show errors without duplicate creation.
+1. Import a synthetic Simplii-style file with separate incoming/outgoing columns and a synthetic USAA-style file with signed amounts and pending rows; include malformed rows and repeated imports; preserve valid records and show errors without duplicate creation.
 2. Import a second account in USD using another profile; retain both currencies without implicit conversion.
 3. Normalize synthetic Mobil aliases to a canonical merchant; apply the small-purchase suggestion below CAD 15 and show its reason. A USD transaction does not trigger the CAD rule.
 4. A user corrects a snack suggestion to gas; rerunning the classifier preserves the confirmed correction. Conflicting rules enter review.

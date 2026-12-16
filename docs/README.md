@@ -1,4 +1,4 @@
-# Documentation index — v0.4
+# Documentation index — v0.5
 
 2026-12-15 · Proposed design baseline. CSV-first scope and the v0.4 scope changes are owner-requested; other proposed defaults remain subject to ADRs and validation.
 
@@ -12,12 +12,13 @@
 | [Database Design](Transaction_Classification_Database_Design.md) | Persistence, integrity and migrations |
 | [API Specification](Transaction_Classification_API_Specification.md) | HTTP contracts |
 | [Standards and Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) | Reference data and provenance |
+| [Import Profiles](Transaction_Classification_Import_Profiles.md) | Bank file layouts, column roles and type patterns |
 | [Engine Design](Transaction_Classification_Engine_Design.md) | Classification behavior and evaluation |
 | [Security and Privacy Design](Transaction_Classification_Security_and_Privacy_Design.md) | Security controls and privacy |
 | [Testing Strategy](Transaction_Classification_Testing_Strategy.md) | Verification and release evidence |
 | [Development Roadmap](Transaction_Classification_Development_Roadmap.md) | Milestones and dependencies |
 
-Read [CHANGELOG](CHANGELOG.md) and [Open Decisions](Open_Decisions.md) before implementing. [ADRs](adr/README.md) document rationale and approval status; [AGENTS.md](../AGENTS.md) instructs coding agents and does not override requirements. If documents disagree, record the discrepancy, resolve it with the owner and update affected contracts/tests together. Do not silently implement one interpretation. The project owner approves scope changes; contributors propose amendments through reviewed changes. Keep FR-001–035 and NFR-01–12 stable and update traceability when behavior changes.
+Read [CHANGELOG](CHANGELOG.md) and [Open Decisions](Open_Decisions.md) before implementing. [ADRs](adr/README.md) document rationale and approval status; [AGENTS.md](../AGENTS.md) instructs coding agents and does not override requirements. If documents disagree, record the discrepancy, resolve it with the owner and update affected contracts/tests together. Do not silently implement one interpretation. The project owner approves scope changes; contributors propose amendments through reviewed changes. Keep FR-001–037 and NFR-01–12 stable and update traceability when behavior changes.
 
 ## Release boundary
 

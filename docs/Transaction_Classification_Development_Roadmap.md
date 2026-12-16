@@ -1,14 +1,14 @@
 # Financial Transaction Classification Engine — Development Roadmap
 
-**Draft v0.4 | 2026-12-15 | Status: proposed implementation plan; CSV-first scope and v0.4 scope changes requested by project owner**
+**Draft v0.5 | 2026-12-15 | Status: proposed implementation plan; CSV-first scope and v0.4 scope changes requested by project owner**
 
-> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and baseline
 
-Turn the companion v0.4 design documents into implementable milestones, GitHub-ready work items, dependencies, acceptance gates and release objectives. Deliver working vertical slices rather than building every layer or advanced AI component in advance. The first customer is the project owner; the first public distribution is a self-hosted tool with synthetic demonstration data, not a hosted financial service.
+Turn the companion v0.5 design documents into implementable milestones, GitHub-ready work items, dependencies, acceptance gates and release objectives. Deliver working vertical slices rather than building every layer or advanced AI component in advance. The first customer is the project owner; the first public distribution is a self-hosted tool with synthetic demonstration data, not a hosted financial service.
 
-The Requirements document's FR-001–035 and NFR-01–12 remain the baseline. Security Design, Testing Strategy, Taxonomy Design and Engine Design define applicable acceptance conditions. P0 is the first usable local release, P1 subsequent usability and learning, P2 optional advanced experiments. Milestone and issue IDs below are planning identifiers, not existing GitHub issues. No implementation status is implied.
+The Requirements document's FR-001–037 and NFR-01–12 remain the baseline. Security Design, Testing Strategy, Taxonomy Design and Engine Design define applicable acceptance conditions. P0 is the first usable local release, P1 subsequent usability and learning, P2 optional advanced experiments. Milestone and issue IDs below are planning identifiers, not existing GitHub issues. No implementation status is implied.
 
 ## 2. Explicit scope decision: multiple formats, CSV first
 
@@ -16,7 +16,7 @@ The owner has requested support for multiple import and export file formats over
 
 | Capability | First version | Later candidates (not committed) |
 |---|---|---|
-| Bank statement import | CSV: generic and Simplii-style profiles | QFX/OFX first, because it normally carries a transaction ID per entry; then QIF, XLSX, JSON, ISO 20022 camt statement XML |
+| Bank statement import | CSV: Simplii and USAA profiles, plus a mapping wizard for other layouts | QFX/OFX first, because it normally carries a transaction ID per entry; then QIF, XLSX, JSON, ISO 20022 camt statement XML |
 | Classified transaction export | Generic CSV and validated MMEX CSV profile | OFX/QIF where representable; XLSX, JSON; other target profiles |
 | Budgeting integrations | File-based Money Manager Ex, subject to round-trip | Actual Budget, Firefly III; APIs separately evaluated |
 | Profile and pack definitions | Versioned JSON/YAML configuration, not a transaction file format | More declarative profiles; no runtime execution of untrusted code |
@@ -60,7 +60,7 @@ Registry entries declare an identifier, adapter version, supported direction, pr
 
 ### 2.2 CSV-first acceptance gate
 
-- Import generic signed-amount CSV and synthetic Simplii-style separate debit/credit CSV, including headerless input, quoted fields and non-ASCII payees.
+- Import synthetic USAA-style signed-amount CSV, synthetic Simplii-style separate debit/credit CSV and an unfamiliar layout through the wizard, including headerless input, quoted fields and non-ASCII payees.
 - Export a documented generic CSV schema; provide an MMEX-specific CSV profile only after verifying the actual target version. Export mode distinguishes spreadsheet-safe text from tested machine-import compatibility; warn users of formula-like text when machine mode preserves it.
 - Preserve exact dates, signs, currency, source lineage and transaction counts across supported workflows. Reconcile selected/exported/excluded totals per currency; no silent loss or currency coercion.
 - Test exported generic CSV reimport into a fresh test workspace with a documented mapping; do not claim it is a lossless database backup. Classification history, rules and other internal metadata need separate backup mechanisms.
@@ -120,9 +120,9 @@ Each issue below is a proposed deliverable. Split oversized items during refinem
 | Issue | Deliverable | Acceptance evidence |
 |---|---|---|
 | M0-01 | Repository on GitHub with README, docs, proposed Apache-2.0 license review, CONTRIBUTING, SECURITY, AGENTS, `.gitignore` for private data | Design docs linked; no personal statements, secrets or private fixtures in Git history |
-| M0-02 | Local statement profile: a small script the owner runs on about a year of real statements, stored outside the repository | Aggregate findings only: number of distinct payees, how many payees cover 80% of transactions, share of rows each type pattern recognizes, overlap between downloads. No rows, names or amounts are committed or shared with an AI tool |
+| M0-02 | **Partly done:** layouts, type patterns and payee counts are in [Import Profiles](Transaction_Classification_Import_Profiles.md) §8. Remaining, optional: local statement profile over a full year: a small script the owner runs on about a year of real statements, stored outside the repository | Aggregate findings only: number of distinct payees, how many payees cover 80% of transactions, share of rows each type pattern recognizes, overlap between downloads. No rows, names or amounts are committed or shared with an AI tool |
 | M0-03 | MMEX import test with synthetic CSV on the installed version (FR-015) | Transfers and card payments tested first, then dates, signs, payees, category hierarchy, repeated import. Written decision on how transfers are exported |
-| M0-04 | Check a Simplii QFX download, locally by the owner | Whether each entry has a stable transaction ID; decides the priority of M9-01 |
+| M0-04 | Check Simplii and USAA QFX downloads, if offered, locally by the owner | Whether each entry has a stable transaction ID; decides the priority of M9-01 |
 | M0-05 | Pinned toolchain (Python 3.14, uv, Node LTS, PostgreSQL 17), Compose, sample config, CI with lint, types, tests and secret scan | Clean setup on Windows/Docker; dependencies confirmed on Python 3.14; failing checks block merge |
 | M0-06 | Approve the decisions M1 and M2 need: ADR-001 to 005, 007 and 014 | Status and date recorded; everything else stays open |
 
@@ -144,9 +144,9 @@ Exit: authenticated local shell with two synthetic accounts.
 
 | Issue | Deliverable | Acceptance evidence |
 |---|---|---|
-| M2-01 | CSV parser, canonical DTO and versioned profiles (FR-001/002) | Generic and Simplii-style fixtures; optional headers; encodings, dates and amount conventions |
-| M2-02 | Upload, preview, row diagnostics and mapping UI (FR-001/003) | Visible malformed rows, explicit disposition, bounded limits |
-| M2-03 | Commit with lineage, and transaction type by pattern and fallback (FR-003/005/006) | Decimal values, currency, original text; type method recorded; fallback labelled as assumed |
+| M2-01 | CSV parser, canonical DTO and versioned profiles (FR-001/002) | Simplii, USAA and unfamiliar-layout fixtures (FIN-20); optional headers; encodings, dates and amount conventions |
+| M2-02 | Upload, preview, row diagnostics, skipped pending rows, wrong-account warning and mapping UI (FR-001/003/036) | FIN-17/19; visible malformed rows, explicit disposition, bounded limits |
+| M2-03 | Commit with lineage, and transaction type by profile pattern and fallback (FR-003/005/006) | Decimal values, currency, original text; type method recorded; fallback labelled as assumed |
 | M2-04 | Same-file protection and overlap proposal confirmed in one step (FR-004) | FIN-06/07/08: identical purchases survive; a three-month overlapping sequence needs one confirmation per file |
 | M2-05 | Reverse an import and retry rejected rows (FR-034) | FIN-13/14 |
 | M2-06 | Transaction list and import history | Filters, pagination, reconciliation by currency |
@@ -157,7 +157,7 @@ Exit: import two accounts offline, fix a wrong-profile import, and reconcile amo
 
 | Issue | Deliverable | Acceptance evidence |
 |---|---|---|
-| M3-01 | Description normalization and exact alias resolution (FR-007/008) | Original text preserved; Mobil aliases resolve; ambiguous matches require review |
+| M3-01 | Description normalization, exact and prefix aliases (FR-007/008) | CE-24; original text preserved; one payee recognized from both banks; ambiguous matches require review |
 | M3-02 | Payees, merchant types, possible categories and management UI | Multiple categories per merchant; non-merchant payees supported |
 | M3-03 | Hierarchical categories and original starter template file (FR-009/030) | Stable IDs, rename safety, cycle prevention, category kind checks |
 
@@ -167,7 +167,7 @@ Exit: known synthetic payees are identified and categories are editable.
 
 | Issue | Deliverable | Acceptance evidence |
 |---|---|---|
-| M4-01 | Review queue with filters, reasons and bulk confirm (FR-013) | Keyboard accessible; original and normalized details; per-item outcomes |
+| M4-01 | Review queue with filters, reasons, bank category suggestions and bulk confirm (FR-013/037) | CE-25; keyboard accessible; original and normalized details; per-item outcomes |
 | M4-02 | Confirm, correct, mark unknown, undo and unlock with append-only history (FR-014) | Compensating events; stale edits rejected; locks preserved |
 | M4-03 | "Always for this payee" and automatic classification after import (FR-033) | CE-23, DB-13: alias and default saved together; the next statement's matching transactions need no review |
 
@@ -284,6 +284,8 @@ Exit: optional experimental feature or documented decision not to ship it. Propo
 | FR-033 | M4 |
 | FR-034 | M2 |
 | FR-035 | M5 |
+| FR-036 | M2 |
+| FR-037 | M3, M4 |
 | NFR-01–03, 05–06, 08 | M0–M7, continuous |
 | NFR-04, 07 | M7, designed and tested earlier |
 | NFR-09–11 | M9; applicable P0 security controls earlier |
@@ -342,7 +344,7 @@ Definition of done: implementation and migration (if needed) reviewed; linked ac
 | P2 experimental releases | Reproducible benchmarks, privacy and deletion, optional providers, clear limitations |
 | Hosted release | Separate approval and Security Design hosted readiness gate |
 
-Record release evidence under docs/testing and release notes: commit, version, fixture seed, environment, test counts and failures, known limitations, benchmark results and unresolved exceptions. A candidate version naming scheme is 0.1.x for first local preview, then incremental minor releases under SemVer before 1.0; decide exact release numbering before tagging. Design document v0.4 is independent of software release numbering.
+Record release evidence under docs/testing and release notes: commit, version, fixture seed, environment, test counts and failures, known limitations, benchmark results and unresolved exceptions. A candidate version naming scheme is 0.1.x for first local preview, then incremental minor releases under SemVer before 1.0; decide exact release numbering before tagging. Design document v0.5 is independent of software release numbering.
 
 ## 9. Risks, dependencies and scope controls
 
@@ -362,7 +364,7 @@ Record release evidence under docs/testing and release notes: commit, version, f
 
 ## 10. Documentation alignment and ADR backlog
 
-All ten companion documents form the v0.4 baseline. See [CHANGELOG](CHANGELOG.md) for what changed and [Open Decisions](Open_Decisions.md) for implementation blockers.
+All ten companion documents form the v0.5 baseline. See [CHANGELOG](CHANGELOG.md) for what changed and [Open Decisions](Open_Decisions.md) for implementation blockers.
 
 Approve ADR-001 to 005, 007 and 014 in M0. ADR-006 is needed at M4 (remembered defaults, undo) and M6 (rule precedence), ADR-008 at M2 and M7, ADR-011 at M7, ADR-009 for the license in M0 and for packs in M9, ADR-010, 012 and 013 not before P1. Each ADR lists its gate.
 
@@ -378,4 +380,4 @@ Still to settle: session bootstrap and purge bookkeeping, Decimal scale rejectio
 
 ## 12. Status and assumptions
 
-CSV transaction input/output for first version, future multiple-format support and the v0.4 scope changes are owner-requested. Specific candidate formats, issue granularity, libraries and release numbering are design recommendations. No GitHub issues, application code, migration, external integration test, security audit, benchmark or real-model evaluation has been created or executed by this document. Companion designs are reconciled in v0.4; all release claims require actual implementation evidence.
+CSV transaction input/output for first version, future multiple-format support and the v0.4 scope changes are owner-requested. Specific candidate formats, issue granularity, libraries and release numbering are design recommendations. No GitHub issues, application code, migration, external integration test, security audit, benchmark or real-model evaluation has been created or executed by this document. Companion designs are reconciled in v0.5; all release claims require actual implementation evidence.

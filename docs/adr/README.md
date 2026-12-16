@@ -1,6 +1,6 @@
-# Architecture Decision Records — v0.4
+# Architecture Decision Records — v0.5
 
-These records explain the design baseline, not a blanket approval or implementation certification. CSV-first scope is owner-confirmed, and the owner requested the v0.4 changes noted in each record's history; other working choices remain proposed. Review at the indicated milestone. Accepted records should be superseded by new ADRs rather than silently rewritten.
+These records explain the design baseline, not a blanket approval or implementation certification. CSV-first scope is owner-confirmed, and the owner requested the v0.4 and v0.5 changes noted in each record's history; other working choices remain proposed. Review at the indicated milestone. Accepted records should be superseded by new ADRs rather than silently rewritten.
 
 | Record | Gate | Status |
 |---|---|---|

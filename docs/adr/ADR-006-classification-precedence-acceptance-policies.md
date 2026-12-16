@@ -1,7 +1,7 @@
 # ADR-006: Classification precedence and acceptance policies
 
 - **Status:** Proposed working decision — owner approval pending
-- **Baseline:** v0.4
+- **Baseline:** v0.5
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
 - **Gate:** M4; rule precedence M6
@@ -17,7 +17,7 @@ Single merchant category: inaccurate for mixed merchants. LLM-first: opaque and 
 
 ## Decision
 
-Protect manual locks. Apply account-specific explicit rules before workspace rules, then descending numeric priority; equally ranked divergent outcomes require review. If no rule matches, apply an enabled remembered payee default ("always for this payee"), account-specific before general. Evaluate typed, bounded predicates with three-valued logic; unknown never satisfies a positive condition. P0 auto-accepts only what the user explicitly instructed: eligible auto_accept rules and remembered payee defaults. Both stay unlocked and neither counts as a confirmed label. Merchant hints and suggest rules remain suggestions. Transaction type is identified first, in a fixed order with a labelled fallback. Later history, ML and LLM follow precedence and abstain. Pin versions and revisions; preserve append-only decisions with compensating undo. Unlock retains category as suggestion and removes learning eligibility (proposed); only effective user-confirmed labels train.
+Protect manual locks. Apply account-specific explicit rules before workspace rules, then descending numeric priority; equally ranked divergent outcomes require review. If no rule matches, apply an enabled remembered payee default ("always for this payee"), account-specific before general. Evaluate typed, bounded predicates with three-valued logic; unknown never satisfies a positive condition. P0 auto-accepts only what the user explicitly instructed: eligible auto_accept rules and remembered payee defaults. Both stay unlocked and neither counts as a confirmed label. Merchant hints and suggest rules remain suggestions. A mapped bank category is the weakest P0 suggestion. Transaction type is identified first, in a fixed order with a labelled fallback that each bank profile sets. Later history, ML and LLM follow precedence and abstain. Pin versions and revisions; preserve append-only decisions with compensating undo. Unlock retains category as suggestion and removes learning eligibility (proposed); only effective user-confirmed labels train.
 
 ## Rationale and consequences
 
@@ -40,3 +40,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Added remembered payee defaults and the transaction type order. Requested by the owner.
+- 2026-12-15 (v0.5): Fallback set per bank profile (Simplii money in is income, by owner decision); bank categories added as suggestions.

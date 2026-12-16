@@ -1,6 +1,6 @@
 # AGENTS.md — Financial Transaction Classification Engine
 
-Instructions for human and AI contributors. **Design baseline:** v0.4. **Code status:** none yet; start at M0.
+Instructions for human and AI contributors. **Design baseline:** v0.5. **Code status:** none yet; start at M0.
 
 Build a local-first, explainable transaction classifier that feeds existing budgeting tools. It is not a budgeting application. Financial correctness, privacy and everyday usefulness come before feature count.
 
@@ -14,6 +14,7 @@ Build a local-first, explainable transaction classifier that feeds existing budg
 |---|---|
 | Scope and FR/NFR IDs | [Requirements](docs/Transaction_Classification_Requirements.md) |
 | Milestones and issues | [Roadmap](docs/Transaction_Classification_Development_Roadmap.md) |
+| Bank file layouts | [Import Profiles](docs/Transaction_Classification_Import_Profiles.md) |
 | Classification behavior | [Engine Design](docs/Transaction_Classification_Engine_Design.md) |
 | Tables and constraints | [Database Design](docs/Transaction_Classification_Database_Design.md) |
 | HTTP contracts | [API Specification](docs/Transaction_Classification_API_Specification.md) |
@@ -45,10 +46,11 @@ If documents conflict, stop on that point, name the conflict, propose a fix and 
 - Use `Decimal`, PostgreSQL `NUMERIC` and decimal strings in JSON (`currency_code` beside every amount). Never use floats, silent rounding, implicit conversion or totals across currencies.
 - Money out is negative, money in is positive. The sign alone does not decide the transaction type; follow Engine Design §4.1.
 - Never drop or merge rows silently. Identical purchases can both be real. Overlap is proposed by count and confirmed by the user.
+- Skip rows the bank marks as pending; their text and amount can change.
 - Every import can be reversed. Every row keeps its source.
 
 **Classification**
-- Order: locked user decision, account rule, workspace rule, remembered payee default, history (P1), merchant hint, optional AI (P2), otherwise review.
+- Order: locked user decision, account rule, workspace rule, remembered payee default, history (P1), merchant hint, mapped bank category, optional AI (P2), otherwise review.
 - Only explicit `auto_accept` rules and remembered payee defaults accept automatically in P0. Nothing is remembered unless the user chooses it.
 - An unresolved transfer never becomes an expense automatically.
 - Background work never overwrites a user's correction; check the revision and lock when saving.

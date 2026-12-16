@@ -1,5 +1,18 @@
 # Documentation changelog
 
+## v0.5 — 2026-12-15
+
+Changes after comparing the design with real Simplii and USAA downloads. Only counts and invented samples are recorded.
+
+- Added [Import Profiles](Transaction_Classification_Import_Profiles.md) with both bank layouts, type patterns and steps for adding a bank.
+- Added FR-036 (skip pending rows) and FR-037 (bank payee name and category as suggestions).
+- The transaction type fallback is now set per bank profile. Simplii: money out is expense, money in is income (owner decision).
+- Type patterns can also use the bank's category, which is the only sign of a cash withdrawal in USAA files.
+- Aliases can match the start of a name, because Simplii cuts merchant names to 15 characters.
+- Overlap matching uses the bank's original text only, never its cleaned name or category.
+- The preview warns when a file seems to belong to another account.
+- New open decision OD-25: how to treat cash deposits.
+
 ## v0.4 — 2026-12-15
 
 Scope changes requested by the owner after a design review. ADR details remain proposed.

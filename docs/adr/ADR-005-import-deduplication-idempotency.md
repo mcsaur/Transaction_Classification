@@ -1,7 +1,7 @@
 # ADR-005: Import deduplication and idempotency
 
 - **Status:** Proposed working decision — owner approval pending
-- **Baseline:** v0.4
+- **Baseline:** v0.5
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
 - **Gate:** M2
@@ -17,7 +17,7 @@ Unique date/amount/description: loses real repeated purchases. File checksum alo
 
 ## Decision
 
-Use account-scoped committed file identity, reliable institution transaction IDs when available, and nonunique fingerprints built from lightly cleaned original text. For each fingerprint, compare how many active transactions the account has with how many rows the file has, propose the overlap as already imported, and let the user confirm the whole proposal once. Rows with the same date and amount but different text need an individual decision. Nothing is merged without confirmation. Preserve source row lineage and reconcile dispositions. 
+Use account-scoped committed file identity, reliable institution transaction IDs when available, and nonunique fingerprints built from lightly cleaned original text, never from the bank's cleaned name or category, which can change between downloads. Skip rows the bank marks as pending, because their text, amount and date can change when they post. Warn when the file matches another account better than the chosen one. For each fingerprint, compare how many active transactions the account has with how many rows the file has, propose the overlap as already imported, and let the user confirm the whole proposal once. Rows with the same date and amount but different text need an individual decision. Nothing is merged without confirmation. Preserve source row lineage and reconcile dispositions. 
 
 A committed import can be reversed after a preview, which releases the file claim so that the file can be imported again. Rejected or skipped rows can be retried in a follow-up batch without reversal.
 
@@ -43,3 +43,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Added count-based overlap proposals, import reversal and row retry; deferred idempotency keys. Requested by the owner.
+- 2026-12-15 (v0.5): Added pending rows, stable fingerprint text and the wrong-account warning after checking real Simplii and USAA files.

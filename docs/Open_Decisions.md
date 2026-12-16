@@ -1,4 +1,4 @@
-# Open decisions and validation register — v0.4
+# Open decisions and validation register — v0.5
 
 Status: proposed baseline, not blanket approval. The owner confirmed CSV input/output for the first version and future extensibility. On 2026-12-15 the owner also asked for the v0.4 scope changes: a thinner first release, remembered corrections, reversible imports, one-step overlap confirmation and export tracking. The other choices below are proposed working designs or validation gates. ADRs must record alternatives, rationale and approval. Resolve items before the indicated milestone or capability; do not block P0 on P2 research.
 
@@ -26,8 +26,10 @@ Status: proposed baseline, not blanket approval. The owner confirmed CSV input/o
 | OD-20 | Limits and defaults | 20 MiB upload, 50k rows, 200 bulk/page maximum proposed; benchmark and document configuration | M2/M7 / 007,014 |
 | OD-21 | Starter category template | Editable local categories; no unlicensed external taxonomy required; verify stable IDs and mappings | M3 / 012 |
 | OD-22 | Project naming, distribution and release numbers | Select name, license and packaging before public release; no hosted user data in P0 | M0/M7 / 009,011 |
-| OD-23 | Transaction type identification | Order of user choice, remembered default, profile patterns, labelled fallback; validate the pattern list and fallback against the owner's local statement profile | M0/M2 / 006 |
+| OD-23 | Transaction type identification | Order of user choice, remembered default, profile patterns, labelled fallback; fallback is set per bank profile. Owner decision for Simplii: money out is expense, money in is income. Patterns for refunds, fees, card payments and cash come first. Tested by count against the owner's files; confirm USAA money in stays unknown | M2 / 006 |
 | OD-24 | Remembered payee defaults | Scope is payee, direction and optional account; auto-accept without locking; confirm wording and the text that identifies the payee | M4 / 006 |
+| OD-25 | Cash deposits (Simplii `ABM DEPOSIT`) | Treated as transfer candidates, not income, because cash withdrawn from another tracked account would otherwise be counted as income. Owner to confirm | M2 / 006 |
+| OD-26 | Pending rows | Skipped until posted (FR-036) | M2 / 005 |
 
 ## Hard gates versus experimental targets
 

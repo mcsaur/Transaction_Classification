@@ -1,10 +1,10 @@
 # Financial Transaction Classification Engine — Database Design
 
-**Draft v0.4 | 2026-12-15 | Proposed for review**
+**Draft v0.5 | 2026-12-15 | Proposed for review**
 
-Companion documents: `Transaction_Classification_Requirements.md`, `Transaction_Classification_Technology_and_Standards.md`, `Transaction_Classification_System_Architecture.md` (all v0.4). This document elaborates their logical model into a proposed PostgreSQL design. It is not an executed migration or a tested production schema.
+Companion documents: `Transaction_Classification_Requirements.md`, `Transaction_Classification_Technology_and_Standards.md`, `Transaction_Classification_System_Architecture.md` (all v0.5). This document elaborates their logical model into a proposed PostgreSQL design. It is not an executed migration or a tested production schema.
 
-> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Goals and decisions
 
@@ -81,7 +81,7 @@ P0 uses single-user authenticated local mode, not unauthenticated access. P1 add
 | Table | Columns | Constraints / behavior |
 |---|---|---|
 | import_profiles | name, archived_at?, public_source_version_id? | Stable private profile identity |
-| import_profile_versions | profile_id, version INTEGER, schema_version, mapping JSONB, format_key, parser_key, parser_options JSONB, checksum, created_by | Unique profile/version; immutable; mapping covers encoding, delimiter, date, column/sign/decimal/currency mapping and ordered transaction-type text patterns; MCC/BTC/proprietary code mapping is P1 |
+| import_profile_versions | profile_id, version INTEGER, schema_version, mapping JSONB, format_key, parser_key, parser_options JSONB, checksum, created_by | Unique profile/version; immutable; mapping covers encoding, delimiter, date, column roles, status values, sign/decimal/currency mapping, ordered transaction-type patterns and the money-out/money-in fallback ([Import Profiles](Transaction_Classification_Import_Profiles.md)); MCC/BTC/proprietary code mapping is P1 |
 | import_batches | account_id, profile_version_id, file_sha256 BYTEA, file_name?, file_size BIGINT, format_key, parser_version, status, revision BIGINT, raw_object_key?, retry_of_batch_id?, committed_at?, reversed_at?, reversed_by? | SHA-256 length 32; raw file location managed, not arbitrary path; counts derived from rows or reconciled cached summary |
 | source_rows | batch_id, row_number BIGINT, source_locator JSONB, raw_fields JSONB, raw_record?, parsed_data JSONB?, status, errors JSONB, row_revision | Unique batch/row_number; preserve duplicate header fields using ordered arrays; errors have codes and field positions |
 | import_row_links | source_row_id, transaction_id, account_id, link_kind, created_at | Unique source_row_id; link_kind created/existing; composite FKs ensure batch/transaction account match |
@@ -92,14 +92,15 @@ Store original file bytes through a managed private artifact abstraction until p
 
 ### Import state and deduplication
 
-`uploaded → previewing → preview_ready → committing → committed` with failed/canceled states, and `committed → reversed`. Preview readiness does not mean every row is valid. Row dispositions: pending, invalid, ready, duplicate_review, skipped_explicitly, linked_existing, created. Commit records the explicit selection and reconciles counts for all rows; do not discard invalid or excluded rows silently.
+`uploaded → previewing → preview_ready → committing → committed` with failed/canceled states, and `committed → reversed`. Preview readiness does not mean every row is valid. Row dispositions: pending (not yet processed), invalid, ready, duplicate_review, skipped_explicitly, skipped_bank_pending, linked_existing, created. `skipped_bank_pending` rows were marked pending by the bank (FR-036); they are counted but cannot be retried, because the posted version arrives in a later file. Commit records the explicit selection and reconciles counts for all rows; do not discard invalid or excluded rows silently.
 
 1. Hash exact file bytes. Repeated file in same workspace/account resolves to the existing committed import; a preview can be regenerated safely before commit. Rows that were invalid or skipped in a committed batch can be retried in a follow-up batch (`retry_of_batch_id`), which contains only those rows and does not take a new file claim. Different accounts may import the same bytes deliberately.
 2. Prefer a bank-provided stable external transaction ID only when the profile establishes its namespace and reliability. Use an account-scoped unique partial index on trusted ID + namespace. A conflicting amount/date for the same ID is a reviewable anomaly, not an overwrite.
-3. For overlap without stable ID, compute a versioned SHA-256 fingerprint from canonical account-scoped date, signed decimal amount, currency and the original description with only Unicode NFKC, casefold and whitespace cleanup applied. Do not use `normalized_description`: it depends on the profile and normalization version, so a later change would stop old and new rows from matching. Include value date or reference when reliably present. Use deterministic canonical encoding, not ambiguous concatenation. Fingerprints are nonunique: two real purchases can share all fields.
+3. For overlap without stable ID, compute a versioned SHA-256 fingerprint from canonical account-scoped date, signed decimal amount, currency and the original description with only Unicode NFKC, casefold and whitespace cleanup applied. Do not use `normalized_description`: it depends on the profile and normalization version, so a later change would stop old and new rows from matching. Do not use the bank's cleaned payee name or category either: the bank can change them between downloads. Include value date or reference when reliably present. Use deterministic canonical encoding, not ambiguous concatenation. Fingerprints are nonunique: two real purchases can share all fields.
 
    **Count matching.** For each fingerprint, compare the number of active transactions in the account (`e`) with the number of rows in the file (`n`). Propose the first `min(e, n)` rows in file order as already imported and the remaining `n - e` as new. Example: the account has two identical coffees and the new file has three, so two are proposed as already imported and one is new. Present the whole proposal as one summary that the user confirms once, with per-row override. Rows with the same date and amount but a different description are listed separately as possible duplicates and need an individual decision.
 4. On commit, lock batch and account or use equivalent serializing mechanism, recheck overlap counts and candidates, claim file identity and persist canonical records + row links atomically. If new conflicts appeared after preview, return to review. Use bounded MVP file limits; chunked commits need durable checkpoints and an explicit partial-commit policy later.
+   **Account check.** Run the same count for every other account in the workspace. If another account matches more rows than the chosen one, return a warning that the user must acknowledge before commit.
 5. Persist count/amount reconciliation by currency and disposition. A linked-existing row contributes to source counts but not newly created transaction totals.
 
 ### Reversing an import
@@ -121,6 +122,7 @@ Reversal is not a privacy purge. A reversed batch cannot be restored; import the
 | transaction_date | DATE | Bank posting date |
 | value_date | DATE nullable | Optional separate source value date |
 | original_description | TEXT | Original bank description |
+| bank_payee_text / bank_category_text | TEXT nullable | Bank's cleaned name and category as first imported; suggestions only, never part of the fingerprint |
 | normalized_description | TEXT | Derived text, versioned normalization |
 | normalization_version | TEXT | Reproducibility |
 | amount | NUMERIC(20,8) | Signed canonical amount |
@@ -147,10 +149,11 @@ P1 `transaction_relationships`: workspace, transaction_a_id, transaction_b_id, k
 |---|---|---|
 | merchant_types (public reference) | id, key, name, description | Unique stable key; gas_station, grocery_store, streaming_service etc. |
 | payees | canonical_name, normalized_name, merchant_type_id?, country_code?, public_merchant_version_id?, archived_at? | Private merchant identity; normalized name is not globally unique |
-| payee_aliases | payee_id, alias_text, normalized_alias, country_code?, institution_id?, normalization_version, source_kind, archived_at? | Index normalized alias; allow competing payees for ambiguous aliases; unique same-payee/context alias using NULLS NOT DISTINCT or equivalent |
+| payee_aliases | payee_id, alias_text, normalized_alias, match_kind (exact/prefix), country_code?, institution_id?, normalization_version, source_kind, archived_at? | Index normalized alias; allow competing payees for ambiguous aliases; unique same-payee/context alias using NULLS NOT DISTINCT or equivalent |
 | categories | parent_id?, category_key, name, kind, archived_at? | Unique workspace/key; stable key and UUID; kind expense/income/transfer/neutral (proposed); sibling-name uniqueness with NULLS NOT DISTINCT |
 | payee_categories | payee_id, category_id, hint_source, ranking?, enabled | Unique payee/category/source; hints are not learned probabilities |
 | payee_defaults | payee_id, direction, account_id?, transaction_type, category_id, enabled, created_from_feedback_id?, revision | "Always for this payee" (FR-033). direction is money_out/money_in; at most one enabled default per payee/direction/account using a partial unique index with NULLS NOT DISTINCT; account-specific beats general; category kind must be allowed for the type |
+| bank_category_mappings | institution_id, bank_category, category_id | Unique institution/bank category (case-insensitive); used only to suggest (FR-037) |
 | category_mappings | target_profile_id, category_id, external_key, external_label? | Unique profile/category; multiple local categories may map to one target |
 
 Category hierarchy uses adjacency list (`parent_id`) plus recursive queries. Prevent cycles, self-parenting and invalid parent/child kind combinations under a workspace-level tree mutation lock. Archive rather than delete referenced categories; block archiving a parent with active children unless children are explicitly handled. Historical labels can be retained in decision snapshots. Renaming preserves key and ID. No hardcoded colon-delimited category identity: display paths such as Automotive:Gas are derived.
@@ -181,7 +184,7 @@ MCC raw values remain strings (four ASCII digits for syntactic validity); BTC pr
 
 Index `(workspace_id, transaction_id, taxonomy_id)` and equivalent payee key, plus `(workspace_id, taxonomy_id, raw_code)` for filtering; reference code lookup uses unique version/code. No unique assertion constraint on raw code alone. Reference imports pin checksums and rights; do not publish private provenance. Retention/purge includes assertions and private sources, with references removed in dependency order. Existing `category_mappings` remains authoritative for deterministic export; crosswalk relations are directional, many-to-many and cannot split amounts.
 
-See [Classification Standards and Taxonomy Design v0.4](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 8. Rules and immutable versions (P0)
 
@@ -192,7 +195,7 @@ See [Classification Standards and Taxonomy Design v0.4](Transaction_Classificati
 
 Validate field types, operators, nesting, regex safety, category status and action before activation. Use canonical JSON for version checksums. No dynamic code execution. Store target category ID relationally; if JSON action includes it, validate consistency or omit it from JSON. On rule edits create a new version and atomically switch pointer. Archive disables future execution but retains version evidence.
 
-Proposed precedence: manual lock > explicit rules > remembered payee defaults > confirmed history (P1) > merchant category hints > optional ML/vector/LLM candidates (P2). Among explicit rules, account-specific rules outrank workspace-wide rules, then higher numeric priority wins within scope. This exact scope ranking is a new proposal requiring approval; equally ranked divergent category or action outcomes go to review, not creation-order tie breaking. Dry runs capture rule version IDs and policy version without modifying transactions.
+Proposed precedence: manual lock > explicit rules > remembered payee defaults > confirmed history (P1) > merchant category hints > mapped bank category > optional ML/vector/LLM candidates (P2). Among explicit rules, account-specific rules outrank workspace-wide rules, then higher numeric priority wins within scope. This exact scope ranking is a new proposal requiring approval; equally ranked divergent category or action outcomes go to review, not creation-order tie breaking. Dry runs capture rule version IDs and policy version without modifying transactions.
 
 Example rule: merchant_type gas_station AND transaction_type expense AND currency CAD AND expense_amount < 15.00 → suggest groceries.snacks. Default action suggest, not automatic acceptance. CAD 15.00, USD amounts, transfers, refunds and unknown currency do not match. A bank statement cannot distinguish all convenience purchases from fuel.
 
@@ -346,7 +349,7 @@ The application validates currency minor units before binding amounts; database 
 | Review list by workspace/date | transactions(workspace_id, transaction_date DESC, id DESC) partial active |
 | Account history | transactions(workspace_id, account_id, transaction_date DESC, id) |
 | Payee transaction history | transactions(workspace_id, payee_id, transaction_date DESC) |
-| Exact alias | payee_aliases(workspace_id, normalized_alias), active partial |
+| Exact or prefix alias | payee_aliases(workspace_id, normalized_alias text_pattern_ops), active partial |
 | Fuzzy alias P1 | GIN trigram index on normalized_alias plus workspace filter; benchmark |
 | Category children | categories(workspace_id, parent_id) |
 | Decision history | classification_decisions(workspace_id, transaction_id, sequence_no DESC) |
@@ -379,6 +382,7 @@ Use Alembic revisions in dependency order: (1) workspace/reference/account; (2) 
 | FR-010–014 | Rule versions, deterministic priority, conflict review; CAD 8.75 suggests snacks; CAD 15 and USD do not; manual correction survives rerun; stale revision rejected; undo auditable |
 | FR-033 | One enabled default per payee/direction/account; a contextual rule wins; confirmed decisions untouched; disabling stops future use |
 | FR-034–035 | Reversal with confirmed, exported and shared transactions; retry of rejected rows; second export contains only new transactions; voided batch makes them eligible again |
+| FR-036–037 | Pending rows counted, none created; the posted version imports once; bank category never auto-accepts |
 | FR-015 | Export snapshot stays consistent after later edit; target import verified with synthetic fixture |
 | FR-016–020 | Confirmed-only projections rebuild correctly after corrections and undo; fuzzy ambiguity and recommendations require review |
 | FR-021–023 | Adapter mapping, workspace isolation, pack activation/rollback and private override preservation |

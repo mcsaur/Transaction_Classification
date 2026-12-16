@@ -1,14 +1,14 @@
 # Financial Transaction Classification Engine — Classification Engine Design
 
-**Version:** 0.4 (initial engine design, aligned with documentation baseline v0.4)  
+**Version:** 0.5 (initial engine design, aligned with documentation baseline v0.5)  
 **Status:** Draft for review · 2026-12-15  
 **Scope:** P0 deterministic engine; P1 adaptive learning; P2 evaluated optional AI.
 
-> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and governing decisions
 
-This document specifies the core engine that converts normalized financial transactions into explainable, reviewable budget category decisions. It complements the six v0.4 documents in this directory; it does not replace their API or database contracts. The engine must remain useful offline without AI or external reference datasets. Use the simplest method that meets measured accuracy and coverage goals.
+This document specifies the core engine that converts normalized financial transactions into explainable, reviewable budget category decisions. It complements the six v0.5 documents in this directory; it does not replace their API or database contracts. The engine must remain useful offline without AI or external reference datasets. Use the simplest method that meets measured accuracy and coverage goals.
 
 - Separate counterparty identity, financial activity, transaction type, external codes and budget category. A payee may not be a merchant, and a merchant may have several categories.
 - Preserve original amounts, dates, descriptions and source lineage. Classification must not mutate financial facts.
@@ -35,7 +35,9 @@ flowchart TD
     H -->|Usable candidate| P
     H -->|Abstain or disabled| I[Merchant hints P0]
     I -->|Usable candidate| P
-    I -->|Abstain| J[Optional ML P2]
+    I -->|Abstain| BC[Mapped bank category P0]
+    BC -->|Mapped| P
+    BC -->|None| J[Optional ML P2]
     J -->|Abstain or disabled| K[Optional vector retrieval and LLM P2]
     J -->|Candidate| P
     K --> P
@@ -101,7 +103,7 @@ Normalization is deterministic and versioned. Run it during import to provide pr
 
 1. Preserve the source text byte-for-byte or in the existing source-row representation; parse encoding through the selected profile.
 2. Apply Unicode normalization (NFKC, on derived matching text only), casefold, trim and collapse whitespace.
-3. Strip known bank-specific transaction prefixes using anchored profile rules. Extract transaction mechanism and useful branch/terminal/reference tokens into separate metadata when the format supports it.
+3. Strip known bank-specific transaction prefixes using anchored profile rules. Split fixed-width merchant, city and region fields before collapsing spaces, and remove changing references such as order numbers, masked numbers and exchange-rate text, where the profile defines them. Extract transaction mechanism and useful branch/terminal/reference tokens into separate metadata when the format supports it.
 4. Normalize punctuation conservatively. Do not remove all digits or blindly strip words; `7-Eleven` and `Studio 54` are meaningful names.
 5. Return a matching key, display suggestion, extracted metadata and normalization version. Do not treat a normalization key as a unique merchant identity.
 
@@ -125,10 +127,10 @@ Rules depend on the type, so it must be decided the same way every time. After p
 |---|---|---|
 | 1 | `user` | The user set the type on this transaction |
 | 2 | `payee_default` | An enabled remembered default for this payee, direction and account (§8.1) |
-| 3 | `profile_pattern` | The first matching text pattern in the import profile version |
-| 4 | `fallback` | Account type and sign, shown to the user as an assumption |
+| 3 | `profile_pattern` | The first matching pattern in the import profile version, on the original description or the bank's category |
+| 4 | `fallback` | The profile's setting for money out and money in, shown to the user as an assumption |
 
-Profile patterns are an ordered, anchored list that the user can edit. Starting examples, to be checked against real statement wording:
+Profile patterns are an ordered, anchored list that the user can edit. The checked Simplii and USAA lists are in [Import Profiles](Transaction_Classification_Import_Profiles.md). Starting examples for a new bank:
 
 | Text | Type |
 |---|---|
@@ -136,14 +138,15 @@ Profile patterns are an ordered, anchored list that the user can edit. Starting 
 | Transfer between own accounts, ATM withdrawal | `transfer_candidate` |
 | Service charge, overdraft fee, interest charged | `fee` |
 | Refund, return, reversal | `refund` |
-| Person-to-person e-transfer | `unknown`, because it may be rent, a gift or a repayment |
+| Person-to-person e-transfer | No pattern; use the profile's fallback |
 
-Fallback when nothing else matched:
+Fallback when nothing else matched. A profile can override the default:
 
-| Account type | Money out (negative) | Money in (positive) |
+| Profile | Money out (negative) | Money in (positive) |
 |---|---|---|
-| Checking, savings, cash, other | `expense` (assumed) | `unknown` |
-| Credit card | `expense` (assumed) | `unknown` (payment or refund) |
+| Default for a new bank | `expense` (assumed) | `unknown` |
+| Simplii (owner decision) | `expense` (assumed) | `income` (assumed) |
+| USAA | `expense` (assumed) | `unknown`, usually a merchant refund |
 
 A zero amount is always `unknown`. An assumed expense takes part in rules like any other expense; without this, most card purchases would be unknown and no expense rule would ever match. Report how many rows each method decided, so that a weak pattern list is visible after the first import.
 
@@ -158,15 +161,15 @@ Automatic decisions may only use these category kinds. A person may choose any c
 | `transfer_candidate` | transfer, neutral |
 | `unknown` | none automatically |
 
-A transfer candidate therefore can never become an expense automatically, but a remembered default may file a monthly card payment under a transfer category. Refunds keep their source sign and need review if no category can be established. P1 pairs transfers and refunds as candidates, never solely on matching amounts. Loan principal/interest is not inferable from statement text. P1 reported bank codes become an additional source between steps 2 and 3.
+A transfer candidate therefore can never become an expense automatically, but a remembered default may file a monthly card payment, or transfers between the user's own accounts, under a transfer category. Refunds keep their source sign and need review if no category can be established. P1 pairs transfers and refunds as candidates, never solely on matching amounts. Loan principal/interest is not inferable from statement text. P1 reported bank codes become an additional source between steps 2 and 3.
 
 ## 5. Merchant entity resolution
 
 ### 5.1 Exact matching (P0)
 
-Search active workspace aliases by normalized key, considering institution and country applicability, followed by applicable canonical-name matches and public knowledge when installed. Proposed ranking: explicit scoped alias > workspace general alias > workspace canonical name > approved public match. An ambiguous top-ranked match yields unresolved identity, not an arbitrary first row. Private aliases override public candidates only within their scope. Never merge payees automatically; manual assignment and alias creation are separate operations.
+Search active workspace aliases by normalized key, considering institution and country applicability, followed by applicable canonical-name matches and public knowledge when installed. Proposed ranking: explicit scoped alias > workspace general alias > workspace canonical name > approved public match. Each alias matches either the whole key (`exact`) or its start (`prefix`). Prefix aliases handle names the bank cuts short and references that change every month. Within the same scope an exact match beats a prefix, and a longer prefix beats a shorter one. Require at least five characters for a prefix and preview what else it would match before saving. An ambiguous top-ranked match yields unresolved identity, not an arbitrary first row. Private aliases override public candidates only within their scope. Never merge payees automatically; manual assignment and alias creation are separate operations.
 
-If no identity resolves, keep a display suggestion and reviewable unresolved payee; do not create a global merchant entry automatically. Rules that explicitly inspect raw text can still work without a resolved identity. Category selection cannot rely on merchant attributes of an unresolved candidate as if confirmed.
+The same merchant is written differently by each bank, so one payee normally has one alias per institution. If no identity resolves, keep a display suggestion (the bank's cleaned payee name if supplied) and reviewable unresolved payee; do not create a global merchant entry automatically. Rules that explicitly inspect raw text can still work without a resolved identity. Category selection cannot rely on merchant attributes of an unresolved candidate as if confirmed.
 
 ### 5.2 Lexical matching (P1)
 
@@ -174,7 +177,7 @@ Use PostgreSQL `pg_trgm` similarity against normalized aliases, restricted to wo
 
 ## 6. Standards-based enrichment (P1)
 
-Nothing in this section is built in P0. No code list ships with P0, so code predicates could never match. Follow Taxonomy Design v0.4. MCC strings retain leading zeros; syntax is four ASCII digits. A reported MCC belongs to the transaction; an inferred payee MCC is a distinct assertion, not bank evidence. BTC is a declared domain/family/subfamily tuple; proprietary codes retain issuer. Validation against a pinned authorized catalog is separate from syntax and semantic truth. Absent datasets do not block import or ordinary rules. No catalog redistribution until rights are verified.
+Nothing in this section is built in P0. No code list ships with P0, so code predicates could never match. Follow Taxonomy Design v0.5. MCC strings retain leading zeros; syntax is four ASCII digits. A reported MCC belongs to the transaction; an inferred payee MCC is a distinct assertion, not bank evidence. BTC is a declared domain/family/subfamily tuple; proprietary codes retain issuer. Validation against a pinned authorized catalog is separate from syntax and semantic truth. Absent datasets do not block import or ordinary rules. No catalog redistribution until rights are verified.
 
 Use code evidence as optional context rather than mandatory classifier stage. `reported_mcc` and `reported_btc` predicates require reported, validated evidence; missing, invalid, unresolved or conflicting assertions do not positively match. Do not expose raw-code predicates until ADR approval; retain raw values and warnings. Reference updates do not recategorize historical decisions. Record source assertion IDs, releases and crosswalk versions used. COICOP/Plaid mappings (P1) and NAICS/ISIC (P2) inform candidates, not effective category authority. Mapping ambiguity, unmapped and not-applicable are distinct states.
 
@@ -220,7 +223,7 @@ Opt-in heuristic, not shipped as an enabled universal default. A category templa
 3. Rank by account-specific scope before workspace-wide scope, then descending numeric priority (pending ADR, aligned with API/DB proposal).
 4. Consider all TRUE matches at the top rank. Identical category and action consolidate evidence; differing category or mode yields conflict, with no automatic fallback to lower-ranked rule.
 5. If one outcome remains, route it to acceptance policy. A matched suggest rule stops the pipeline; learned stages cannot upgrade it to auto-accept.
-6. If no rule matches, apply an enabled remembered payee default, then confirmed history (if enabled), then merchant hints. Unknown predicates are recorded for explanation but are not matches.
+6. If no rule matches, apply an enabled remembered payee default, then confirmed history (if enabled), then merchant hints, then the mapped bank category. Unknown predicates are recorded for explanation but are not matches.
 
 Rule dry runs capture candidate and active snapshots without activating proposed rules or updating transactions. Rule suggestions from AI are drafts that must pass the same validator and user approval.
 
@@ -242,6 +245,10 @@ A correction offers two choices: "just this one" (the default) and "always for t
 
 For merchants that sell many kinds of things, such as Amazon or Costco, the UI should keep "just this one" selected and say that a single category may not fit.
 
+### 8.2 Bank categories (P0)
+
+Some banks supply a category with each row. The user can map each bank category to one of their own, per institution. A mapped category is then suggested for review when nothing stronger applies. It is never accepted automatically, because bank categories are sometimes wrong. Bulk confirm in the review queue makes a first import quick: filter by bank category, check the list, confirm. Unmapped categories are shown as information only.
+
 ## 9. Decision policy and review state (P0)
 
 Separate score from acceptance policy. Exact identity matching, rule match, historical frequency, model probability and cosine similarity have different meanings. Store typed score/method/version if present; don't fabricate a percentage for rules or compare raw scores across stages. User-defined rules are instructions, not statistically learned probabilities.
@@ -252,7 +259,7 @@ Separate score from acceptance policy. Exact identity matching, rule match, hist
 | Equal-rank divergent rules | conflict, category null, review |
 | Eligible explicit auto_accept rule | auto_accepted; unlocked |
 | Enabled remembered payee default | auto_accepted with method payee_default; unlocked |
-| Explicit suggest or merchant hint | suggested; review |
+| Explicit suggest, merchant hint or mapped bank category | suggested; review |
 | No usable candidate or provider failure | unknown; review, record reason |
 | Manual confirm/correct | confirmed; locked |
 | Manual unknown | unknown; locked by default |
@@ -260,7 +267,7 @@ Separate score from acceptance policy. Exact identity matching, rule match, hist
 
 In P0 only explicit eligible rules and remembered payee defaults auto-accept; both are direct user instructions. Future learned auto-accept remains off until evaluation and explicit policy enablement; LLM self-reported confidence never qualifies by itself. Transfer guardrail, category compatibility, evidence conflict and revision checks cannot be bypassed by model output.
 
-Proposed review-state derivation (API v0.4 open item): no current decision -> `unclassified`; explicit unknown with lock -> `unknown_locked`; effective confirmed or auto-accepted category -> `resolved`; suggestion, conflict, unlocked unknown or invalidated category -> `needs_review`. Undo uses restored effective state rather than its event name. Unlock retains the category but removes confirmed learning eligibility; proposed effective state becomes suggestion/needs_review until reconfirmed. API and DB v0.4 adopt this proposed baseline; persisted decision events remain append-only during ordinary operations, subject to authorized privacy purge. Generic PATCH cannot modify category or lock.
+Proposed review-state derivation (API v0.5 open item): no current decision -> `unclassified`; explicit unknown with lock -> `unknown_locked`; effective confirmed or auto-accepted category -> `resolved`; suggestion, conflict, unlocked unknown or invalidated category -> `needs_review`. Undo uses restored effective state rather than its event name. Unlock retains the category but removes confirmed learning eligibility; proposed effective state becomes suggestion/needs_review until reconfirmed. API and DB v0.5 adopt this proposed baseline; persisted decision events remain append-only during ordinary operations, subject to authorized privacy purge. Generic PATCH cannot modify category or lock.
 
 ## 10. Orchestration, snapshots and persistence
 
@@ -396,6 +403,8 @@ Proposed 95% auto-accept precision target from Technology Standards, with covera
 | CE-21 | P2 | Embedding search excludes other workspaces, mismatched model versions and deleted sources. |
 | CE-22 | P2 | Chronological and unseen-merchant splits prevent leakage; report precision, coverage and cost. |
 | CE-23 | P0 | "Always for this payee" creates alias and default together; the next import is accepted automatically; a contextual rule still wins; turning the default off stops it; a money-out default does not apply to money in. |
+| CE-24 | P0 | A prefix alias recognizes a shortened name and a name with a changing reference; exact beats prefix; longer prefix beats shorter; equal matches for different payees go to review. |
+| CE-25 | P0 | A mapped bank category is suggested only when nothing stronger applies, is never auto-accepted, and changing it later does not alter existing decisions. |
 
 Use pytest, Hypothesis for decimal boundaries, rule trees and state invariants; integration tests with real PostgreSQL for concurrency, workspace FKs and interrupted jobs; contract tests for decision fields and RFC 9457 failures; Playwright for explanation/review/dry-run workflows. Stub optional models in normal CI; real model tests are optional, reproducible experiments. Proposed P0 performance target from standards: 10,000 typical rows in 60 seconds on documented hardware; separate import and classification timings and exclude optional AI from baseline. No benchmark has yet been run.
 
@@ -411,6 +420,7 @@ Use pytest, Hypothesis for decimal boundaries, rule trees and state invariants; 
 | FR-027 | Explicitly deferred split inference; user-defined splits only |
 | FR-029–032 | 6, 12, 16: standards, provenance and mapping |
 | FR-033 | 4.1, 8.1: remembered payee defaults |
+| FR-037 | 5.1, 8.2: bank payee names and categories |
 
 P0 thin path: import synthetic CSV -> normalize -> exact payee -> type -> remembered default -> review -> generic CSV and validated MMEX export. Contextual rules follow once this works. Implement pure domain tests before persistence, then API/UI and job recovery. P1 adds historical aggregates, lexical matching and recommendations; P2 begins with a benchmark harness and supervised baseline, then retrieval and LLM only when useful. Keep P0 independent of optional providers. Existing requirements, technology standards, architecture, DB, API and taxonomy designs are the authoritative companion baseline; changes to their contracts require review.
 
@@ -422,7 +432,7 @@ P0 thin path: import synthetic CSV -> normalize -> exact payee -> type -> rememb
 - Historical thresholds, similarity thresholds, retrieval K, model size, timeout and candidate filters are experimental starting points, not validated defaults.
 - Exact classification method/reason enums, evidence schema, history snapshot strategy, and model artifact retention need implementation design review.
 - Define real labeled evaluation dataset, minimum support, acceptance gates and material improvement threshold after baseline collection; no real personal data is included here.
-- No executable engine, migration, OpenAPI contract, benchmark, security audit or MMEX round-trip has been performed. Companion designs are reconciled in v0.4;
+- No executable engine, migration, OpenAPI contract, benchmark, security audit or MMEX round-trip has been performed. Companion designs are reconciled in v0.5;
 
 ## 20. Next deliverables
 

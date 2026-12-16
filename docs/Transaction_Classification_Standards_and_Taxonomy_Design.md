@@ -1,14 +1,14 @@
 # Financial Transaction Classification Engine — Classification Standards and Taxonomy Design
 
-**Version:** 0.4 · **Status:** Proposed design · **Date:** 2026-12-15  
-**Companion documents:** Requirements, Technology and Engineering Standards, System Architecture, Database Design, API Specification (all v0.4).  
+**Version:** 0.5 · **Status:** Proposed design · **Date:** 2026-12-15  
+**Companion documents:** Requirements, Technology and Engineering Standards, System Architecture, Database Design, API Specification (all v0.5).  
 **Priority:** P0 = MVP; P1 = enrichment/community; P2 = advanced experimentation.
 
-> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and scope
 
-Adopt established classification systems where they provide useful evidence, while preserving user-defined budgeting categories and local-first operation. This document is the companion taxonomy design for the coordinated v0.4 revisions; all designs remain proposals. The companion Classification Engine Design implements these design principles.
+Adopt established classification systems where they provide useful evidence, while preserving user-defined budgeting categories and local-first operation. This document is the companion taxonomy design for the coordinated v0.5 revisions; all designs remain proposals. The companion Classification Engine Design implements these design principles.
 
 The application MUST distinguish who a counterparty is, what activity a bank recorded, what a purchase was for, and how the user wants to categorize it. No external taxonomy alone answers all four questions. Standards support interoperability and explainability; the project does not claim ISO certification, payment-network compliance or statistical reporting compliance.
 
@@ -276,7 +276,7 @@ Evaluation must report coverage of reported codes separately from accuracy, incl
 | Database Design §§5–9, 12–13 | Add optional import mapping fields and assertion/reference tables; retain internal types and effective category pointer; introduce versioned crosswalks P1. |
 | API Specification §§5–9, 13–14 | Add optional evidence and public metadata read contracts; later private mapping/association endpoints; update schema and tests. |
 
-Proposed ADR-012: multi-dimensional classification and standards adoption. Proposed ADR-013: reference data licensing, release pinning and crosswalk semantics (coordinate with existing ADR-009 community trust). The five companion v0.4 drafts incorporate these targeted amendments. FR-029–032 now identify taxonomy infrastructure, starter templates and rights, P1 crosswalks, and P2 industry enrichment. Existing FR-002/006/008/009/010/014 are extended without renumbering. Do not implement competing schemas.
+Proposed ADR-012: multi-dimensional classification and standards adoption. Proposed ADR-013: reference data licensing, release pinning and crosswalk semantics (coordinate with existing ADR-009 community trust). The five companion v0.5 drafts incorporate these targeted amendments. FR-029–032 now identify taxonomy infrastructure, starter templates and rights, P1 crosswalks, and P2 industry enrichment. Existing FR-002/006/008/009/010/014 are extended without renumbering. Do not implement competing schemas.
 
 ## 15. Delivery sequence and open decisions
 

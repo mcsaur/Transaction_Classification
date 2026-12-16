@@ -1,11 +1,11 @@
 # Financial Transaction Classification Engine
 ## Technology stack and engineering standards
 
-**Draft v0.4 | 2026-12-15 | Proposed for approval**
+**Draft v0.5 | 2026-12-15 | Proposed for approval**
 
-Companion to [Software Requirements v0.4](Transaction_Classification_Requirements.md). The requirements document defines what the product does; this document defines how it should be built, tested, released and maintained. No implementation or standards certification is implied.
+Companion to [Software Requirements v0.5](Transaction_Classification_Requirements.md). The requirements document defines what the product does; this document defines how it should be built, tested, released and maintained. No implementation or standards certification is implied.
 
-> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ### 1. Engineering principles
 
@@ -185,7 +185,7 @@ Raw rows, mapping version, source checksum and import lineage are retained subje
 
 Use pinned releases, source metadata, checksums and rights approval before bundling data. Preserve unknown and deprecated codes; never equate syntax validation with catalog membership or transaction truth. No dataset dependency in P0. Keep public reference data separate from workspace evidence; never log private assertions. Directional mappings use exact/source_broader/source_narrower/related/conditional semantics; export profiles require explicit destination. No ISO certification is claimed.
 
-See [Classification Standards and Taxonomy Design v0.4](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ### 7. Database and data engineering practices
 

@@ -1,12 +1,12 @@
 # Financial Transaction Classification Engine — API Specification
 
-**Version:** 0.4 | **Status:** Proposed design | **Date:** 2026-12-15
+**Version:** 0.5 | **Status:** Proposed design | **Date:** 2026-12-15
 
-> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and scope
 
-Defines the HTTP contract for the local-first application, consistent with the Requirements, Technology and Standards, System Architecture, Database Design and Classification Standards and Taxonomy Design v0.4 documents. P0 supports the UI's complete import → classify → review → export workflow. P1 adds household collaboration and community knowledge; P2 adds optional AI and a supported external automation API/CLI. The P0 internal HTTP API is not a promise of a stable public integration API. This Markdown is a design contract, not an executable OpenAPI document.
+Defines the HTTP contract for the local-first application, consistent with the Requirements, Technology and Standards, System Architecture, Database Design and Classification Standards and Taxonomy Design v0.5 documents. P0 supports the UI's complete import → classify → review → export workflow. P1 adds household collaboration and community knowledge; P2 adds optional AI and a supported external automation API/CLI. The P0 internal HTTP API is not a promise of a stable public integration API. This Markdown is a design contract, not an executable OpenAPI document.
 
 ## 2. Standards and conventions
 
@@ -74,6 +74,7 @@ Stable type URNs and codes are proposed; status matches HTTP status. Optional `e
 |---|---|---|
 | GET/POST | W/institutions | 200 list / 201 create |
 | GET/PATCH | W/institutions/{id} | 200 detail/update |
+| GET/PUT | W/institutions/{id}/bank-category-mappings | 200 list of bank categories seen and their mapped category / replace mappings |
 | GET/POST | W/accounts | 200 list / 201 create |
 | GET/PATCH | W/accounts/{id} | 200 detail/update |
 | GET | W/currencies | 200 supported ISO currency codes |
@@ -88,7 +89,7 @@ P1 public reference metadata (read-only, subject to local session policy):
 | GET | /api/v1/reference/taxonomies | 200 list of scheme IDs, keys, authority, dimension, jurisdiction |
 | GET | /api/v1/reference/taxonomies/{id}/versions | 200 installed release metadata, status, source URL, rights status |
 
-No private source references in global responses; empty version lists are valid. Code browsing may wait for licensed datasets. Unknown scheme ID returns 404. See [Classification Standards and Taxonomy Design v0.4](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+No private source references in global responses; empty version lists are valid. Code browsing may wait for licensed datasets. Unknown scheme ID returns 404. See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 6. Import profiles and batches (FR-001–005)
 
@@ -111,11 +112,11 @@ Profiles declare `format_key` (P0 `csv`), `parser_key`, versioned parser options
 | GET | W/import-batches/{id}/reversal-preview | 200 affected transactions: created, confirmed, exported by target, kept because shared |
 | POST | W/import-batches/{id}/reverse | 202 reversal job, If-Match |
 
-Profile version specifies parser key, schema version, encoding, delimiter, header handling (including headerless CSV), date format, decimal convention and column mapping for description, date, signed amount or debit/credit, optional external ID and currency, plus ordered text patterns that identify transaction type (Engine Design §4.1). MCC, BTC and proprietary code mappings are P1. Immutable versions referenced by UUID. Validate mappings and parser capabilities before activation; no arbitrary executable code.
+Profile version specifies parser key, schema version, encoding, delimiter, header handling (including headerless CSV), date format, decimal convention and column mapping for description, date, signed amount or debit/credit, optional external ID and currency, plus optional status, bank payee and bank category columns, ordered patterns that identify transaction type, and the fallback for money out and money in ([Import Profiles](Transaction_Classification_Import_Profiles.md)). MCC, BTC and proprietary code mappings are P1. Immutable versions referenced by UUID. Validate mappings and parser capabilities before activation; no arbitrary executable code.
 
 Upload multipart: `file`, `account_id`, `profile_version_id`; optional profile selection may be supported only after wizard contract is defined. Hash exact bytes, store private artifact; never use submitted filename as path. Proposed limits 20 MiB/50,000 rows, configurable and benchmarked. Profile and account must belong to workspace. Existing committed checksum/account returns existing batch with `200` (documented alternate to 201) and `retryable_row_count`; different accounts can use same file. To retry rejected or skipped rows, upload with `retry_of_batch_id`; the new batch contains only those rows. To start over with another profile, reverse the batch and upload the file again. Invalid file format or size rejected before durable work where possible.
 
-Batch status: uploaded, previewing, preview_ready, committing, committed, reversed, failed, canceled. Rows: pending, invalid, ready, duplicate_review, skipped_explicitly, linked_existing, created. Preview shows raw fields (ordered array), parsed date, amount, currency, normalized description, row errors, duplicate candidates. Only authorized users see raw fields. Preview changes invalidate stale resolutions; committed facts never edited through preview. Correct malformed rows via replacement profile/preview or corrected batch with lineage; no hidden data edits.
+Batch status: uploaded, previewing, preview_ready, committing, committed, reversed, failed, canceled. Rows: pending, invalid, ready, duplicate_review, skipped_explicitly, skipped_bank_pending, linked_existing, created. Preview shows raw fields (ordered array), parsed date, amount, currency, normalized description, bank payee and category, proposed type and method, row errors, duplicate candidates. Only authorized users see raw fields. The batch summary includes `bank_pending_count` and, when another account matches the file better, `account_warning` with that account's ID and both match counts; commit then requires `acknowledge_account_warning: true` or returns 409. Preview changes invalidate stale resolutions; committed facts never edited through preview. Correct malformed rows via replacement profile/preview or corrected batch with lineage; no hidden data edits.
 
 Example commit request (synthetic):
 
@@ -154,7 +155,7 @@ Example transaction detail (IDs abbreviated here only; actual UUIDs required):
 {"id":"<uuid>","account_id":"<uuid>","transaction_date":"2026-12-01","value_date":null,"original_description":"POS PURCHASE EXAMPLE GAS","normalized_description":"EXAMPLE GAS","amount":"-8.75","currency_code":"CAD","transaction_type":"expense","transaction_type_method":"fallback","payee_id":"<uuid>","payee_resolution_method":"exact_alias","classification_locked":false,"current_decision":null,"review_state":"unclassified","revision":1}
 ```
 
-Transaction types: expense, income, transfer_candidate, refund, fee, unknown; confirmed transfer code proposed for later pairing. Card payments must not automatically become expenses. Filter by account, date range, currency, type, payee, category, review state, export state per target (`not_exported`, `exported`, `changed_since_export`), lock and normalized text; bounded search and whitelist. Metadata PATCH cannot alter amount/date/original description. Imported fact correction is a separate audited future workflow. Payee correction increments revision, invalidates unconfirmed suggestions, preserves explicit locks. Alias ambiguity returns candidates/review, not arbitrary merge. Categories have stable key, ID, parent, kind and name; paths derived; no cycles, duplicate sibling names or archiving active parents without handling children. Category hint is a ranking, not probability. Changes that affect classification do not rewrite historical decisions.
+Transaction types: expense, income, transfer_candidate, refund, fee, unknown; confirmed transfer code proposed for later pairing. Card payments must not automatically become expenses. Filter by account, date range, currency, type, payee, category, bank category, review state, export state per target (`not_exported`, `exported`, `changed_since_export`), lock and normalized text; bounded search and whitelist. Metadata PATCH cannot alter amount/date/original description. Imported fact correction is a separate audited future workflow. Payee correction increments revision, invalidates unconfirmed suggestions, preserves explicit locks. Alias ambiguity returns candidates/review, not arbitrary merge. Categories have stable key, ID, parent, kind and name; paths derived; no cycles, duplicate sibling names or archiving active parents without handling children. Category hint is a ranking, not probability. Changes that affect classification do not rewrite historical decisions.
 
 P1 additive transaction detail/preview fragment (synthetic, no code list installed):
 
@@ -208,7 +209,7 @@ Decision contract: id, transaction_id, sequence_no, prior_decision_id, category_
 Review example: `POST W/transactions/{id}/reviews` with If-Match and body:
 
 ```json
-{"action":"correct","category_id":"<uuid>","transaction_type":"expense","remember":{"scope":"payee","payee_id":"<uuid>","alias_text":"example gas","account_id":null},"comment":"Example correction"}
+{"action":"correct","category_id":"<uuid>","transaction_type":"expense","remember":{"scope":"payee","payee_id":"<uuid>","alias_text":"example gas","alias_match":"prefix","account_id":null},"comment":"Example correction"}
 ```
 
 `remember` is optional and omitted for "just this one". When present, it requires either `payee_id` for an existing payee or `payee_name` to create one, adds the alias if it does not exist, and creates or replaces the enabled default for that payee, direction and account in the same database transaction as the review. Return 409 if the alias already belongs to another payee. The response includes `default_id` and `matching_unreviewed_count`; the UI may then offer a normal classification run over those transactions. `transaction_type` is optional and is recorded with method `user`.
@@ -309,6 +310,8 @@ Generate OpenAPI from typed routes; commit `contracts/openapi.json`; generate Ty
 | Dry run | no effective decision changes | FR-014 |
 | Undo correction | compensating history, learning excludes superseded result | FR-014/016 |
 | Overlapping statement, proposal accepted once | Only new rows created; identical purchases survive | FR-004 |
+| USAA-style file with pending rows | Pending rows counted, none created; posted version imports once later | FR-036 |
+| File chosen for the wrong account | Warning; commit blocked until acknowledged | FR-004 |
 | Reverse a batch, then import the same file | Earlier transactions excluded; new batch commits normally | FR-034 |
 | Reverse without required acknowledgement | 409, no change | FR-034 |
 | Review with `remember`, then import next statement | New matching transactions auto-accepted with method `payee_default` | FR-033 |

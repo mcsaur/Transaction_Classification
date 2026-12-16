@@ -1,10 +1,10 @@
 # Financial Transaction Classification Engine — System Architecture
 
-**Draft v0.4 | 2026-12-15 | Proposed for review**
+**Draft v0.5 | 2026-12-15 | Proposed for review**
 
-Companion documents: `Transaction_Classification_Requirements.md` (v0.4) and `Transaction_Classification_Technology_and_Standards.md` (v0.4). This design elaborates those drafts; it does not establish implemented capabilities or supersede their requirements. New architectural decisions below are proposals.
+Companion documents: `Transaction_Classification_Requirements.md` (v0.5) and `Transaction_Classification_Technology_and_Standards.md` (v0.5). This design elaborates those drafts; it does not establish implemented capabilities or supersede their requirements. New architectural decisions below are proposals.
 
-> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Architectural drivers
 
@@ -144,7 +144,7 @@ flowchart LR
  D --> X[Explicit export mapping]
 ```
 
-See [Classification Standards and Taxonomy Design v0.4](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 6. Import and normalization workflow (P0)
 
@@ -171,7 +171,7 @@ sequenceDiagram
 ```
 
 1. Validate size, encoding, account and profile; hash the original bytes. Preserve row positions and parsing errors.
-2. Parse CSV using a versioned profile; normalize debit/credit columns into signed amounts. Reject ambiguous amount mappings rather than guessing. Currency is explicit per account or row.
+2. Parse CSV using a versioned profile ([Import Profiles](Transaction_Classification_Import_Profiles.md)); normalize debit/credit columns into signed amounts. Skip rows the bank marks as pending. Reject ambiguous amount mappings rather than guessing. Currency is explicit per account or row.
 3. Preview row counts, validation failures and duplicate candidates; user chooses whether to commit valid rows while retaining rejected rows for correction.
 4. Commit under transaction boundaries. Exact file reimport for the same account/workspace must not add transactions. A reliable source ID is preferred for overlapping files; otherwise compare counts of identical rows in the account and the file, propose which are already imported and confirm the proposal in one step. A fingerprint is never a unique constraint: identical legitimate transactions must remain possible.
 5. Preserve raw description and extract a separate normalized description, merchant tokens and known useful identifiers. Resolve the payee, then identify type (expense/income/fee/refund/transfer candidate/unknown) in the order defined in Engine Design §4.1, before applying expense rules.
@@ -204,7 +204,7 @@ flowchart TD
  Q --> F[User feedback and confirmed decision]
 ```
 
-History and fuzzy matching are P1; ML, embeddings and LLM P2. At P0, no matching explicit rule leads to a remembered payee default, then a merchant hint or review. The optional stages are skipped when disabled; accepted earlier outcomes are not replaced by later stages. Unresolved transfer candidates must not automatically become expense classifications.
+History and fuzzy matching are P1; ML, embeddings and LLM P2. At P0, no matching explicit rule leads to a remembered payee default, then a merchant hint, a mapped bank category or review. The optional stages are skipped when disabled; accepted earlier outcomes are not replaced by later stages. Unresolved transfer candidates must not automatically become expense classifications.
 
 ### 7.2 Stage contract (conceptual)
 
@@ -217,7 +217,7 @@ Context includes workspace-scoped transaction, resolved merchant candidate, perm
 
 ### 7.3 Rules and precedence
 
-Manual confirmation/lock > applicable explicit rule > remembered payee default > confirmed history > merchant hints / learned candidates. Within explicit rules, evaluate scope and priority deterministically; equally ranked divergent actions require review. Proposed tie policy: same priority and same outcome may consolidate evidence; never break conflicting ties using creation time. User rules can override public hints. Rules are validated JSON predicate trees with bounded nesting and safe regex execution; no executable code.
+Manual confirmation/lock > applicable explicit rule > remembered payee default > confirmed history > merchant hints > mapped bank category > learned candidates. Within explicit rules, evaluate scope and priority deterministically; equally ranked divergent actions require review. Proposed tie policy: same priority and same outcome may consolidate evidence; never break conflicting ties using creation time. User rules can override public hints. Rules are validated JSON predicate trees with bounded nesting and safe regex execution; no executable code.
 
 Example: gas station, expense, CAD, absolute expense amount < 15.00 → suggest `groceries.snacks`. Exactly CAD 15 does not match. Unknown currency or transfer type does not match. A user can choose a different category or approve a future rule separately. The application cannot infer item-level purchases from a bank statement alone.
 
@@ -258,7 +258,7 @@ Follow REST, OpenAPI 3.1.x, RFC 9110 and RFC 9457 as specified in the standards 
 | UI area | Primary workflow |
 |---|---|
 | Dashboard | Import status, unresolved count, classification method summary |
-| Import wizard | Select account/profile, upload, map, preview, confirm overlap, commit; reverse or retry from import history |
+| Import wizard | Select account/profile, upload, map, preview, check account, confirm overlap, commit; reverse or retry from import history |
 | Transactions/review | Filter, inspect evidence, confirm, correct just this one or always for this payee, batch approve |
 | Merchant management | Aliases, merchant type, candidate categories, remembered defaults |
 | Categories | Tree management, archive, stable ID mappings |
@@ -329,7 +329,7 @@ Track request/job correlation IDs, duration, counts and method coverage without 
 | FR-024–026 | 8 |
 | FR-027 | 5; future split module with exact amount conservation |
 | FR-028 | 3–4, 10, 12 |
-| FR-033–035 | 4, 6–7, 10–11 |
+| FR-033–037 | 4, 6–7, 10–11 |
 | NFR-01–06 | 3, 6, 9, 12–15 |
 | NFR-07–08 | 10, 14–15 |
 | NFR-09–12 | 5, 12–14 |
@@ -350,10 +350,10 @@ Track request/job correlation IDs, duration, counts and method coverage without 
 | 010 | Model/provider selection and evaluation gates | Deferred to P2 |
 | 011 | Packaging and optional SQLite support | Deferred; PostgreSQL baseline |
 
-The v0.4 baseline uses a PostgreSQL job table with one in-application worker; ADR-003 describes what to add before a second worker. The MVP UI requires an internal HTTP API; public automation API/CLI remains P2. Physical database schema, exact API contracts, rule grammar, local session mechanism, retention defaults and integration compatibility are not yet finalized. No code, load test, security audit or deployment validation has been performed.
+The v0.5 baseline uses a PostgreSQL job table with one in-application worker; ADR-003 describes what to add before a second worker. The MVP UI requires an internal HTTP API; public automation API/CLI remains P2. Physical database schema, exact API contracts, rule grammar, local session mechanism, retention defaults and integration compatibility are not yet finalized. No code, load test, security audit or deployment validation has been performed.
 
 Add ADR-012 (multi-dimensional classification), ADR-013 (reference data licensing, release pinning and crosswalk semantics; coordinate with ADR-009), and ADR-014 (format adapter registry and CSV-first scope). Verify FR-029–032 (P1/P2) with offline imports, assertion isolation, missing evidence, version stability and explicit mapping tests.
 
 ## 17. Next design documents
 
-Database Design and API Specification are now companion v0.4 drafts. Next: ADRs, AGENTS.md and M0 implementation; all ten design documents are now part of the v0.4 baseline.
+Database Design and API Specification are now companion v0.5 drafts. Next: ADRs, AGENTS.md and M0 implementation; all ten design documents are now part of the v0.5 baseline.
