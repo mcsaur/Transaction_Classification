@@ -1,10 +1,10 @@
 # ADR-012: Multi-dimensional classification and industry standards
 
 - **Status:** Proposed working decision — owner approval pending
-- **Baseline:** v0.3
+- **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
-- **Gate:** M3–M4
+- **Gate:** M3 categories; M9 external codes
 - **Open decisions:** OD-15, OD-21 ([register](../Open_Decisions.md))
 
 ## Context
@@ -17,11 +17,11 @@ One taxonomy for everything: confuses transfers and purchases. Hardcode external
 
 ## Decision
 
-Separate payee identity, merchant type, transaction activity and user budget category. Support optional MCC (ISO 18245) and ISO 20022 BTC assertions in P0; internal activity types are informed by ISO 20022, not full messaging conformance. Keep editable internal category templates. COICOP/Plaid mapping P1; NAICS/ISIC P2. Only unambiguous catalog-validated bank-reported codes satisfy positive reported-code predicates under v0.3; unknown/raw assertions preserved but do not match. No dataset required for core workflow.
+Separate payee identity, merchant type, transaction activity and user budget category. Support optional MCC (ISO 18245) and ISO 20022 BTC assertions in P1, not P0: no code list ships with P0, so code predicates could never match, and the target Simplii-style CSV has no code column. Internal activity types are informed by ISO 20022, not full messaging conformance. Keep editable internal category templates. COICOP/Plaid mapping P1; NAICS/ISIC P2. When codes are added, only unambiguous catalog-validated bank-reported codes satisfy positive reported-code predicates; unknown/raw assertions preserved but do not match. No dataset required for core workflow.
 
 ## Rationale and consequences
 
-External evidence does not prove purchase purpose. Need starter category template and exact code-predicate contract; raw predicate support deferred.
+External evidence does not prove purchase purpose. Need starter category template and exact code-predicate contract; raw predicate support deferred. Raw source rows keep every column, so codes can be extracted from earlier imports later.
 
 ## Implementation and verification gate
 
@@ -39,3 +39,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-15 (v0.4): External code evidence moved from P0 to P1 at the owner's request.

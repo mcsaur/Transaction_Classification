@@ -1,0 +1,54 @@
+# Private data: never commit real statements, databases or exports
+/private/
+/data/
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.pdf
+*.qfx
+*.ofx
+*.qbo
+*.qif
+*.mmb
+*.emb
+*.dump
+*.sql.gz
+*.bak
+# Synthetic test files are the only exception
+!/fixtures/synthetic/**
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage*
+htmlcov/
+
+# Node
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Archives (use Git history instead)
+*.zip

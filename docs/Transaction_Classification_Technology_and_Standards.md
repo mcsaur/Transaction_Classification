@@ -1,11 +1,11 @@
 # Financial Transaction Classification Engine
 ## Technology stack and engineering standards
 
-**Draft v0.3 | 2026-12-15 | Proposed for approval**
+**Draft v0.4 | 2026-12-15 | Proposed for approval**
 
-Companion to [Software Requirements v0.3](Transaction_Classification_Requirements.md). The requirements document defines what the product does; this document defines how it should be built, tested, released and maintained. No implementation or standards certification is implied.
+Companion to [Software Requirements v0.4](Transaction_Classification_Requirements.md). The requirements document defines what the product does; this document defines how it should be built, tested, released and maintained. No implementation or standards certification is implied.
 
-> **v0.3 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ### 1. Engineering principles
 
@@ -19,7 +19,7 @@ Companion to [Software Requirements v0.3](Transaction_Classification_Requirement
 
 | Area | Proposed technology | Phase | Rationale |
 |---|---|---|---|
-| Backend language | Python 3.13 | P0 | Mature data and ML ecosystem; typed application code |
+| Backend language | Python 3.14 | P0 | Mature data and ML ecosystem; still receives regular bug fixes, while 3.13 is security-only since October 2026 |
 | Dependency management | uv, pyproject.toml, uv.lock | P0 | Reproducible environments and installs |
 | HTTP API | FastAPI, Pydantic v2, Uvicorn | P0 | Validation and generated OpenAPI |
 | Settings | pydantic-settings | P0 | Typed deployment configuration |
@@ -30,7 +30,7 @@ Companion to [Software Requirements v0.3](Transaction_Classification_Requirement
 | Persistence | SQLAlchemy 2.x, psycopg 3, Alembic | P0 | Explicit transactions, migrations and parameterized queries |
 | CSV ingestion | Python csv, Decimal, configurable adapters | P0 | Exact financial data handling; avoid unnecessary dataframe dependency |
 | Rules engine | Typed declarative predicates, Pydantic, JSON Schema | P0 | Auditable, portable rules; no executable user code |
-| Jobs | PostgreSQL-backed job records; same application code, optional separate worker | P0 as needed | Durable processing without another broker |
+| Jobs | PostgreSQL-backed job records; one worker inside the application process | P0 | Durable processing without another broker |
 | Fuzzy matching | PostgreSQL pg_trgm | P1 | Lexical merchant resolution |
 | Traditional ML | scikit-learn | P2 | Establish inexpensive supervised baseline |
 | Vector retrieval | pgvector | P2 | Compare semantic search with lexical methods without separate database |
@@ -62,7 +62,7 @@ flowchart LR
  PORTS --> DB[(PostgreSQL)]
  PORTS --> IO[Import/export adapters]
  PORTS --> AI[Optional local ML / Ollama]
- WORKER[Optional worker] --> APP
+ WORKER[In-application worker] --> APP
 ```
 
 Modules: accounts/workspaces, imports, transactions, merchants, categories, rules, classification, review, exports, community packs, optional ML. Keep one database with explicit module ownership; use database constraints where appropriate. Add a workspace ID from day one even in single-user mode. No separate services until a measured scaling, security or deployment requirement warrants them.
@@ -80,7 +80,7 @@ Apply the [Twelve-Factor App](https://12factor.net/) methodology pragmatically t
 | V. Build, release, run | Build immutable images in CI; release with versioned config; execute without installing dependencies at startup. |
 | VI. Processes | Stateless API/worker processes; durable data and jobs in PostgreSQL or explicitly managed storage. No required in-memory session state. |
 | VII. Port binding | Serve HTTP directly through configured port; loopback-only host publishing by default. |
-| VIII. Concurrency | Scale API and worker processes independently when needed; bound worker concurrency and database connections. |
+| VIII. Concurrency | One application process with one worker in P0; separate and scale them only when needed (ADR-003); bound worker concurrency and database connections. |
 | IX. Disposability | Graceful shutdown, bounded timeouts, resumable jobs, safe retries and recovery of abandoned work. |
 | X. Dev/prod parity | Use PostgreSQL and the same application images/config schema across environments; use synthetic data in development and CI. |
 | XI. Logs | Emit structured events to stdout/stderr; local rotation/retention; no mandatory external log collector. |
@@ -108,7 +108,7 @@ OpenAPI 3.2 is available, but FastAPI documents generation of 3.1.0. Adopt 3.1.x
 |---|---|
 | POST /api/v1/workspaces/{workspace_id}/import-batches | Upload multipart file and import profile; create preview batch (201) |
 | GET /api/v1/workspaces/{workspace_id}/import-batches/{id} | Preview/status and validation summary |
-| POST /api/v1/workspaces/{workspace_id}/import-batches/{id}/commit | Commit validated rows, idempotently; 202 when queued |
+| POST /api/v1/workspaces/{workspace_id}/import-batches/{id}/commit | Commit validated rows once; 202 when queued |
 | GET /api/v1/workspaces/{workspace_id}/transactions | Filtered, paginated transactions |
 | GET /api/v1/workspaces/{workspace_id}/transactions/{id} | Transaction details and classification provenance |
 | POST /api/v1/workspaces/{workspace_id}/classification-runs | Start classification or dry run; 202 |
@@ -145,8 +145,8 @@ Use documented URI identifiers for custom problem types where appropriate. Never
 
 - Use opaque cursor pagination for transaction lists, with stable ordering (transaction_date, id), default limit 50, maximum 200; return `{ "items": [], "next_cursor": null }`. Cursor includes/binds filters and workspace; validate server-side. Whitelist filters and sort fields. Other small collections may use the same convention.
 - Use ETag/If-Match on mutable rules and review operations to prevent lost updates; define response 412 on a stale revision and 428 when a required precondition is absent.
-- For import commit, classification and export creation, support a documented application-level `Idempotency-Key` convention scoped to workspace, operation and caller. Same key + same payload returns the original result; different payload returns 409. Persist keys transactionally, document retention (seven days after completion; never expire in-flight keys); import deduplication is separate and durable.
-- Job states: queued, running, succeeded, failed, canceled. Record attempts, checkpoints, safe error codes and timestamps. A failed worker must not silently lose work. Use transaction-safe claims/leases and bounded retries; handlers must be idempotent. Polling is sufficient initially; no mandatory WebSockets.
+- Deferred to the public automation API (FR-028): for import commit, classification and export creation, support a documented application-level `Idempotency-Key` convention scoped to workspace, operation and caller. Same key + same payload returns the original result; different payload returns 409. Persist keys transactionally, document retention (seven days after completion; never expire in-flight keys); import deduplication is separate and durable.
+- Job states: queued, running, succeeded, failed, canceled. Record progress, safe error codes and timestamps. An interrupted job must not silently lose work: mark it failed and allow a safe rerun. Add attempts, leases and bounded retries before a second worker exists. Polling is sufficient initially; no mandatory WebSockets.
 - Never retry non-idempotent mutations blindly. Apply bounded upload size, request size, job concurrency and pagination limits. Use `Cache-Control: no-store` for sensitive responses.
 
 ### 6. Financial data and interoperability standards
@@ -162,12 +162,12 @@ Use documented URI identifiers for custom problem types where appropriate. Never
 | RFC 9562 | UUID identifiers (UUIDv4 initial default) |
 | RFC 4180 | Baseline CSV dialect; explicit adapter overrides for actual bank exports |
 | JSON Schema Draft 2020-12 | Validate versioned rule, merchant and import packs |
-| Unicode NFC | Normalize derived matching text; retain original source unchanged |
+| Unicode NFKC | Normalize derived matching text only; retain original source unchanged |
 
 Money MUST use Python Decimal, PostgreSQL NUMERIC (proposed 20,8 with explicit bounds and validation), and decimal strings in JSON. Never use binary floating point for monetary arithmetic. Validate supported currency minor units where applicable; reject excess precision rather than silently rounding. FX rates, if added, have separate precision and provenance. Preserve source amount and direction; canonical convention: expenses negative, income positive; `expense_amount` is positive magnitude for an expense. Never infer currency from a symbol alone. Account currency and adapter mapping are explicit. A CAD threshold does not match USD. Store transaction date separately from import and audit timestamps; preserve source date/time where available.
 
 ```json
-{"id":"dcf8a6e7-dde3-4e5e-aad0-ffea3d0e90e2","transaction_date":"2026-12-01","amount":"-8.75","currency":"CAD","transaction_type":"expense"}
+{"id":"dcf8a6e7-dde3-4e5e-aad0-ffea3d0e90e2","transaction_date":"2026-12-01","amount":"-8.75","currency_code":"CAD","transaction_type":"expense"}
 ```
 
 Raw rows, mapping version, source checksum and import lineage are retained subject to deletion/retention policy. Deduplication must distinguish repeated files from legitimately identical purchases. Use database constraints, explicit transactions and reviewable overlap candidates. Preserve manual classification locks and rule/model version history. Use safe CSV export modes against spreadsheet formula injection; machine import profiles must document any escaping and information loss. Verify Money Manager Ex round-trip before advertising compatibility.
@@ -176,8 +176,8 @@ Raw rows, mapping version, source checksum and import lineage are retained subje
 
 | Scheme | Engineering adoption |
 |---|---|
-| ISO 18245:2023 MCC | P0 optional reported four-digit string; P1 merchant enrichment |
-| ISO 20022 external BTC | P0 optional domain/family/subfamily tuple and informed internal types, not full messaging conformance |
+| ISO 18245:2023 MCC | P1 optional reported four-digit string and merchant enrichment |
+| ISO 20022 external BTC | P0 informs internal types only; P1 optional domain/family/subfamily tuple; not full messaging conformance |
 | Internal budget taxonomy | P0 original, editable, stable keys and IDs |
 | UN COICOP 2018 | P1 consumption-purpose crosswalk; not cash-flow classification |
 | Plaid PFC v2 | P1 optional vendor interoperability, subject to rights |
@@ -185,7 +185,7 @@ Raw rows, mapping version, source checksum and import lineage are retained subje
 
 Use pinned releases, source metadata, checksums and rights approval before bundling data. Preserve unknown and deprecated codes; never equate syntax validation with catalog membership or transaction truth. No dataset dependency in P0. Keep public reference data separate from workspace evidence; never log private assertions. Directional mappings use exact/source_broader/source_narrower/related/conditional semantics; export profiles require explicit destination. No ISO certification is claimed.
 
-See [Classification Standards and Taxonomy Design v0.3](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.4](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ### 7. Database and data engineering practices
 
@@ -259,7 +259,7 @@ Document module ownership, contributor setup, API contracts and decisions. Use s
 | Test layer | Required coverage |
 |---|---|
 | Unit | Parsing, decimals, currency guards, rule precedence, manual locks, normalization and classification abstention |
-| Property-based (Hypothesis, proposed) | Amount conservation, import idempotency, safe normalization and rule boundaries |
+| Property-based (Hypothesis, proposed) | Amount conservation, repeated and overlapping imports, safe normalization and rule boundaries |
 | Integration | Real PostgreSQL via Compose/Testcontainers, migrations, job retry, authorization, deduplication and import/export |
 | Contract | OpenAPI schema lint, request/response validation, generated client drift and breaking changes |
 | UI | Review corrections, keyboard flows, invalid uploads, filtering and export |
@@ -271,7 +271,7 @@ Use deterministic fixtures and a test database; do not mock the database for per
 
 AI governance: version datasets, model artifacts, embeddings, prompts and policy thresholds. Start with rules and confirmed history; compare TF-IDF/logistic regression, pg_trgm, embeddings and small LLM against shared held-out test sets (time split and unseen-merchant split). Avoid label leakage, train only on confirmed classifications, record latency and resource usage, report precision/coverage and review rate. Proposed auto-accept precision target 95% with denominator and coverage reported; self-reported LLM confidence is not calibrated evidence. Restrict candidate categories, schema-validate output, allow abstention, fail safely to human review. Track model/data licenses, no forced external inference. Optional models should be selected by benchmark, not parameter count alone.
 
-Reference-data tests: absent datasets, leading zeroes, unknown releases, invalid BTC combinations, reported/inferred separation, stable identifiers, cross-workspace isolation, taxonomy update/rollback and license manifest checks. Include MCC/BTC evidence ablation in P2 benchmarks.
+Reference-data tests (P1): absent datasets, leading zeroes, unknown releases, invalid BTC combinations, reported/inferred separation, stable identifiers, cross-workspace isolation, taxonomy update/rollback and license manifest checks. Include MCC/BTC evidence ablation in P2 benchmarks.
 
 ### 11. CI/CD and supply chain
 
@@ -281,7 +281,7 @@ Pull request checks: formatting, lint, typecheck, unit tests, PostgreSQL integra
 
 ### 12. Operational standards
 
-Docker Compose services: application (API plus built UI or separate frontend during development), PostgreSQL, optional worker and optional AI/observability profiles. Bind application to 127.0.0.1 by default; named persistent volume for database; non-root application containers, minimal images, health checks and graceful stop. Use `.env.example` for nonsecret settings, mounted secrets where feasible. Document backup/restore, upgrades, reset and offline operation. Database-backed jobs survive restarts; liveness checks process health; readiness checks essential database connectivity/migration state, not optional AI. Avoid orchestration complexity until measured need.
+Docker Compose services: application (API plus built UI or separate frontend during development), PostgreSQL, and optional AI/observability profiles. Bind application to 127.0.0.1 by default; named persistent volume for database; non-root application containers, minimal images, health checks and graceful stop. Use `.env.example` for nonsecret settings, mounted secrets where feasible. Document backup/restore, upgrades, reset and offline operation. Database-backed jobs survive restarts; liveness checks process health; readiness checks essential database connectivity/migration state, not optional AI. Avoid orchestration complexity until measured need.
 
 Structured log fields: timestamp, severity, service version, event code, request/job correlation ID and duration. No raw transaction details, prompts, tokens, account identifiers or financial amounts in operational logs. OpenTelemetry traces and metrics are local/opt-in, with redaction and no sensitive labels; audit records are separately access-controlled. Measure import throughput, error counts, classification method coverage and review rates. No external collector required.
 

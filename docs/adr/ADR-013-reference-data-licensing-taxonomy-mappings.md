@@ -1,10 +1,10 @@
 # ADR-013: Reference data licensing and taxonomy mappings
 
 - **Status:** Proposed working decision — owner approval pending
-- **Baseline:** v0.3
+- **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
-- **Gate:** M3 registry; before distribution/P1 mappings
+- **Gate:** M9, before any dataset is distributed
 - **Open decisions:** OD-15, OD-16 ([register](../Open_Decisions.md))
 
 ## Context
@@ -17,7 +17,7 @@ Overwrite current code lists: loses reproducibility. Treat mappings as exact equ
 
 ## Decision
 
-Use versioned taxonomy registry, releases, codes, source metadata and scoped assertions with reported/inferred provenance distinct from validation. Pin release and checksum; preserve deprecated/unknown codes and previous decisions. Directional many-to-many crosswalks support exact, source_broader, source_narrower, related and conditional; distinguish unmapped/not applicable. Validate licensing and attribution before bundling; allow authorized local imports. P0 minimal registry; P1 mappings.
+Use versioned taxonomy registry, releases, codes, source metadata and scoped assertions with reported/inferred provenance distinct from validation. Pin release and checksum; preserve deprecated/unknown codes and previous decisions. Directional many-to-many crosswalks support exact, source_broader, source_narrower, related and conditional; distinguish unmapped/not applicable. Validate licensing and attribution before bundling; allow authorized local imports. Registry and mappings are both P1; P0 ships only original starter categories as a versioned file.
 
 ## Rationale and consequences
 
@@ -38,3 +38,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-15 (v0.4): Registry moved from P0 to P1 with ADR-012.

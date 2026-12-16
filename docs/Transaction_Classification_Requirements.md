@@ -1,14 +1,14 @@
 # Open-source Financial Transaction Classification Engine
 
-**Software requirements document | Draft v0.3 | 2026-12-15**
+**Software requirements document | Draft v0.4 | 2026-12-15**
 
 Status: Proposed for review. Requirements describe intended behavior, not implemented capabilities. Working product name is descriptive and not final.
 
-> **v0.3 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and product vision
 
-Build a privacy-first, adaptive transaction enrichment tool that converts inconsistent bank exports into clean, categorized transactions for use in existing personal finance applications. It should learn from user corrections, explain its recommendations, and work without paid services or AI. Optional local AI and machine learning should improve difficult classifications only where measured evidence justifies them.
+Build a privacy-first, adaptive transaction enrichment tool that converts inconsistent bank exports into clean, categorized transactions for use in existing personal finance applications. It should remember user corrections from the first release, explain its recommendations, and work without paid services or AI. Optional local AI and machine learning should improve difficult classifications only where measured evidence justifies them.
 
 The initial use case is Canadian and US personal finances, but the core must not be tied to a bank, country, category taxonomy, AI provider, or budgeting application. The product is both a useful personal tool and a public demonstration of data engineering, applied AI, and software architecture.
 
@@ -38,26 +38,26 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | ID | Priority | Requirement / acceptance condition |
 |---|---|---|
 | FR-001 | P0 | Import CSV statements via a shared CSV format adapter and versioned institution profiles; ship a Simplii-style profile and generic CSV mapping wizard. CSV is the only P0 transaction input format. Preview rows before committing. |
-| FR-002 | P0 | Support date, description, separate debit/credit columns or signed amount, optional bank transaction ID, account identifier, and currency; configure date format, delimiter, encoding and decimal conventions. Optional declared MCC, BTC domain/family/subfamily and proprietary code/issuer mappings preserve raw values; unknown or invalid optional codes produce warnings. |
+| FR-002 | P0 | Support date, description, separate debit/credit columns or signed amount, optional bank transaction ID, account identifier, and currency; configure date format, delimiter, encoding and decimal conventions. Unmapped columns are kept in the raw source row. Mapping MCC, BTC and proprietary code columns is P1 (FR-029). |
 | FR-003 | P0 | Store original source row and import lineage; validate fields, report row-level errors, and preserve rejected records for correction without silently discarding them. |
-| FR-004 | P0 | Reimporting the same file must not create duplicates; identify overlapping statement candidates using source IDs or account-scoped fingerprints. Do not silently merge legitimate identical transactions. |
+| FR-004 | P0 | Reimporting the same file must not create duplicates. For overlapping statements, use trusted source IDs where available; otherwise compare how many identical rows the account already has with how many the file contains, propose which rows are already imported, and let the user confirm the whole proposal in one step. Do not silently merge legitimate identical transactions. |
 | FR-005 | P0 | Support multiple accounts, institutions and ISO currency codes (initially CAD/USD). Preserve original amounts as decimal values; do not convert amounts implicitly. |
-| FR-006 | P0 | Identify transaction direction and type independently of category: expense, income, transfer candidate, refund, fee, unknown. Transfers and card payments must not be automatically treated as spending. Internal types are ISO 20022-informed; external activity evidence never forces an ambiguous transfer into expense. |
+| FR-006 | P0 | Identify transaction direction and type independently of category: expense, income, transfer candidate, refund, fee, unknown. Use the documented order: user choice, remembered payee default, profile text patterns, then an account-type and sign fallback that is labelled as assumed (Engine Design §4.1). Recognized transfers and card payments must not be treated as spending. |
 | FR-007 | P0 | Normalize descriptions using adapter-specific cleanup while retaining original text; resolve known aliases to canonical payees. Preserve useful merchant/location identifiers separately where possible. |
-| FR-008 | P0 | Manage payees, aliases, merchant types and many-to-many possible categories. Merchant type must remain independent of spending category. Reported transaction codes are distinct from payee-level hints; payees need not be merchants. |
+| FR-008 | P0 | Manage payees, aliases, merchant types and many-to-many possible categories. Merchant type must remain independent of spending category. Payees need not be merchants. |
 | FR-009 | P0 | Provide editable hierarchical income/expense categories, stable IDs, optional starter taxonomy, and import/export of category mappings. Renaming categories must not break historical references. Use expense/income/transfer/neutral kinds and an original starter template; external crosswalks are optional P1. |
-| FR-010 | P0 | Provide configurable classification rules with priority, enabled state, scope, conditions, and actions. Conditions include payee, merchant type, raw text, transaction type, account, amount, currency and date. Optional reported-code predicates must distinguish missing, invalid and inferred evidence; raw-code predicate support remains an open decision. |
+| FR-010 | P0 | Provide configurable classification rules with priority, enabled state, scope, conditions, and actions. Conditions include payee, merchant type, raw text, transaction type, account, amount, currency and date. Reported-code predicates are P1 with FR-029. |
 | FR-011 | P0 | Support exact, contains, regex, range and logical AND/OR predicates; validate rules and provide a dry-run preview with conflict reporting. No arbitrary executable rule code. |
 | FR-012 | P0 | Apply rules deterministically; equally ranked conflicting outcomes require review. Explicit user-confirmed classifications cannot be silently overwritten. |
-| FR-013 | P0 | Present an editable review queue with original/normalized description, amount, candidate category, reason, and method; support batch approval, correction and marking as unknown. |
-| FR-014 | P0 | Persist classification decisions, rule/model version, evidence and user feedback; allow undo and reclassification preview. Record assertion IDs, source and reference release where used; budget confirmation does not verify a merchant code. |
-| FR-015 | P0 | Export reviewed transactions using a generic CSV writer and configurable target profiles. CSV is the only P0 transaction output format. Target Money Manager Ex via a CSV profile; verify compatibility with a real import before declaring support. Export selections, category mappings and unresolved-row handling must be explicit. |
+| FR-013 | P0 | Present an editable review queue with original/normalized description, amount, candidate category, reason, and method; support batch approval, correction and marking as unknown. Each correction offers "just this one" or "always for this payee" (FR-033). |
+| FR-014 | P0 | Persist classification decisions, rule/model version, evidence and user feedback; allow undo and reclassification preview. |
+| FR-015 | P0 | Export reviewed transactions using a generic CSV writer and configurable target profiles. CSV is the only P0 transaction output format. Target Money Manager Ex via a CSV profile; verify compatibility with a real import before declaring support. Export selections, category mappings, unresolved-row handling and transfer handling must be explicit. |
 | FR-016 | P1 | Use confirmed historical classifications to rank likely categories by payee, amount band, currency, account and transaction patterns. Do not train on unconfirmed AI predictions by default. |
 | FR-017 | P1 | Implement fuzzy merchant matching using string similarity; ambiguous candidates require review rather than forced merging. |
 | FR-018 | P1 | Detect candidate recurring payments, refunds and paired transfers across accounts, including cross-currency candidates; confirmation required for ambiguous matches. |
-| FR-019 | P1 | Suggest new aliases or rules from repeated corrections. User must approve persistent changes; offer scoped one-time versus future application. |
+| FR-019 | P1 | Suggest new aliases or contextual rules from repeated corrections. User must approve persistent changes. The direct "always for this payee" action is P0 (FR-033). |
 | FR-020 | P1 | Suggest missing categories, duplicate categories, conflicting rules and payees with frequent corrections; no automatic taxonomy changes. |
-| FR-021 | P1 | Extend import and export format adapters independently of institution/target profiles. Evaluate OFX, QFX, QIF, XLSX and JSON; prioritize based on demand, security and verified interoperability. Evaluate Actual Budget and Firefly III target profiles independently. Support import of historical categorized transactions where feasible. |
+| FR-021 | P1 | Extend import and export format adapters independently of institution/target profiles. Evaluate QFX/OFX first, because it normally carries a bank transaction ID for each entry; then QIF, XLSX and JSON. Prioritize based on demand, security and verified interoperability. Evaluate Actual Budget and Firefly III target profiles independently. Support import of historical categorized transactions where feasible. |
 | FR-022 | P1 | Support multiple users and shared household workspaces with owner/member permissions and separate private workspaces. Every financial record must be workspace-scoped from P0; P0 has one authenticated local owner. |
 | FR-023 | P1 | Import/export versioned, human-readable bank mapping profiles, public merchant packs and rule templates; preview changes before applying. |
 | FR-024 | P2 | Optional embedding-based retrieval of similar merchants and confirmed transactions using a pluggable embedding provider; compare against lexical matching. |
@@ -65,13 +65,15 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | FR-026 | P2 | Compare conventional supervised classifiers (e.g. TF-IDF + logistic regression) with rules, embeddings and LLMs; deploy only methods with measurable benefit. |
 | FR-027 | P2 | Support split transactions with user-entered amounts that sum exactly to the original transaction amount. A statement alone cannot reliably infer item-level splits. |
 | FR-028 | P2 | Provide a documented API and CLI for batch automation; optional hosted deployment subject to security and operational readiness. |
-
-| FR-029 | P0 | Maintain minimal versioned taxonomy registry, optional code lists and source provenance. Preserve raw reported MCC, ISO BTC tuples and proprietary codes independently of budget decisions; no external dataset or internet required. Distinguish syntax, catalog validation and assertion origin. |
-| FR-030 | P0 | Ship an original editable starter category template; preserve stable keys and IDs. Reference releases and community data require documented rights, provenance and checksums before distribution. Updates never silently rewrite confirmed decisions. |
+| FR-029 | P1 | Maintain minimal versioned taxonomy registry, optional code lists and source provenance. Preserve raw reported MCC, ISO BTC tuples and proprietary codes independently of budget decisions; no external dataset or internet required. Distinguish syntax, catalog validation and assertion origin. |
+| FR-030 | P0 | Ship an original editable starter category template as a versioned file in the repository; preserve stable keys and IDs. P1: reference releases and community data require documented rights, provenance and checksums before distribution. Updates never silently rewrite confirmed decisions. |
 | FR-031 | P1 | Support workspace payee code assertions, directional versioned crosswalks and category reference mappings (COICOP and optional Plaid); ambiguous mappings require review and explicit export choices. |
 | FR-032 | P2 | Support optional jurisdiction/version-specific NAICS and ISIC enrichment and evaluated AI-assisted taxonomy mapping; never create categories automatically. |
+| FR-033 | P0 | Remember a correction: "always for this payee" stores a payee default (transaction type and category) for money out or money in, optionally limited to one account. Confirm the payee and the text that identifies it first. Later matching transactions are accepted automatically, show the reason, stay unlocked and can be changed. Contextual rules outrank payee defaults. Nothing is remembered unless the user chooses it. |
+| FR-034 | P0 | Reverse a committed import after a preview of what it affects, including reviewed and already exported transactions, then allow the same file to be imported again with a corrected profile. Allow rejected or skipped rows of a committed file to be retried without reversing it. |
+| FR-035 | P0 | Track which transactions were exported to each target. New exports select only transactions not yet exported to that target by default, flag those changed since export, and let the user void an export that was never used. |
 
-See [Classification Standards and Taxonomy Design v0.3](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.4](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 5. Classification design
 
@@ -83,12 +85,14 @@ flowchart TD
  B --> C[Canonical transactions and duplicate checks]
  C --> D[Transaction type and payee resolution]
  D --> E[Explicit rules]
- E --> F[Confirmed history and fuzzy matching]
+ E --> K[Remembered payee defaults]
+ K --> F[Confirmed history and fuzzy matching]
  F --> G[Optional ML / vector retrieval / LLM]
  G --> H[Confidence policy and review]
  H --> I[Reviewed export]
  H --> J[Feedback and rule suggestions]
  J --> E
+ J --> K
 ```
 
 Stages may short-circuit on an unambiguous accepted result. Transaction type detection precedes expense classification. Payee resolution and category prediction are separate decisions. Manual locks take precedence over automation; explicit rules take precedence over learned suggestions. Unknown is a valid outcome. Each stage records provenance. Reprocessing should be deliberate and auditable.
@@ -109,11 +113,11 @@ Stages may short-circuit on an unambiguous accepted result. Transaction type det
       {"field": "expense_amount", "op": "lt", "value": "15.00"}
     ]
   },
-  "action": {"category_key": "groceries.snacks", "mode": "suggest"}
+  "action": {"category_id": "<workspace category UUID>", "mode": "suggest"}
 }
 ```
 
-This is an illustrative rule, not a universal default. A CAD 8.75 Mobil purchase might be gas or snacks; CAD 15.00 does not satisfy the less-than condition. USD thresholds must be configured independently. Rules may target a merchant type or a specific merchant. Merchant defaults should be weaker than explicit contextual rules. No numerical confidence should be presented as a calibrated probability until tested.
+This is an illustrative rule, not a universal default. Rules saved in a workspace refer to a category by `category_id`. Portable templates and packs use `category_key` (here `groceries.snacks`), which is resolved to an ID when adopted. A CAD 8.75 Mobil purchase might be gas or snacks; CAD 15.00 does not satisfy the less-than condition. USD thresholds must be configured independently. Rules may target a merchant type or a specific merchant. Merchant defaults should be weaker than explicit contextual rules. No numerical confidence should be presented as a calibrated probability until tested.
 
 ### 5.3 Learning and knowledge sharing
 
@@ -133,6 +137,7 @@ AI is optional and disabled by default. Start with structured inputs and small l
 | Transaction | Stable ID, account, source row, dates, original description, signed decimal amount, currency, type, payee ID, external ID, duplicate status. |
 | Payee, PayeeAlias, MerchantType | Canonical merchant, normalized alias, regional/source context, provenance and scope. |
 | Category | Stable ID, workspace, parent ID, name, type, active state. Prevent cyclic hierarchy. |
+| PayeeDefault | Remembered type and category for a payee, direction and optional account; created only by explicit user choice (P0). |
 | PayeeCategory | Candidate relationship, scope, source and confirmed-history statistics. |
 | ClassificationRule | Versioned conditions/actions, scope, priority and enabled state. |
 | ClassificationDecision | Transaction, selected/suggested category, method, evidence, policy version, confidence type, review status, timestamp. |
@@ -143,7 +148,7 @@ AI is optional and disabled by default. Start with structured inputs and small l
 
 Use referential integrity and migrations. Raw transaction data is immutable for ordinary classification operations but removable through explicit data deletion. No global uniqueness assumption for merchant aliases or transaction fingerprints.
 
-Taxonomy entities: Taxonomy, TaxonomyVersion, TaxonomyCode, ClassificationSource, TransactionCodeAssertion and CategoryTemplate (P0); PayeeCodeAssertion, TaxonomyMapping and CategoryReferenceMapping (P1). Existing decisions remain authoritative for effective budget category. Public reference provenance is separate from private source evidence.
+Taxonomy entities are all P1: Taxonomy, TaxonomyVersion, TaxonomyCode, ClassificationSource, TransactionCodeAssertion, PayeeCodeAssertion, TaxonomyMapping and CategoryReferenceMapping. The P0 starter categories are a versioned file, not database tables. Existing decisions remain authoritative for effective budget category. Public reference provenance is separate from private source evidence.
 
 ## 7. Non-functional requirements
 
@@ -164,7 +169,7 @@ Taxonomy entities: Taxonomy, TaxonomyVersion, TaxonomyCode, ClassificationSource
 
 ## 8. Proposed implementation architecture
 
-Modular monolith initially; no Kafka, Kubernetes, dedicated vector database or microservices required. Proposed stack (not mandated): Python + FastAPI + Pydantic for ingestion/classification/API; React + TypeScript for the UI; PostgreSQL with pg_trgm for fuzzy search and optional pgvector later; Docker Compose; pytest; GitHub Actions; optional OpenTelemetry. Use PostgreSQL-backed durable jobs with leases, bounded retries and idempotent handlers in P0. Evaluate SQLite as an optional lightweight packaging path only if maintaining two databases is justified. Keep classification contracts independent of storage and AI providers. PostgreSQL adds installation complexity but fits the portfolio and eventual multi-user goals.
+Modular monolith initially; no Kafka, Kubernetes, dedicated vector database or microservices required. Proposed stack (not mandated): Python + FastAPI + Pydantic for ingestion/classification/API; React + TypeScript for the UI; PostgreSQL with pg_trgm for fuzzy search and optional pgvector later; Docker Compose; pytest; GitHub Actions; optional OpenTelemetry. P0 runs long work through one in-application worker that reads a PostgreSQL job table; leases, fencing and multiple workers come later (ADR-003). Evaluate SQLite as an optional lightweight packaging path only if maintaining two databases is justified. Keep classification contracts independent of storage and AI providers. PostgreSQL adds installation complexity but fits the portfolio and eventual multi-user goals.
 
 ## 9. Open-source distribution and governance
 
@@ -193,15 +198,15 @@ Additional gates for FR-001/002/015 and NFR-03/04/06: CSV import and generic CSV
 7. Disconnect network and disable AI; the import/review/export workflow remains functional.
 8. Run the public quick-start entirely on synthetic data, with no personal statements or credentials in the repository.
 
-9. Import otherwise valid rows with absent, malformed and unknown MCC/BTC evidence; preserve raw values, display warnings and allow classification offline.
-10. Verify reported versus inferred evidence, versioned references and lock preservation on taxonomy updates; ensure missing code evidence cannot trigger a code-dependent rule.
-11. Verify no unapproved third-party dataset is bundled and starter categories remain editable. (FR-029/030)
+9. Correct a payee with "always for this payee", import the next synthetic statement and verify that its transactions are categorized automatically with the reason shown, while a small-purchase rule for the same payee still wins. (FR-033)
+10. Import a file with the wrong profile, reverse it and import it again correctly; import a second statement that overlaps the first and confirm the overlap in one step; export twice and verify the second export contains only new transactions. (FR-004/034/035)
+11. Verify no unapproved third-party dataset is bundled and starter categories remain editable. (FR-030)
 
 ## 12. Delivery roadmap
 
-- **Phase 0 — Validate:** test generic and Simplii-style mappings; inspect Money Manager Ex import behavior; build synthetic fixtures; compare existing tools; obtain feedback from prospective users.
-- **Phase 1 — MVP:** implement P0 core, review UI, export, tests and local packaging; use personally before broadening scope.
-- **Phase 2 — Public usability:** historical learning, fuzzy matching, portable packs, additional adapters, accessibility improvements, household isolation and contribution workflow.
+- **Phase 0 — Validate:** the owner profiles a year of real statements locally and records only aggregate findings; test generic and Simplii-style mappings; inspect Money Manager Ex import behavior; build synthetic fixtures; compare existing tools; obtain feedback from prospective users.
+- **Phase 1 — MVP:** build the thin path first (import, payees and categories, review with remembered corrections, MMEX export) and use it personally; then add contextual rules and release hardening. See the [Roadmap](Transaction_Classification_Development_Roadmap.md).
+- **Phase 2 — Public usability:** historical learning, optional MCC/BTC evidence, fuzzy matching, portable packs, additional adapters, accessibility improvements, household isolation and contribution workflow.
 - **Phase 3 — AI experiments:** evaluate lightweight ML first, then embeddings and local LLM; add only techniques with demonstrated incremental benefit. Publish anonymized aggregate benchmark methodology/results.
 - **Phase 4 — Ecosystem:** API/CLI expansion, additional integrations, optional hosted architecture and operational hardening if community interest warrants it.
 
@@ -209,7 +214,7 @@ Additional gates for FR-001/002/015 and NFR-03/04/06: CSV import and generic CSV
 
 | Risk / decision | Proposed handling |
 |---|---|
-| Overengineering before personal usefulness | Deliver the non-AI MVP first; make experiments separable. |
+| Overengineering before personal usefulness | Deliver the thin path first, then the rest of the non-AI MVP; keep experiments separable. |
 | Incorrect category from merchant/amount alone | Review uncertain decisions; no promise of item-level knowledge. |
 | Similar existing tools | Validate the cross-application, privacy and portability differentiation with users. |
 | Sensitive data in public repository | Synthetic examples only, ignore private files, secret scanning and pre-release review. |

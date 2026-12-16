@@ -17,7 +17,7 @@ Layered monolith without explicit ports: simpler initially but couples business 
 
 ## Decision
 
-Use one repository and deployable application image with API and worker entry points. Organize domain and application modules by business capability; infrastructure implements ports for persistence, format parsing, exports, inference and jobs. Domain must not import FastAPI, SQLAlchemy or Ollama. Use explicit application services and transaction boundaries; do not introduce network calls between modules.
+Use one repository and deployable application image. In P0 the worker runs inside the application process; a separate worker entry point can follow (ADR-003). Organize domain and application modules by business capability; infrastructure implements ports for persistence, format parsing, exports, inference and jobs. Domain must not import FastAPI, SQLAlchemy or Ollama. Use explicit application services and transaction boundaries; do not introduce network calls between modules.
 
 ## Rationale and consequences
 

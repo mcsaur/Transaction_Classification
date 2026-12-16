@@ -1,12 +1,12 @@
 # Financial Transaction Classification Engine — API Specification
 
-**Version:** 0.3 | **Status:** Proposed design | **Date:** 2026-12-15
+**Version:** 0.4 | **Status:** Proposed design | **Date:** 2026-12-15
 
-> **v0.3 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and scope
 
-Defines the HTTP contract for the local-first application, consistent with the Requirements, Technology and Standards, System Architecture, Database Design and Classification Standards and Taxonomy Design v0.3 documents. P0 supports the UI's complete import → classify → review → export workflow. P1 adds household collaboration and community knowledge; P2 adds optional AI and a supported external automation API/CLI. The P0 internal HTTP API is not a promise of a stable public integration API. This Markdown is a design contract, not an executable OpenAPI document.
+Defines the HTTP contract for the local-first application, consistent with the Requirements, Technology and Standards, System Architecture, Database Design and Classification Standards and Taxonomy Design v0.4 documents. P0 supports the UI's complete import → classify → review → export workflow. P1 adds household collaboration and community knowledge; P2 adds optional AI and a supported external automation API/CLI. The P0 internal HTTP API is not a promise of a stable public integration API. This Markdown is a design contract, not an executable OpenAPI document.
 
 ## 2. Standards and conventions
 
@@ -34,7 +34,7 @@ P0 proposes same-origin authenticated local session using an HttpOnly, SameSite=
 | GET/POST | W/memberships | 200/201 membership list/invitation workflow | P1 |
 | PATCH/DELETE | W/memberships/{id} | 200/204 role change/removal | P1 |
 
-P0 single local owner; P1 owner manages membership and settings, members may perform financial workflows subject to final role policy. Server checks authentication, workspace membership, operation permission and resource ownership on every request and job submission. Return 404 for foreign workspace resource references, 403 for disallowed action on accessible resource. Worker must honor stored workspace and authorized submission; recheck access for sensitive downloads and privileged operations. P0 bootstrap/reset are interactive operator commands, not public endpoints. Login accepts credentials over loopback or HTTPS, rotates session, returns no-store; generic 401 failures and throttling. Unsafe authenticated requests require CSRF and strict Origin checks. P1 invitations remain deferred. Proposed purge contract: owner-only preview and explicit confirmed submission, recent reauthentication, revision/precondition and idempotency checks, 202 durable job; exact routes and recovery semantics must be frozen before implementation (ADR-008).
+P0 single local owner; P1 owner manages membership and settings, members may perform financial workflows subject to final role policy. Server checks authentication, workspace membership, operation permission and resource ownership on every request and job submission. Return 404 for foreign workspace resource references, 403 for disallowed action on accessible resource. Worker must honor stored workspace and authorized submission; recheck access for sensitive downloads and privileged operations. P0 bootstrap/reset are interactive operator commands, not public endpoints. Login accepts credentials over loopback or HTTPS, rotates session, returns no-store; generic 401 failures and throttling. Unsafe authenticated requests require CSRF and strict Origin checks. P1 invitations remain deferred. Proposed purge contract: owner-only preview and explicit confirmed submission, recent reauthentication, revision/precondition checks, 202 durable job; exact routes and recovery semantics must be frozen before implementation (ADR-008).
 
 ## 4. Shared contracts
 
@@ -52,7 +52,9 @@ Default 50, max 200. Stable transaction order `(transaction_date DESC, id DESC)`
 
 Mutable detail resources expose `ETag: "r7"` and `revision: 7` (illustrative). Required `If-Match: "r7"` for rule updates, transaction review, import preview changes/commit and other revision-sensitive mutations. 428 missing; 412 stale. Check revision atomically with write; return new ETag. For review subresource the precondition explicitly refers to parent transaction revision. Bulk review uses per-item `expected_revision`. For resources without revision fields in database design, add revision counters via migration or derive strong validators from immutable active versions; record choice in ADR.
 
-### Idempotency
+### Idempotency (deferred to the public automation API)
+
+P0 does not implement `Idempotency-Key`. Repeated submissions are safe by other means: the file claim and `If-Match` protect import commit, unique run items and revision checks protect classification, and an unneeded export can be voided. The contract below applies when FR-028 is built.
 
 Required `Idempotency-Key` for import commit, classification run creation, export creation; recommended for upload and other create operations. Opaque client-generated UUID recommended; max 128 characters proposed. Scope by caller, workspace and operation (including target resource). Canonical request digest includes normalized payload, resource identity and relevant precondition; multipart digest includes file checksum and metadata. Identical replay returns original status, Location and response, even if original revision is now stale; authorization always checked first. Same key/different request → 409. Concurrent duplicate submission returns original result when available or 409 `REQUEST_IN_PROGRESS` with retry guidance. Store durable reservation and result transactionally, retain seven days after completion; do not expire in-flight keys. Import file deduplication remains durable independent of this key. Database design needs result response metadata or deterministic reconstruction.
 
@@ -79,14 +81,14 @@ Stable type URNs and codes are proposed; status matches HTTP status. Optional `e
 
 Account create: `name`, `institution_id` (nullable if supported), `currency_code`, account type; use DB account type enum finalized with migration. Account currency immutable after transactions exist; archive with explicit PATCH, not hard-delete. Return IDs, revision and archived state; never require bank credentials. P0 manual account setup, no bank connectivity.
 
-P0 public reference metadata (read-only, subject to local session policy):
+P1 public reference metadata (read-only, subject to local session policy):
 
 | Method | Path | Result |
 |---|---|---|
 | GET | /api/v1/reference/taxonomies | 200 list of scheme IDs, keys, authority, dimension, jurisdiction |
 | GET | /api/v1/reference/taxonomies/{id}/versions | 200 installed release metadata, status, source URL, rights status |
 
-No private source references in global responses; empty version lists are valid. Code browsing may wait for licensed datasets. Unknown scheme ID returns 404. See [Classification Standards and Taxonomy Design v0.3](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+No private source references in global responses; empty version lists are valid. Code browsing may wait for licensed datasets. Unknown scheme ID returns 404. See [Classification Standards and Taxonomy Design v0.4](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 6. Import profiles and batches (FR-001–005)
 
@@ -105,23 +107,27 @@ Profiles declare `format_key` (P0 `csv`), `parser_key`, versioned parser options
 | POST | W/import-batches/{id}/preview | 202 regenerate preview with selected profile version |
 | GET | W/import-batches/{id}/duplicate-candidates | 200 candidates |
 | POST | W/import-batches/{id}/duplicate-resolutions | 201 audited resolution, If-Match |
-| POST | W/import-batches/{id}/commit | 202 commit job, If-Match and idempotency |
+| POST | W/import-batches/{id}/commit | 202 commit job, If-Match |
+| GET | W/import-batches/{id}/reversal-preview | 200 affected transactions: created, confirmed, exported by target, kept because shared |
+| POST | W/import-batches/{id}/reverse | 202 reversal job, If-Match |
 
-Profile version specifies parser key, schema version, encoding, delimiter, header handling (including headerless CSV), date format, decimal convention and column mapping for description, date, signed amount or debit/credit, optional external ID and currency, plus declared MCC, BTC domain/family/subfamily and proprietary code/issuer mappings. Immutable versions referenced by UUID. Validate mappings and parser capabilities before activation; no arbitrary executable code.
+Profile version specifies parser key, schema version, encoding, delimiter, header handling (including headerless CSV), date format, decimal convention and column mapping for description, date, signed amount or debit/credit, optional external ID and currency, plus ordered text patterns that identify transaction type (Engine Design §4.1). MCC, BTC and proprietary code mappings are P1. Immutable versions referenced by UUID. Validate mappings and parser capabilities before activation; no arbitrary executable code.
 
-Upload multipart: `file`, `account_id`, `profile_version_id`; optional profile selection may be supported only after wizard contract is defined. Hash exact bytes, store private artifact; never use submitted filename as path. Proposed limits 20 MiB/50,000 rows, configurable and benchmarked. Profile and account must belong to workspace. Existing committed checksum/account returns existing batch with `200` (documented alternate to 201); different accounts can use same file. Invalid file format or size rejected before durable work where possible.
+Upload multipart: `file`, `account_id`, `profile_version_id`; optional profile selection may be supported only after wizard contract is defined. Hash exact bytes, store private artifact; never use submitted filename as path. Proposed limits 20 MiB/50,000 rows, configurable and benchmarked. Profile and account must belong to workspace. Existing committed checksum/account returns existing batch with `200` (documented alternate to 201) and `retryable_row_count`; different accounts can use same file. To retry rejected or skipped rows, upload with `retry_of_batch_id`; the new batch contains only those rows. To start over with another profile, reverse the batch and upload the file again. Invalid file format or size rejected before durable work where possible.
 
-Batch status: uploaded, previewing, preview_ready, committing, committed, failed, canceled. Rows: pending, invalid, ready, duplicate_review, skipped_explicitly, linked_existing, created. Preview shows raw fields (ordered array), parsed date, amount, currency, normalized description, row errors, duplicate candidates. Only authorized users see raw fields. Preview changes invalidate stale resolutions; committed facts never edited through preview. Correct malformed rows via replacement profile/preview or corrected batch with lineage; no hidden data edits.
+Batch status: uploaded, previewing, preview_ready, committing, committed, reversed, failed, canceled. Rows: pending, invalid, ready, duplicate_review, skipped_explicitly, linked_existing, created. Preview shows raw fields (ordered array), parsed date, amount, currency, normalized description, row errors, duplicate candidates. Only authorized users see raw fields. Preview changes invalidate stale resolutions; committed facts never edited through preview. Correct malformed rows via replacement profile/preview or corrected batch with lineage; no hidden data edits.
 
 Example commit request (synthetic):
 
 ```json
-{"selection":{"mode":"all_ready"},"invalid_row_policy":"skip_explicitly","duplicate_policy":"require_resolution"}
+{"selection":{"mode":"all_ready"},"invalid_row_policy":"skip_explicitly","duplicate_policy":"require_resolution","classify_after_commit":true}
 ```
 
-`selection.mode` = all_ready or explicit_rows with `row_ids`; default invalid policy reject, skip requires explicit acknowledgement and row dispositions. Unresolved duplicate rows block commit unless explicitly excluded. Candidate resolutions specify source_row_id, candidate_transaction_id, action `same_transaction` or `distinct`; reject contradictory links. Recheck account/file claim and overlap at commit under lock. Atomic bounded P0 commit; newly detected conflict returns batch to review with safe error. Preserve source row links and reconcile counts and per-currency totals, separately reporting existing links versus new records. Failed job cannot silently report successful import.
+`selection.mode` = all_ready or explicit_rows with `row_ids`; default invalid policy reject, skip requires explicit acknowledgement and row dispositions. Unresolved duplicate rows block commit unless explicitly excluded. The preview reports the overlap proposal as a summary, for example 38 rows already imported and 24 new. `POST duplicate-resolutions` accepts either `{"mode":"accept_proposal"}` for the whole batch or explicit row resolutions that override it. Rows with a similar but not identical match always need an explicit resolution. Explicit resolutions specify source_row_id, candidate_transaction_id, action `same_transaction` or `distinct`; reject contradictory links. Recheck account/file claim and overlap at commit under lock. Atomic bounded P0 commit; newly detected conflict returns batch to review with safe error. Preserve source row links and reconcile counts and per-currency totals, separately reporting existing links versus new records. Failed job cannot silently report successful import. With `classify_after_commit` true (the default), a successful commit queues a classification run for the new transactions in the same database transaction; the job result links to it.
 
-Preview includes optional `external_code_assertions` and `warnings` arrays. Preserve raw values and source scheme; invalid/unknown optional codes warn rather than reject otherwise valid rows. Commit persists evidence atomically with lineage, including overlapping rows; conflicting source assertions are retained. Fingerprints are unchanged.
+Reverse request: `{"acknowledge_confirmed":true,"acknowledge_exported":true}`. Return 409 if the batch contains confirmed or exported transactions and the matching acknowledgement is missing. Database Design §5 defines the effects.
+
+P1: preview includes optional `external_code_assertions` and `warnings` arrays. Preserve raw values and source scheme; invalid/unknown optional codes warn rather than reject otherwise valid rows. Commit persists evidence atomically with lineage, including overlapping rows; conflicting source assertions are retained. Fingerprints are unchanged.
 
 ## 7. Transactions and merchant resolution (FR-006–009)
 
@@ -137,24 +143,26 @@ Preview includes optional `external_code_assertions` and `warnings` arrays. Pres
 | PATCH | W/payees/{id}/aliases/{alias_id} | 200 archive or correct alias |
 | GET/POST | W/payees/{id}/category-hints | 200/201 |
 | PATCH | W/payees/{id}/category-hints/{id} | 200 enable/disable/rank |
+| GET | W/payees/{id}/defaults | 200 remembered defaults |
+| PATCH | W/payees/{id}/defaults/{default_id} | 200 change or disable, If-Match |
 | GET/POST | W/categories | 200/201 |
 | GET/PATCH | W/categories/{id} | 200 |
 
 Example transaction detail (IDs abbreviated here only; actual UUIDs required):
 
 ```json
-{"id":"<uuid>","account_id":"<uuid>","transaction_date":"2026-12-01","value_date":null,"original_description":"POS PURCHASE EXAMPLE GAS","normalized_description":"EXAMPLE GAS","amount":"-8.75","currency_code":"CAD","transaction_type":"expense","payee_id":"<uuid>","payee_resolution_method":"exact_alias","classification_locked":false,"current_decision":null,"review_state":"needs_review","revision":1}
+{"id":"<uuid>","account_id":"<uuid>","transaction_date":"2026-12-01","value_date":null,"original_description":"POS PURCHASE EXAMPLE GAS","normalized_description":"EXAMPLE GAS","amount":"-8.75","currency_code":"CAD","transaction_type":"expense","transaction_type_method":"fallback","payee_id":"<uuid>","payee_resolution_method":"exact_alias","classification_locked":false,"current_decision":null,"review_state":"unclassified","revision":1}
 ```
 
-Transaction types: expense, income, transfer_candidate, refund, fee, unknown; confirmed transfer code proposed for later pairing. Card payments must not automatically become expenses. Filter by account, date range, currency, type, payee, category, review state, lock and normalized text; bounded search and whitelist. Metadata PATCH cannot alter amount/date/original description. Imported fact correction is a separate audited future workflow. Payee correction increments revision, invalidates unconfirmed suggestions, preserves explicit locks. Alias ambiguity returns candidates/review, not arbitrary merge. Categories have stable key, ID, parent, kind and name; paths derived; no cycles, duplicate sibling names or archiving active parents without handling children. Category hint is a ranking, not probability. Changes that affect classification do not rewrite historical decisions.
+Transaction types: expense, income, transfer_candidate, refund, fee, unknown; confirmed transfer code proposed for later pairing. Card payments must not automatically become expenses. Filter by account, date range, currency, type, payee, category, review state, export state per target (`not_exported`, `exported`, `changed_since_export`), lock and normalized text; bounded search and whitelist. Metadata PATCH cannot alter amount/date/original description. Imported fact correction is a separate audited future workflow. Payee correction increments revision, invalidates unconfirmed suggestions, preserves explicit locks. Alias ambiguity returns candidates/review, not arbitrary merge. Categories have stable key, ID, parent, kind and name; paths derived; no cycles, duplicate sibling names or archiving active parents without handling children. Category hint is a ranking, not probability. Changes that affect classification do not rewrite historical decisions.
 
-Additive transaction detail/preview fragment (synthetic):
+P1 additive transaction detail/preview fragment (synthetic, no code list installed):
 
 ```json
-{"external_code_assertions":[{"scheme":"MCC","release":null,"raw_code":"5541","assertion_kind":"reported","source_kind":"bank","validation_status":"unknown_release"}]}
+{"external_code_assertions":[{"scheme":"MCC","release":null,"raw_code":"5541","assertion_kind":"reported","source_kind":"bank","validation_status":"not_checked"}]}
 ```
 
-Persisted detail includes assertion `id` and authorized source reference; preview uses provisional evidence without persisted IDs. Optional `raw_components` holds BTC domain/family/subfamily or proprietary issuer context. Use arrays (empty when absent), preserve multiple conflicting assertions, do not expose private source data beyond workspace authorization. Codes are strings. Validation status is independent of origin; no installed list means no claim of catalog membership. Imported assertions cannot be changed by metadata PATCH. Budget review does not verify MCC. P0 category creation may use original starter template at workspace bootstrap; external taxonomies do not replace the category resource.
+Persisted detail includes assertion `id` and authorized source reference; preview uses provisional evidence without persisted IDs. Optional `raw_components` holds BTC domain/family/subfamily or proprietary issuer context. Use arrays (empty when absent), preserve multiple conflicting assertions, do not expose private source data beyond workspace authorization. Codes are strings. Validation status is independent of origin; no installed list means no claim of catalog membership. Imported assertions cannot be changed by metadata PATCH. Budget review does not verify MCC. P0 workspace bootstrap copies the original starter template into categories; external taxonomies do not replace the category resource.
 
 ## 8. Rules (FR-010–012)
 
@@ -172,9 +180,11 @@ Create example:
 {"name":"Small gas station purchase","enabled":true,"priority":100,"account_id":null,"conditions":{"all":[{"field":"merchant_type","op":"eq","value":"gas_station"},{"field":"transaction_type","op":"eq","value":"expense"},{"field":"currency","op":"eq","value":"CAD"},{"field":"expense_amount","op":"lt","value":"15.00"}]},"action":{"mode":"suggest","category_id":"<uuid>"}}
 ```
 
-Rule predicate contract: recursive `all`/`any` nodes and typed leaves; allowlist fields payee, merchant_type, raw_text, normalized_text, transaction_type, account, amount, expense_amount, currency, date, optional reported_mcc and reported_btc. Operators eq/contains/regex/lt/lte/gt/gte/range subject to field type; explicit range bounds, decimal strings, ISO dates. `expense_amount` is positive magnitude only for expense type; null/nonmatching data never coerced. Category ID must be active and compatible; version records immutable JSON and checksum. Proposed max nesting 8, leaves 100, regex length 256 with bounded execution; reject dangerous patterns. `mode`: suggest or auto_accept; only explicit eligible rules may auto-accept in P0. Manual lock > account-specific explicit rules > workspace explicit rules > history (P1) > merchant hints > optional ML/AI (P2). Highest numeric priority within scope; equal rank divergent action/category → conflict review. Scope precedence remains pending ADR. Dry run captures proposed rule snapshot and never changes active rules or transactions.
+Rule predicate contract: recursive `all`/`any` nodes and typed leaves; allowlist fields payee, merchant_type, raw_text, normalized_text, transaction_type, account, amount, expense_amount, currency, date; P1 adds optional reported_mcc and reported_btc. Operators eq/contains/regex/lt/lte/gt/gte/range subject to field type; explicit range bounds, decimal strings, ISO dates. `expense_amount` is positive magnitude only for expense type; null/nonmatching data never coerced. Category ID must be active and compatible; version records immutable JSON and checksum. Proposed max nesting 8, leaves 100, regex length 256 with bounded execution; reject dangerous patterns. `mode`: suggest or auto_accept; only explicit eligible rules and remembered payee defaults may auto-accept in P0. Manual lock > account-specific explicit rules > workspace explicit rules > remembered payee defaults > history (P1) > merchant hints > optional ML/AI (P2). Highest numeric priority within scope; equal rank divergent action/category → conflict review. Scope precedence remains pending ADR. Dry run captures proposed rule snapshot and never changes active rules or transactions.
 
-Reported-code predicates use only declared reported evidence and abstain on missing/invalid required evidence. Validated predicates require catalog membership; raw-code predicate support is pending ADR. Conflicting reported codes requiring disambiguation go to review. Decision evidence records assertion IDs and release/mapping versions where used. No change to effective-category authority or lock precedence.
+Rules in a workspace use `category_id`; portable templates and packs use `category_key`, resolved on adoption.
+
+P1: reported-code predicates use only declared reported evidence and abstain on missing/invalid required evidence. Validated predicates require catalog membership; raw-code predicate support is pending ADR. Conflicting reported codes requiring disambiguation go to review. Decision evidence records assertion IDs and release/mapping versions where used. No change to effective-category authority or lock precedence.
 
 ## 9. Classification runs and review (FR-012–014)
 
@@ -198,12 +208,14 @@ Decision contract: id, transaction_id, sequence_no, prior_decision_id, category_
 Review example: `POST W/transactions/{id}/reviews` with If-Match and body:
 
 ```json
-{"action":"correct","category_id":"<uuid>","comment":"Example correction"}
+{"action":"correct","category_id":"<uuid>","transaction_type":"expense","remember":{"scope":"payee","payee_id":"<uuid>","alias_text":"example gas","account_id":null},"comment":"Example correction"}
 ```
+
+`remember` is optional and omitted for "just this one". When present, it requires either `payee_id` for an existing payee or `payee_name` to create one, adds the alias if it does not exist, and creates or replaces the enabled default for that payee, direction and account in the same database transaction as the review. Return 409 if the alias already belongs to another payee. The response includes `default_id` and `matching_unreviewed_count`; the UI may then offer a normal classification run over those transactions. `transaction_type` is optional and is recorded with method `user`.
 
 Actions confirm (uses current candidate or explicit matching category), correct (requires active category), unknown (null category, optional lock default true), unlock (retains category as suggestion, releases lock, sets needs_review and removes learning eligibility), undo (compensating event targeting current decision, restores previous effective state). Category cannot be changed through generic PATCH. Record decision, feedback, current pointer, lock and revision atomically. Only effective user-confirmed decisions become learning data; unconfirmed suggestions never train models by default. Undo and unlock remove eligibility if effective state no longer confirmed. Return 201 Location of review/decision resource (resolve via GET W/transactions/{id}/classification-decisions/{decision_id}) and new parent ETag.
 
-Bulk review request includes bounded items (proposed max 200), each with transaction_id, expected_revision and action. Reject duplicate transaction IDs before processing. Independent transactions; return 200 with `items` containing ID, status (201/412/422/404 etc.), decision ID/new revision or problem details. Report counts, never hide partial success. Replay protection via optional Idempotency-Key; stale items require explicit reload. No automatic approval based solely on model confidence.
+Bulk review request includes bounded items (proposed max 200), each with transaction_id, expected_revision and action. Reject duplicate transaction IDs before processing. Independent transactions; return 200 with `items` containing ID, status (201/412/422/404 etc.), decision ID/new revision or problem details. Report counts, never hide partial success. Stale items require explicit reload. No automatic approval based solely on model confidence.
 
 ## 10. Export (FR-015)
 
@@ -222,8 +234,9 @@ Export profile declares `format_key` (P0 `csv`), `writer_key`, options and separ
 | GET | W/export-batches/{id} | 200 status, reconciliation, warnings, expiry |
 | GET | W/export-batches/{id}/items | 200 frozen selection and row warnings |
 | GET | W/export-batches/{id}/file | 200 authorized file, 409 not ready, 410 expired |
+| POST | W/export-batches/{id}/void | 200 mark as never used; its transactions become eligible again |
 
-Request: `profile_version_id`, `selection` (IDs or filters), `unresolved_policy` error/exclude/include, explicit mapping policy, `mode` spreadsheet_safe or target_import if supported. Default error; never silently drop missing mappings or unresolved rows. Snapshot financial values, decision IDs, revisions and mappings consistently before rendering; worker never rereads mutable current state for output. Report selected/exported/excluded counts, per-currency totals and warnings; no export changes transactions. File response uses adapter media type, sanitized Content-Disposition attachment, no-store. Proposed artifact TTL seven days; metadata retained under policy. CSV spreadsheet-safe mode protects formula-like text; machine import mode only after compatibility validation. Generic CSV P0; Money Manager Ex adapter provisional until synthetic round-trip verifies dates, signs, categories, payees and currencies. Actual Budget/Firefly III P1.
+Request: `profile_version_id`, `selection` (IDs or filters; filters default to `export_state=not_exported` for the chosen target), `unresolved_policy` error/exclude/include, explicit mapping policy, `mode` spreadsheet_safe or target_import if supported. Report transactions changed since their last export separately; they are not included unless selected explicitly. Default error; never silently drop missing mappings or unresolved rows. Snapshot financial values, decision IDs, revisions and mappings consistently before rendering; worker never rereads mutable current state for output. Report selected/exported/excluded counts, per-currency totals and warnings; no export changes transactions. File response uses adapter media type, sanitized Content-Disposition attachment, no-store. Proposed artifact TTL seven days; metadata retained under policy. CSV spreadsheet-safe mode protects formula-like text; machine import mode only after compatibility validation. Generic CSV P0; Money Manager Ex adapter provisional until synthetic round-trip verifies dates, signs, categories, payees and currencies. Actual Budget/Firefly III P1.
 
 ## 11. Asynchronous jobs and reliability
 
@@ -236,7 +249,7 @@ Request: `profile_version_id`, `selection` (IDs or filters), `unresolved_policy`
 | GET | /health/live | 200 process alive |
 | GET | /health/ready | 200 core dependencies ready, 503 otherwise |
 
-202 example body: `{"resource_id":"<uuid>","job_id":"<uuid>","status":"queued"}`; Location points at job. Job fields: id, kind, status, progress_done, progress_total (nullable), attempts, max_attempts, cancel_requested_at, safe_error_code, created_at, started_at, finished_at, resource link. States queued/running/succeeded/failed/canceled. Canonical spelling is `canceled` across all contracts. Poll ~1–2 seconds while running, back off on throttling, stop at terminal state. Cancel is cooperative; already committed effects remain visible. Retry only for supported failed operations with idempotent handlers and fresh validation where necessary. PostgreSQL leases/fencing prevent stale workers publishing results. Enqueue atomically with workflow state. Health endpoints disclose no database credentials, version inventory or private data; optional Ollama failure does not make offline core unready.
+202 example body: `{"resource_id":"<uuid>","job_id":"<uuid>","status":"queued"}`; Location points at job. Job fields: id, kind, status, progress_done, progress_total (nullable), cancel_requested_at, safe_error_code, created_at, started_at, finished_at, resource link. States queued/running/succeeded/failed/canceled. Canonical spelling is `canceled` across all contracts. Poll ~1–2 seconds while running, back off on throttling, stop at terminal state. Cancel is cooperative; already committed effects remain visible. Retry only for supported failed operations with idempotent handlers and fresh validation where necessary. P0 runs one in-application worker; a job interrupted by a restart is reported as `failed` with code `INTERRUPTED` and can be retried. Enqueue atomically with workflow state. Health endpoints disclose no database credentials, version inventory or private data; optional Ollama failure does not make offline core unready.
 
 ## 12. Workflow sequence
 
@@ -251,16 +264,15 @@ sequenceDiagram
     API-->>UI: 201 + batch/job IDs
     Worker->>DB: Claim and parse preview
     UI->>API: GET batch and rows
-    UI->>API: POST commit (If-Match + key)
+    UI->>API: POST commit (If-Match)
     API-->>UI: 202 + job Location
-    Worker->>DB: Atomic commit and lineage
-    UI->>API: POST classification-runs (key)
+    Worker->>DB: Atomic commit, lineage and queued classification run
     Worker->>DB: Evaluate and persist decisions
     UI->>API: GET transactions needing review
-    UI->>API: POST review (If-Match)
+    UI->>API: POST review (If-Match, optional remember)
     API->>DB: Append decision and feedback
     API-->>UI: 201 + revised ETag
-    UI->>API: POST export-batches (key)
+    UI->>API: POST export-batches
     Worker->>DB: Render frozen snapshot
     UI->>API: GET export file
 ```
@@ -296,7 +308,11 @@ Generate OpenAPI from typed routes; commit `contracts/openapi.json`; generate Ty
 | Concurrent review or worker apply | stale revision cannot overwrite confirmed state | FR-012/014 |
 | Dry run | no effective decision changes | FR-014 |
 | Undo correction | compensating history, learning excludes superseded result | FR-014/016 |
-| Replay key with modified payload | 409 | NFR-06 |
+| Overlapping statement, proposal accepted once | Only new rows created; identical purchases survive | FR-004 |
+| Reverse a batch, then import the same file | Earlier transactions excluded; new batch commits normally | FR-034 |
+| Reverse without required acknowledgement | 409, no change | FR-034 |
+| Review with `remember`, then import next statement | New matching transactions auto-accepted with method `payee_default` | FR-033 |
+| Second export to same target | Only transactions not yet exported | FR-035 |
 | Foreign workspace ID in nested request | no leakage; reject | FR-022/NFR-09 |
 | Export followed by transaction edit | file uses frozen revision | FR-015 |
 | Export mapping missing or currency unsupported | explicit warning/error, no coercion | FR-015 |
@@ -306,7 +322,7 @@ Generate OpenAPI from typed routes; commit `contracts/openapi.json`; generate Ty
 
 Benchmark proposed 10,000-row import and non-AI classification within 60 seconds on documented hardware (NFR-07); measure separately from HTTP acceptance latency. Test CSRF, origin validation, cursor tampering, upload limits, regex resource limits, unsafe export text and expired artifacts. Accessibility tested at UI level. Verify actual Money Manager Ex import before publishing compatibility.
 
-Taxonomy contract tests (FR-029–032): missing and malformed optional evidence, leading zero preservation, unknown release, BTC tuple retention, reported/inferred separation, global metadata isolation, forbidden metadata PATCH, lock preservation after release updates, and ambiguous crosswalks requiring explicit export mapping. Regenerate OpenAPI and client once implemented. Exact assertion schema and raw predicate policy remain proposals.
+P1 taxonomy contract tests (FR-029–032): missing and malformed optional evidence, leading zero preservation, unknown release, BTC tuple retention, reported/inferred separation, global metadata isolation, forbidden metadata PATCH, lock preservation after release updates, and ambiguous crosswalks requiring explicit export mapping. Regenerate OpenAPI and client once implemented. Exact assertion schema and raw predicate policy remain proposals.
 
 ## 15. Delivery sequence and open decisions
 
@@ -316,7 +332,7 @@ Taxonomy contract tests (FR-029–032): missing and malformed optional evidence,
 4. Implement classification decisions, review/undo, export and synthetic end-to-end tests.
 5. Freeze P0 OpenAPI snapshot after implementation validation; extend P1/P2 only as needed.
 
-Proposed decisions not yet approved: cookie/CSRF implementation and bootstrap endpoint/command contract, typed PATCH versus merge patch, exact limits and polling, account-specific precedence, unknown lock and review state semantics, idempotency replay metadata, status/retention policies, mutable resource revision implementation, endpoint names and bulk-review response format. Reconcile these in ADRs and migrations. Review resource-level permission matrix, profile and rule schemas, currency precision policy, artifact storage and deletion before release. No executable OpenAPI schema, generated client, implementation, security audit or compatibility benchmark has been produced by this document.
+Proposed decisions not yet approved: cookie/CSRF implementation and bootstrap endpoint/command contract, typed PATCH versus merge patch, exact limits and polling, account-specific precedence, unknown lock and review state semantics, status/retention policies, mutable resource revision implementation, endpoint names and bulk-review response format. Reconcile these in ADRs and migrations. Review resource-level permission matrix, profile and rule schemas, currency precision policy, artifact storage and deletion before release. No executable OpenAPI schema, generated client, implementation, security audit or compatibility benchmark has been produced by this document.
 
 ## 16. References and next deliverable
 
@@ -324,4 +340,4 @@ Internal: Transaction_Classification_Requirements.md; Transaction_Classification
 
 Standards inherited from Technology and Standards: OpenAPI 3.1 (https://spec.openapis.org/oas/v3.1.0), RFC 9110 (https://www.rfc-editor.org/rfc/rfc9110), RFC 9457 (https://www.rfc-editor.org/rfc/rfc9457), JSON Schema 2020-12 (https://json-schema.org/draft/2020-12). These are reference links, not claims of fresh external verification.
 
-Next: finalize the applicable ADRs and AGENTS.md, then begin M0 and the smallest secure P0 vertical slice. See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.
+Next: begin M0 in the [Roadmap](Transaction_Classification_Development_Roadmap.md). See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.

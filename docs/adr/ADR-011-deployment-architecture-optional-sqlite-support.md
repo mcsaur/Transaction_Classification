@@ -17,7 +17,7 @@ Native installers: easier for some users but platform maintenance. SQLite-only: 
 
 ## Decision
 
-Use Docker Compose with same app image for API and worker, PostgreSQL persistent volume and optional Ollama/observability profiles. Serve UI same-origin; bind loopback by default, do not publish database port by default. Follow Twelve-Factor configuration and separate migrations/admin commands. SQLite and native packaging deferred until demand; public hosting requires separate security/legal review and owner approval.
+Use Docker Compose with one application service that includes the worker, PostgreSQL persistent volume and optional Ollama/observability profiles. Serve UI same-origin; bind loopback by default, do not publish database port by default. Follow Twelve-Factor configuration and separate migrations/admin commands. SQLite and native packaging deferred until demand; public hosting requires separate security/legal review and owner approval.
 
 ## Rationale and consequences
 

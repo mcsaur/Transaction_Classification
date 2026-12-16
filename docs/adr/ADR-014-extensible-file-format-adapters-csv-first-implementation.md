@@ -1,10 +1,10 @@
 # ADR-014: Extensible file format adapters and CSV-first implementation
 
 - **Status:** Accepted scope: CSV-first and future extensibility (owner confirmed); implementation design proposed
-- **Baseline:** v0.3
+- **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
-- **Gate:** M0–M2; M6 export
+- **Gate:** M0–M2; M5 export
 - **Open decisions:** OD-17, OD-18, OD-20 ([register](../Open_Decisions.md))
 
 ## Context
@@ -17,7 +17,7 @@ One parser per bank: duplicated format handling. Implement all formats now: dela
 
 ## Decision
 
-Implement separate format reader/writer ports, versioned institution import profiles and target export profiles, and canonical transaction DTOs. P0 CSV only, generic CSV export plus targeted MMEX CSV. Configurable encoding/delimiter/header/date/column mapping and debit/credit or signed amount handling; preview validation, provenance and reconciliation. Reject unsupported formats explicitly; future OFX/QFX/QIF/XLSX/JSON candidates not commitments. No dynamic executable parsers from packs.
+Implement separate format reader/writer ports, versioned institution import profiles and target export profiles, and canonical transaction DTOs. P0 CSV only, generic CSV export plus targeted MMEX CSV. Configurable encoding/delimiter/header/date/column mapping and debit/credit or signed amount handling; preview validation, provenance and reconciliation. Reject unsupported formats explicitly; future formats are not commitments. QFX/OFX is the preferred second format because it normally carries a bank transaction ID for each entry, which would simplify overlap handling; confirm with a real Simplii file inspected locally by the owner. No dynamic executable parsers from packs.
 
 ## Rationale and consequences
 
@@ -25,7 +25,7 @@ Requires clear interfaces and safe CSV formula handling; actual profile schema a
 
 ## Implementation and verification gate
 
-M0 synthetic MMEX spike; M2 parser/profile contract tests, malformed inputs, exact money and duplicates; M6 generic export reconciliation and real target-version MMEX import with synthetic data, signs/dates/payees/categories/currency checks.
+M0 synthetic MMEX spike, starting with transfers and card payments; M2 parser/profile contract tests, malformed inputs, exact money and duplicates; M5 generic export reconciliation and real target-version MMEX import with synthetic data, signs/dates/payees/categories/currency checks.
 
 Evidence is pending. Record test results and owner approval before marking the applicable gate complete.
 
@@ -40,3 +40,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-15 (v0.4): Export gate renumbered; QFX/OFX named as preferred second format.

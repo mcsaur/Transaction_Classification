@@ -1,7 +1,7 @@
 # ADR-002: PostgreSQL as primary database
 
 - **Status:** Proposed working decision — owner approval pending
-- **Baseline:** v0.3
+- **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
 - **Gate:** M0; monetary policy M2
@@ -17,7 +17,7 @@ SQLite: simpler installation but different concurrency and extension capabilitie
 
 ## Decision
 
-Use PostgreSQL 17 as proposed baseline, SQLAlchemy 2.x, psycopg 3 and Alembic. Use scoped foreign keys, transactions, UUIDs, NUMERIC(20,8), Python Decimal and decimal strings over JSON. Preserve currency explicitly; no implicit conversion. Use JSONB for bounded versioned configuration, not as a substitute for core relational integrity. Introduce pg_trgm in P1 and pgvector in P2.
+Use PostgreSQL 17 as proposed baseline with Python 3.14, SQLAlchemy 2.x, psycopg 3 and Alembic. Use scoped foreign keys, transactions, UUIDs, NUMERIC(20,8), Python Decimal and decimal strings over JSON. Preserve currency explicitly; no implicit conversion. Use JSONB for bounded versioned configuration, not as a substitute for core relational integrity. Introduce pg_trgm in P1 and pgvector in P2.
 
 ## Rationale and consequences
 
@@ -38,3 +38,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-15 (v0.4): Python baseline changed from 3.13 to 3.14; 3.13 now receives security fixes only. Dependency support still to be verified in M0.

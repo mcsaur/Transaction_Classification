@@ -1,7 +1,7 @@
 # ADR-008: Financial data retention, storage and recovery
 
 - **Status:** Proposed working decision — owner approval pending
-- **Baseline:** v0.3
+- **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
 - **Gate:** M2/M7
@@ -17,7 +17,7 @@ Retain all uploads forever: privacy cost. Delete originals and lineage immediate
 
 ## Decision
 
-Use private artifact storage with server-generated identifiers. Delete successful/canceled upload bytes when no active dependency; retain source rows until explicit deletion. Failed/inactive uploads and exports seven days, operational logs/job attempts 30 days, completed idempotency seven days; proposed backup rotation 30 days. Purge authorized workspace data and derived models/embeddings, fence workers, revoke access and verify deletion. Back up consistent DB and referenced artifacts; encrypt outside trusted volume, separate keys, invalidate sessions on restore and account for prior deletions.
+Use private artifact storage with server-generated identifiers. Delete successful/canceled upload bytes when no active dependency; retain source rows until explicit deletion. Failed/inactive uploads and exports seven days, operational logs/finished jobs 30 days, completed idempotency keys (once introduced) seven days; proposed backup rotation 30 days. Purge authorized workspace data and derived models/embeddings, stop running jobs, revoke access and verify deletion. Back up consistent DB and referenced artifacts; encrypt outside trusted volume, separate keys, invalidate sessions on restore and account for prior deletions.
 
 ## Rationale and consequences
 
@@ -38,3 +38,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-15 (v0.4): Aligned with ADR-003 and ADR-005 changes.

@@ -1,14 +1,14 @@
 # Financial Transaction Classification Engine — Classification Engine Design
 
-**Version:** 0.3 (initial engine design, aligned with documentation baseline v0.3)  
+**Version:** 0.4 (initial engine design, aligned with documentation baseline v0.4)  
 **Status:** Draft for review · 2026-12-15  
 **Scope:** P0 deterministic engine; P1 adaptive learning; P2 evaluated optional AI.
 
-> **v0.3 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and governing decisions
 
-This document specifies the core engine that converts normalized financial transactions into explainable, reviewable budget category decisions. It complements the six v0.3 documents in this directory; it does not replace their API or database contracts. The engine must remain useful offline without AI or external reference datasets. Use the simplest method that meets measured accuracy and coverage goals.
+This document specifies the core engine that converts normalized financial transactions into explainable, reviewable budget category decisions. It complements the six v0.4 documents in this directory; it does not replace their API or database contracts. The engine must remain useful offline without AI or external reference datasets. Use the simplest method that meets measured accuracy and coverage goals.
 
 - Separate counterparty identity, financial activity, transaction type, external codes and budget category. A payee may not be a merchant, and a merchant may have several categories.
 - Preserve original amounts, dates, descriptions and source lineage. Classification must not mutate financial facts.
@@ -24,12 +24,14 @@ flowchart TD
     A[Canonical transaction and revision] --> B{Manual lock?}
     B -->|Yes| Z[Preserve decision]
     B -->|No| C[Normalize and resolve type and payee]
-    T[Optional reported MCC / BTC] --> C
+    T[Optional reported MCC / BTC P1] --> C
     C --> D[Build permitted category context]
     D --> E[Explicit rules P0]
     E -->|Conflict| Q[Review]
     E -->|Match| P[Acceptance policy]
-    E -->|No match| H[Confirmed history P1]
+    E -->|No match| PD[Remembered payee default P0]
+    PD -->|Enabled default| P
+    PD -->|None| H[Confirmed history P1]
     H -->|Usable candidate| P
     H -->|Abstain or disabled| I[Merchant hints P0]
     I -->|Usable candidate| P
@@ -40,6 +42,7 @@ flowchart TD
     P -->|Accepted| S[Persist decision atomically]
     P -->|Suggest or abstain| Q
     Q --> F[User review and feedback]
+    F -->|Always for this payee| PD
     F --> H
 ```
 
@@ -50,6 +53,7 @@ Fuzzy merchant matching (P1) belongs in entity resolution, not category selectio
 | Description normalization/type identification | P0 | Python adapter functions, deterministic mappings |
 | Payee resolution | P0/P1 | Exact aliases; pg_trgm later |
 | Explicit rules | P0 | Validated JSON predicate evaluator |
+| Remembered payee defaults | P0 | PostgreSQL relational lookup |
 | Merchant category hints | P0 | PostgreSQL relational lookups |
 | Acceptance and feedback | P0 | Application services, SQLAlchemy transactions |
 | Historical statistics and recommendations | P1 | SQL aggregates, Python statistics |
@@ -96,7 +100,7 @@ Payee resolution uses its own result with identity, alternatives, method and sco
 Normalization is deterministic and versioned. Run it during import to provide preview, then consume the stored normalized text in classification. A deliberate re-normalization creates a new revision, not a silent update.
 
 1. Preserve the source text byte-for-byte or in the existing source-row representation; parse encoding through the selected profile.
-2. Apply Unicode normalization (proposed NFKC on derived matching text only), casefold, trim and collapse whitespace.
+2. Apply Unicode normalization (NFKC, on derived matching text only), casefold, trim and collapse whitespace.
 3. Strip known bank-specific transaction prefixes using anchored profile rules. Extract transaction mechanism and useful branch/terminal/reference tokens into separate metadata when the format supports it.
 4. Normalize punctuation conservatively. Do not remove all digits or blindly strip words; `7-Eleven` and `Studio 54` are meaningful names.
 5. Return a matching key, display suggestion, extracted metadata and normalization version. Do not treat a normalization key as a unique merchant identity.
@@ -111,7 +115,50 @@ Synthetic examples:
 | EFT DEBIT EXAMPLE PROPERTY MGMT | example property mgmt | EFT debit; purpose unknown |
 | CREDIT CARD PAYMENT | credit card payment | possible account movement |
 
-Do not learn global stripping rules from one merchant. Preserve distinct marketplace/subscription descriptors. Use bank-specific activity codes, declared BTC tuple, account type, direction and description to select the existing P0 enum: `expense`, `income`, `transfer_candidate`, `refund`, `fee`, `unknown`. A negative amount does not imply expense; card balance payments and cash withdrawals may be transfers. A positive credit is not necessarily income. Refunds retain source sign and need review if no original category can be established. P1 pairs transfers and refunds as candidates, never solely on matching amounts. P0 unresolved transfers cannot auto-classify as expense even under a rule; allow a manual resolution or review. Loan principal/interest is not inferable from statement text.
+Do not learn global stripping rules from one merchant. Preserve distinct marketplace/subscription descriptors.
+
+### 4.1 Identifying transaction type (P0)
+
+Rules depend on the type, so it must be decided the same way every time. After payee resolution, use the first step that applies and store which one it was in `transaction_type_method`:
+
+| Order | Method | Source |
+|---|---|---|
+| 1 | `user` | The user set the type on this transaction |
+| 2 | `payee_default` | An enabled remembered default for this payee, direction and account (§8.1) |
+| 3 | `profile_pattern` | The first matching text pattern in the import profile version |
+| 4 | `fallback` | Account type and sign, shown to the user as an assumption |
+
+Profile patterns are an ordered, anchored list that the user can edit. Starting examples, to be checked against real statement wording:
+
+| Text | Type |
+|---|---|
+| Credit card payment, payment received | `transfer_candidate` |
+| Transfer between own accounts, ATM withdrawal | `transfer_candidate` |
+| Service charge, overdraft fee, interest charged | `fee` |
+| Refund, return, reversal | `refund` |
+| Person-to-person e-transfer | `unknown`, because it may be rent, a gift or a repayment |
+
+Fallback when nothing else matched:
+
+| Account type | Money out (negative) | Money in (positive) |
+|---|---|---|
+| Checking, savings, cash, other | `expense` (assumed) | `unknown` |
+| Credit card | `expense` (assumed) | `unknown` (payment or refund) |
+
+A zero amount is always `unknown`. An assumed expense takes part in rules like any other expense; without this, most card purchases would be unknown and no expense rule would ever match. Report how many rows each method decided, so that a weak pattern list is visible after the first import.
+
+Automatic decisions may only use these category kinds. A person may choose any category; for an `unknown` transaction the UI also asks for the type and suggests one from the category.
+
+| Type | Allowed category kinds |
+|---|---|
+| `expense` | expense, neutral |
+| `fee` | expense |
+| `refund` | expense, so the money returns to the category it came from |
+| `income` | income |
+| `transfer_candidate` | transfer, neutral |
+| `unknown` | none automatically |
+
+A transfer candidate therefore can never become an expense automatically, but a remembered default may file a monthly card payment under a transfer category. Refunds keep their source sign and need review if no category can be established. P1 pairs transfers and refunds as candidates, never solely on matching amounts. Loan principal/interest is not inferable from statement text. P1 reported bank codes become an additional source between steps 2 and 3.
 
 ## 5. Merchant entity resolution
 
@@ -125,11 +172,11 @@ If no identity resolves, keep a display suggestion and reviewable unresolved pay
 
 Use PostgreSQL `pg_trgm` similarity against normalized aliases, restricted to workspace or approved public data and relevant geography. Retrieve top K distinct payees (proposed K=5), collapse multiple aliases per payee by strongest evidence, and compare best score with runner-up. Short names, near-identical franchises, personal transfers and generic descriptors need extra caution. Proposed experimental starting thresholds: similarity >=0.85 and margin >=0.10 for strong *suggestions*, not validated probabilities or auto-merge criteria. Tune on confirmed aliases including hard negatives and unseen merchants. Record candidate IDs, similarity, margin, matching alias and algorithm version. Review confirmations may create a private alias with explicit approval.
 
-## 6. Standards-based enrichment
+## 6. Standards-based enrichment (P1)
 
-Follow Taxonomy Design v0.3. MCC strings retain leading zeros; syntax is four ASCII digits. A reported MCC belongs to the transaction; an inferred payee MCC is a distinct assertion, not bank evidence. BTC is a declared domain/family/subfamily tuple; proprietary codes retain issuer. Validation against a pinned authorized catalog is separate from syntax and semantic truth. Absent datasets do not block import or ordinary rules. No catalog redistribution until rights are verified.
+Nothing in this section is built in P0. No code list ships with P0, so code predicates could never match. Follow Taxonomy Design v0.4. MCC strings retain leading zeros; syntax is four ASCII digits. A reported MCC belongs to the transaction; an inferred payee MCC is a distinct assertion, not bank evidence. BTC is a declared domain/family/subfamily tuple; proprietary codes retain issuer. Validation against a pinned authorized catalog is separate from syntax and semantic truth. Absent datasets do not block import or ordinary rules. No catalog redistribution until rights are verified.
 
-Use code evidence as optional context rather than mandatory classifier stage. `reported_mcc` and `reported_btc` predicates require reported, validated evidence; missing, invalid, unresolved or conflicting assertions do not positively match. Proposed MVP decision: do not expose raw-code predicates until ADR approval; retain raw values and warnings. Reference updates do not recategorize historical decisions. Record source assertion IDs, releases and crosswalk versions used. COICOP/Plaid mappings (P1) and NAICS/ISIC (P2) inform candidates, not effective category authority. Mapping ambiguity, unmapped and not-applicable are distinct states.
+Use code evidence as optional context rather than mandatory classifier stage. `reported_mcc` and `reported_btc` predicates require reported, validated evidence; missing, invalid, unresolved or conflicting assertions do not positively match. Do not expose raw-code predicates until ADR approval; retain raw values and warnings. Reference updates do not recategorize historical decisions. Record source assertion IDs, releases and crosswalk versions used. COICOP/Plaid mappings (P1) and NAICS/ISIC (P2) inform candidates, not effective category authority. Mapping ambiguity, unmapped and not-applicable are distinct states.
 
 ## 7. Declarative rules (P0)
 
@@ -142,7 +189,7 @@ Rules use immutable versioned JSON trees, stable category IDs, enabled flag, opt
 | transaction_type, currency | Enum/code; eq |
 | amount, expense_amount | Decimal strings; eq, lt/lte/gt/gte/range |
 | date | ISO date; eq, comparisons, range |
-| reported_mcc, reported_btc | Validated reported code or tuple; eq |
+| reported_mcc, reported_btc (P1) | Validated reported code or tuple; eq |
 
 `amount` is signed; `expense_amount` is positive magnitude only for expense type, null otherwise. Parse Decimal without float conversions. Range bounds must state inclusivity; proposed default inclusive on both ends. No implicit currency conversion. `all` and `any` require nonempty child lists; missing values are not false evidence of a negative predicate. Proposed internal three-valued logic TRUE/FALSE/UNKNOWN: AND is false if any false, unknown if no false and at least one unknown; OR is true if any true, unknown if no true and at least one unknown. Only TRUE matches. No NOT operator in P0. Conflicting required code evidence is surfaced for review. A rule that does not depend on missing evidence may still match.
 
@@ -164,7 +211,7 @@ Rules use immutable versioned JSON trees, stable category IDs, enabled flag, opt
 }
 ```
 
-Opt-in heuristic, not shipped as an enabled universal default. A category template key such as `groceries.snacks` resolves to an active workspace ID before activation. The example requires the category to exist. Exactly CAD 15.00, USD 8.75, a refund or unknown currency does not match. A validated reported MCC 5542 may suggest fuel instead, but cannot override an explicit rule; show contradictory evidence and send uncertain suggestions to review. A separate, explicitly higher-ranked reported-code rule can be configured if desired. A statement cannot determine whether snacks or fuel were purchased.
+Opt-in heuristic, not shipped as an enabled universal default. A category template key such as `groceries.snacks` resolves to an active workspace ID before activation. The example requires the category to exist. Exactly CAD 15.00, USD 8.75, a refund or unknown currency does not match. With P1 codes, a validated reported MCC 5542 may suggest fuel instead, but cannot override an explicit rule; show contradictory evidence and send uncertain suggestions to review. A separate, explicitly higher-ranked reported-code rule can be configured if desired. A statement cannot determine whether snacks or fuel were purchased.
 
 ### 7.2 Precedence and conflict algorithm
 
@@ -173,13 +220,27 @@ Opt-in heuristic, not shipped as an enabled universal default. A category templa
 3. Rank by account-specific scope before workspace-wide scope, then descending numeric priority (pending ADR, aligned with API/DB proposal).
 4. Consider all TRUE matches at the top rank. Identical category and action consolidate evidence; differing category or mode yields conflict, with no automatic fallback to lower-ranked rule.
 5. If one outcome remains, route it to acceptance policy. A matched suggest rule stops the pipeline; learned stages cannot upgrade it to auto-accept.
-6. If no rule matches, proceed to confirmed history (if enabled) then merchant hints. Unknown predicates are recorded for explanation but are not matches.
+6. If no rule matches, apply an enabled remembered payee default, then confirmed history (if enabled), then merchant hints. Unknown predicates are recorded for explanation but are not matches.
 
 Rule dry runs capture candidate and active snapshots without activating proposed rules or updating transactions. Rule suggestions from AI are drafts that must pass the same validator and user approval.
 
 ## 8. Merchant hints and candidate filtering (P0)
 
 Resolve many-to-many payee-category associations against active workspace categories. A single explicit merchant default is a suggestion, not automatic acceptance in P0. Multiple plausible categories are shown with reasons; never select arbitrarily by ID or name. Merchant type and standards evidence may narrow candidates, but no source proves what was purchased. For broad merchants (Amazon, Walmart, Costco), abstain without contextual evidence. Candidate filtering uses transaction type and category kind as hard compatibility constraints, merchant/type/history as soft rankings. A missing category or absent mapping must not force an incorrect nearest match. Allow users to browse all compatible categories; optional AI gets an abstain choice and a broader permitted fallback if candidate pruning misses the correct choice.
+
+### 8.1 Remembered payee defaults (P0)
+
+A correction offers two choices: "just this one" (the default) and "always for this payee". The second stores a payee default:
+
+- **Scope:** payee, direction (money out or money in) and optionally one account. An account-specific default beats a general one.
+- **Content:** transaction type and category. Remembering both means a salary deposit or a monthly card payment stops needing review.
+- **Recognition:** before saving, show the payee and the text that identifies it, for example `mobil`. If the payee is new or unresolved, create the payee and alias in the same step. Otherwise next month's transaction would not be recognized.
+- **Effect:** later matching transactions are accepted automatically with method `payee_default` and the reason "You chose Automotive:Gas for Mobil on 15 December". They are not locked and are not confirmed labels for learning.
+- **Precedence:** explicit rules win. If Mobil defaults to Automotive:Gas and a rule suggests Groceries:Snacks below CAD 15, a CAD 8.75 purchase gets the snack suggestion and a CAD 60 purchase gets Gas.
+- **Existing transactions:** offer to apply the default to other unreviewed transactions of the payee through a normal classification run. Confirmed decisions never change.
+- **Changing it:** the payee page lists its defaults, which can be edited or turned off. A later "always" choice replaces the earlier one.
+
+For merchants that sell many kinds of things, such as Amazon or Costco, the UI should keep "just this one" selected and say that a single category may not fit.
 
 ## 9. Decision policy and review state (P0)
 
@@ -190,15 +251,16 @@ Separate score from acceptance policy. Exact identity matching, rule match, hist
 | Manual lock | Preserve; run item skipped_locked |
 | Equal-rank divergent rules | conflict, category null, review |
 | Eligible explicit auto_accept rule | auto_accepted; unlocked |
+| Enabled remembered payee default | auto_accepted with method payee_default; unlocked |
 | Explicit suggest or merchant hint | suggested; review |
 | No usable candidate or provider failure | unknown; review, record reason |
 | Manual confirm/correct | confirmed; locked |
 | Manual unknown | unknown; locked by default |
 | Undo | undone event with explicit restored category, lock and effective state |
 
-P0 only explicit eligible rules auto-accept. Future learned auto-accept remains off until evaluation and explicit policy enablement; LLM self-reported confidence never qualifies by itself. Transfer guardrail, category compatibility, evidence conflict and revision checks cannot be bypassed by model output.
+In P0 only explicit eligible rules and remembered payee defaults auto-accept; both are direct user instructions. Future learned auto-accept remains off until evaluation and explicit policy enablement; LLM self-reported confidence never qualifies by itself. Transfer guardrail, category compatibility, evidence conflict and revision checks cannot be bypassed by model output.
 
-Proposed review-state derivation (API v0.3 open item): no current decision -> `unclassified`; explicit unknown with lock -> `unknown_locked`; effective confirmed or auto-accepted category -> `resolved`; suggestion, conflict, unlocked unknown or invalidated category -> `needs_review`. Undo uses restored effective state rather than its event name. Unlock retains the category but removes confirmed learning eligibility; proposed effective state becomes suggestion/needs_review until reconfirmed. API and DB v0.3 adopt this proposed baseline; persisted decision events remain append-only during ordinary operations, subject to authorized privacy purge. Generic PATCH cannot modify category or lock.
+Proposed review-state derivation (API v0.4 open item): no current decision -> `unclassified`; explicit unknown with lock -> `unknown_locked`; effective confirmed or auto-accepted category -> `resolved`; suggestion, conflict, unlocked unknown or invalidated category -> `needs_review`. Undo uses restored effective state rather than its event name. Unlock retains the category but removes confirmed learning eligibility; proposed effective state becomes suggestion/needs_review until reconfirmed. API and DB v0.4 adopt this proposed baseline; persisted decision events remain append-only during ordinary operations, subject to authorized privacy purge. Generic PATCH cannot modify category or lock.
 
 ## 10. Orchestration, snapshots and persistence
 
@@ -220,7 +282,7 @@ for each run item:
     commit
 ```
 
-Use existing PostgreSQL durable jobs and unique run/transaction item. Atomic decision+item commit prevents duplicate effects after retry; check lease ownership/fencing before write so an expired worker cannot commit. Retry transient database/provider errors with bounded attempts; invalid rules or output are not infinitely retried. Avoid holding database locks while invoking models. Cancel at item boundaries; committed items remain committed and counts are reported. Dry run never mutates effective decision, active rules, payee aliases or feedback. The same item can be rerun only via explicit policy or new run; record stale separately from error.
+Use existing PostgreSQL durable jobs and unique run/transaction item. Atomic decision+item commit prevents duplicate effects after retry; P0 has a single in-application worker, so the revision and lock checks above are sufficient; add lease and fencing checks before a second worker exists (ADR-003). Rerun an interrupted job rather than retrying silently; invalid rules or output are not infinitely retried. Avoid holding database locks while invoking models. Cancel at item boundaries; committed items remain committed and counts are reported. Dry run never mutates effective decision, active rules, payee aliases or feedback. The same item can be rerun only via explicit policy or new run; record stale separately from error.
 
 Decision evidence includes normalization version, input revision, relevant feature values or authorized references, payee method, winning/conflicting rule version IDs, external assertion IDs, allowed candidate IDs, reason, typed score, model and policy version. Limit size and redact unnecessary identifiers. Logs use run IDs, stage name, counters and latency, not descriptions, amounts, prompts or raw evidence. Existing retention/deletion requirements apply to decisions and derived artifacts.
 
@@ -314,13 +376,13 @@ Proposed 95% auto-accept precision target from Technology Standards, with covera
 | CE-01 | P0 | Bank prefix cleanup preserves original and meaningful digits; same input/profile version yields same key. |
 | CE-02 | P0 | Exact scoped alias resolves; two equally ranked distinct payees remain ambiguous. |
 | CE-03 | P0 | CAD 8.75 gas station matches suggest rule; CAD 15.00 and USD 8.75 do not. |
-| CE-04 | P0 | Transfer candidate and refund do not match expense-only rule; transfer cannot auto-accept an expense. |
+| CE-04 | P0 | Transfer candidate and refund do not match expense-only rule; transfer cannot auto-accept an expense. Type order in §4.1 and the fallback table are followed and the method is recorded. |
 | CE-05 | P0 | Account scope outranks workspace scope under proposed policy; higher priority wins within scope. |
 | CE-06 | P0 | Equal rank differing category or mode yields conflict; identical outcomes consolidate. |
 | CE-07 | P0 | Null evidence yields unknown; no coercion; invalid regex and malformed trees rejected. |
-| CE-08 | P0 | Missing catalog does not block normal rules; validated MCC predicate does not match unknown release or inferred code. |
-| CE-09 | P0 | Conflicting reported codes preserved and surfaced; reference update does not change confirmed decisions. |
-| CE-10 | P0 | Only explicit eligible auto_accept rules automatically resolve; merchant hints stay suggestions. |
+| CE-08 | P1 | Missing catalog does not block normal rules; validated MCC predicate does not match unknown release or inferred code. |
+| CE-09 | P1 | Conflicting reported codes preserved and surfaced; reference update does not change confirmed decisions. |
+| CE-10 | P0 | Only explicit eligible auto_accept rules and remembered payee defaults automatically resolve; merchant hints stay suggestions. |
 | CE-11 | P0 | Dry run leaves transaction revision, category, rules and aliases unchanged. |
 | CE-12 | P0 | Concurrent manual correction or lock prevents stale worker overwrite. |
 | CE-13 | P0 | Retry after worker crash creates at most one decision per run item; cancellation preserves completed items. |
@@ -333,8 +395,9 @@ Proposed 95% auto-accept precision target from Technology Standards, with covera
 | CE-20 | P2 | Malformed LLM response, unknown ID, timeout and injection-like input fall back safely to review. |
 | CE-21 | P2 | Embedding search excludes other workspaces, mismatched model versions and deleted sources. |
 | CE-22 | P2 | Chronological and unseen-merchant splits prevent leakage; report precision, coverage and cost. |
+| CE-23 | P0 | "Always for this payee" creates alias and default together; the next import is accepted automatically; a contextual rule still wins; turning the default off stops it; a money-out default does not apply to money in. |
 
-Use pytest, Hypothesis for decimal boundaries, rule trees and state invariants; integration tests with real PostgreSQL for concurrency, workspace FKs, leases and retries; contract tests for decision fields and RFC 9457 failures; Playwright for explanation/review/dry-run workflows. Stub optional models in normal CI; real model tests are optional, reproducible experiments. Proposed P0 performance target from standards: 10,000 typical rows in 60 seconds on documented hardware; separate import and classification timings and exclude optional AI from baseline. No benchmark has yet been run.
+Use pytest, Hypothesis for decimal boundaries, rule trees and state invariants; integration tests with real PostgreSQL for concurrency, workspace FKs and interrupted jobs; contract tests for decision fields and RFC 9457 failures; Playwright for explanation/review/dry-run workflows. Stub optional models in normal CI; real model tests are optional, reproducible experiments. Proposed P0 performance target from standards: 10,000 typical rows in 60 seconds on documented hardware; separate import and classification timings and exclude optional AI from baseline. No benchmark has yet been run.
 
 ## 18. Traceability and implementation sequence
 
@@ -347,21 +410,22 @@ Use pytest, Hypothesis for decimal boundaries, rule trees and state invariants; 
 | FR-024–026 | 13–16: ML, retrieval, local LLM and evaluation |
 | FR-027 | Explicitly deferred split inference; user-defined splits only |
 | FR-029–032 | 6, 12, 16: standards, provenance and mapping |
+| FR-033 | 4.1, 8.1: remembered payee defaults |
 
-P0 vertical slice: import synthetic CSV -> normalize/type -> exact payee -> category/rule management -> deterministic classification -> review -> generic CSV and validated MMEX export. Implement pure domain tests before persistence, then API/UI and job recovery. P1 adds historical aggregates, lexical matching and recommendations; P2 begins with a benchmark harness and supervised baseline, then retrieval and LLM only when useful. Keep P0 independent of optional providers. Existing requirements, technology standards, architecture, DB, API and taxonomy designs are the authoritative companion baseline; changes to their contracts require review.
+P0 thin path: import synthetic CSV -> normalize -> exact payee -> type -> remembered default -> review -> generic CSV and validated MMEX export. Contextual rules follow once this works. Implement pure domain tests before persistence, then API/UI and job recovery. P1 adds historical aggregates, lexical matching and recommendations; P2 begins with a benchmark harness and supervised baseline, then retrieval and LLM only when useful. Keep P0 independent of optional providers. Existing requirements, technology standards, architecture, DB, API and taxonomy designs are the authoritative companion baseline; changes to their contracts require review.
 
 ## 19. Proposed decisions and unresolved items
 
 - Scope precedence, alias ranking, three-valued predicate logic, range inclusivity and bounded regex implementation require ADR or schema confirmation.
-- Disable unvalidated raw-code predicates in MVP (proposed); authoritative catalogs, release selection and redistribution rights remain unresolved.
+- External code predicates are P1; authoritative catalogs, release selection and redistribution rights remain unresolved.
 - Review state derivation after unlock/undo needs coordinated API/DB update; decide whether an explicit effective-state field is necessary.
 - Historical thresholds, similarity thresholds, retrieval K, model size, timeout and candidate filters are experimental starting points, not validated defaults.
-- Exact classification method/reason enums, evidence schema, history snapshot strategy, model artifact retention and lease fencing fields need implementation design review.
+- Exact classification method/reason enums, evidence schema, history snapshot strategy, and model artifact retention need implementation design review.
 - Define real labeled evaluation dataset, minimum support, acceptance gates and material improvement threshold after baseline collection; no real personal data is included here.
-- No executable engine, migration, OpenAPI contract, benchmark, security audit or MMEX round-trip has been performed. Companion designs are reconciled in v0.3;
+- No executable engine, migration, OpenAPI contract, benchmark, security audit or MMEX round-trip has been performed. Companion designs are reconciled in v0.4;
 
 ## 20. Next deliverables
 
-Next: finalize the applicable ADRs and AGENTS.md, then begin M0 and the smallest secure P0 vertical slice. See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.
+Next: begin M0 in the [Roadmap](Transaction_Classification_Development_Roadmap.md). See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.
 
 Companion documents: [Requirements](Transaction_Classification_Requirements.md), [Technology and Standards](Transaction_Classification_Technology_and_Standards.md), [Architecture](Transaction_Classification_System_Architecture.md), [Database Design](Transaction_Classification_Database_Design.md), [API Specification](Transaction_Classification_API_Specification.md), [Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md).

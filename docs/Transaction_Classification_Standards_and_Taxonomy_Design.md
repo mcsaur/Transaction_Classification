@@ -1,14 +1,14 @@
 # Financial Transaction Classification Engine — Classification Standards and Taxonomy Design
 
-**Version:** 0.3 · **Status:** Proposed design · **Date:** 2026-12-15  
-**Companion documents:** Requirements, Technology and Engineering Standards, System Architecture, Database Design, API Specification (all v0.3).  
+**Version:** 0.4 · **Status:** Proposed design · **Date:** 2026-12-15  
+**Companion documents:** Requirements, Technology and Engineering Standards, System Architecture, Database Design, API Specification (all v0.4).  
 **Priority:** P0 = MVP; P1 = enrichment/community; P2 = advanced experimentation.
 
-> **v0.3 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and scope
 
-Adopt established classification systems where they provide useful evidence, while preserving user-defined budgeting categories and local-first operation. This document is the companion taxonomy design for the coordinated v0.3 revisions; all designs remain proposals. The companion Classification Engine Design implements these design principles.
+Adopt established classification systems where they provide useful evidence, while preserving user-defined budgeting categories and local-first operation. This document is the companion taxonomy design for the coordinated v0.4 revisions; all designs remain proposals. The companion Classification Engine Design implements these design principles.
 
 The application MUST distinguish who a counterparty is, what activity a bank recorded, what a purchase was for, and how the user wants to categorize it. No external taxonomy alone answers all four questions. Standards support interoperability and explainability; the project does not claim ISO certification, payment-network compliance or statistical reporting compliance.
 
@@ -16,8 +16,8 @@ The application MUST distinguish who a counterparty is, what activity a bank rec
 
 | Scheme | Authority / baseline | Purpose | Adoption |
 |---|---|---|---|
-| MCC | ISO 18245:2023; applicable network code-list release | Merchant business activity | P0 accept and preserve optional reported codes; P1 enrichment |
-| BTC | ISO 20022 external bank transaction code sets and valid combinations | Financial activity | P0 internal types informed by standard; optional reported codes |
+| MCC | ISO 18245:2023; applicable network code-list release | Merchant business activity | P1 optional reported codes and enrichment |
+| BTC | ISO 20022 external bank transaction code sets and valid combinations | Financial activity | P0 internal types informed by standard; P1 optional reported codes |
 | COICOP | UN Statistics Division, COICOP 2018 | Household consumption purpose | P1 reference mappings |
 | Internal budget taxonomy | Project-owned, workspace customizable | User-facing budget categories | P0 |
 | Plaid PFC | Plaid PFC v2, vendor-defined | Interoperability reference | P1 optional mapping, subject to rights |
@@ -28,6 +28,8 @@ The application MUST distinguish who a counterparty is, what activity a bank rec
 ISO 18245 defines merchant classification by business activity, not item-level purchases. ISO 20022 supplies external code sets and valid BTC combinations, separately maintained from message schemas. COICOP is a statistical classification of consumption, not a complete household cash-flow taxonomy. Plaid is a vendor taxonomy, not a formal international standard. These distinctions are normative for our design.
 
 ### 2.1 Scope guardrails
+
+**v0.4 change:** external codes (MCC, BTC, proprietary) and the taxonomy registry are P1. P0 keeps the separate dimensions, the internal transaction types and the original starter categories. The reasons are that no code list ships with P0, so code predicates could never match, and that the first target bank export (Simplii-style CSV) has no code column. Every source column is kept in the raw row, so codes can be extracted from earlier imports later.
 
 MVP must work without any downloaded reference dataset, internet connection, model or MCC in the source file. Do not make an external code required for a transaction, payee, category, rule or export. Full standards ingestion, crosswalk editors, industry lookups and semantic graph infrastructure are not P0 requirements. Use PostgreSQL relational tables and validated JSONB only where helpful; no graph database or dedicated taxonomy service is needed.
 
@@ -63,7 +65,7 @@ flowchart LR
 
 ## 4. MCC — merchant classification
 
-Represent codes as strings, preserving leading zeroes; validate four ASCII digits for MCC. Record scheme, release if known, provider/network context and original value. A well-formed code is not necessarily a valid code in a particular release. If no authorized code list is installed, mark membership validation `not_checked`; do not claim validation.
+Represent codes as strings, preserving leading zeroes; validate four ASCII digits for MCC. Record scheme, release if known, provider/network context and original value. A well-formed code is not necessarily a valid code in a particular release. If no authorized code list is installed, mark membership validation `not_checked`; do not claim validation. Use `unknown_release` only when a list is installed but the code's own release cannot be determined.
 
 Illustrative associations (not a distributable MCC catalog): `5541` service stations, `5542` automated fuel dispensers, `5411` grocery stores. A fuel-dispenser code is stronger evidence of fuel than a general service-station code, but still not proof of product or amount.
 
@@ -137,15 +139,15 @@ Extend the existing PostgreSQL model, preserving `merchant_types`, `payees`, `ca
 
 | Entity | Key fields and constraints | Phase |
 |---|---|---|
-| `taxonomies` | id, scheme_key unique, authority, dimension, jurisdiction | P0 |
-| `taxonomy_versions` | id, taxonomy_id, release_key, source_url, rights_status, checksum?, published_at?, installed_at?, status; unique taxonomy/release | P0 |
-| `taxonomy_codes` | id, version_id, code, parent_id?, label, status, effective dates?; unique version/code; same-version parent; no cycles | P0 minimal, populated only from permitted data |
-| `classification_sources` | id, source_kind, publisher?, source_ref?, version?, rights_status, attribution? | P0 |
-| `transaction_code_assertions` | workspace_id, transaction_id, taxonomy_id, version_id?, code_id?, raw_code, raw_components?, source_id, assertion_kind, validation_status, observed_at, supersedes_id? | P0 |
+| `taxonomies` | id, scheme_key unique, authority, dimension, jurisdiction | P1 |
+| `taxonomy_versions` | id, taxonomy_id, release_key, source_url, rights_status, checksum?, published_at?, installed_at?, status; unique taxonomy/release | P1 |
+| `taxonomy_codes` | id, version_id, code, parent_id?, label, status, effective dates?; unique version/code; same-version parent; no cycles | P1, populated only from permitted data |
+| `classification_sources` | id, source_kind, publisher?, source_ref?, version?, rights_status, attribution? | P1 |
+| `transaction_code_assertions` | workspace_id, transaction_id, taxonomy_id, version_id?, code_id?, raw_code, raw_components?, source_id, assertion_kind, validation_status, observed_at, supersedes_id? | P1 |
 | `payee_code_assertions` | workspace_id, payee_id, taxonomy_id, version_id?, code_id?, raw_code, jurisdiction?, source_id, assertion_kind, validation_status, observed_at, supersedes_id? | P1 |
 | `taxonomy_mappings` | id, source_code_id, target_code_id, relation, conditions?, source_id, approval, mapping_set_version | P1 public crosswalk |
 | `category_reference_mappings` | workspace_id, category_id, target_code_id, relation, conditions?, approval, source_id, revision | P1 private crosswalk |
-| `category_templates` and versions | project/community pack manifest and declarative category rows with stable template keys | P0 simple bundled starter; P1 managed packs |
+| `category_templates` and versions | project/community pack manifest and declarative category rows with stable template keys | P0 a versioned file in the repository, no tables; P1 managed packs |
 
 Public merchant code associations may be part of existing versioned public merchant packs in P1; no private payee records enter the public registry. A code assertion references a known scheme even when the release is unknown; if code_id exists it MUST belong to the selected scheme and version. Preserve raw BTC components separately or as validated structured JSONB; a release-specific canonical tuple key can be used for lookup. A code may be deprecated yet remain valid historical evidence. Avoid mutable global labels in historical explanations; preserve versioned evidence and display snapshots where necessary.
 
@@ -203,19 +205,19 @@ Illustrative additive transaction response fragment (synthetic data; no actual i
       "raw_code": "5541",
       "assertion_kind": "reported",
       "source_kind": "bank",
-      "validation_status": "unknown_release"
+      "validation_status": "not_checked"
     }
   ]
 }
 ```
 
-P0: extend existing `W/transactions/{id}` detail and import preview rows with optional evidence, using `W = /api/v1/workspaces/{workspace_id}`. Proposed read-only `GET /api/v1/reference/taxonomies` and `GET /api/v1/reference/taxonomies/{id}/versions` expose installed public metadata; code-list browsing may be deferred until a dataset exists. P1: workspace-scoped payee assertions and category reference mappings, with authenticated writes, audit, ETag/If-Match and RFC 9457 errors consistent with API Specification. Imported assertions are not writable via generic metadata PATCH. API additions require updated OpenAPI and contract tests; exact field names remain subject to review. No external codes or private provenance in operational logs.
+P1: extend existing `W/transactions/{id}` detail and import preview rows with optional evidence, using `W = /api/v1/workspaces/{workspace_id}`. Proposed read-only `GET /api/v1/reference/taxonomies` and `GET /api/v1/reference/taxonomies/{id}/versions` expose installed public metadata; code-list browsing may be deferred until a dataset exists. Also P1: workspace-scoped payee assertions and category reference mappings, with authenticated writes, audit, ETag/If-Match and RFC 9457 errors consistent with API Specification. Imported assertions are not writable via generic metadata PATCH. API additions require updated OpenAPI and contract tests; exact field names remain subject to review. No external codes or private provenance in operational logs.
 
 ## 11. Classification engine integration
 
-P0 stage sequence remains: normalize → type/counterparty resolution → explicit rules → merchant hints → acceptance/review. Protect confirmed locks before category mutation. Add optional standards evidence to `ClassificationContext`; no new mandatory stage. P1 uses confirmed history and fuzzy merchant matching; P2 optionally uses ML, embeddings and LLM. Existing account scope and numeric priority rules remain authoritative; equally ranked conflicting actions go to review. Reported MCC/BTC informs suggestions but does not override an explicit user rule or lock. Transfer safety remains a guardrail: unresolved transfers cannot automatically be treated as expenses.
+P0 stage sequence remains: normalize → type/counterparty resolution → explicit rules → remembered payee defaults → merchant hints → acceptance/review. Protect confirmed locks before category mutation. In P1, add optional standards evidence to `ClassificationContext`; no new mandatory stage. P1 also uses confirmed history and fuzzy merchant matching; P2 optionally uses ML, embeddings and LLM. Existing account scope and numeric priority rules remain authoritative; equally ranked conflicting actions go to review. Reported MCC/BTC informs suggestions but does not override an explicit user rule or lock. Transfer safety remains a guardrail: unresolved transfers cannot automatically be treated as expenses.
 
-Proposed optional rule predicate fields: `reported_mcc`, `reported_btc` (structured tuple or canonical key). Missing or invalid/unresolved required evidence does not match; raw-code predicates without catalog validation are deferred from P0 pending ADR-013. Only reported, catalog-validated, unambiguous codes may positively match reported-code predicates in P0. Explicitly distinguish missing-value handling from boolean negation. Example rule below assumes the schema extension for a validated reported MCC has been approved:
+P1 optional rule predicate fields: `reported_mcc`, `reported_btc` (structured tuple or canonical key). Missing or invalid/unresolved required evidence does not match; raw-code predicates without catalog validation remain deferred pending ADR-013. Only reported, catalog-validated, unambiguous codes may positively match reported-code predicates. Explicitly distinguish missing-value handling from boolean negation. Example rule below assumes the schema extension for a validated reported MCC has been approved:
 
 ```json
 {
@@ -228,7 +230,7 @@ Proposed optional rule predicate fields: `reported_mcc`, `reported_btc` (structu
       {"field":"reported_mcc","op":"eq","value":"5541"}
     ]
   },
-  "action":{"category_key":"groceries.snacks","mode":"suggest"}
+  "action":{"category_id":"<workspace category UUID>","mode":"suggest"}
 }
 ```
 
@@ -249,12 +251,12 @@ A dataset manifest should include scheme, authority, release, jurisdiction, sour
 | ID | Phase | Acceptance test |
 |---|---|---|
 | TAX-01 | P0 | CSV without MCC/BTC imports and classifies using existing rules; no network/model required. |
-| TAX-02 | P0 | Preserve reported MCC as string; missing catalog produces unverified status, not invented validity. |
-| TAX-03 | P0 | Invalid optional code retained with warning; canonical amount and row lineage unchanged. |
-| TAX-04 | P0 | Preserve complete BTC tuple and proprietary code separately; ambiguous credit transfer does not become spending. |
-| TAX-05 | P0 | CAD 8.75 matches configured CAD threshold; CAD 15.00 and USD 8.75 do not. MCC absent does not match reported-MCC predicate. |
+| TAX-02 | P1 | Preserve reported MCC as string; missing catalog produces unverified status, not invented validity. |
+| TAX-03 | P1 | Invalid optional code retained with warning; canonical amount and row lineage unchanged. |
+| TAX-04 | P1 | Preserve complete BTC tuple and proprietary code separately; ambiguous credit transfer does not become spending. |
+| TAX-05 | P0 | CAD 8.75 matches configured CAD threshold; CAD 15.00 and USD 8.75 do not. P1: MCC absent does not match reported-MCC predicate. |
 | TAX-06 | P0 | User lock and prior decision survive new evidence; dry-run does not mutate effective category. |
-| TAX-07 | P0 | Category rename preserves key/ID and decision references; workspace B cannot read workspace A assertions. |
+| TAX-07 | P0 | Category rename preserves key/ID and decision references; workspace B cannot read workspace A categories (P1: or assertions). |
 | TAX-08 | P0 | Starter template installs valid category hierarchy and works without third-party datasets. |
 | TAX-09 | P1 | Merchant inferred MCC is distinguishable from reported transaction MCC; conflicting sources visible. |
 | TAX-10 | P1 | One-to-many mapping remains ambiguous; no automatic export selection or amount split. |
@@ -274,15 +276,15 @@ Evaluation must report coverage of reported codes separately from accuracy, incl
 | Database Design §§5–9, 12–13 | Add optional import mapping fields and assertion/reference tables; retain internal types and effective category pointer; introduce versioned crosswalks P1. |
 | API Specification §§5–9, 13–14 | Add optional evidence and public metadata read contracts; later private mapping/association endpoints; update schema and tests. |
 
-Proposed ADR-012: multi-dimensional classification and standards adoption. Proposed ADR-013: reference data licensing, release pinning and crosswalk semantics (coordinate with existing ADR-009 community trust). The five companion v0.3 drafts incorporate these targeted amendments. FR-029–032 now identify taxonomy infrastructure, starter templates and rights, P1 crosswalks, and P2 industry enrichment. Existing FR-002/006/008/009/010/014 are extended without renumbering. Do not implement competing schemas.
+Proposed ADR-012: multi-dimensional classification and standards adoption. Proposed ADR-013: reference data licensing, release pinning and crosswalk semantics (coordinate with existing ADR-009 community trust). The five companion v0.4 drafts incorporate these targeted amendments. FR-029–032 now identify taxonomy infrastructure, starter templates and rights, P1 crosswalks, and P2 industry enrichment. Existing FR-002/006/008/009/010/014 are extended without renumbering. Do not implement competing schemas.
 
 ## 15. Delivery sequence and open decisions
 
-P0: establish independent dimensions and minimal scheme/release metadata, optional reported code ingestion and provenance, original starter template, internal BTC-inspired types and test cases. Ship no unapproved code lists. P1: lawful reference data ingestion, merchant associations, COICOP crosswalks, optional Plaid mapping, community governance and recommendation review. P2: industry classification and evaluated AI-assisted mapping. Add complexity only when evidence and user needs justify it.
+P0: establish independent dimensions, the original starter template, internal BTC-inspired types and test cases. Ship no code lists. P1: scheme/release metadata, optional reported code ingestion and provenance, lawful reference data ingestion, merchant associations, COICOP crosswalks, optional Plaid mapping, community governance and recommendation review. P2: industry classification and evaluated AI-assisted mapping. Add complexity only when evidence and user needs justify it.
 
-Open decisions: authoritative MCC dataset and license; exact ISO 20022 release and allowed redistribution; COICOP dataset terms and verified detailed mappings; Plaid terms; jurisdiction/edition for NAICS/ISIC; whether raw MCC predicates without catalog validation are exposed in MVP; final default category template; exact database constraints and API fields; taxonomy update retention and migration behavior. No datasets downloaded, no crosswalk validated at detailed code level, no implementation or compliance audit performed. Illustrative code examples are not authoritative catalogs.
+Open decisions: authoritative MCC dataset and license; exact ISO 20022 release and allowed redistribution; COICOP dataset terms and verified detailed mappings; Plaid terms; jurisdiction/edition for NAICS/ISIC; whether raw MCC predicates without catalog validation are ever exposed; final default category template; exact database constraints and API fields; taxonomy update retention and migration behavior. No datasets downloaded, no crosswalk validated at detailed code level, no implementation or compliance audit performed. Illustrative code examples are not authoritative catalogs.
 
-Next: finalize the applicable ADRs and AGENTS.md, then begin M0 and the smallest secure P0 vertical slice. See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.
+Next: begin M0 in the [Roadmap](Transaction_Classification_Development_Roadmap.md). See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.
 
 ## 16. Primary references
 

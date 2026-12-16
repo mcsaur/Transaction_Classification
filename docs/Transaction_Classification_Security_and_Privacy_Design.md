@@ -1,15 +1,15 @@
 # Transaction Classification — Security and Privacy Design
 
-**Version:** 0.3 (draft)  
+**Version:** 0.4 (draft)  
 **Date:** 2026-12-15  
 **Status:** Proposed design; implementation and verification pending  
 **Scope:** Local-first MVP (P0), shared workspaces (P1), optional hosted deployment and AI (P2).
 
-> **v0.3 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.4 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and companion documents
 
-This document defines the security boundaries, privacy controls, threat model and release gates for the open-source financial transaction classification engine. It supplements the v0.3 Requirements, Technology and Standards, System Architecture, Database Design, API Specification, Taxonomy Design and Engine Design documents. It resolves several deferred security design questions as proposals; it does not silently change the companion contracts. The requirements FR-001–032 and NFR-01–12 remain authoritative. No controls described here have been implemented or verified.
+This document defines the security boundaries, privacy controls, threat model and release gates for the open-source financial transaction classification engine. It supplements the v0.4 Requirements, Technology and Standards, System Architecture, Database Design, API Specification, Taxonomy Design and Engine Design documents. It resolves several deferred security design questions as proposals; it does not silently change the companion contracts. The requirements FR-001–035 and NFR-01–12 remain authoritative. No controls described here have been implemented or verified.
 
 Goals: preserve confidentiality of bank statements and derived data, prevent unauthorized changes to financial facts and classifications, make recovery reliable, minimize collection and transmission, and keep the core application usable offline. Security must not require a paid service, AI provider, or cloud account.
 
@@ -54,7 +54,7 @@ flowchart LR
     F[Untrusted statement or pack] --> A
     A --> D[(Private PostgreSQL)]
     A --> S[Private artifact storage]
-    W[Worker] --> D
+    W[Worker inside the application] --> D
     W --> S
     W -. opt-in local inference .-> M[Ollama]
     D --> K[Encrypted backup destination]
@@ -107,7 +107,7 @@ Database controls: composite workspace foreign keys and scoped uniqueness constr
 | T07 | SQL injection or regex exhaustion | Rules and search | Bound parameters, typed DSL, restricted regex engine | P0 |
 | T08 | Formula injection or stored XSS | Export/UI | Safe CSV mode, escaped rendering, CSP | P0 |
 | T09 | Path traversal or unauthorized download | Artifact storage | Generated IDs, private paths, authenticated streams | P0 |
-| T10 | Stale worker overwrites review | Job/transaction | Leases, fencing, revision checks, atomic writes | P0 |
+| T10 | Background job overwrites review | Job/transaction | Single worker, revision and lock checks, atomic writes; leases and fencing before a second worker | P0 |
 | T11 | Malicious reference or merchant pack | Community boundary | Declarative schema, pinned checksums, provenance, preview | P0/P1 |
 | T12 | Prompt injection and data exfiltration | Optional model | No tools/network, bounded input, validated outputs | P2 |
 | T13 | Backup theft or incomplete purge | Storage | Encryption, restore tests, retention and purge manifest | P0 |
@@ -131,7 +131,7 @@ For safe spreadsheet CSV, neutralize untrusted text fields that could be interpr
 
 ## 9. Job integrity and availability
 
-Use PostgreSQL-backed durable jobs with workspace and submitter identity, typed job payloads, bounded concurrency, leases and fencing tokens. Never execute arbitrary jobs from an uploaded file. Validate payload and current authority on execution; keep data changes and completion checkpoints transactional. Retry only recoverable errors, with capped attempts and backoff. Reject stale writes via resource revisions and classification locks; never overwrite confirmed decisions. Idempotency scope includes caller, workspace and operation; check authorization before replaying results. Keep in-flight keys until completion; retain completed keys seven days after completion as aligned in the v0.3 API and DB designs. Durable import deduplication remains independent.
+Use PostgreSQL-backed durable jobs with workspace and submitter identity, typed job payloads and a single worker in P0 (leases and fencing tokens before a second worker, ADR-003). Never execute arbitrary jobs from an uploaded file. Validate payload and current authority on execution; keep data changes and completion checkpoints transactional. Retry only recoverable errors, with capped attempts and backoff. Reject stale writes via resource revisions and classification locks; never overwrite confirmed decisions. When `Idempotency-Key` support is added (FR-028), its scope includes caller, workspace and operation; check authorization before replaying results. Keep in-flight keys until completion; retain completed keys seven days after completion as aligned in the v0.4 API and DB designs. Durable import deduplication remains independent.
 
 Bound storage, concurrent jobs, pagination, expensive search, AI calls and export sizes. Cancellation stops future work and preserves already committed results, with an accurate status. Readiness checks essential DB and schema only; optional model outages do not block core workflows. Expose minimal health data without financial content or internal credentials.
 
@@ -145,7 +145,7 @@ Filter retrieval by authorized workspace, model version and applicable transacti
 
 ## 11. Community pack and reference data trust
 
-P0 reference registry and original category template must function offline. P1 packs are declarative, schema-versioned, size-limited and previewable. Each release records publisher, source, license, jurisdiction, version, checksum and retrieval date; integrity checksum alone does not authenticate a publisher. Prefer trusted release sources and verified signatures or attestations when available; pin accepted versions and permit rollback. Reject executable content, unknown schema versions, invalid references, cyclic hierarchies and excessive nesting. Treat pack display strings as untrusted. Never let a community pack overwrite private aliases, rules, confirmed categories or reported code assertions without explicit approval. Reference updates do not rewrite historical decisions. Do not bundle external datasets until redistribution rights are confirmed.
+The original P0 category template, and the P1 reference registry, must function offline. P1 packs are declarative, schema-versioned, size-limited and previewable. Each release records publisher, source, license, jurisdiction, version, checksum and retrieval date; integrity checksum alone does not authenticate a publisher. Prefer trusted release sources and verified signatures or attestations when available; pin accepted versions and permit rollback. Reject executable content, unknown schema versions, invalid references, cyclic hierarchies and excessive nesting. Treat pack display strings as untrusted. Never let a community pack overwrite private aliases, rules, confirmed categories or reported code assertions without explicit approval. Reference updates do not rewrite historical decisions. Do not bundle external datasets until redistribution rights are confirmed.
 
 Contributions use synthetic examples and review for privacy/licensing. Public pack export should be an explicit allowlisted operation, not a dump of workspace records. Show a preview of every field before export; no automatic submission of private learning data.
 
@@ -157,12 +157,12 @@ Contributions use synthetic examples and review for privacy/licensing. Public pa
 | Failed or inactive upload files | 7 days | Never expire while required by active job |
 | Export artifacts | 7 days | User may delete sooner |
 | Raw source rows, canonical transactions, decisions, rules | Until explicit deletion | Ordinary archive is not deletion |
-| Job attempts and operational logs | 30 days | Sanitize before storage |
-| Idempotency records | 7 days after completion | Preserve in-flight keys and durable deduplication |
+| Finished jobs and operational logs | 30 days | Sanitize before storage |
+| Idempotency records (once introduced) | 7 days after completion | Preserve in-flight keys and durable deduplication |
 | Sessions | Expiry/revocation; purge expired records periodically | Retain minimal security events separately |
 | Local backups | Proposed rolling 30 days | Configurable; warn about residual deleted data |
 
-Implement explicit deletion workflows with preview of affected records, scope verification and reauthentication for destructive workspace actions. Block new writes/jobs for a purging workspace, revoke access and downloads, fence active workers, delete private artifacts and dependent rows in documented order, invalidate caches/models, and verify no remaining accessible references. Partial transaction deletion must resolve source lineage explicitly: if one source row is shared with retained records, show the conflict rather than silently breaking lineage. Full workspace purge includes membership, private assertions, rules, snapshots, feedback, embeddings, training artifacts, export/import files and derived statistics. Preserve shared public reference data and other workspaces. Retain only minimal non-sensitive operation markers where needed; do not retain financial payloads in audit events. Deletion jobs are resumable and idempotent; do not report completion until verified.
+Implement explicit deletion workflows with preview of affected records, scope verification and reauthentication for destructive workspace actions. Block new writes/jobs for a purging workspace, revoke access and downloads, stop active jobs, delete private artifacts and dependent rows in documented order, invalidate caches/models, and verify no remaining accessible references. Reversing an import hides its transactions but does not delete them; only purge removes data. Partial transaction deletion must resolve source lineage explicitly: if one source row is shared with retained records, show the conflict rather than silently breaking lineage. Full workspace purge includes membership, private assertions, rules, snapshots, feedback, embeddings, training artifacts, export/import files and derived statistics. Preserve shared public reference data and other workspaces. Retain only minimal non-sensitive operation markers where needed; do not retain financial payloads in audit events. Deletion jobs are resumable and idempotent; do not report completion until verified.
 
 Backups include a consistent DB snapshot, referenced private artifacts, schema/release versions and checksums; exclude live session tokens where possible or invalidate all sessions upon restore. Use a quiesced backup or coordinated snapshot to avoid missing file references. Encrypt backup before storing outside the primary trusted volume with a maintained encryption tool; keep keys separately and document recovery. Recommend BitLocker or equivalent host-volume encryption; PostgreSQL/Docker volumes are not automatically encrypted by this design. Test restore into an isolated instance with no external network, reconcile counts/totals by currency, validate foreign keys and artifact checksums, and verify authentication reset and isolation. Proposed local operational target: user-triggered backup before upgrade and optional daily backup, RPO 24h if scheduled successfully; RTO measured rather than promised. P1 workspace export/restore requires explicit isolation design, not simply handing users a global database dump.
 
@@ -196,13 +196,13 @@ Incident response: contain exposure, revoke affected credentials, preserve minim
 | SEC-08 | Oversized/malformed CSV, malicious filenames | Bounded rejection, no traversal or partial commit | FR-001–004/NFR-03 |
 | SEC-09 | SQL/regex attack inputs | Parameterized or rejected; bounded time | FR-010/011 |
 | SEC-10 | Formula strings and HTML descriptions | Safe export/text rendering; numeric values preserved | FR-015/NFR-03 |
-| SEC-11 | Stale worker and concurrent review | Confirmed decision remains intact | FR-012/014 |
-| SEC-12 | Retry with changed idempotency payload | Conflict, no repeated effects | FR-004/NFR-06 |
+| SEC-11 | Classification job and concurrent review | Confirmed decision remains intact | FR-012/014 |
+| SEC-12 | Repeated or concurrent import commit and reversal (FR-028: changed idempotency payload) | One effect or a conflict, never repeated effects | FR-004/FR-034/NFR-06 |
 | SEC-13 | Malicious or corrupted pack | Reject, no code execution or private changes | FR-023/029/030 |
 | SEC-14 | Inference disabled/offline | Core workflow completes without network calls | NFR-01/02 |
 | SEC-15 | Prompt injection and invalid model category | No tools/exfiltration; abstain or review | FR-024–026 |
 | SEC-16 | Inspect logs, traces, errors and CI artifacts | No sensitive fields or secrets | NFR-02/06/10 |
-| SEC-17 | Purge workspace during active jobs | Workers fenced; all scoped data/derived artifacts removed | NFR-04/09 |
+| SEC-17 | Purge workspace during active jobs | Jobs stopped; all scoped data/derived artifacts removed | NFR-04/09 |
 | SEC-18 | Restore backup into isolated instance | Integrity reconciled; sessions invalidated; purge policy applied | NFR-04 |
 | SEC-19 | Expire export and upload artifacts | No access after expiry; active dependencies protected | NFR-04 |
 | SEC-20 | Hosted configuration missing required controls | Deployment fails readiness gate; no real data accepted | NFR-12 |
@@ -222,7 +222,7 @@ P0 release requires applicable local tests passing, offline verification, synthe
 
 Implementation order: (1) safe Compose configuration, secrets and CI; (2) bootstrap/session and workspace context; (3) secure import/storage and database constraints; (4) rule/review/job integrity; (5) export hardening and privacy-safe logs; (6) purge and tested restore; (7) P0 security gate; (8) P1/P2 controls only as features are introduced.
 
-Remaining implementation-contract work (tracked in Open Decisions): API session login/bootstrap contract and reauthentication semantics; database credential/session tables and purge bookkeeping; role permissions in API and architecture; exact rule execution limits and release test matrix. Companion designs are reconciled in v0.3; defaults for password length, expiry, backup retention and roles are proposals, not user-approved settings. No dependency selection, code, penetration testing, legal assessment or hosted deployment validation has been completed.
+Remaining implementation-contract work (tracked in Open Decisions): API session login/bootstrap contract and reauthentication semantics; database credential/session tables and purge bookkeeping; role permissions in API and architecture; exact rule execution limits and release test matrix. Companion designs are reconciled in v0.4; defaults for password length, expiry, backup retention and roles are proposals, not user-approved settings. No dependency selection, code, penetration testing, legal assessment or hosted deployment validation has been completed.
 
 ## 17. References and next document
 
@@ -236,4 +236,4 @@ Reference entry points (verify exact versions and applicable controls during imp
 - PostgreSQL row security: https://www.postgresql.org/docs/17/ddl-rowsecurity.html
 - SPDX: https://spdx.dev/ ; CycloneDX: https://cyclonedx.org/
 
-Next: finalize the applicable ADRs and AGENTS.md, then begin M0 and the smallest secure P0 vertical slice. See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.
+Next: begin M0 in the [Roadmap](Transaction_Classification_Development_Roadmap.md). See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.
