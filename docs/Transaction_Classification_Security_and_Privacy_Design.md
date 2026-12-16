@@ -1,15 +1,15 @@
 # Transaction Classification — Security and Privacy Design
 
-**Version:** 0.5 (draft)  
+**Version:** 0.6 (draft)  
 **Date:** 2026-12-15  
 **Status:** Proposed design; implementation and verification pending  
 **Scope:** Local-first MVP (P0), shared workspaces (P1), optional hosted deployment and AI (P2).
 
-> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.6 baseline:** P0 reads CSV and writes CSV and QIF; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and companion documents
 
-This document defines the security boundaries, privacy controls, threat model and release gates for the open-source financial transaction classification engine. It supplements the v0.5 Requirements, Technology and Standards, System Architecture, Database Design, API Specification, Taxonomy Design and Engine Design documents. It resolves several deferred security design questions as proposals; it does not silently change the companion contracts. The requirements FR-001–037 and NFR-01–12 remain authoritative. No controls described here have been implemented or verified.
+This document defines the security boundaries, privacy controls, threat model and release gates for the open-source financial transaction classification engine. It supplements the v0.6 Requirements, Technology and Standards, System Architecture, Database Design, API Specification, Taxonomy Design and Engine Design documents. It resolves several deferred security design questions as proposals; it does not silently change the companion contracts. The requirements FR-001–038 and NFR-01–12 remain authoritative. No controls described here have been implemented or verified.
 
 Goals: preserve confidentiality of bank statements and derived data, prevent unauthorized changes to financial facts and classifications, make recovery reliable, minimize collection and transmission, and keep the core application usable offline. Security must not require a paid service, AI provider, or cloud account.
 
@@ -127,11 +127,11 @@ Generate artifact identifiers on server, store outside public directories, avoid
 
 Rules and packs are data, not programs. Validate JSON schema, field/operator allowlists, maximum nesting and predicate counts. Restrict regex to a safe subset or bounded-time engine; reject unsupported patterns instead of falling back to unbounded matching. Limit execution time and candidate counts. Never use eval, dynamic imports or shell commands from configuration. Rule previews and application must preserve currency constraints, confirmed locks and source provenance.
 
-For safe spreadsheet CSV, neutralize untrusted text fields that could be interpreted as formulas (including leading whitespace/control-character variants of `=`, `+`, `-`, `@`); do not corrupt trusted numeric amount fields. Use normal CSV quoting in addition to neutralization, not as a substitute. Machine-import profiles may require exact field values: explicitly label that mode, document escaping behavior, warn about opening in spreadsheets and verify Money Manager Ex round-trip before claiming compatibility. Downloads remain user-controlled; the application cannot revoke already exported copies.
+For QIF, remove line breaks and leading control characters from text fields, so that bank text cannot start a new QIF line or entry. For safe spreadsheet CSV, neutralize untrusted text fields that could be interpreted as formulas (including leading whitespace/control-character variants of `=`, `+`, `-`, `@`); do not corrupt trusted numeric amount fields. Use normal CSV quoting in addition to neutralization, not as a substitute. Machine-import profiles may require exact field values: explicitly label that mode, document escaping behavior, warn about opening in spreadsheets and verify Money Manager Ex round-trip before claiming compatibility. Downloads remain user-controlled; the application cannot revoke already exported copies.
 
 ## 9. Job integrity and availability
 
-Use PostgreSQL-backed durable jobs with workspace and submitter identity, typed job payloads and a single worker in P0 (leases and fencing tokens before a second worker, ADR-003). Never execute arbitrary jobs from an uploaded file. Validate payload and current authority on execution; keep data changes and completion checkpoints transactional. Retry only recoverable errors, with capped attempts and backoff. Reject stale writes via resource revisions and classification locks; never overwrite confirmed decisions. When `Idempotency-Key` support is added (FR-028), its scope includes caller, workspace and operation; check authorization before replaying results. Keep in-flight keys until completion; retain completed keys seven days after completion as aligned in the v0.5 API and DB designs. Durable import deduplication remains independent.
+Use PostgreSQL-backed durable jobs with workspace and submitter identity, typed job payloads and a single worker in P0 (leases and fencing tokens before a second worker, ADR-003). Never execute arbitrary jobs from an uploaded file. Validate payload and current authority on execution; keep data changes and completion checkpoints transactional. Retry only recoverable errors, with capped attempts and backoff. Reject stale writes via resource revisions and classification locks; never overwrite confirmed decisions. When `Idempotency-Key` support is added (FR-028), its scope includes caller, workspace and operation; check authorization before replaying results. Keep in-flight keys until completion; retain completed keys seven days after completion as aligned in the v0.6 API and DB designs. Durable import deduplication remains independent.
 
 Bound storage, concurrent jobs, pagination, expensive search, AI calls and export sizes. Cancellation stops future work and preserves already committed results, with an accurate status. Readiness checks essential DB and schema only; optional model outages do not block core workflows. Expose minimal health data without financial content or internal credentials.
 
@@ -222,7 +222,7 @@ P0 release requires applicable local tests passing, offline verification, synthe
 
 Implementation order: (1) safe Compose configuration, secrets and CI; (2) bootstrap/session and workspace context; (3) secure import/storage and database constraints; (4) rule/review/job integrity; (5) export hardening and privacy-safe logs; (6) purge and tested restore; (7) P0 security gate; (8) P1/P2 controls only as features are introduced.
 
-Remaining implementation-contract work (tracked in Open Decisions): API session login/bootstrap contract and reauthentication semantics; database credential/session tables and purge bookkeeping; role permissions in API and architecture; exact rule execution limits and release test matrix. Companion designs are reconciled in v0.5; defaults for password length, expiry, backup retention and roles are proposals, not user-approved settings. No dependency selection, code, penetration testing, legal assessment or hosted deployment validation has been completed.
+Remaining implementation-contract work (tracked in Open Decisions): API session login/bootstrap contract and reauthentication semantics; database credential/session tables and purge bookkeeping; role permissions in API and architecture; exact rule execution limits and release test matrix. Companion designs are reconciled in v0.6; defaults for password length, expiry, backup retention and roles are proposals, not user-approved settings. No dependency selection, code, penetration testing, legal assessment or hosted deployment validation has been completed.
 
 ## 17. References and next document
 

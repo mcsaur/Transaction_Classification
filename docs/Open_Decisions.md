@@ -1,6 +1,6 @@
-# Open decisions and validation register — v0.5
+# Open decisions and validation register — v0.6
 
-Status: proposed baseline, not blanket approval. The owner confirmed CSV input/output for the first version and future extensibility. On 2026-12-15 the owner also asked for the v0.4 scope changes: a thinner first release, remembered corrections, reversible imports, one-step overlap confirmation and export tracking. The other choices below are proposed working designs or validation gates. ADRs must record alternatives, rationale and approval. Resolve items before the indicated milestone or capability; do not block P0 on P2 research.
+Status: proposed baseline, not blanket approval. The owner confirmed CSV input, and CSV and QIF output, for the first version, and future extensibility. On 2026-12-15 the owner also asked for the v0.4 scope changes: a thinner first release, remembered corrections, reversible imports, one-step overlap confirmation and export tracking. The other choices below are proposed working designs or validation gates. ADRs must record alternatives, rationale and approval. Resolve items before the indicated milestone or capability; do not block P0 on P2 research.
 
 | ID | Decision / validation | Current working position | Gate / ADR |
 |---|---|---|---|
@@ -21,15 +21,16 @@ Status: proposed baseline, not blanket approval. The owner confirmed CSV input/o
 | OD-15 | External code evidence | Reported, catalog-validated, unambiguous codes only for positive reported-code predicates; raw/unvalidated predicates deferred; the whole capability moved to P1 because no code list ships with P0 | M9 / 012,013 |
 | OD-16 | External reference datasets | MCC and BTC release selection, COICOP/Plaid crosswalks, NAICS/ISIC versions and redistribution rights unresolved; no unapproved bundles | Before dataset distribution / 013 |
 | OD-17 | File formats and profile schemas | CSV only in P0 confirmed; define format registry, DTO, CSV dialect/options, mapping and serialization contracts; QFX/OFX is the preferred second format if a real Simplii file proves to carry usable transaction IDs | M0–M2 / 014 |
-| OD-18 | MMEX interoperability | Synthetic target-version spike; test transfers and card payments first, then dates, signs, payees, hierarchy, currencies; decide how transfers are exported; if incompatible, obtain explicit scope exception before release | M0/M5 / 014 |
+| OD-18 | MMEX interoperability | Importer behavior read from the 1.9.5 source: CSV import never creates transfers, has no duplicate check and creates unknown categories silently. QIF import creates linked transfers and can skip duplicates by number. A real test import is still required for both. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) | M0/M5 / 014 |
 | OD-19 | Testing and performance | 80% backend coverage and 10k rows/60s proposed targets; define reference hardware, fixture oracle, regression variance and accessibility checks | M0/M7 / testing strategy |
 | OD-20 | Limits and defaults | 20 MiB upload, 50k rows, 200 bulk/page maximum proposed; benchmark and document configuration | M2/M7 / 007,014 |
 | OD-21 | Starter category template | Editable local categories; no unlicensed external taxonomy required; verify stable IDs and mappings | M3 / 012 |
 | OD-22 | Project naming, distribution and release numbers | Select name, license and packaging before public release; no hosted user data in P0 | M0/M7 / 009,011 |
 | OD-23 | Transaction type identification | Order of user choice, remembered default, profile patterns, labelled fallback; fallback is set per bank profile. Owner decision for Simplii: money out is expense, money in is income. Patterns for refunds, fees, card payments and cash come first. Tested by count against the owner's files; confirm USAA money in stays unknown | M2 / 006 |
 | OD-24 | Remembered payee defaults | Scope is payee, direction and optional account; auto-accept without locking; confirm wording and the text that identifies the payee | M4 / 006 |
-| OD-25 | Cash deposits (Simplii `ABM DEPOSIT`) | Treated as transfer candidates, not income, because cash withdrawn from another tracked account would otherwise be counted as income. Owner to confirm | M2 / 006 |
+| OD-25 | Cash deposits and withdrawals | **Decided by owner, 2026-12-15:** cash moved between the owner's accounts is a transfer, never income or spending. Rules in [Import Profiles](Transaction_Classification_Import_Profiles.md) §6 | Closed / 006 |
 | OD-26 | Pending rows | Skipped until posted (FR-036) | M2 / 005 |
+| OD-27 | QIF output for MMEX | **Decided by owner, 2026-12-15:** QIF and CSV are both first-version outputs. Includes pairing of same-currency transfers between own accounts. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §4 and §5 | Closed / 014 |
 
 ## Hard gates versus experimental targets
 

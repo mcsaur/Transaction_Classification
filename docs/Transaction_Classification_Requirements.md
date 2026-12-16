@@ -1,16 +1,18 @@
 # Open-source Financial Transaction Classification Engine
 
-**Software requirements document | Draft v0.5 | 2026-12-15**
+**Software requirements document | Draft v0.6 | 2026-12-15**
 
 Status: Proposed for review. Requirements describe intended behavior, not implemented capabilities. Working product name is descriptive and not final.
 
-> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.6 baseline:** P0 reads CSV and writes CSV and QIF; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and product vision
 
 Build a privacy-first, adaptive transaction enrichment tool that converts inconsistent bank exports into clean, categorized transactions for use in existing personal finance applications. It should remember user corrections from the first release, explain its recommendations, and work without paid services or AI. Optional local AI and machine learning should improve difficult classifications only where measured evidence justifies them.
 
 The initial use case is Canadian and US personal finances, but the core must not be tied to a bank, country, category taxonomy, AI provider, or budgeting application. The product is both a useful personal tool and a public demonstration of data engineering, applied AI, and software architecture.
+
+**In the owner's words:** read the raw files from different banks, and output a file that cleans up the data and adds what would otherwise be typed into Money Manager Ex by hand. After the clean file is imported, nothing should need editing there. [MMEX Integration](Transaction_Classification_MMEX_Integration.md) describes that file.
 
 ## 2. Audience and value proposition
 
@@ -37,7 +39,7 @@ Full budgeting, account balance management, bill payments, bank credential colle
 
 | ID | Priority | Requirement / acceptance condition |
 |---|---|---|
-| FR-001 | P0 | Import CSV statements via a shared CSV format adapter and versioned institution profiles; ship Simplii and USAA profiles and a generic CSV mapping wizard ([Import Profiles](Transaction_Classification_Import_Profiles.md)). CSV is the only P0 transaction input format. Preview rows before committing. |
+| FR-001 | P0 | Import CSV statements via a shared CSV format adapter and versioned institution profiles; ship Simplii and USAA profiles and a mapping screen for other layouts that saves reusable mapping files, similar to the CSV import window in Money Manager Ex ([Import Profiles](Transaction_Classification_Import_Profiles.md) §8). CSV is the only P0 transaction input format. Preview rows before committing. |
 | FR-002 | P0 | Support date, description, separate debit/credit columns or signed amount, optional bank transaction ID, account identifier, and currency; configure date format, delimiter, encoding and decimal conventions. Also support optional bank status, cleaned payee name and bank category columns. Unmapped columns are kept in the raw source row. Mapping MCC, BTC and proprietary code columns is P1 (FR-029). |
 | FR-003 | P0 | Store original source row and import lineage; validate fields, report row-level errors, and preserve rejected records for correction without silently discarding them. |
 | FR-004 | P0 | Reimporting the same file must not create duplicates. For overlapping statements, use trusted source IDs where available; otherwise compare how many identical rows the account already has with how many the file contains, propose which rows are already imported, and let the user confirm the whole proposal in one step. Warn when a file matches another account better than the chosen one, because bank files may not name the account. Do not silently merge legitimate identical transactions. |
@@ -51,13 +53,13 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | FR-012 | P0 | Apply rules deterministically; equally ranked conflicting outcomes require review. Explicit user-confirmed classifications cannot be silently overwritten. |
 | FR-013 | P0 | Present an editable review queue with original/normalized description, amount, candidate category, reason, and method; support batch approval, correction and marking as unknown. Each correction offers "just this one" or "always for this payee" (FR-033). |
 | FR-014 | P0 | Persist classification decisions, rule/model version, evidence and user feedback; allow undo and reclassification preview. |
-| FR-015 | P0 | Export reviewed transactions using a generic CSV writer and configurable target profiles. CSV is the only P0 transaction output format. Target Money Manager Ex via a CSV profile; verify compatibility with a real import before declaring support. Export selections, category mappings, unresolved-row handling and transfer handling must be explicit. |
+| FR-015 | P0 | Export reviewed transactions as CSV, using a generic writer and configurable target profiles, and as QIF for Money Manager Ex, with transfers between own accounts linked and a unique number on every entry. Verify both with a real import before declaring support. Export selections, category mappings, unresolved-row handling and transfer handling must be explicit. |
 | FR-016 | P1 | Use confirmed historical classifications to rank likely categories by payee, amount band, currency, account and transaction patterns. Do not train on unconfirmed AI predictions by default. |
 | FR-017 | P1 | Implement fuzzy merchant matching using string similarity; ambiguous candidates require review rather than forced merging. |
-| FR-018 | P1 | Detect candidate recurring payments, refunds and paired transfers across accounts, including cross-currency candidates; confirmation required for ambiguous matches. |
+| FR-018 | P1 | Detect candidate recurring payments, refunds and paired transfers across accounts, including cross-currency candidates; confirmation required for ambiguous matches. Summarize cash withdrawn and deposited per currency, and allow linking them as a group. P0 already pairs same-currency transfers between own accounts ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §5). In P0, cash withdrawals, cash deposits and ATM rebates are already treated as transfers, never as income or spending. |
 | FR-019 | P1 | Suggest new aliases or contextual rules from repeated corrections. User must approve persistent changes. The direct "always for this payee" action is P0 (FR-033). |
 | FR-020 | P1 | Suggest missing categories, duplicate categories, conflicting rules and payees with frequent corrections; no automatic taxonomy changes. |
-| FR-021 | P1 | Extend import and export format adapters independently of institution/target profiles. Evaluate QFX/OFX first, because it normally carries a bank transaction ID for each entry; then QIF, XLSX and JSON. Prioritize based on demand, security and verified interoperability. Evaluate Actual Budget and Firefly III target profiles independently. Support import of historical categorized transactions where feasible. |
+| FR-021 | P1 | Extend import and export format adapters independently of institution/target profiles. Evaluate QFX/OFX first, because it normally carries a bank transaction ID for each entry; then QIF, XLSX and JSON. Prioritize based on demand, security and verified interoperability. Evaluate Actual Budget and Firefly III target profiles independently. Reading QIF files is P1; writing them is P0 (FR-015). Importing categorized history from Money Manager Ex is P0 (FR-038); other sources are P1. |
 | FR-022 | P1 | Support multiple users and shared household workspaces with owner/member permissions and separate private workspaces. Every financial record must be workspace-scoped from P0; P0 has one authenticated local owner. |
 | FR-023 | P1 | Import/export versioned, human-readable bank mapping profiles, public merchant packs and rule templates; preview changes before applying. |
 | FR-024 | P2 | Optional embedding-based retrieval of similar merchants and confirmed transactions using a pluggable embedding provider; compare against lexical matching. |
@@ -74,8 +76,9 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | FR-035 | P0 | Track which transactions were exported to each target. New exports select only transactions not yet exported to that target by default, flag those changed since export, and let the user void an export that was never used. |
 | FR-036 | P0 | Skip rows the bank marks as pending. Count and show them in the preview; do not create transactions, report errors or block the import. |
 | FR-037 | P0 | Use the bank's cleaned payee name and category, where supplied, as suggestions. Let the user map each bank category to one of their own. A bank category never overrides a user decision and is never accepted automatically. |
+| FR-038 | P0 | Learn from transactions already categorized in Money Manager Ex: read its CSV export, match it to the raw bank rows, take over the owner's category names, and propose payees, aliases and remembered defaults for bulk approval. Record matched transactions as already in Money Manager Ex so that they are never exported again. |
 
-See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.6](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 5. Classification design
 
@@ -188,7 +191,7 @@ Use synthetic fixtures for public tests and a separately retained, manually labe
 
 ## 11. MVP acceptance scenarios
 
-Additional gates for FR-001/002/015 and NFR-03/04/06: CSV import and generic CSV export round-trip with reconciliation; reject unsupported formats; no silent row or field loss; authenticated local owner and cross-workspace denial tests; backup/restore and deletion verification. CSV is not a complete database backup. MMEX compatibility is conditional on a verified target-version round-trip.
+Additional gates for FR-001/002/015 and NFR-03/04/06: CSV import and generic CSV export round-trip with reconciliation; QIF export with linked transfers; reject unsupported formats; no silent row or field loss; authenticated local owner and cross-workspace denial tests; backup/restore and deletion verification. CSV is not a complete database backup. MMEX compatibility is conditional on a verified target-version round-trip.
 
 
 1. Import a synthetic Simplii-style file with separate incoming/outgoing columns and a synthetic USAA-style file with signed amounts and pending rows; include malformed rows and repeated imports; preserve valid records and show errors without duplicate creation.

@@ -1,12 +1,12 @@
 # Financial Transaction Classification Engine — API Specification
 
-**Version:** 0.5 | **Status:** Proposed design | **Date:** 2026-12-15
+**Version:** 0.6 | **Status:** Proposed design | **Date:** 2026-12-15
 
-> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.6 baseline:** P0 reads CSV and writes CSV and QIF; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and scope
 
-Defines the HTTP contract for the local-first application, consistent with the Requirements, Technology and Standards, System Architecture, Database Design and Classification Standards and Taxonomy Design v0.5 documents. P0 supports the UI's complete import → classify → review → export workflow. P1 adds household collaboration and community knowledge; P2 adds optional AI and a supported external automation API/CLI. The P0 internal HTTP API is not a promise of a stable public integration API. This Markdown is a design contract, not an executable OpenAPI document.
+Defines the HTTP contract for the local-first application, consistent with the Requirements, Technology and Standards, System Architecture, Database Design and Classification Standards and Taxonomy Design v0.6 documents. P0 supports the UI's complete import → classify → review → export workflow. P1 adds household collaboration and community knowledge; P2 adds optional AI and a supported external automation API/CLI. The P0 internal HTTP API is not a promise of a stable public integration API. This Markdown is a design contract, not an executable OpenAPI document.
 
 ## 2. Standards and conventions
 
@@ -89,7 +89,7 @@ P1 public reference metadata (read-only, subject to local session policy):
 | GET | /api/v1/reference/taxonomies | 200 list of scheme IDs, keys, authority, dimension, jurisdiction |
 | GET | /api/v1/reference/taxonomies/{id}/versions | 200 installed release metadata, status, source URL, rights status |
 
-No private source references in global responses; empty version lists are valid. Code browsing may wait for licensed datasets. Unknown scheme ID returns 404. See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+No private source references in global responses; empty version lists are valid. Code browsing may wait for licensed datasets. Unknown scheme ID returns 404. See [Classification Standards and Taxonomy Design v0.6](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 6. Import profiles and batches (FR-001–005)
 
@@ -220,7 +220,7 @@ Bulk review request includes bounded items (proposed max 200), each with transac
 
 ## 10. Export (FR-015)
 
-Export profile declares `format_key` (P0 `csv`), `writer_key`, options and separate target mappings. Batch pins writer and profile version; response provides media type and artifact metadata. Generic CSV is required; MMEX CSV compatibility remains gated on actual round-trip. Unsupported format requests are rejected rather than silently converted.
+Export profile declares `format_key` (P0 `csv` or `qif`), `writer_key`, options and separate target mappings. Batch pins writer and profile version; response provides media type and artifact metadata. Generic CSV is required; MMEX CSV compatibility remains gated on actual round-trip. Unsupported format requests are rejected rather than silently converted.
 
 
 | Method | Path | Result |
@@ -237,7 +237,25 @@ Export profile declares `format_key` (P0 `csv`), `writer_key`, options and separ
 | GET | W/export-batches/{id}/file | 200 authorized file, 409 not ready, 410 expired |
 | POST | W/export-batches/{id}/void | 200 mark as never used; its transactions become eligible again |
 
-Request: `profile_version_id`, `selection` (IDs or filters; filters default to `export_state=not_exported` for the chosen target), `unresolved_policy` error/exclude/include, explicit mapping policy, `mode` spreadsheet_safe or target_import if supported. Report transactions changed since their last export separately; they are not included unless selected explicitly. Default error; never silently drop missing mappings or unresolved rows. Snapshot financial values, decision IDs, revisions and mappings consistently before rendering; worker never rereads mutable current state for output. Report selected/exported/excluded counts, per-currency totals and warnings; no export changes transactions. File response uses adapter media type, sanitized Content-Disposition attachment, no-store. Proposed artifact TTL seven days; metadata retained under policy. CSV spreadsheet-safe mode protects formula-like text; machine import mode only after compatibility validation. Generic CSV P0; Money Manager Ex adapter provisional until synthetic round-trip verifies dates, signs, categories, payees and currencies. Actual Budget/Firefly III P1.
+Request: `profile_version_id`, `selection` (IDs or filters; filters default to `export_state=not_exported` for the chosen target), `unresolved_policy` error/exclude/include, explicit mapping policy, `mode` spreadsheet_safe or target_import if supported. For `qif`, one batch may cover several accounts; unpaired transfers are reported as `waiting_transfers` and left out unless the request resolves them. Report transactions changed since their last export separately; they are not included unless selected explicitly. Default error; never silently drop missing mappings or unresolved rows. Snapshot financial values, decision IDs, revisions and mappings consistently before rendering; worker never rereads mutable current state for output. Report selected/exported/excluded counts, per-currency totals and warnings; no export changes transactions. File response uses adapter media type, sanitized Content-Disposition attachment, no-store. Proposed artifact TTL seven days; metadata retained under policy. CSV spreadsheet-safe mode protects formula-like text; machine import mode only after compatibility validation. Generic CSV P0; Money Manager Ex adapter provisional until synthetic round-trip verifies dates, signs, categories, payees and currencies. Actual Budget/Firefly III P1.
+
+### Transfers between own accounts (FR-018 in part)
+
+| Method | Path | Result |
+|---|---|---|
+| GET | W/transaction-relationships | 200 pairs and waiting transfers |
+| POST | W/transaction-relationships | 201 pair two transactions, or name the other account for one |
+| DELETE | W/transaction-relationships/{id} | 204 undo a pair that was not exported yet, otherwise 409 |
+
+### Learning from MMEX history (FR-038)
+
+| Method | Path | Result |
+|---|---|---|
+| POST | W/historical-imports | 202 match an MMEX CSV export to one account's bank rows |
+| GET | W/historical-imports/{id} | 200 matched and unmatched counts; proposed categories, payees, aliases and defaults |
+| POST | W/historical-imports/{id}/apply | 202 apply the approved proposals and mark matched transactions as already in MMEX, If-Match |
+
+Nothing changes before `apply`. Applying creates confirmed decisions for matched transactions with method `imported_history`.
 
 ## 11. Asynchronous jobs and reliability
 
@@ -285,10 +303,10 @@ sequenceDiagram
 | P1 | W/payees/{id}/code-assertions | Read/create superseding private payee assertions; audit and If-Match on parent |
 | P1 | W/categories/{id}/reference-mappings | Read/manage directional mappings with ETag, explicit approval and audit |
 | P1 | W/recommendations | List missing-category, alias, rule and conflict suggestions; accept/dismiss explicitly |
-| P1 | W/transaction-relationships | Confirm transfers/refunds; preserve original currencies |
+| P1 | W/transaction-relationships for refunds and cross-currency transfers | Extends the P0 endpoints below |
 | P1 | W/merchant-match-candidates | Fuzzy matching candidates, no forced merge |
 | P1 | W/packs and W/pack-activations | Preview/version/activate declarative community knowledge with provenance |
-| P1 | W/historical-imports | Import confirmed categorized history with explicit mapping |
+| P1 | W/historical-imports for other sources | Extend the P0 MMEX history import to other applications |
 | P2 | W/model-configurations | Optional local providers, approved model settings; no raw financial prompts in logs |
 | P2 | W/evaluation-runs | Compare deterministic, ML, embedding and LLM methods on labeled datasets |
 | P2 | W/transactions/{id}/splits | Exact decimal sums, explicit user input, concurrency checks |

@@ -1,7 +1,7 @@
 # ADR-014: Extensible file format adapters and CSV-first implementation
 
-- **Status:** Accepted scope: CSV-first and future extensibility (owner confirmed); implementation design proposed
-- **Baseline:** v0.5
+- **Status:** Accepted scope: CSV input, CSV and QIF output, and future extensibility (owner confirmed); implementation design proposed
+- **Baseline:** v0.6
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
 - **Gate:** M0–M2; M5 export
@@ -9,7 +9,7 @@
 
 ## Context
 
-Owner explicitly wants multiple formats eventually, but CSV input/output only for first version. Bank-specific layouts and budgeting app mappings differ independently of format.
+Owner explicitly wants multiple formats eventually, but CSV input, and CSV and QIF output, only for first version. Bank-specific layouts and budgeting app mappings differ independently of format.
 
 ## Alternatives considered
 
@@ -17,7 +17,7 @@ One parser per bank: duplicated format handling. Implement all formats now: dela
 
 ## Decision
 
-Implement separate format reader/writer ports, versioned institution import profiles and target export profiles, and canonical transaction DTOs. P0 CSV only, with shipped Simplii and USAA profiles and a wizard for other layouts, generic CSV export plus targeted MMEX CSV. Configurable encoding/delimiter/header/date/column mapping and debit/credit or signed amount handling; preview validation, provenance and reconciliation. Reject unsupported formats explicitly; future formats are not commitments. QFX/OFX is the preferred second format because it normally carries a bank transaction ID for each entry, which would simplify overlap handling; confirm with a real Simplii file inspected locally by the owner. No dynamic executable parsers from packs.
+Implement separate format reader/writer ports, versioned institution import profiles and target export profiles, and canonical transaction DTOs. P0 reads CSV only and writes CSV and QIF, with shipped Simplii and USAA profiles and a wizard for other layouts, generic CSV export plus targeted MMEX CSV. Configurable encoding/delimiter/header/date/column mapping and debit/credit or signed amount handling; preview validation, provenance and reconciliation. Reject unsupported formats explicitly; future formats are not commitments. QFX/OFX is the preferred second format because it normally carries a bank transaction ID for each entry, which would simplify overlap handling; QIF output for MMEX is in P0, because MMEX creates linked transfers and can skip duplicates only from QIF (OD-27); confirm with a real Simplii file inspected locally by the owner. No dynamic executable parsers from packs.
 
 ## Rationale and consequences
 
@@ -31,6 +31,7 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 ## Related design documents
 
+- [MMEX Integration](../Transaction_Classification_MMEX_Integration.md)
 - [Import Profiles](../Transaction_Classification_Import_Profiles.md)
 - [Development Roadmap](../Transaction_Classification_Development_Roadmap.md)
 - [Requirements](../Transaction_Classification_Requirements.md)
@@ -43,3 +44,5 @@ Evidence is pending. Record test results and owner approval before marking the a
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Export gate renumbered; QFX/OFX named as preferred second format.
 - 2026-12-15 (v0.5): Two real bank layouts confirm the split between format and profile: both are CSV and need no second reader.
+- 2026-12-15 (v0.5.2): Recorded MMEX importer behavior from the 1.9.5 source; QIF named as candidate second output.
+- 2026-12-15 (v0.6): Owner added QIF to the first-version outputs.

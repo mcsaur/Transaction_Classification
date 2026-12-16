@@ -1,14 +1,14 @@
 # Financial Transaction Classification Engine — System Architecture
 
-**Draft v0.5 | 2026-12-15 | Proposed for review**
+**Draft v0.6 | 2026-12-15 | Proposed for review**
 
-Companion documents: `Transaction_Classification_Requirements.md` (v0.5) and `Transaction_Classification_Technology_and_Standards.md` (v0.5). This design elaborates those drafts; it does not establish implemented capabilities or supersede their requirements. New architectural decisions below are proposals.
+Companion documents: `Transaction_Classification_Requirements.md` (v0.6) and `Transaction_Classification_Technology_and_Standards.md` (v0.6). This design elaborates those drafts; it does not establish implemented capabilities or supersede their requirements. New architectural decisions below are proposals.
 
-> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.6 baseline:** P0 reads CSV and writes CSV and QIF; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Architectural drivers
 
-The product is an independent, privacy-first enrichment layer for financial transactions, not a budgeting system. Its first release must import bank CSVs, resolve merchants, apply configurable rules, permit review and export to Money Manager Ex and generic CSV. Canadian and US accounts are first-class; amounts retain their original currency. Public contributors can add bank mappings, merchant packs and integrations without accessing private finances. Optional learning and AI must earn their place through measured accuracy improvements.
+The product is an independent, privacy-first enrichment layer for financial transactions, not a budgeting system. Its first release must import bank CSVs, resolve merchants, apply configurable rules, permit review and export to Money Manager Ex (QIF or CSV) and generic CSV. Canadian and US accounts are first-class; amounts retain their original currency. Public contributors can add bank mappings, merchant packs and integrations without accessing private finances. Optional learning and AI must earn their place through measured accuracy improvements.
 
 | Driver | Architectural response |
 |---|---|
@@ -26,7 +26,7 @@ The product is an independent, privacy-first enrichment layer for financial tran
 flowchart LR
  U[Local user / future household] --> S[Transaction Classification Engine]
  B[Bank and credit card CSV files] --> S
- S --> M[Money Manager Ex / generic CSV]
+ S --> M[Money Manager Ex QIF or CSV / generic CSV]
  P[Reviewed public merchant and adapter packs] --> S
  S -. optional local inference .-> O[Ollama]
  S -. future adapters .-> F[Actual Budget / Firefly III]
@@ -144,7 +144,7 @@ flowchart LR
  D --> X[Explicit export mapping]
 ```
 
-See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.6](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 6. Import and normalization workflow (P0)
 
@@ -270,7 +270,7 @@ React/TypeScript with TanStack Query for server state and React Hook Form for fo
 
 ## 11. Export architecture
 
-Authorized immutable snapshot → versioned target profile → CSV writer → private artifact. Target profiles map fields/categories; writers serialize mapped records, without owning authorization or modifying source transactions. A future writer must not require changes to classifier logic. Record adapter version, profile version, checksum, counts and per-currency totals.
+Authorized immutable snapshot → versioned target profile → CSV or QIF writer → private artifact. Target profiles map fields/categories; writers serialize mapped records, without owning authorization or modifying source transactions. A future writer must not require changes to classifier logic. Record adapter version, profile version, checksum, counts and per-currency totals.
 
 
 Exporter port accepts a reviewed transaction snapshot, target profile, mappings and explicit unresolved-row policy. Preserve amount and currency, source identifiers where supported, and trace export selection/revisions. Export generation must not modify transactions. Generic CSV includes safe spreadsheet output mode; finance application-specific modes must preserve target compatibility and document handling of formula-like text. Never silently coerce values or drop unresolved rows. New exports default to transactions not yet exported to that target. Warn when a target cannot represent a source field, currency or category hierarchy.
@@ -350,10 +350,10 @@ Track request/job correlation IDs, duration, counts and method coverage without 
 | 010 | Model/provider selection and evaluation gates | Deferred to P2 |
 | 011 | Packaging and optional SQLite support | Deferred; PostgreSQL baseline |
 
-The v0.5 baseline uses a PostgreSQL job table with one in-application worker; ADR-003 describes what to add before a second worker. The MVP UI requires an internal HTTP API; public automation API/CLI remains P2. Physical database schema, exact API contracts, rule grammar, local session mechanism, retention defaults and integration compatibility are not yet finalized. No code, load test, security audit or deployment validation has been performed.
+The v0.6 baseline uses a PostgreSQL job table with one in-application worker; ADR-003 describes what to add before a second worker. The MVP UI requires an internal HTTP API; public automation API/CLI remains P2. Physical database schema, exact API contracts, rule grammar, local session mechanism, retention defaults and integration compatibility are not yet finalized. No code, load test, security audit or deployment validation has been performed.
 
 Add ADR-012 (multi-dimensional classification), ADR-013 (reference data licensing, release pinning and crosswalk semantics; coordinate with ADR-009), and ADR-014 (format adapter registry and CSV-first scope). Verify FR-029–032 (P1/P2) with offline imports, assertion isolation, missing evidence, version stability and explicit mapping tests.
 
 ## 17. Next design documents
 
-Database Design and API Specification are now companion v0.5 drafts. Next: ADRs, AGENTS.md and M0 implementation; all ten design documents are now part of the v0.5 baseline.
+Database Design and API Specification are now companion v0.6 drafts. Next: ADRs, AGENTS.md and M0 implementation; all ten design documents are now part of the v0.6 baseline.

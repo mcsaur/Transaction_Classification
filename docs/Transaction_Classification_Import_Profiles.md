@@ -1,6 +1,6 @@
 # Financial Transaction Classification Engine — Import Profiles
 
-**Draft v0.5 | 2026-12-15 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
+**Draft v0.6 | 2026-12-15 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
 
 This document describes each supported bank file and how it becomes canonical transactions. It governs bank-specific details. [Engine Design](Transaction_Classification_Engine_Design.md) governs classification, [Database Design](Transaction_Classification_Database_Design.md) governs storage.
 
@@ -79,7 +79,7 @@ Type patterns, first match wins:
 | `CURRENT CREDIT ADJUSTMENT` (a reversed payment) | `refund` |
 | `NSF FEE` | `fee` |
 | `INTERNET BILL PAYMENT` followed by a card network name | `transfer_candidate` (card payment) |
-| `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate` (cash, see OD-25) |
+| `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate`, payee Cash (see §6) |
 | `INTEREST` | `income` |
 
 Fallback, set by the owner: **money out is `expense`, money in is `income`**. This includes e-transfers sent and received. Both are shown as assumed. Type alone does not choose a category, so these rows still go to review until a payee is remembered.
@@ -110,17 +110,32 @@ Type patterns, first match wins:
 
 | Field | Condition | Type |
 |---|---|---|
-| Original description | starts with `USAA FUNDS TRANSFER` | `transfer_candidate` |
-| Original description | starts with `ATM REBATE` | `refund` (of a bank fee) |
-| Bank category | is `Cash` | `transfer_candidate` |
+| Original description | starts with `USAA FUNDS TRANSFER` | `transfer_candidate`, payee Own account transfer |
+| Original description | starts with `ATM REBATE` | `transfer_candidate`, payee Cash (see §6) |
+| Bank category | is `Cash` | `transfer_candidate`, payee Cash (see §6) |
 | Bank category | is `Credit Card Payment` | `transfer_candidate` |
 | Bank category | is `Income` or `Interest Income` | `income` |
 
 Do not use the bank category `Transfer` as a type pattern: it was seen on an ordinary purchase. Fallback: money out is `expense`; money in is `unknown`, because it is usually a merchant refund.
 
-A transfer between two USAA accounts appears once in each file, with opposite signs. Both rows are kept, one per account, and filed under a transfer category. Linking them as a pair is P1 (FR-018).
+A transfer between two USAA accounts appears once in each file, with opposite signs. Both rows are kept, one per account, and filed under a transfer category. They are paired so that the QIF export can write one linked transfer ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §5).
 
-## 6. Profile file
+## 6. Moving cash between accounts
+
+The owner moves money from the US account to the Canadian account in cash: withdraw at a Canadian ATM with the USAA card, then deposit at a Simplii ATM. **Neither step is spending or income.**
+
+Rules in P0:
+
+- Withdrawals, deposits and ATM rebates are `transfer_candidate` with the payee **Cash**, whichever machine was used. ATM rows name the machine's location, so without this every location would become its own payee.
+- The starter category is `transfers.cash`. Choosing "always for this payee" once for money out and once for money in covers all later cash rows.
+- An ATM rebate belongs with the withdrawal. The machine's fee is inside the withdrawn amount and the rebate returns it. Filing the rebate under bank fees would show a negative fee that was never recorded as a cost.
+- A withdrawal is in USD and a deposit in CAD. Both keep their own amount and currency. Nothing is converted.
+
+**Do not match withdrawals to deposits one to one.** In the owner's files, several withdrawals can feed one deposit, deposits can follow days later, and only part of the cash is deposited. Cash that is not deposited was spent or is still in hand, and the bank files cannot say which. The user may file such an amount under a spending category; splitting one withdrawal between transfer and spending is P2 (FR-027).
+
+P1 adds a cash summary for a chosen period: total withdrawn less rebates, and total deposited, side by side per currency. It helps the user notice cash spending that no category shows. The user can also link withdrawals and deposits as a group and see the implied exchange rate.
+
+## 7. Profile file
 
 Profiles are versioned data, not code. The shipped Simplii and USAA profiles live in `packs/import-profiles/`. Shape of the USAA profile (shortened; the schema is finalized in M2-01):
 
@@ -140,22 +155,42 @@ Profiles are versioned data, not code. The shipped Simplii and USAA profiles liv
   },
   "type_patterns": [
     {"field": "original_description", "op": "starts_with", "value": "USAA FUNDS TRANSFER", "type": "transfer_candidate"},
-    {"field": "bank_category", "op": "eq", "value": "Cash", "type": "transfer_candidate"}
+    {"field": "bank_category", "op": "eq", "value": "Cash", "type": "transfer_candidate", "payee": "Cash"}
   ],
   "type_fallback": {"money_out": "expense", "money_in": "unknown"}
 }
 ```
 
-The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping wizard. A changed header never imports with the old profile silently.
+A pattern's optional `payee` is used only when no alias of the user's matches. The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping wizard. A changed header never imports with the old profile silently.
 
-## 7. Adding another bank
+## 8. Mapping screen
 
-1. Open the file in the mapping wizard and assign column roles, date format and sign.
-2. Check the preview: dates, signs, totals of money in and out, and how many rows each type method decided.
-3. Add type patterns for texts that fell back wrongly. Saving creates a new profile version.
-4. To contribute a profile, write an invented sample file and expected results. Real rows are never accepted.
+The screen that creates profiles. It offers the same choices as the CSV import window in Money Manager Ex, which the owner already knows, with the file's own columns shown instead of an ordered field list.
 
-## 8. What the owner's files showed
+| Area | What the user does |
+|---|---|
+| File and account | Chooses the bank file and account. If the header matches a saved profile, it loads by itself |
+| Columns | Sees the first rows of the file in a table and picks a role from a list above each column (§2), or "Ignore" |
+| Settings | Date format, delimiter, encoding, decimal character, header row, rows to skip at the start and end |
+| Amounts | One signed column (positive is money in, or positive is money out) or separate out and in columns |
+| Bank extras | Which status values to import or skip; empty category values; what money out and money in count as |
+| Text patterns | Optional list: if the text starts with this, the type is that (§4, §5) |
+| Result preview | The same rows after mapping, updated with every change: date, payee text, amount with currency, type and how it was decided. Problems are marked on the row |
+| Totals | Rows read, skipped and invalid; total money out and in |
+| Save | Names the profile and can make it the default for this account |
+
+Rules:
+
+- Suggest roles from header names, and dates and signs from the values, but let the user confirm. If both day and month could fit, ask.
+- Save is possible only when date, text and amount are mapped and the preview has no mapping errors.
+- The result is the profile file of §7. The user can export it, share it and import it. It contains no transactions.
+- Editing a saved profile creates a new version. Earlier imports keep the version they used.
+
+The same screen layout serves the **output** side: choose which fields to write, their order, names and formats, and preview the file. The MMEX layout ships ready to use ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §3).
+
+To add a bank: open its file here, map the columns, compare the totals with the bank's website, add patterns for texts whose type came out wrong, and save. To contribute a profile, write an invented sample file and expected results; real rows are never accepted.
+
+## 9. What the owner's files showed
 
 Counts only, from 621 rows: about three and a half months of one Simplii account and six weeks of two USAA accounts.
 
@@ -167,6 +202,7 @@ Counts only, from 621 rows: about three and a half months of one Simplii account
 | USAA posted rows with a usable bank category | 208 of 217 |
 | Simplii `POS MERCHANDISE` names cut at 15 characters | 140 of 215 |
 | Simplii: distinct names after simple cleanup; names covering 80% of rows | 125; 57 |
+| USAA ATM rebates on the same day and account as a cash withdrawal | 13 of 13 |
 | Identical rows on one day that look like real repeat transactions | Present in both banks, so count matching is needed |
 
 These counts test type identification only. They say nothing about category accuracy. A full year would give a better picture of yearly bills.

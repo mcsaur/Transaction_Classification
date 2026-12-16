@@ -1,14 +1,14 @@
 # Financial Transaction Classification Engine — Classification Standards and Taxonomy Design
 
-**Version:** 0.5 · **Status:** Proposed design · **Date:** 2026-12-15  
-**Companion documents:** Requirements, Technology and Engineering Standards, System Architecture, Database Design, API Specification (all v0.5).  
+**Version:** 0.6 · **Status:** Proposed design · **Date:** 2026-12-15  
+**Companion documents:** Requirements, Technology and Engineering Standards, System Architecture, Database Design, API Specification (all v0.6).  
 **Priority:** P0 = MVP; P1 = enrichment/community; P2 = advanced experimentation.
 
-> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.6 baseline:** P0 reads CSV and writes CSV and QIF; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and scope
 
-Adopt established classification systems where they provide useful evidence, while preserving user-defined budgeting categories and local-first operation. This document is the companion taxonomy design for the coordinated v0.5 revisions; all designs remain proposals. The companion Classification Engine Design implements these design principles.
+Adopt established classification systems where they provide useful evidence, while preserving user-defined budgeting categories and local-first operation. This document is the companion taxonomy design for the coordinated v0.6 revisions; all designs remain proposals. The companion Classification Engine Design implements these design principles.
 
 The application MUST distinguish who a counterparty is, what activity a bank recorded, what a purchase was for, and how the user wants to categorize it. No external taxonomy alone answers all four questions. Standards support interoperability and explainability; the project does not claim ISO certification, payment-network compliance or statistical reporting compliance.
 
@@ -23,7 +23,7 @@ The application MUST distinguish who a counterparty is, what activity a bank rec
 | Plaid PFC | Plaid PFC v2, vendor-defined | Interoperability reference | P1 optional mapping, subject to rights |
 | NAICS | National statistical agencies; country and edition explicit | Industry of an establishment | P2 optional enrichment |
 | ISIC | UN, edition to be selected | International industry classification | P2 optional enrichment |
-| External application categories | Target application/profile version | Export interoperability | P0 generic CSV and MMEX profile |
+| External application categories | Target application/profile version | Export interoperability | P0 generic CSV, and MMEX CSV and QIF |
 
 ISO 18245 defines merchant classification by business activity, not item-level purchases. ISO 20022 supplies external code sets and valid BTC combinations, separately maintained from message schemas. COICOP is a statistical classification of consumption, not a complete household cash-flow taxonomy. Plaid is a vendor taxonomy, not a formal international standard. These distinctions are normative for our design.
 
@@ -88,7 +88,7 @@ The existing P0 `transaction_type` enum remains `expense`, `income`, `transfer_c
 |---|---|---|
 | Card purchase | expense if purchase evidence supports it | Candidate expense category |
 | Card balance payment | transfer_candidate | Exclude from automatic expense classification |
-| ATM withdrawal | transfer_candidate or unknown | Unallocated pending cash-account context |
+| ATM withdrawal, cash deposit, ATM rebate | transfer_candidate | Transfers:Cash; never income or spending automatically (Import Profiles §6) |
 | Salary deposit | income if supported | Income:Salary |
 | Bank charge | fee | Financial:Bank Fees |
 | Refund | refund | Preserve original sign; later link to purchase |
@@ -119,7 +119,9 @@ Proposed original starter categories (not a reproduction of a third-party taxono
 | income | income.salary | Income:Salary |
 | income | income.other | Income:Other |
 | transfer | transfers.credit_card | Transfers:Credit Card Payment |
-| neutral | unallocated.cash | Unallocated:Cash |
+| transfer | transfers.own_accounts | Transfers:Own Accounts |
+| transfer | transfers.cash | Transfers:Cash |
+| neutral | unallocated.cash | Unallocated:Cash (cash spent, purpose unknown) |
 
 This is a starting subset; parents must be installed before children. Existing category kinds (`expense`, `income`, `transfer`, `neutral`) remain unchanged. Unknown/unclassified is a review state, not an expense category required for every workspace. Refunds remain a transaction type; avoid inventing an income category for every refund. Category labels are editable, keys and UUIDs are stable; colon paths are derived. Do not auto-create categories from a standard, model or incoming file without user approval.
 
@@ -186,7 +188,7 @@ A transaction's imported evidence is immutable except audited source correction 
 
 ## 10. Import and API contracts
 
-CSV is the sole P0 transaction format; external-code mappings belong to the versioned institution profile, not the CSV parser. Canonical evidence remains format-independent. Preserve raw reported values and provenance even when validation is unavailable. Private assertions, embeddings and mappings follow workspace authorization and deletion controls; only licensed, reviewed public reference material may ship.
+CSV is the sole P0 input format; external-code mappings belong to the versioned institution profile, not the CSV parser. Canonical evidence remains format-independent. Preserve raw reported values and provenance even when validation is unavailable. Private assertions, embeddings and mappings follow workspace authorization and deletion controls; only licensed, reviewed public reference material may ship.
 
 
 Extend import profiles with optional mappings for MCC, BTC components, proprietary transaction code and issuer. Source scheme must be declared; never infer it from a four-digit field alone. Keep unknown/invalid optional codes as warnings and retain source rows; do not reject otherwise valid financial records solely because a reference dataset is missing. If a mapping is malformed, preview reports the issue. Existing duplicate fingerprints and canonical amount/date fields remain unchanged.
@@ -276,7 +278,7 @@ Evaluation must report coverage of reported codes separately from accuracy, incl
 | Database Design §§5–9, 12–13 | Add optional import mapping fields and assertion/reference tables; retain internal types and effective category pointer; introduce versioned crosswalks P1. |
 | API Specification §§5–9, 13–14 | Add optional evidence and public metadata read contracts; later private mapping/association endpoints; update schema and tests. |
 
-Proposed ADR-012: multi-dimensional classification and standards adoption. Proposed ADR-013: reference data licensing, release pinning and crosswalk semantics (coordinate with existing ADR-009 community trust). The five companion v0.5 drafts incorporate these targeted amendments. FR-029–032 now identify taxonomy infrastructure, starter templates and rights, P1 crosswalks, and P2 industry enrichment. Existing FR-002/006/008/009/010/014 are extended without renumbering. Do not implement competing schemas.
+Proposed ADR-012: multi-dimensional classification and standards adoption. Proposed ADR-013: reference data licensing, release pinning and crosswalk semantics (coordinate with existing ADR-009 community trust). The five companion v0.6 drafts incorporate these targeted amendments. FR-029–032 now identify taxonomy infrastructure, starter templates and rights, P1 crosswalks, and P2 industry enrichment. Existing FR-002/006/008/009/010/014 are extended without renumbering. Do not implement competing schemas.
 
 ## 15. Delivery sequence and open decisions
 

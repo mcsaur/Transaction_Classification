@@ -1,10 +1,10 @@
 # Financial Transaction Classification Engine — Database Design
 
-**Draft v0.5 | 2026-12-15 | Proposed for review**
+**Draft v0.6 | 2026-12-15 | Proposed for review**
 
-Companion documents: `Transaction_Classification_Requirements.md`, `Transaction_Classification_Technology_and_Standards.md`, `Transaction_Classification_System_Architecture.md` (all v0.5). This document elaborates their logical model into a proposed PostgreSQL design. It is not an executed migration or a tested production schema.
+Companion documents: `Transaction_Classification_Requirements.md`, `Transaction_Classification_Technology_and_Standards.md`, `Transaction_Classification_System_Architecture.md` (all v0.6). This document elaborates their logical model into a proposed PostgreSQL design. It is not an executed migration or a tested production schema.
 
-> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.6 baseline:** P0 reads CSV and writes CSV and QIF; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Goals and decisions
 
@@ -141,7 +141,7 @@ Reversal is not a privacy purge. A reversed batch cannot be restored; import the
 
 Use composite account/currency FK referencing `accounts(workspace_id,id,currency_code)` and current-decision FK referencing `classification_decisions(workspace_id,transaction_id,id)`, added after both tables exist. Every current decision must belong to the transaction. Expense must have negative amount and income positive; refund/fee/transfer/unknown use adapter context and type-specific validation (zero amount rows flagged for review rather than blindly rejected). Never classify a card payment as an expense solely because it is negative. Corrections to imported financial facts require a separately audited transaction-edit workflow; category edits do not change amount or date.
 
-P1 `transaction_relationships`: workspace, transaction_a_id, transaction_b_id, kind (transfer/refund), status, evidence, confirmed_by, confirmed_at. Reject self-links; canonicalize pair order for symmetric transfer links, use directional links for refunds; enforce one confirmed transfer counterpart per transaction via locked service or relationship participant table. Cross-currency pairing stores both original amounts without assuming equivalence. MVP can mark transfer candidates without pairing.
+`transaction_relationships` (P0 for same-currency transfers between own accounts, P1 for the rest): workspace, transaction_a_id, transaction_b_id, kind (transfer/refund), status, evidence, confirmed_by, confirmed_at. Reject self-links; canonicalize pair order for symmetric transfer links, use directional links for refunds; enforce one confirmed transfer counterpart per transaction via locked service or relationship participant table. Cash movements are the exception: several withdrawals can feed several deposits, so they are linked as a group, not a pair, and linking is optional (Import Profiles §6). Cross-currency pairing stores both original amounts without assuming equivalence. P0 pairs only as described in [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §5. `accounts` stores `target_account_name` per export target, because the name must match exactly in MMEX.
 
 ## 7. Merchant and category knowledge (P0)
 
@@ -184,7 +184,7 @@ MCC raw values remain strings (four ASCII digits for syntactic validity); BTC pr
 
 Index `(workspace_id, transaction_id, taxonomy_id)` and equivalent payee key, plus `(workspace_id, taxonomy_id, raw_code)` for filtering; reference code lookup uses unique version/code. No unique assertion constraint on raw code alone. Reference imports pin checksums and rights; do not publish private provenance. Retention/purge includes assertions and private sources, with references removed in dependency order. Existing `category_mappings` remains authoritative for deterministic export; crosswalk relations are directional, many-to-many and cannot split amounts.
 
-See [Classification Standards and Taxonomy Design v0.5](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.6](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 8. Rules and immutable versions (P0)
 
@@ -221,17 +221,17 @@ Outcomes: suggested, auto_accepted, confirmed, unknown, conflict, undone (propos
 
 ## 10. Exports (P0)
 
-Versioned target profiles and writer identity are distinct. CSV is the only P0 format key. Source locators retain CSV logical record ordinal (optional physical line); future formats may define other locator schemas. Persist immutable adapter/version metadata for import and export reproducibility; exact physical names are migration decisions.
+Versioned target profiles and writer identity are distinct. P0 format keys are `csv` for import, and `csv` and `qif` for export. Source locators retain CSV logical record ordinal (optional physical line); future formats may define other locator schemas. Persist immutable adapter/version metadata for import and export reproducibility; exact physical names are migration decisions.
 
 
 | Table | Columns | Constraints / behavior |
 |---|---|---|
 | export_profiles | name, adapter_key, active_version_id?, archived_at? | Generic CSV and provisional Money Manager Ex adapter |
 | export_profile_versions | profile_id, version, format_key, writer_key, config JSONB, schema_version, checksum | Immutable versions |
-| export_batches | profile_version_id, requested_by, status, voided_at?, selection JSONB, unresolved_policy, mapping_snapshot JSONB, format_key, writer_version, media_type, job_id?, artifact_key?, sha256?, expires_at?, created_at | Explicit include/exclude/error policy; authorization required for download |
+| export_batches | profile_version_id, requested_by, status, origin (generated/already_present), voided_at?, selection JSONB, unresolved_policy, mapping_snapshot JSONB, format_key, writer_version, media_type, job_id?, artifact_key?, sha256?, expires_at?, created_at | Explicit include/exclude/error policy; authorization required for download |
 | export_items | batch_id, transaction_id, decision_id?, transaction_revision, row_order, snapshot JSONB, status, warnings JSONB | Unique batch/transaction; fixed snapshot of financial fields and mapped category; same-transaction decision FK |
 
-A transaction counts as exported to a target when it has an item in a succeeded, non-voided batch for any version of that export profile. Default selection is the transactions not yet exported to that target. If `transactions.revision` is higher than the exported `transaction_revision`, report it as changed since export and do not re-export it automatically, because the target may already hold the earlier version. Voiding a batch that was never used makes its transactions eligible again.
+A transaction counts as exported to a target when it has an item in a succeeded, non-voided batch for any version of that export profile. Default selection is the transactions not yet exported to that target. If `transactions.revision` is higher than the exported `transaction_revision`, report it as changed since export and do not re-export it automatically, because the target may already hold the earlier version. Voiding a batch that was never used makes its transactions eligible again. Transactions matched from existing MMEX history (FR-038) are recorded in a batch with origin `already_present`, which has no file and counts as exported.
 
 Create export snapshot in a consistent database transaction; the worker renders only that snapshot, so subsequent edits do not silently change the file. Publish only completed artifacts using atomic finalization. No export mutates canonical records. Validate counts, dates, signed amounts and per-currency totals against selection. Report information loss, category mapping gaps and unresolved records. Spreadsheet-safe generic CSV and machine-import modes may differ; test actual Money Manager Ex round-trip before claiming compatibility.
 

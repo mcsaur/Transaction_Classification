@@ -1,5 +1,30 @@
 # Documentation changelog
 
+## v0.6 — 2026-12-15
+
+- Owner decision (OD-27, closed): QIF output is part of the first version, next to CSV. CSV stays the only input format.
+- MMEX Integration: added the QIF file, the rules MMEX applies when reading it, and the import settings that skip duplicates.
+- Moved pairing of same-currency transfers between own accounts from P1 to P0, because QIF needs both sides. Other pairing in FR-018 stays P1.
+- History is read from the MMEX CSV export, which holds all accounts in one file.
+
+## v0.5.2 — 2026-12-15
+
+Other documents keep the v0.5 label.
+
+- Stated the purpose in the owner's words: raw bank files in, one clean file out, nothing left to edit in Money Manager Ex.
+- Added MMEX Integration: the exact output file, and importer behavior read from the 1.9.5 source code.
+- Added FR-038: learn payees, categories and defaults from transactions the owner already categorized, and mark them as already imported.
+- Specified the mapping screen (Import Profiles §8), modeled on the options of the MMEX CSV import window.
+- New open decision OD-27: QIF as a second output, because it supports real transfers and duplicate detection.
+
+## v0.5.1 — 2026-12-15
+
+Small addition; the other documents keep the v0.5 label.
+
+- Owner decision (OD-25, closed): cash withdrawn from one account and deposited in another is a transfer, never income or spending.
+- Added cash rules to Import Profiles §6. ATM rebates are treated as part of the withdrawal instead of as a fee refund.
+- Added starter categories for cash and own-account transfers, test FIN-21, and a P1 cash summary under FR-018.
+
 ## v0.5 — 2026-12-15
 
 Changes after comparing the design with real Simplii and USAA downloads. Only counts and invented samples are recorded.

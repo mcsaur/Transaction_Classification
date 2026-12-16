@@ -1,12 +1,12 @@
 # Financial Transaction Classification Engine — Testing Strategy
 
-**Draft v0.5 | 2026-12-15 | Status: Proposed, not executed**
+**Draft v0.6 | 2026-12-15 | Status: Proposed, not executed**
 
-> **v0.5 baseline:** CSV is the only transaction input/output format required for P0; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
+> **v0.6 baseline:** P0 reads CSV and writes CSV and QIF; additional formats are extensibility candidates, not commitments. The local authenticated, offline workflow is the release boundary. See the [documentation index](README.md) and [Open Decisions](Open_Decisions.md) for provisional design defaults and validation gates. All documents remain design drafts; no implementation or compliance claim is implied.
 
 ## 1. Purpose and scope
 
-This document defines verification for the local-first, open-source transaction enrichment engine. It complements the eight v0.5 requirements, technology, architecture, database, API, taxonomy, engine and security documents. P0 means first usable local release; P1 means subsequent learning, community and household capabilities; P2 means optional advanced AI and hosted capabilities. Tests for deferred features are required when those features ship, not prerequisites for the P0 vertical slice.
+This document defines verification for the local-first, open-source transaction enrichment engine. It complements the eight v0.6 requirements, technology, architecture, database, API, taxonomy, engine and security documents. P0 means first usable local release; P1 means subsequent learning, community and household capabilities; P2 means optional advanced AI and hosted capabilities. Tests for deferred features are required when those features ship, not prerequisites for the P0 vertical slice.
 
 The primary quality objectives are financial correctness, privacy, reproducibility, explainable classification and a useful import-to-export workflow without AI. A wrong amount, cross-workspace disclosure, silent row loss or overwritten user correction is a correctness defect, not an acceptable classification trade-off. This strategy specifies proposed tests and gates; it does not establish measured performance or standards compliance.
 
@@ -54,7 +54,7 @@ Private confirmed histories may be used only in an opt-in local evaluation envir
 
 ## 4. Financial integrity and import validation (P0)
 
-Format adapter contract suite: test headered/headerless CSV, quoted delimiters/newlines, Unicode, ordered raw fields, parser/profile version pinning, source locators, rejected format/options, bounds and reconciliation. Use a synthetic non-CSV test adapter to demonstrate core independence; do not ship a second production format. Export generic CSV and reimport into a fresh workspace; compare supported fields, counts and per-currency totals, explicitly document any loss and safe-mode escaping. MMEX target-version round-trip is a separate gate. Future formats add security and conformance fixtures before release.
+Format adapter contract suite: test headered/headerless CSV, quoted delimiters/newlines, Unicode, ordered raw fields, parser/profile version pinning, source locators, rejected format/options, bounds and reconciliation. Use a synthetic non-CSV test adapter to demonstrate core independence; do not ship a second production input format. QIF is output only. Export generic CSV and reimport into a fresh workspace; compare supported fields, counts and per-currency totals, explicitly document any loss and safe-mode escaping. MMEX target-version round-trip is a separate gate. Future formats add security and conformance fixtures before release.
 
 
 | Test ID | Scenario | Required result |
@@ -79,6 +79,11 @@ Format adapter contract suite: test headered/headerless CSV, quoted delimiters/n
 | FIN-18 | Bank changes its cleaned name or category between overlapping files | Rows still recognized as already imported |
 | FIN-19 | File uploaded to the wrong account | Warning with both match counts; no commit without acknowledgement |
 | FIN-20 | Simplii and USAA profiles, and an unfamiliar or changed header | Expected types and methods per Import Profiles; unfamiliar header opens the wizard and never imports silently |
+| FIN-21 | Cash withdrawn in USD at several ATMs with rebates, partly deposited in CAD days later | All rows are transfer candidates with payee Cash; none counts as income or spending; currencies stay separate; two remembered defaults cover the next statement |
+| FIN-22 | Match a synthetic MMEX export to bank rows, including equal rows and rows missing on either side | Correct matches by count; unmatched rows listed; the first export contains none of the matched transactions |
+| FIN-23 | MMEX file content | One file per account, exact columns and order, signs, quoting, category paths spelled as in MMEX; no uncategorized row unless chosen |
+| FIN-24 | Transfers between two accounts: same day, equal amounts twice, other side missing, three days apart, different currencies | Same-day pairs by count; the rest waits or is proposed; nothing paired across currencies; no amount counted twice |
+| FIN-25 | QIF file with two accounts, a linked transfer, a category containing a slash and bank text containing line breaks | Valid entries, exact account names, one line per field, unique numbers, totals reconcile; in MMEX a second import adds nothing |
 
 Reconciliation oracle: partition parsed data rows into new accepted, linked existing, rejected and unresolved dispositions (plus explicitly documented ignored non-data lines). For committed accepted rows reconcile mapped amounts to canonical links; do not double-count a canonical transaction linked by multiple imports. Reconcile unique newly created transactions separately, grouped by account and currency, with Decimal sums. Report counts, signs, dates, currency and mapping differences. Do not sum unlike currencies. A failed import must not leave a misleading committed status. Test the declared NUMERIC(20,8) bounds and currency precision validation before database insertion. Exact supported minor-unit and source precision rules still require an ADR.
 
@@ -152,7 +157,7 @@ Generate the OpenAPI 3.1 contract from FastAPI routes, commit the reviewed snaps
 | Generic transaction PATCH attempts category/lock mutation | Rejected; reviews use designated endpoint |
 | Optional evidence fields (P1) | Raw values preserved, no generic mutation of assertions |
 
-Test CSRF, Origin/Host, session expiry/revocation and error sanitization. Use API v0.5 acceptance table as a companion checklist. Exact bootstrap/login routes, review-state derivation and error status choices not finalized in companion docs must be resolved before executable contracts are frozen.
+Test CSRF, Origin/Host, session expiry/revocation and error sanitization. Use API v0.6 acceptance table as a companion checklist. Exact bootstrap/login routes, review-state derivation and error status choices not finalized in companion docs must be resolved before executable contracts are frozen.
 
 ## 8. UI and end-to-end acceptance
 
@@ -250,7 +255,7 @@ Each implementation issue/PR links a requirement ID, test scenario IDs and evide
 | FR-006–008 | P0 | FIN-10, CE-01/02/04, exact alias tests |
 | FR-009–012 | P0 | CE-03/05–07/10/15, TAX-05/07/08, hierarchy and rule tests |
 | FR-013–014 | P0 | CE-11–15, DB-07/09/10, review UI and API |
-| FR-015 | P0 | FIN-11/12, DB-12, SEC-10/19, actual MMEX round-trip |
+| FR-015 | P0 | FIN-11/12/23–25, DB-12, SEC-10/19, actual MMEX round-trip |
 | FR-016–017 | P1 | CE-17/18, E3 historical/fuzzy evaluation |
 | FR-018 | P1 | Recurring/refund/transfer candidate matching; ambiguous cases require confirmation |
 | FR-019–020 | P1 | CE-19, TAX-12, recommendation approval and dismiss tests |
@@ -265,6 +270,7 @@ Each implementation issue/PR links a requirement ID, test scenario IDs and evide
 | FR-031 | P1 | TAX-09–12, explicit crosswalk/export mapping |
 | FR-033 | P0 | CE-23, DB-13, review UI and API |
 | FR-034–035 | P0 | FIN-13–15, DB-14, import history and export UI |
+| FR-038 | P0 | FIN-22, CE-26 |
 | FR-036–037 | P0 | FIN-17/18/20, CE-24/25, preview and review UI |
 | FR-032 | P2 | Version/jurisdiction tests, approved mapping recommendation, TAX-13 |
 | NFR-01–03 | P0 | SEC-01–04/08–10/14/16, offline E2E and privacy |
@@ -273,7 +279,7 @@ Each implementation issue/PR links a requirement ID, test scenario IDs and evide
 | NFR-09–11 | P1 | Tenant tests, privacy-safe telemetry and Unicode/regional fixtures |
 | NFR-12 | P2 | SEC-20 and hosted readiness review |
 
-The eleven MVP acceptance scenarios in Requirements section 11 map to FIN-01–20, the P0 CE and TAX scenarios, SEC local scenarios, quick-start, offline E2E and MMEX compatibility. P0 security controls required by Security Design apply even where their broader NFR is P1.
+The eleven MVP acceptance scenarios in Requirements section 11 map to FIN-01–25, the P0 CE and TAX scenarios, SEC local scenarios, quick-start, offline E2E and MMEX compatibility. P0 security controls required by Security Design apply even where their broader NFR is P1.
 
 ## 13. Repository organization and developer workflow
 
@@ -320,6 +326,6 @@ Suggested sequence: (1) scaffold CI and synthetic fixture/oracle; (2) money/pars
 
 ## 16. Open decisions and next deliverable
 
-Proposed choices requiring validation: fixture generator and licensing, exact minor-unit policy, test runner concurrency and database reset mechanism, API bootstrap/session and review-state contracts, rule bounds, backup encryption tooling, reference benchmark hardware, performance regression threshold, dataset split proportions, model acceptance gains and frontend coverage target. Review all pending ADRs before freezing contracts. Companion designs are reconciled in v0.5; test execution may reveal inconsistencies requiring updates. No application, tests, migrations, benchmarks, security audit or compatibility verification have been executed. Tool/runtime compatibility remains to be validated.
+Proposed choices requiring validation: fixture generator and licensing, exact minor-unit policy, test runner concurrency and database reset mechanism, API bootstrap/session and review-state contracts, rule bounds, backup encryption tooling, reference benchmark hardware, performance regression threshold, dataset split proportions, model acceptance gains and frontend coverage target. Review all pending ADRs before freezing contracts. Companion designs are reconciled in v0.6; test execution may reveal inconsistencies requiring updates. No application, tests, migrations, benchmarks, security audit or compatibility verification have been executed. Tool/runtime compatibility remains to be validated.
 
 Next: begin M0 in the [Roadmap](Transaction_Classification_Development_Roadmap.md). See [Open Decisions](Open_Decisions.md) for remaining contract and implementation gates.
