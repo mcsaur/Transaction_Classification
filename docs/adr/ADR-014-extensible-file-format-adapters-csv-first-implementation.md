@@ -46,3 +46,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 - 2026-12-15 (v0.5): Two real bank layouts confirm the split between format and profile: both are CSV and need no second reader.
 - 2026-12-15 (v0.5.2): Recorded MMEX importer behavior from the 1.9.5 source; QIF named as candidate second output.
 - 2026-12-15 (v0.6): Owner added QIF to the first-version outputs.
+- 2026-12-16 (v0.8): Files stay in memory; "versioned profiles" now matter for the transaction number, because it depends on the original text column (ADR-017).

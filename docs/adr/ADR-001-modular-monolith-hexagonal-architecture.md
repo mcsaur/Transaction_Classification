@@ -1,6 +1,6 @@
 # ADR-001: Modular monolith and Hexagonal Architecture
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Accepted by the owner, 2026-12-16
 - **Baseline:** v0.3
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -17,15 +17,15 @@ Layered monolith without explicit ports: simpler initially but couples business 
 
 ## Decision
 
-Use one repository and deployable application image. In P0 the worker runs inside the application process; a separate worker entry point can follow (ADR-003). Organize domain and application modules by business capability; infrastructure implements ports for persistence, format parsing, exports, inference and jobs. Domain must not import FastAPI, SQLAlchemy or Ollama. Use explicit application services and transaction boundaries; do not introduce network calls between modules.
+Use one repository and one program. Organize domain and application modules by business capability; infrastructure implements ports for settings storage, file reading, file writing and later classification steps. Domain must not import FastAPI, SQLAlchemy or Ollama. Use explicit application services and transaction boundaries; do not introduce network calls between modules.
 
 ## Rationale and consequences
 
-Shared release cadence and database simplify operations; module coupling must be monitored. Split only with measured scaling or ownership needs.
+One program simplifies installation and tests; module coupling must be monitored. Split only with measured scaling or ownership needs.
 
 ## Implementation and verification gate
 
-M0: enforce import boundaries and run domain tests without database/network. M1: demonstrate API and worker share application services; verify composition root wires adapters.
+M1: a test enforces the import boundaries; core tests run without files, database or network.
 
 Evidence is pending. Record test results and owner approval before marking the applicable gate complete.
 
@@ -38,3 +38,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-16 (v0.8): Accepted. Container image and worker no longer apply; the core, application and adapter split stays (System Architecture §3).

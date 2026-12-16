@@ -1,24 +1,26 @@
-# Architecture Decision Records — v0.6
+# Decision records
 
-These records explain the design baseline, not a blanket approval or implementation certification. CSV input with CSV and QIF output is owner-confirmed, and the owner requested the v0.4 and v0.5 changes noted in each record's history; other working choices remain proposed. Review at the indicated milestone. Accepted records should be superseded by new ADRs rather than silently rewritten.
+Each record says what was decided, what else was considered and what it costs. A record is not rewritten when the decision changes; a new one replaces it. Superseded records keep their old text and show how the design developed.
 
-| Record | Gate | Status |
-|---|---|---|
-| [ADR-001: Modular monolith and Hexagonal Architecture](ADR-001-modular-monolith-hexagonal-architecture.md) | M0 | Proposed |
-| [ADR-002: PostgreSQL as primary database](ADR-002-postgresql-as-primary-database.md) | M0; monetary policy M2 | Proposed |
-| [ADR-003: PostgreSQL-backed durable background jobs](ADR-003-postgresql-backed-durable-background-jobs.md) | M1 | Proposed |
-| [ADR-004: Authentication and workspace isolation](ADR-004-authentication-workspace-isolation.md) | M1; shared access M9 | Proposed |
-| [ADR-005: Import deduplication and idempotency](ADR-005-import-deduplication-idempotency.md) | M2 | Proposed |
-| [ADR-006: Classification precedence and acceptance policies](ADR-006-classification-precedence-acceptance-policies.md) | M4; rule precedence M6 | Proposed |
-| [ADR-007: REST and OpenAPI contract governance](ADR-007-rest-openapi-contract-governance.md) | M1 | Proposed |
-| [ADR-008: Financial data retention, storage and recovery](ADR-008-financial-data-retention-storage-recovery.md) | M2/M7 | Proposed |
-| [ADR-009: Community pack licensing and trust](ADR-009-community-pack-licensing-trust.md) | M0 license; M9 packs | License accepted; packs proposed |
-| [ADR-010: AI model selection and evaluation](ADR-010-ai-model-selection-evaluation.md) | M8–M11 | Proposed |
-| [ADR-011: Deployment architecture and optional SQLite support](ADR-011-deployment-architecture-optional-sqlite-support.md) | M0/M7 | Proposed |
-| [ADR-012: Multi-dimensional classification and industry standards](ADR-012-multi-dimensional-classification-industry-standards.md) | M3 categories; M9 external codes | Proposed |
-| [ADR-013: Reference data licensing and taxonomy mappings](ADR-013-reference-data-licensing-taxonomy-mappings.md) | M9, before any dataset is distributed | Proposed |
-| [ADR-014: Extensible file format adapters and CSV-first implementation](ADR-014-extensible-file-format-adapters-csv-first-implementation.md) | M0–M2; M5 export | Scope accepted; details proposed |
+| Record | Status |
+|---|---|
+| [ADR-001: One program with a separate core](ADR-001-modular-monolith-hexagonal-architecture.md) | Accepted |
+| [ADR-002: PostgreSQL](ADR-002-postgresql-as-primary-database.md) | Superseded by ADR-016 |
+| [ADR-003: Background jobs](ADR-003-postgresql-backed-durable-background-jobs.md) | Superseded by ADR-015 |
+| [ADR-004: Login and workspaces](ADR-004-authentication-workspace-isolation.md) | Superseded by ADR-018 |
+| [ADR-005: Import and duplicates](ADR-005-import-deduplication-idempotency.md) | Superseded by ADR-017 |
+| [ADR-006: Order of rules, "always" choices and suggestions](ADR-006-classification-precedence-acceptance-policies.md) | Proposed; M4, M6 |
+| [ADR-007: REST and OpenAPI](ADR-007-rest-openapi-contract-governance.md) | Accepted |
+| [ADR-008: Retention and recovery](ADR-008-financial-data-retention-storage-recovery.md) | Superseded by ADR-015 and ADR-016 |
+| [ADR-009: License and shared files](ADR-009-community-pack-licensing-trust.md) | License accepted; sharing proposed for P1 |
+| [ADR-010: AI experiments](ADR-010-ai-model-selection-evaluation.md) | Proposed; P2 |
+| [ADR-011: Docker deployment](ADR-011-deployment-architecture-optional-sqlite-support.md) | Superseded by ADR-016 |
+| [ADR-012: Categories and standards](ADR-012-multi-dimensional-classification-industry-standards.md) | Proposed; M3 |
+| [ADR-013: Outside code lists](ADR-013-reference-data-licensing-taxonomy-mappings.md) | Proposed; P1 |
+| [ADR-014: CSV first, more formats later](ADR-014-extensible-file-format-adapters-csv-first-implementation.md) | Scope accepted; details in M2 |
+| [ADR-015: Clean the data, do not store it](ADR-015-clean-do-not-store.md) | Accepted |
+| [ADR-016: One SQLite file for settings, no Docker](ADR-016-sqlite-settings-file.md) | Accepted |
+| [ADR-017: Stable transaction numbers](ADR-017-stable-transaction-numbers.md) | Accepted in principle; two checks open |
+| [ADR-018: Local access without a login](ADR-018-local-access-without-login.md) | Accepted; details in M1 |
 
-## Workflow
-
-Owner reviews the decision and trade-offs, records approval/date and resolves linked open items at the gate. Update affected requirements, contracts, tests and the open decisions register together. Keep unresolved validation distinct from architecture approval. OD-19 remains governed by Testing Strategy; OD-22 is shared by ADR-009/011. No tests or external licensing verification were performed for this package.
+The owner accepts records. Contributors propose changes in a pull request.

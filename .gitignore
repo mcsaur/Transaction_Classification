@@ -1,6 +1,7 @@
 # Private data: never commit real statements, databases or exports
 /private/
 /data/
+/Claude outputs/
 *.csv
 *.tsv
 *.xls
@@ -11,6 +12,8 @@
 *.qbo
 *.qif
 *.mmb
+*.db
+*.sqlite
 *.emb
 *.dump
 *.sql.gz

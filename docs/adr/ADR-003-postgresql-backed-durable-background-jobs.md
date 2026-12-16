@@ -1,6 +1,6 @@
 # ADR-003: PostgreSQL-backed durable background jobs
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Superseded by [ADR-015](ADR-015-clean-do-not-store.md), 2026-12-16
 - **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -42,3 +42,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): P0 simplified to one in-application worker at the owner's request; leases and fencing deferred until a second worker is needed.
+- 2026-12-16 (v0.8): Superseded. Work happens directly in memory; there are no background jobs.

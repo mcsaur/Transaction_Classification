@@ -1,8 +1,8 @@
-# Financial Transaction Classification Engine — Import Profiles
+# Transaction Classification — Import Profiles
 
-**Draft v0.6.1 | 2026-12-15 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
+**Draft v0.8 | 2026-12-16 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
 
-This document describes each supported bank file and how it becomes canonical transactions. It governs bank-specific details. [Engine Design](Transaction_Classification_Engine_Design.md) governs classification, [Database Design](Transaction_Classification_Database_Design.md) governs storage.
+This document describes each supported bank file and how its rows become transactions in the open session. [Engine Design](Transaction_Classification_Engine_Design.md) covers classification, [MMEX Integration](Transaction_Classification_MMEX_Integration.md) the output.
 
 All sample rows are invented. Never paste rows from a real statement here.
 
@@ -11,7 +11,7 @@ All sample rows are invented. Never paste rows from a real statement here.
 - A **format** is the kind of file. P0 reads CSV only, with one CSV reader for every bank.
 - A **profile** describes one bank's layout: which column means what, how dates and amounts are written, and which texts reveal the transaction type.
 
-Simplii and USAA both use CSV, so they need two profiles and no second reader. A bank with another CSV layout needs only a profile, made in the mapping wizard. QFX, Excel and other file types need a new reader and come later (FR-021).
+Simplii and USAA both use CSV, so they need two profiles and no second reader. A bank with another CSV layout needs only a profile, made on the mapping screen. QFX, Excel and other file types need a new reader and come later (FR-021).
 
 | | Simplii | USAA |
 |---|---|---|
@@ -28,27 +28,29 @@ Simplii and USAA both use CSV, so they need two profiles and no second reader. A
 
 ## 2. Column roles
 
-A profile assigns each column one role. Unassigned columns stay in the raw source row.
+A profile assigns each column one role. Unassigned columns are ignored.
 
 | Role | Required | Use |
 |---|---|---|
 | `transaction_date` | Yes | With an explicit date format; never guessed |
-| `original_description` | Yes | Bank's unedited text; used for matching, type patterns and overlap detection |
+| `original_description` | Yes | Bank's unedited text; used for recognizing payees, type patterns and the transaction number |
 | `amount`, or `money_out` and `money_in` | Yes | Converted to one signed amount; money out is negative |
 | `bank_payee` | No | Bank's cleaned name; a suggestion when creating a payee |
 | `bank_category` | No | Bank's category; a suggestion, and evidence for type where the profile says so |
 | `status` | No | Separates pending from posted rows |
 | `external_id`, `currency`, `value_date` | No | Used when the bank supplies them |
 
-Header names are compared after trimming spaces and ignoring case, because Simplii puts spaces around its names. Values are trimmed for use; the raw row keeps them unchanged.
+Header names are compared after trimming spaces and ignoring case, because Simplii puts spaces around its names. Values are trimmed for use; the original text is shown unchanged.
 
 ## 3. Rules for every bank
 
-**Pending rows are skipped.** A pending row can change its text, amount and date when it posts, so importing it would create a transaction that its posted version does not match. Skipped pending rows are counted and shown in the preview, do not block the import and are not errors. The posted version arrives with a later download.
+**Pending rows are skipped.** A pending row can change its text, amount and date when it posts. Its number would change too, and MMEX would keep both versions. Skipped rows are counted and shown, and are not errors. The posted version arrives with a later download.
 
-**Overlap uses the bank's original text only.** The cleaned payee name and category can change between downloads of the same transaction. They are never part of the fingerprint.
+**The transaction number uses the bank's original text only.** The cleaned payee name and category can change between downloads of the same transaction ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §4.1).
 
-**The user picks the account, and the app checks it.** Neither bank names the account in the file, and two USAA accounts produce identical layouts and file names. Before commit, compare the file with the history of every account in the workspace. If it matches another account better than the chosen one, warn and ask. The first import of an account cannot be checked this way, so the preview shows the account name and currency prominently.
+**Overlapping downloads are normal.** If two open files of one account contain the same transaction, it is kept once. Across months, MMEX skips what it already has.
+
+**The user picks the account.** Neither bank names the account in the file, and two USAA accounts produce identical layouts and file names. The wrong account gives wrong numbers and wrong entries, so the page shows account name, currency, date range and totals prominently before the export. The same file opened for two accounts gives a warning.
 
 **Type comes from patterns first, then from the profile's fallback.** See Engine Design §4.1. Each profile sets its own fallback for money out and money in.
 
@@ -134,7 +136,7 @@ Rules in P0:
 
 **Do not match withdrawals to deposits one to one.** Several withdrawals can feed one deposit, deposits can follow days later, and sometimes only part of the cash is deposited. Cash that is not deposited was spent or is still in hand, and the bank files cannot say which. The user may file such an amount under a spending category; splitting one withdrawal between transfer and spending is P2 (FR-027).
 
-P1 adds a cash summary for a chosen period: total withdrawn less rebates, and total deposited, side by side per currency. It helps the user notice cash spending that no category shows. The user can also link withdrawals and deposits as a group and see the implied exchange rate.
+P1 adds a cash summary for the open files: total withdrawn less rebates, and total deposited, side by side per currency. It helps the user notice cash spending that no category shows. 
 
 ## 7. Profile file
 
@@ -162,7 +164,7 @@ Profiles are versioned data, not code. The shipped Simplii and USAA profiles liv
 }
 ```
 
-A pattern's optional `payee` is used only when no alias of the user's matches. The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping wizard. A changed header never imports with the old profile silently.
+A pattern's optional `payee` is used only when no alias of the user's matches. The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
 
 ## 8. Mapping screen
 
@@ -174,7 +176,7 @@ The screen that creates profiles. It offers the same choices as the CSV import w
 | Columns | Sees the first rows of the file in a table and picks a role from a list above each column (§2), or "Ignore" |
 | Settings | Date format, delimiter, encoding, decimal character, header row, rows to skip at the start and end |
 | Amounts | One signed column (positive is money in, or positive is money out) or separate out and in columns |
-| Bank extras | Which status values to import or skip; empty category values; what money out and money in count as |
+| Bank extras | Which status values to use or skip; empty category values; what money out and money in count as |
 | Text patterns | Optional list: if the text starts with this, the type is that (§4, §5) |
 | Result preview | The same rows after mapping, updated with every change: date, payee text, amount with currency, type and how it was decided. Problems are marked on the row |
 | Totals | Rows read, skipped and invalid; total money out and in |
@@ -185,7 +187,7 @@ Rules:
 - Suggest roles from header names, and dates and signs from the values, but let the user confirm. If both day and month could fit, ask.
 - Save is possible only when date, text and amount are mapped and the preview has no mapping errors.
 - The result is the profile file of §7. The user can export it, share it and import it. It contains no transactions.
-- Editing a saved profile creates a new version. Earlier imports keep the version they used.
+- Editing a saved profile creates a new version. If the edit changes the original text, date or amount, the page warns that transaction numbers change.
 
 The same screen layout serves the **output** side: choose which fields to write, their order, names and formats, and preview the file. The MMEX layout ships ready to use ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §3).
 

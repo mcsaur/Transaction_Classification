@@ -1,6 +1,6 @@
 # ADR-011: Deployment architecture and optional SQLite support
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Superseded by [ADR-016](ADR-016-sqlite-settings-file.md), 2026-12-16
 - **Baseline:** v0.3
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -39,3 +39,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-16 (v0.8): Superseded. A normal installation replaces Docker Compose.

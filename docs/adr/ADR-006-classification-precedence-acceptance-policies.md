@@ -1,6 +1,6 @@
 # ADR-006: Classification precedence and acceptance policies
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Proposed, owner approval pending; needed at M4 and M6
 - **Baseline:** v0.5
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -41,3 +41,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Added remembered payee defaults and the transaction type order. Requested by the owner.
 - 2026-12-15 (v0.5): Fallback set per bank profile (Simplii money in is income, by owner decision); bank categories added as suggestions.
+- 2026-12-16 (v0.8): Adjusted: decisions last for the session, so stored decision history, locks after export and stale workers no longer apply. The order of rules, "always" choices and suggestions is unchanged. Payments from and to people are always asked about.

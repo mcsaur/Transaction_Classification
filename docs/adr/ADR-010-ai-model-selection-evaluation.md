@@ -1,6 +1,6 @@
 # ADR-010: AI model selection and evaluation
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Proposed, owner approval pending; not before P2
 - **Baseline:** v0.3
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -38,3 +38,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-16 (v0.8): Adjusted: no stored history. Experiments read an MMEX export opened by the user; vector search runs in memory instead of pgvector.

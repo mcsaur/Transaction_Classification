@@ -1,5 +1,20 @@
 # Documentation changelog
 
+## v0.8 — 2026-12-16
+
+The program cleans the data and forgets it. All documents were revised; most were rewritten and shortened.
+
+- Owner decision: transactions are not stored. They exist only while files are open (FR-039, ADR-015).
+- Owner decision: MMEX handles duplicates. Each transaction gets a number computed from its own content, so that MMEX recognizes it in later downloads (FR-040, ADR-017).
+- Owner decision: no login. The local page is protected by a one-time start key instead (ADR-018).
+- Owner decision: one SQLite file for settings replaces PostgreSQL and Docker (ADR-016).
+- New: changeover date per account, so that entries made before the program was used are not added twice (FR-041).
+- New rule for transfers when only one of the two files is open.
+- Withdrawn: households and members (FR-022, NFR-09), reversing an import (FR-034), export tracking (FR-035) and a hosted service (NFR-12).
+- The first release now has 29 planned issues instead of 37. Issue numbers are new.
+- Accepted: ADR-001 and ADR-007. Superseded: ADR-002, 003, 004, 005, 008 and 011.
+- Still to check before coding: the MMEX import test (OD-18) and whether the banks repeat their texts unchanged (OD-31).
+
 ## v0.7.1 — 2026-12-16
 
 - Owner decision (OD-12): the license is Apache-2.0. Added the LICENSE file.

@@ -1,6 +1,6 @@
 # ADR-007: REST and OpenAPI contract governance
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Accepted by the owner, 2026-12-16
 - **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -17,15 +17,15 @@ GraphQL: flexible queries but unnecessary schema/runtime complexity. gRPC: usefu
 
 ## Decision
 
-Use REST over HTTP with /api/v1/workspaces/{workspace_id} for private resources, OpenAPI 3.1, RFC 9110 and RFC 9457 problem details; Pydantic validation and JSON Schema. Commit generated contract, lint with Spectral, check breaking changes with oasdiff and generate TypeScript types. Use cursor pagination, typed PATCH, ETag/If-Match for revision-sensitive updates, 202 + job Location and polling for long jobs. Internal API first; supported public automation deferred, and `Idempotency-Key` support with it.
+Use REST over HTTP under /api/v1, OpenAPI 3.1, RFC 9110 and RFC 9457 problem details; Pydantic validation and JSON Schema. Commit generated contract, lint with Spectral, check breaking changes with oasdiff and generate TypeScript types. Use cursor pagination, typed PATCH, ETag/If-Match for revision-sensitive updates. The API is internal to the program; scripts get a command line later (FR-028).
 
 ## Rationale and consequences
 
-Contract changes require coordinated tests. Proposed page default 50/max 200, bulk 200, upload 20 MiB/50k rows need measurement. Exact session endpoints and schema still pending.
+Contract changes require coordinated tests. Proposed limits: 50 rows per page, at most 200; 20 MiB per file; 50,000 rows per session.
 
 ## Implementation and verification gate
 
-Generate and lint OpenAPI; compare checked-in artifact, compile client, validate status/error media types, stale revisions (412), missing preconditions and tenant isolation.
+Generate and lint OpenAPI; compare checked-in artifact, compile client, validate status/error media types, stale revisions (412), missing preconditions and access control.
 
 Evidence is pending. Record test results and owner approval before marking the applicable gate complete.
 
@@ -39,3 +39,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Idempotency keys deferred to the public automation API; see ADR-005.
+- 2026-12-16 (v0.8): Accepted. Paths without workspaces, no background jobs and no idempotency keys; see the API Specification.

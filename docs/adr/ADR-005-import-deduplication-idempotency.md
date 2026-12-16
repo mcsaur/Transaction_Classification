@@ -1,6 +1,6 @@
 # ADR-005: Import deduplication and idempotency
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Superseded by [ADR-017](ADR-017-stable-transaction-numbers.md), 2026-12-16
 - **Baseline:** v0.5
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -44,3 +44,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Added count-based overlap proposals, import reversal and row retry; deferred idempotency keys. Requested by the owner.
 - 2026-12-15 (v0.5): Added pending rows, stable fingerprint text and the wrong-account warning after checking real Simplii and USAA files.
+- 2026-12-16 (v0.8): Superseded. MMEX skips duplicates by number; the count of identical rows lives on as the counter in the number.

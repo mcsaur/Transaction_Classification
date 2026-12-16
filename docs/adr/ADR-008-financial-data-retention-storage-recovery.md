@@ -1,6 +1,6 @@
 # ADR-008: Financial data retention, storage and recovery
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Superseded by [ADR-015](ADR-015-clean-do-not-store.md) and [ADR-016](ADR-016-sqlite-settings-file.md), 2026-12-16
 - **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -39,3 +39,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Aligned with ADR-003 and ADR-005 changes.
+- 2026-12-16 (v0.8): Superseded. No financial data is kept; the settings file is copied before upgrades.

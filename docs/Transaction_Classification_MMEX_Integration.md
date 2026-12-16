@@ -1,77 +1,62 @@
-# Financial Transaction Classification Engine — Money Manager Ex Integration
+# Transaction Classification — Money Manager Ex Integration
 
-**Draft v0.7 | 2026-12-16 | QIF and CSV output requested by the owner; importer behavior read from the source code of release 1.9.5; not yet tested by importing a file**
+**Draft v0.8 | 2026-12-16 | Importer behavior read from the source code of release 1.9.5; a first import test is under way**
 
-This document governs what the application writes for Money Manager Ex (MMEX), and how it learns from what is already there. [Import Profiles](Transaction_Classification_Import_Profiles.md) governs the bank files coming in.
+This document describes what the program writes for Money Manager Ex (MMEX), how duplicates are avoided, and how the program learns from what is already there.
 
 ## 1. The job
 
-Today, bank files are imported into MMEX as they are, and payees and categories are fixed by hand afterwards. This application takes over that manual step:
+Today, bank files are imported into MMEX as they are, and payees and categories are fixed by hand afterwards. This program takes over that step.
 
 ```mermaid
 flowchart LR
-    B[Raw bank file] --> P[Clean payee, type and category]
-    H[History already categorized in MMEX] --> P
-    P --> R[Review only what is uncertain]
-    R --> Q[QIF file, all accounts, recommended]
-    R --> F[CSV file, one per account]
-    Q --> M[MMEX import]
-    F --> M
+    B[Bank files] --> P[Clean payee, type and category]
+    H[MMEX export, once] -. learn .-> P
+    P --> R[Review what is uncertain]
+    R --> Q[QIF file, all accounts]
+    Q --> M[MMEX import<br/>skips what it already has]
 ```
 
-Success means: after importing the clean file, nothing needs to be edited in MMEX.
+Success: after the import, nothing needs to be edited in MMEX.
 
-**Two outputs in the first version.** The user picks one for each export; both come from the same reviewed transactions.
+**Who does what:** the program cleans and forgets. MMEX keeps the transactions and recognizes duplicates.
 
 | | QIF (recommended) | CSV |
 |---|---|---|
+| Duplicates | MMEX can skip what it already has | Everything is added again |
 | Transfers between own accounts | Real, linked transfers | A withdrawal and a deposit with a transfer category |
-| Importing the same file twice | MMEX can skip what it already has | Everything is doubled |
 | Accounts per file | Several | One |
-| Setup in MMEX | Choose options in the import window | Map the fields once and save a preset |
+| Setup in MMEX | A few options at every import | Map the fields once and save a preset |
 | Also useful for | Other programs that read QIF | Spreadsheets and most other programs |
 
-Do not import both files for the same transactions: that enters them twice.
+Use one or the other for a period, never both.
 
 ## 2. What the MMEX CSV importer does
 
-| Behavior in 1.9.5 | What it means for this application |
+| Behavior in 1.9.5 | What it means |
 |---|---|
-| Imports into the one account chosen in the window | Write one file per account |
-| Uses Date, Payee, Amount or Withdrawal/Deposit, Type, Category, SubCategory, Tags, Number, Notes and custom fields | These are the only columns worth writing |
-| Lists Account, Currency, Status, ID and Balance but ignores them on import | Never rely on them. Currency comes from the chosen account |
-| Creates only withdrawals and deposits, never transfers | Transfers arrive as a withdrawal or deposit with a transfer category (§4) |
-| Does not check for duplicates | Importing a file twice doubles everything. The application must track what was already sent (FR-035) |
-| Creates any category or payee it does not know, without asking | A spelling difference makes a second category. Use the exact MMEX names |
-| Reads a category path with a colon, such as `Automobile:Gas` | One Category column is enough |
-| With no category, uses the payee's default category in MMEX, otherwise `Unknown` | Never write an uncategorized row unless the user chooses to |
-| Rejects rows dated before the account's opening date | Warn if the user enters that date |
-| Saves field order and settings as a preset, which can load automatically per account | The owner sets this up once |
+| Imports into the one account chosen in the window | One file per account |
+| Does not check for duplicates | Never import the same period twice. Set the dates in the program before exporting CSV |
+| Creates only withdrawals and deposits | Transfers get a transfer category |
+| Lists Account, Currency, Status, ID and Balance but ignores them | Not written |
+| Creates unknown categories and payees without asking | Use the exact MMEX names |
+| Without a category, uses the payee's default category in MMEX, otherwise `Unknown` | Do not write rows without a category unless the user wants it |
+| Rejects rows before the account's opening date | Warn |
 
 ## 3. The CSV file for MMEX
 
-One file per account, UTF-8, comma-separated, with one header row.
-
-| Order | MMEX field | Content |
-|---|---|---|
-| 1 | Date | `YYYY-MM-DD` |
-| 2 | Payee | Clean payee name, spelled as in MMEX |
-| 3 | Amount | Signed, money in is positive |
-| 4 | Category | Full path as in MMEX |
-| 5 | Number | Short reference unique to the transaction, to trace it back |
-| 6 | Notes | Bank's original text |
+One file per account, UTF-8, comma-separated, one header row: Date (`YYYY-MM-DD`), Payee, Amount (money in is positive), Category (full path), Number and Notes (the bank's original text).
 
 ```csv
 Date,Payee,Amount,Category,Number,Notes
-2026-10-02,Example Grocer,-41.23,Groceries,TC-000101,POS MERCHANDISE EXAMPLE GROCER
-2026-10-05,Cash,555.00,Transfer:Cash,TC-000102,ABM DEPOSIT
+2026-10-02,Example Grocer,-41.23,Food:Groceries,TC1-AHTRXSOBAV4MHFBU,POS MERCHANDISE EXAMPLE GROCER
 ```
 
 Settings in the MMEX window, saved as a preset: the six fields in this order, date format `YYYY-MM-DD`, delimiter `,`, encoding UTF-8, "Positive values are deposits", and 1 row ignored from the start.
 
 ## 4. The QIF file for MMEX
 
-One file holds all selected accounts. Text is UTF-8 and dates are `YYYY-MM-DD`.
+One file holds all exported accounts. Text is UTF-8, dates are `YYYY-MM-DD`.
 
 ```text
 !Account
@@ -83,124 +68,165 @@ D[USD]
 D2026-12-08
 T-200.00
 PTransfer to Example US Savings
-NTC-000201
+NTC1-276J6QRVUMLUHB3N
 L[Example US Savings]
-MUSAA FUNDS TRANSFER DB
+MEXAMPLE FUNDS TRANSFER DB
 ^
 D2026-12-11
 T-44.44
 PExample Pets
-NTC-000202
-LPets:Supplies
+NTC1-QEXAMPLEONLYAAAA
+LPets
 MEXAMPLE PETS #100
 ^
 ```
 
 | Line | Content |
 |---|---|
-| `!Account` block | Account name, type and currency. Starts each account's section |
+| `!Account` block | Account name, type and currency; starts each account |
 | `D`, `T`, `P` | Date, signed amount, payee |
-| `N` | Unique reference, never reused in any account |
-| `L` | Category path, or another account's name in square brackets for a transfer |
-| `M` | Bank's original text |
+| `N` | Transaction number (§4.1) |
+| `L` | Category, or another account's name in square brackets for a transfer |
+| `M` | The bank's original text |
 | `^` | End of the entry |
 
-### Rules that follow from how MMEX 1.9.5 reads QIF
+### 4.1 Transaction numbers
 
-- **Account names must match MMEX exactly.** A name it does not know creates a new account. The application stores the MMEX name for each account, compares it with the names found in the MMEX history export, and warns about any that are missing there.
-- **Same for payees and categories:** unknown ones are created.
-- **A transfer within one currency is written once**, in the section of the account the money leaves. MMEX fills in the other side.
-- **A linked transfer between currencies is written twice**, once per account with its own amount. Date, number, payee and note must be identical in both, otherwise MMEX creates two transfers.
-- **Transfers lose their payee in MMEX.** The payee text is added to the note.
-- **A slash in a category name starts a tag.** Replace it with a hyphen, as MMEX's own export does, and show the change in the preview.
-- Transactions in an account that is locked for that date are left out without a message. Compare the imported total with the total shown by the application.
-- An account's opening date is moved earlier if a transaction is older, unlike CSV, which rejects the row.
+MMEX compares the number of each entry with the numbers it already has, in all accounts, and skips the entry if it finds one. So the same bank row must get the same number every time, although the program remembers nothing. The number is therefore **computed from the row itself**.
 
-### Settings in the MMEX QIF window
+| Part | Value | Example |
+|---|---|---|
+| Scheme | `TC1` | `TC1` |
+| Account | The account's reference key, which never changes | `simplii-chequing` |
+| Date | As `YYYY-MM-DD` | `2026-10-02` |
+| Amount | Signed, with the currency's number of decimals | `-41.23` |
+| Text | The bank's original text: Unicode NFC, trimmed, single spaces, otherwise unchanged | `POS MERCHANDISE EXAMPLE GROCER` |
+| Counter | 1 for the first row with the same account, date, amount and text in a file, 2 for the second, and so on | `1` |
 
-- Leave **Account** unticked, so that the names in the file are used.
-- Tick **Duplicates**, choose **By transaction number** and **Skip**. This works because every entry has a unique number.
-- It only recognizes entries that came from this application. Transactions entered earlier have no such number, so §7 marks them as already present.
+These six values are written as a JSON list without extra spaces, hashed with SHA-256, shortened to 80 bits and written in Base32:
 
-## 5. Pairing transfers between own accounts (P0)
+```text
+["TC1","simplii-chequing","2026-10-02","-41.23","POS MERCHANDISE EXAMPLE GROCER",1]
+-> TC1-AHTRXSOBAV4MHFBU      (second identical purchase: TC1-JNJP7LJFGYDKYRAO)
+```
 
-QIF needs both accounts of a transfer. The application pairs two rows when all of these hold:
+**Why the counter works.** Two coffees for the same price on one day are two real purchases: numbers 1 and 2. If the first download ends after the first coffee and the next one contains both, number 1 is skipped and number 2 is added.
 
-1. Both are `transfer_candidate` rows with the payee Own account transfer, in two different accounts of the workspace.
-2. Same currency, same amount, opposite signs.
-3. Same date. If no match exists on that date, up to three days apart is proposed for review but not paired automatically.
-4. Equal rows are paired by count, so two transfers of the same amount on one day give two pairs.
+**Transfers between own accounts** appear in two bank files but must become one entry. Their number uses both accounts in the direction of the money, the date of the money-out side, the amount without sign and the counter:
 
-In a check on real files, 19 of the 20 transfers in one USAA account matched the other account on the same day, with no ambiguous match.
+```text
+["TC1-transfer","example-us-checking","example-us-savings","2026-12-08","200.00",1]
+-> TC1-276J6QRVUMLUHB3N
+```
 
-**When the other side is missing**, for example because that account's file has not been imported yet, the row is held back and listed as waiting. The user can:
+**Rules that keep it stable:**
 
-- import the other file;
-- name the other account, including one that exists only in MMEX, such as a credit card paid from here. The row is then written as a transfer to that account. Only for accounts in the same currency;
-- or export it as an ordinary row with a transfer category.
+- The bank's cleaned name and category, the program's cleanup, the payee and the chosen category are never part of the number. They can change.
+- Pending rows are never exported, because their text and amount can still change.
+- If a profile would read another column as the original text, or the date differently, the numbers change. Such an edit shows a warning.
+- The scheme is frozen once it has been used for real data. Another scheme needs a new decision and a new changeover date.
+- If two different rows in a session get the same number, the export stops and says so.
 
-Once one side has been exported as an ordinary row, the other side is exported the same way, so that the money is not counted twice.
+**Checked so far:** with a script and three real files, all 621 rows got different numbers; 7 of them needed the counter. In a simulated second download of 266 overlapping rows, exactly the 92 new rows had new numbers. The simulation assumes that a bank repeats its text unchanged. That still has to be checked with two real downloads (OD-31).
 
-Cash moved between accounts does not match one to one ([Import Profiles](Transaction_Classification_Import_Profiles.md) §6). It stays as ordinary rows under `Transfer:Cash` in both outputs.
+### 4.2 Rules that follow from how MMEX reads QIF
+
+- **Account names must match MMEX exactly.** An unknown name creates a new account. The program compares names with an MMEX export when one is open, and reminds the user otherwise.
+- Unknown payees and categories are created too.
+- **A transfer within one currency is written once,** in the section of the account the money leaves. MMEX fills in the other side.
+- A linked transfer between currencies would have to be written twice with the same date, number, payee and note (P1).
+- Transfers lose their payee in MMEX. The text is added to the note.
+- A slash in a category name starts a tag. It is replaced with a hyphen, and the preview shows this.
+- Entries in an account that is locked for that date are left out without a message. Compare the totals.
+
+### 4.3 Importing in MMEX
+
+The page shows these steps after every export:
+
+1. Make a copy of the database.
+2. Open the QIF import and choose the file. Leave **Account** unticked, so that the names in the file are used.
+3. Tick **Duplicates**, choose **By transaction number** and **Skip**. MMEX has this off at every start and does not remember it.
+4. Import, and compare "Total Imported" with the number of new transactions you expect.
+
+Things to know:
+
+- Do not choose "By amount and date". In 1.9.5 it ignores the account and the direction, so a purchase can be mistaken for a different one of the same amount. In the checked files, 68 of 621 rows share their day and amount with another row.
+- "Duplicates Detected" stays at 0 with this method. Skipped entries are listed in the import log.
+- An entry deleted in MMEX comes back if its period is imported again.
+- Changing a category in MMEX is safe: the entry is still recognized and not overwritten.
+
+### 4.4 The changeover date
+
+Everything entered in MMEX before this program was used has no such number, so MMEX cannot recognize it. Each account therefore gets a changeover date:
+
+1. Pick a date, for example the first of a month.
+2. Everything before it stays as it is in MMEX. The program shows these rows but does not export them.
+3. Delete entries in MMEX that are dated on or after it and were imported or typed by hand. The program writes them again, categorized and with numbers.
+
+This also settles rows that were imported while still pending, and expected payments typed in advance: choose a date before them.
+
+## 5. Transfers between own accounts (P0)
+
+The program pairs two rows when they are in two different own accounts, have the same currency and amount, opposite directions, the same date, and both look like own transfers. Equal pairs are matched by count. Up to three days apart is proposed, not paired automatically. In a check on real files, 19 of the 20 transfers in one account matched the other account on the same day.
+
+**Open the files of all accounts together.** When one side is missing:
+
+| Situation | What happens |
+|---|---|
+| The money-out side is open; the other account is known | Written as a transfer |
+| Only the money-in side is open | Waits. The other account's file will bring it. The user can write it anyway; if both sides have the same date, MMEX skips the second one |
+| The other account exists only in MMEX, such as a credit card paid from here | Written from the side that is open. Same currency only |
+| The other account is unknown | The user names it once, or writes an ordinary row with a transfer category |
+
+Waiting transfers are listed before the export, because the program will not remember them next month.
+
+Cash moved between accounts does not match one to one ([Import Profiles](Transaction_Classification_Import_Profiles.md) §6). It stays as ordinary rows under `Transfer:Cash`.
 
 ## 6. Other MMEX import formats
 
-| Menu item | Use as output? |
-|---|---|
-| OFX | No. It is a bank download format with no standard place for a category. Useful as a bank file to read |
-| XML | No. Same importer as CSV, so no benefit |
-| WebApp | No. It belongs to the MMEX mobile companion |
+OFX is a bank download format without a place for a category: useful to read (P1), not to write. XML uses the same importer as CSV. WebApp belongs to the mobile companion.
 
 ## 7. Learning from what is already in MMEX (FR-038)
 
-A user may already have categorized months of transactions by hand. That work is the best possible starting point and must not be repeated.
+A user may already have categorized months by hand. That work is the best starting point. It needs to be read once:
 
-1. In MMEX, choose **Export as → MMEX CSV File** and select the accounts. This one file holds all of them, with the columns ID, Date, Status, Type, Account, Payee, Category, Amount, Currency, Number and Notes. The ordinary CSV export covers one account at a time.
-2. The application reads that file with a shipped profile and matches its rows to the raw bank rows of the same account by date and amount. Transfers appear once per account. Equal rows are matched by count, as with overlapping statements. Unmatched rows are listed, not guessed.
-3. It lists every category name found, with counts, and points out names that seem to overlap, such as `Gas` next to `Automobile:Gas`. The user decides which to merge or rename **before** anything is learned. Each old name is mapped to a new one, so that the history uses the new list. A vague old name, such as Miscellaneous, is mapped payee by payee instead. The result becomes the category list; the starter categories are only for users without a history. Placeholder names such as `Unknown` and `Category Pending` are ignored for learning and listed for review.
-4. For each bank text it proposes a payee, an alias and, where the user was consistent, an "always for this payee" default. Show how often each category was used. If a payee was filed under several categories, propose no default and list it for review. Payments to and from people never get a default.
-5. The user approves proposals in bulk. Nothing becomes a rule without approval.
-6. Two kinds of rows need care, because the bank will send them again:
-   - **Rows imported while still pending.** Their text, amount or date can change when they post. Mark them as provisional.
-   - **Rows typed by hand** that no bank file contains yet, such as an expected loan payment. Mark them as expected.
+1. In MMEX, choose **Export as → MMEX CSV File** with all accounts. Open this file together with the bank files of the same period.
+2. Rows are matched by account, date and amount; equal rows by count. Unmatched rows are listed, not guessed.
+3. Every category name is listed with its count. The user keeps, renames or merges names. A vague one, such as Miscellaneous, is decided payee by payee. Placeholders such as `Unknown` are ignored.
+4. For each bank text, the program proposes a payee, an identifying text and, where past choices agree, an "always" choice. Payees with mixed categories and people get no "always" choice.
+5. The user approves. Only approved settings are saved; the export is discarded with the session.
+6. Set the changeover date (§4.4).
 
-   When a later bank file has a row in the same account that resembles one of these (same direction, up to five days apart, and the same payee or an amount within 10%), show both and ask whether it is the same transaction. If so, do not export it again; tell the user which MMEX entry to correct.
-7. All other matched transactions are recorded as **already in MMEX**, so the next export leaves them out. Without this step the first export would duplicate everything imported by hand.
-
-The same matched rows are the first real test of the classifier (§8).
+If category names change, rename them in MMEX first, so that the import finds them.
 
 ## 8. Test against a real history
 
-**Method.** All 621 bank rows matched the MMEX export by account, date and amount. Rows were then replayed in date order. For each one, only earlier rows were used to predict the category, and the result was compared with the user's own choice. Five rows without a real category were left out. Counts only; no transactions are recorded here.
-
-Rules tested: cash and own-account transfers recognized by text; accept automatically when the payee was seen at least twice in the same direction and always with one category; otherwise suggest the most common one; for a new payee, suggest from the bank's category.
+**Method.** A script matched all 621 bank rows to an MMEX export and replayed them in date order. For each row it used only earlier rows to choose a category, and compared the result with the user's own choice. Five rows without a real category were left out. Counts only; no transactions are recorded here.
 
 | Last four weeks, 264 rows | Categories as entered | After merging five overlapping names |
 |---|---|---|
-| Accepted automatically | 165 (62%) | 165 (62%) |
-| Of those, correct | 87% | 96% |
-| Suggested, correct | 60 | 60 |
+| Chosen automatically | 165 (62%) | 165 (62%) |
+| Of those, right | 87% | 96% |
+| Suggested, right | 60 | 60 |
 | Suggested, wrong | 23 | 23 |
 | No idea, new payee | 16 | 16 |
-| Right category without typing | 77% | 83% |
 
-This run let the history decide payments between friends. Nine of the automatic rows were of that kind. Asking about them each time (Taxonomy Design §6.3) leaves 156 automatic rows (59%) at the same 96%.
+This run let the history decide payments between friends, which are now asked about each time. Without those nine rows, 156 rows (59%) are automatic, at the same 96%.
 
-What this says:
+- **Two matching past choices are the right threshold.** One gives 77% automatic rows but only 93% right. Three gives 52% and is hardly more precise.
+- **Overlapping category names cause most automatic errors.** Cleaning them up matters more than any model.
+- **General stores stay suggestions.** They were filed under several categories, sometimes for good reason.
 
-- **Two consistent choices is the right threshold.** Accepting after one raises coverage to 77% but lowers precision to 93%. Asking for three lowers coverage to 52% and barely improves precision.
-- **Overlapping category names cause most automatic errors,** not the method. Cleaning them up first matters more than any model.
-- **General stores stay suggestions.** Online marketplaces, warehouse clubs, department stores and drugstores were filed under several categories, sometimes for good reason.
-- **A simple method is enough for the first version.** No machine learning was involved.
+Limits: one household and a few months, and the cleanup rules were written with these files in view. Repeat it with the real program (CE-27).
 
-Limits: one household and a few months. The name cleanup rules were written with these files in view, so a new bank or a new month may do somewhat worse. Repeat the test with the real code and the next statements (CE-27).
+## 9. Still to check with real imports
 
-## 9. Still to verify by a real import
+| Check | How |
+|---|---|
+| Linked transfer, right balances, second import adds only what is new, also when the other side of a transfer comes later | Two small invented QIF files, handed to the owner on 2026-12-16 |
+| Category names with `&`, payees with accents, notes with quotes | Next test file |
+| Renamed categories in MMEX are found, not created again | Next test file |
+| Two real downloads of the same period have identical texts | Owner compares locally (OD-31) |
+| The installed MMEX version | The design assumes 1.9.5 |
 
-- A QIF file with two accounts: one linked transfer, no new accounts, and nothing added when the same file is imported again.
-- For CSV, preset order and settings above give the expected dates, signs and categories.
-- Changing category names in MMEX first, then importing a file that uses the new names: no duplicates are created.
-- Non-ASCII payee names, and notes that contain commas or quotes.
-- Which MMEX version is installed for the test. The design assumes 1.9.5.
-
-Use a copy of the MMEX database for the first test.
+Always use a copy of the MMEX database.

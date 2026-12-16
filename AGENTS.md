@@ -1,78 +1,68 @@
-# AGENTS.md — Financial Transaction Classification Engine
+# AGENTS.md — Transaction Classification
 
-Instructions for human and AI contributors. **Design baseline:** v0.7. **Code status:** none yet; start at M0.
+Instructions for human and AI contributors. **Design baseline:** v0.8. **Code status:** none yet; start at M0.
 
-Build a local-first, explainable transaction classifier that feeds existing budgeting tools. It reads raw bank CSV files and writes clean QIF or CSV files, so that nothing needs editing after import into Money Manager Ex (MMEX). It is not a budgeting application. It is a personal tool first, then an open-source project and a portfolio piece; do not add technology for show. Financial correctness, privacy and everyday usefulness come before feature count.
+Build a program for one person's own computer that reads raw bank CSV files and writes clean QIF or CSV files, so that nothing needs editing after import into Money Manager Ex (MMEX). It cleans and forgets: transactions are never stored. It is a personal tool first, then an open-source project and a portfolio piece; do not add technology for show.
 
 ## Before changing anything
 
-1. Read the milestone and issue in the [Roadmap](docs/Transaction_Classification_Development_Roadmap.md), then only the documents that issue touches.
-2. Check [Open Decisions](docs/Open_Decisions.md) and the linked ADRs. ADRs marked Proposed are not approved; ask the owner instead of assuming.
-3. Inspect the existing code, tests and working tree. Preserve unrelated changes. Do not assume planned files or commands exist.
+1. Read the issue in the [Roadmap](docs/Transaction_Classification_Development_Roadmap.md), then only the documents it touches ([index](docs/README.md)).
+2. Check [Open Decisions](docs/Open_Decisions.md) and the [decision records](docs/adr/README.md). Proposed is not approved; ask the owner instead of assuming. Ignore superseded records.
+3. Look at the existing code, tests and working tree. Keep unrelated changes. Do not assume that planned files or commands exist.
 
-| Topic | Document |
-|---|---|
-| Scope and FR/NFR IDs | [Requirements](docs/Transaction_Classification_Requirements.md) |
-| Milestones and issues | [Roadmap](docs/Transaction_Classification_Development_Roadmap.md) |
-| Bank file layouts | [Import Profiles](docs/Transaction_Classification_Import_Profiles.md) |
-| MMEX output and history | [MMEX Integration](docs/Transaction_Classification_MMEX_Integration.md) |
-| Classification behavior | [Engine Design](docs/Transaction_Classification_Engine_Design.md) |
-| Tables and constraints | [Database Design](docs/Transaction_Classification_Database_Design.md) |
-| HTTP contracts | [API Specification](docs/Transaction_Classification_API_Specification.md) |
-| Modules and workflows | [System Architecture](docs/Transaction_Classification_System_Architecture.md) |
-| Toolchain and conventions | [Technology and Standards](docs/Transaction_Classification_Technology_and_Standards.md) |
-| Security and privacy | [Security Design](docs/Transaction_Classification_Security_and_Privacy_Design.md) |
-| Tests and release evidence | [Testing Strategy](docs/Transaction_Classification_Testing_Strategy.md) |
-| External codes (P1) | [Taxonomy Design](docs/Transaction_Classification_Standards_and_Taxonomy_Design.md) |
-| Decisions and history | [ADRs](docs/adr/README.md), [Changelog](docs/CHANGELOG.md), [index](docs/README.md) |
-
-If documents conflict, stop on that point, name the conflict, propose a fix and get the owner's approval. Then update every affected document together. FR and NFR numbers never change meaning.
+If documents conflict, stop on that point, name the conflict, propose a fix and get the owner's approval. Then update every affected document together. FR, NFR, OD, ADR and test numbers never change meaning.
 
 ## Scope
 
-- Build the thin path first (M0–M5): import, payees and categories, review with remembered corrections, export to Money Manager Ex. Then contextual rules (M6) and release hardening (M7).
-- Do not start later milestones without a task that asks for them. P0 has no AI, MCC/BTC codes, job leases, separate worker process, `Idempotency-Key`, household sharing, Redis, Kafka, Kubernetes, paid API or public hosting.
+- Build M0–M5 first: open files, payees and categories, review with remembered choices, export to MMEX. Then rules (M6) and release (M7).
+- Do not start later milestones without a task that asks for them.
+- Not wanted: stored transactions, login, users or workspaces, Docker, a database server, background jobs, telemetry, cloud services, AI in P0.
 - Everything must work offline after installation.
 
 ## Rules that are never traded away
 
 **Privacy**
-- Never read, copy, commit, log or send real bank statements, transactions, credentials or private model data, including to AI coding tools. Use synthetic fixtures only.
-- Keep financial data out of logs, errors, screenshots and Git history. No telemetry.
-- Bind to loopback by default. No default credentials. Scope every private query to an authorized workspace on the server.
-- Treat uploads, CSV cells, packs and model output as untrusted. No `eval`, no executable rules or profiles, bounded regex, parameterized SQL.
-- Never run destructive commands against a real workspace without explicit permission.
+- Never read, copy, commit, log or send real bank statements, transactions, credentials or private model data, including to AI coding tools. Use invented data only.
+- Never write transactions, bank rows, decisions or exports to disk, to temporary files or to logs. Settings are the only thing that is saved.
+- Listen on `127.0.0.1` only. Keep the start key, cookie, Host, Origin and change-header checks.
+- Treat files, shared profiles and model output as untrusted. No `eval`, no code in rules or profiles, safe text patterns, bound SQL parameters.
 
 **Money**
-- Use `Decimal`, PostgreSQL `NUMERIC` and decimal strings in JSON (`currency_code` beside every amount). Never use floats, silent rounding, implicit conversion or totals across currencies.
-- Money out is negative, money in is positive. The sign alone does not decide the transaction type; follow Engine Design §4.1.
-- Never drop or merge rows silently. Identical purchases can both be real. Overlap is proposed by count and confirmed by the user.
-- Skip rows the bank marks as pending; their text and amount can change.
-- Never export one transfer as both a linked transfer and an ordinary row.
-- Every import can be reversed. Every row keeps its source.
+- `Decimal` in Python, decimal text in JSON and SQLite, `currency_code` beside every amount. No floating point, rounding, conversion or totals across currencies.
+- Money out is negative, money in is positive. The sign alone does not decide the type (Engine Design §4.1).
+- Never drop or merge rows silently. Identical purchases can both be real.
+- Skip rows that the bank marks as pending.
+- Never write one transfer twice.
+
+**Transaction numbers**
+- Follow MMEX Integration §4.1 exactly, including its test values. Never change the recipe, the original text or the reference key of an account without an approved decision: MMEX would add everything again.
 
 **Classification**
-- Order: locked user decision, account rule, workspace rule, remembered payee default, history (P1), merchant hint, mapped bank category, optional AI (P2), otherwise review.
-- Only explicit `auto_accept` rules and remembered payee defaults accept automatically in P0. Nothing is remembered unless the user chooses it.
-- An unresolved transfer never becomes an expense automatically. A refund returns to its original category, never to income. Payments between friends are asked about each time.
-- Background work never overwrites a user's correction; check the revision and lock when saving.
-- Show a plain reason for every decision. Do not present a rule match or similarity score as a probability.
+- Order: the user's choice, rule for the account, general rule, "always" choice, possible categories, mapped bank category, otherwise review.
+- Only automatic rules and "always" choices make a row ready. Nothing is remembered unless the user chooses it.
+- A transfer never becomes spending automatically. A refund returns to its original category, never to income. Payments between friends are asked about each time.
+- Nothing automatic changes a row that the user confirmed.
+- Show a plain reason for every result. Do not show a match as a probability.
 
-## Architecture in brief
+## Engineering
 
-Modular monolith: `domain/`, `application/`, `adapters/`, `api/`, `bootstrap/` under `backend/src/transaction_classifier/`. Domain and application code must not import FastAPI, SQLAlchemy or inference libraries. Keep handlers thin, put transaction boundaries in application services and use separate API models. File formats, bank profiles and export targets are separate things.
+- Stack: Python 3.14, uv, FastAPI, Pydantic v2, SQLite, SQLAlchemy 2, Alembic; React, strict TypeScript, Vite, TanStack Query, React Hook Form. Add a dependency only after checking need, maintenance, license and security.
+- `core` imports no FastAPI, SQLAlchemy, Pydantic or file handling. Interfaces only where a second implementation is expected.
+- REST with OpenAPI 3.1, RFC 9457 errors, `If-Match` for changes. Commit the contract and the generated types.
+- Conventional Commits, small pull requests, documents updated in the same change.
 
-Stack: Python 3.14, uv, FastAPI, Pydantic v2, SQLAlchemy 2, psycopg 3, Alembic, PostgreSQL 17; React, strict TypeScript, Vite, TanStack Query, React Hook Form. Add a dependency only after checking need, maintenance, license and security.
+## Tests
 
-## Working method
+- Add the named tests of the issue, including failures and limits. Core tests run without files, database or network.
+- The marker test (Testing Strategy §6) must pass for every change that touches files, logs, errors or storage.
+- Never weaken, skip or delete a test to get a green result. Say plainly what was not run.
+- Support for an MMEX version is claimed only after a recorded import.
 
-1. State the issue, requirement IDs, assumptions and a short plan for nontrivial work.
-2. Make the smallest complete change, with tests for success, failure, boundaries and, where relevant, authorization and concurrency. Use real PostgreSQL for persistence tests.
-3. Run the repository's own checks. Once configured: from `backend/`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src`, `uv run pytest`; from `frontend/`, the lint, typecheck, test and build scripts. Regenerate the OpenAPI snapshot and client types when the API changes.
-4. Review the diff for secrets, real data, scope creep and stale documentation.
+## Git
 
-Use short-lived branches, pull requests and Conventional Commits. Do not push, publish, tag, deploy or rewrite history unless the owner asks.
+- Work on a branch. Do not push, publish, tag, deploy or rewrite history unless the owner asks.
+- Before every commit, look at the diff for real data, secrets and unrelated files.
 
-## Done means
+## When finished
 
-Acceptance criteria met, relevant tests actually passing, migrations and API types consistent, documents current. A stub or untested code is not done, and a check that could not run is reported as not run. At handoff, report what changed, commands and results, open failures, decisions needing approval and the next task. Never claim a benchmark, integration or audit that did not happen.
+Report what changed, which tests ran with their results, what is not done, and which decisions the owner still has to make.

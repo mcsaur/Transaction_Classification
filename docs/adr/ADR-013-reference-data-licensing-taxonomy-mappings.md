@@ -1,6 +1,6 @@
 # ADR-013: Reference data licensing and taxonomy mappings
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Proposed, owner approval pending; not before P1
 - **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -39,3 +39,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Registry moved from P0 to P1 with ADR-012.
+- 2026-12-16 (v0.8): Adjusted: code lists are files; no registry tables.

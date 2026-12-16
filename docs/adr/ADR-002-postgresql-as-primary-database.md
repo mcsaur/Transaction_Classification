@@ -1,6 +1,6 @@
 # ADR-002: PostgreSQL as primary database
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Superseded by [ADR-016](ADR-016-sqlite-settings-file.md), 2026-12-16
 - **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -39,3 +39,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Python baseline changed from 3.13 to 3.14; 3.13 now receives security fixes only. Dependency support still to be verified in M0.
+- 2026-12-16 (v0.8): Superseded, because transactions are no longer stored.

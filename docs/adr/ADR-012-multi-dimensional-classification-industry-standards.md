@@ -1,6 +1,6 @@
 # ADR-012: Multi-dimensional classification and industry standards
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Proposed, owner approval pending; needed at M3 for the category list
 - **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -21,7 +21,7 @@ Separate payee identity, merchant type, transaction activity and user budget cat
 
 ## Rationale and consequences
 
-External evidence does not prove purchase purpose. Need starter category template and exact code-predicate contract; raw predicate support deferred. Raw source rows keep every column, so codes can be extracted from earlier imports later.
+External evidence does not prove purchase purpose. Need starter category template and exact code-predicate contract; raw predicate support deferred.
 
 ## Implementation and verification gate
 
@@ -40,3 +40,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): External code evidence moved from P0 to P1 at the owner's request.
+- 2026-12-16 (v0.8): Adjusted: codes from a bank are evidence during the session only.

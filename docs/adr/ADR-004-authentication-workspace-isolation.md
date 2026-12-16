@@ -1,6 +1,6 @@
 # ADR-004: Authentication and workspace isolation
 
-- **Status:** Proposed working decision — owner approval pending
+- **Status:** Superseded by [ADR-018](ADR-018-local-access-without-login.md), 2026-12-16
 - **Baseline:** v0.3
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -38,3 +38,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 ## Decision history
 
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
+- 2026-12-16 (v0.8): Superseded. One user on one computer, no login and no workspaces.
