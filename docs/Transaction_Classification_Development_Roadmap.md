@@ -1,6 +1,6 @@
 # Transaction Classification — Development Roadmap
 
-**Draft v0.9 | 2026-12-16 | Issue numbers are new since v0.8; none has been created on GitHub yet**
+**Draft v0.9.1 | 2026-12-16 | Issue numbers are new since v0.8; none has been created on GitHub yet**
 
 ## 1. The plan in one picture
 
@@ -41,7 +41,7 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 | M1-01 | Start, free local port, open the browser with a start key, come back after closing the browser, quit | SEC-01 to 03, SEC-14, API-08 |
 | M1-02 | Settings file with first tables, upgrades and automatic copy | DB-02, 03, 07 |
 | M1-03 | API skeleton, errors, contract and generated types | API-01, 02, 06 |
-| M1-04 | Page skeleton with accounts, including reference key and changeover date | Keyboard use; accounts survive a restart |
+| M1-04 | Page skeleton with accounts, including reference key and changeover date, and the choice of theme | Keyboard use; accounts survive a restart; UI-01, 03, 04 |
 
 ## 4. M2 — Open files
 
@@ -65,7 +65,7 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 
 | Issue | What | Done when |
 |---|---|---|
-| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; usable with the keyboard only |
+| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only |
 | M4-02 | "Always for this payee" | CE-23, DB-05: next month's rows are ready |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
@@ -123,6 +123,7 @@ These are options, not promises. Each starts only when the one before has shown 
 | FR-013, 014, 033, 037, 038, 042 | M4 |
 | FR-015, 018 (P0 part), 041, 043 | M5 |
 | NFR-01–03, 06, 08 | All, from the start |
+| FR-045 | M1 |
 | NFR-04 | M1 |
 | NFR-05, 07 | M7 |
 

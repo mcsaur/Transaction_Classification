@@ -1,4 +1,4 @@
-# Open decisions — v0.9
+# Open decisions — v0.9.1
 
 Updated 2026-12-16. Numbers are permanent. M0 and M1 can start now; §1 must be done before transaction numbers are coded.
 
@@ -19,6 +19,7 @@ Updated 2026-12-16. Numbers are permanent. M0 and M1 can start now; §1 must be 
 | OD-24 | Wording of "just this one" and "always for this payee" | M4 | As written |
 | OD-07 | Amounts with too many decimals | M2 | Reported as an error, never rounded |
 | OD-20 | Limits: 20 MiB per file, 50,000 rows per session | M2 | Proposed |
+| OD-36 | Component library for the page | M0-04 | Proposed: shadcn/ui on Base UI with Tailwind CSS. The component code is copied into the repository, so it can be read and changed, but the project also maintains it. Alternative: Mantine, a ready-made package with more finished parts and less of its own code to show |
 | OD-32 | Protection of the local page without a login | M1 | One-time start key, see ADR-018 |
 
 ## 3. Before the first release
@@ -47,6 +48,7 @@ Updated 2026-12-16. Numbers are permanent. M0 and M1 can start now; §1 must be 
 | OD-03 | No background jobs (ADR-015) | Follows from no storage |
 | OD-04, OD-05 | No login, no users or workspaces (ADR-018) | Owner, 2026-12-16 |
 | OD-34 | Not tied to one budget program; target profiles and an invented second program from the start (ADR-019) | Owner, 2026-12-16 |
+| OD-35 | Three color themes to choose from, Harbor first ([Technology and Standards](Transaction_Classification_Technology_and_Standards.md) §9.1) | Owner, 2026-12-16 |
 | OD-06 | The budget program skips duplicates by transaction number (ADR-017) | Owner, 2026-12-16, subject to §1 |
 | OD-10 | REST with OpenAPI (ADR-007) | Owner, 2026-12-16 |
 | OD-11 | Transactions are not stored (ADR-015) | Owner, 2026-12-16 |

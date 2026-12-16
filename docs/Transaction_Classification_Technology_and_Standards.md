@@ -1,6 +1,6 @@
 # Transaction Classification — Technology and Engineering Standards
 
-**Draft v0.9 | 2026-12-16 | SQLite is an owner decision; all Python packages were found for Python 3.14 on Windows, macOS and Linux**
+**Draft v0.9.1 | 2026-12-16 | SQLite is an owner decision; all Python packages were found for Python 3.14 on Windows, macOS and Linux**
 
 ## 1. Principles
 
@@ -22,6 +22,8 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 | Settings folder | platformdirs | P0 | The right folder on each system |
 | Page | React, strict TypeScript, Vite | P0 | Typed and widely known |
 | Page data and forms | TanStack Query, React Hook Form | P0 | Less code for lists and the review form |
+| Components and styling | shadcn/ui on Base UI, Tailwind CSS 4, TanStack Table, Lucide icons. **Proposed (OD-36)** | P0 | Accessible parts whose code lives in this repository; colors are plain CSS variables |
+| Fonts | IBM Plex Sans and IBM Plex Mono, included in the program | P0 | Even-width numbers; works offline |
 | File reading | Python `csv` and `decimal` | P0 | No table library needed |
 | Text patterns | RE2 (`google-re2`), which has a guaranteed running time; confirmed in M6 | P0 | A bad pattern must not hang the program |
 | Tests | pytest, Hypothesis, HTTPX, Vitest, Testing Library, Playwright, axe-core | P0 | From single functions to the whole month |
@@ -94,9 +96,42 @@ The [Twelve-Factor App](https://12factor.net/) method is written for services. F
 
 See [Testing Strategy](Transaction_Classification_Testing_Strategy.md). Proposed minimum: 80% line coverage for the program, 95% for `core`. Coverage does not replace the named scenarios.
 
-## 9. Accessibility
+## 9. Accessibility and appearance
 
 WCAG 2.2 AA is the target. The review must work without a mouse, show the focus, and announce changes. Color is never the only signal.
+
+### 9.1 Color themes
+
+The user picks one of three themes (FR-045): **Harbor** (blue, the default), **Evergreen** (green) or **Plum** (purple). Separately, they pick light, dark or "same as the computer", which is the default.
+
+| Use | Harbor light | Harbor dark | Evergreen light | Evergreen dark | Plum light | Plum dark |
+|---|---|---|---|---|---|---|
+| Page background | `#F5F8FA` | `#0E161C` | `#F5F8F5` | `#0F1612` | `#F9F7F9` | `#161117` |
+| Table, cards | `#FFFFFF` | `#16212A` | `#FFFFFF` | `#17211B` | `#FFFFFF` | `#201922` |
+| Text | `#14212B` | `#E6EDF2` | `#17231C` | `#E5EDE7` | `#241A27` | `#EEE6F0` |
+| Secondary text | `#536270` | `#9FB0BD` | `#54645A` | `#9FB1A5` | `#665A6A` | `#B1A3B5` |
+| Dividing lines | `#D7DFE6` | `#2B3A46` | `#D6E0D9` | `#2B3A31` | `#E2DAE4` | `#3A2E3E` |
+| Borders of fields and buttons | `#7C8B98` | `#6F8291` | `#7B8C81` | `#70857A` | `#8D7F91` | `#85768A` |
+| Main button, links, focus | `#0B5A82` | `#74BDE4` | `#1F6B45` | `#78CB9E` | `#74356F` | `#DBA0D5` |
+| Text on the main button | `#FFFFFF` | `#08202E` | `#FFFFFF` | `#0B2417` | `#FFFFFF` | `#2F0F2C` |
+| Selected row, hints | `#E1EFF7` | `#17394D` | `#E1F1E7` | `#1B3D2B` | `#F4E6F2` | `#472845` |
+
+Status colors are the same in every theme, so that a status always looks the same:
+
+| Status | Light: text, background | Dark: text, background | Always with |
+|---|---|---|---|
+| Ready, money in | `#1B6A3B`, `#E2F3E7` | `#86D6A3`, `#17382A` | Check mark and the word; money in has a plus sign |
+| Needs review | `#7A4B00`, `#FCEFD0` | `#F2C465`, `#40300F` | Exclamation mark and the word |
+| Cannot be read | `#A3261B`, `#FBE6E3` | `#F4A297`, `#4A201C` | Cross and the word |
+
+Rules:
+
+- Components use the names of these colors, never a color value. All values are in one file, `frontend/src/theme.css`; once it exists, that file counts and not this table.
+- A theme changes colors only, never layout, wording or behavior.
+- The program puts the chosen theme into the page before sending it, so the page does not flash in another theme at the start.
+- A new theme is a new set of values that passes UI-01. Users cannot enter their own colors; this would break the contrast that the tests guarantee.
+
+The values above were checked by calculation on 2026-12-16: text reaches at least 5.2:1 on every background it is used on (4.5:1 is required), borders of fields and buttons at least 3.2:1 (3:1 is required).
 
 ## 10. Git, CI and releases
 

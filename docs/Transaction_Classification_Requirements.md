@@ -1,6 +1,6 @@
 # Transaction Classification — Requirements
 
-**Draft v0.9 | 2026-12-16 | Stores no transactions and works with any budget program (owner decisions). Requirements describe intended behavior, not finished software.**
+**Draft v0.9.1 | 2026-12-16 | Stores no transactions and works with any budget program (owner decisions). Requirements describe intended behavior, not finished software.**
 
 ## 1. Purpose
 
@@ -94,6 +94,7 @@ IDs are permanent. Withdrawn requirements stay listed in §5.2, so that a number
 | FR-042 | P0 | Look up an unknown store: a button on the row opens a web search in the browser with the cleaned store name. Only when the user presses it; never with an amount, date, account or a person's name. **P1 part:** suggest a merchant type from an offline list of known brands. |
 | FR-043 | P0 | Describe each budget program in a target profile: format, columns, date and category style, how it treats transfers and duplicates, and the import steps. No budget program is named in the core code. Users can copy and change a profile. |
 | FR-044 | P1 | For programs that do not recognize duplicates: open an earlier exported file, read its numbers and leave those rows out. Nothing is stored. |
+| FR-045 | P0 | Choose the appearance: one of three color themes (Harbor, Evergreen, Plum) and light, dark or the same as the computer. The choice is saved and takes effect at once. |
 
 ### 5.2 Withdrawn in v0.8
 

@@ -1,6 +1,6 @@
 # Transaction Classification — Settings Storage (Database Design)
 
-**Draft v0.9 | 2026-12-16 | Proposed; no migration exists yet**
+**Draft v0.9.1 | 2026-12-16 | Proposed; no migration exists yet**
 
 ## 1. One small file
 
@@ -47,7 +47,7 @@ erDiagram
 | `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee". One enabled choice per payee, direction and account |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |
 | `bank_category_mappings` | institution, bank_category, category_id | Unique institution and bank category, ignoring case |
-| `app_settings` | key, value | For example the preferred target profile |
+| `app_settings` | key, value | The preferred target profile, `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default |
 
 IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one place only, as limits inside rule conditions, and are stored as decimal text, never as floating-point numbers.
 

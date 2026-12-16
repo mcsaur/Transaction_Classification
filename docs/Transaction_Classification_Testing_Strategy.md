@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9 | 2026-12-16 | Plan only; no test has been written or run**
+**Draft v0.9.1 | 2026-12-16 | Plan only; no test has been written or run**
 
 ## 1. What must never go wrong
 
@@ -119,6 +119,15 @@ flowchart LR
 
 Also: unknown layout, broken file, conflict between rules, undo, friends, refund, waiting transfer, learning from an existing budget, two tabs, closing and reopening the browser, finishing a session. Everything once with the keyboard only.
 
+### Appearance
+
+| ID | Check |
+|---|---|
+| UI-01 | In every theme, light and dark, each pair of text and background reaches 4.5:1, and borders of fields and buttons reach 3:1. Calculated from the theme file |
+| UI-02 | axe-core finds no problem on the review page in any of the six combinations |
+| UI-03 | No component contains a color value; only the theme file does |
+| UI-04 | The chosen theme survives a restart, and an unknown saved value falls back to Harbor |
+
 ## 8. Budget programs by hand
 
 For each supported program and version, starting with MMEX, on a copy of its data: accounts, dates, signs, payees, categories, notes, one linked transfer, second import adds only new entries, the other side of a transfer in a later file, accents and special characters. Record the version, the file, the expected and actual balances, and a screenshot without real data. Support is claimed only for versions with such a record.
@@ -148,6 +157,7 @@ Measure opening, classifying, one "always" choice and exporting with 100, 1,000 
 | FR-042 | SEC-13 |
 | FR-043 | TGT-01 to TGT-05 |
 | FR-044 (P1) | TGT-06 |
+| FR-045 | UI-01 to UI-04 |
 | NFR-01–08 | SEC-01 to 11; DB-02, 06, 07; speed; axe-core and keyboard run |
 | P1 and P2 | CE-17 to 20, 22; TAX-02 to 04, 09, 10, 12, 13; SEC-12 |
 

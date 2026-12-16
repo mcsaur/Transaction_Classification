@@ -1,5 +1,11 @@
 # Documentation changelog
 
+## v0.9.1 — 2026-12-16
+
+- Owner decision: three color themes to choose from, Harbor, Evergreen and Plum, each light and dark. Harbor is the default (FR-045, OD-35).
+- New: color values and rules in Technology and Standards §9.1, tests UI-01 to UI-04, and an API path for preferences.
+- Proposed: shadcn/ui with Tailwind CSS for the page (OD-36).
+
 ## v0.9 — 2026-12-16
 
 Final design review before coding. Results are in Open Decisions §6.

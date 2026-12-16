@@ -1,6 +1,6 @@
 # Transaction Classification — API Specification
 
-**Draft v0.9 | 2026-12-16 | REST style approved by the owner (ADR-007); paths are a working proposal until M1**
+**Draft v0.9.1 | 2026-12-16 | REST style approved by the owner (ADR-007); paths are a working proposal until M1**
 
 ## 1. What it is for
 
@@ -135,6 +135,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | Per institution |
+| `/preferences` | GET, PATCH | Preferred target profile, theme and color mode (FR-045) |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
 After any change, the answer contains the new session revision, because open rows may have changed.
