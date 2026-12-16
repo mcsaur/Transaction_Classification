@@ -1,6 +1,6 @@
 # Financial Transaction Classification Engine — Money Manager Ex Integration
 
-**Draft v0.6 | 2026-12-15 | QIF and CSV output requested by the owner; importer behavior read from the source code of release 1.9.5; not yet tested by importing a file**
+**Draft v0.6.1 | 2026-12-15 | QIF and CSV output requested by the owner; importer behavior read from the source code of release 1.9.5; not yet tested by importing a file**
 
 This document governs what the application writes for Money Manager Ex (MMEX), and how it learns from what is already there. [Import Profiles](Transaction_Classification_Import_Profiles.md) governs the bank files coming in.
 
@@ -157,14 +157,43 @@ The owner has already categorized several months by hand. That work is the best 
 
 1. In MMEX, choose **Export as → MMEX CSV File** and select the accounts. This one file holds all of them, with the columns ID, Date, Status, Type, Account, Payee, Category, Amount, Currency, Number and Notes. The ordinary CSV export covers one account at a time.
 2. The application reads that file with a shipped profile and matches its rows to the raw bank rows of the same account by date and amount. Transfers appear once per account. Equal rows are matched by count, as with overlapping statements. Unmatched rows are listed, not guessed.
-3. It creates the owner's category tree from the category names found.
+3. It lists every category name found, with counts, and points out names that seem to overlap, such as `Gas` next to `Automobile:Gas`. The user decides which to merge **before** anything is learned. The result becomes the category list; the starter categories are only for users without a history. Placeholder names such as `Unknown` and `Category Pending` are ignored for learning and listed for review.
 4. For each bank text it proposes a payee, an alias and, where the owner was consistent, an "always for this payee" default. Show how often each category was used. If a payee was filed under several categories, propose no default and list it for review.
 5. The user approves proposals in bulk. Nothing becomes a rule without approval.
-6. Matched transactions are recorded as **already in MMEX**, so the next export leaves them out. Without this step the first export would duplicate everything imported by hand.
+6. Two kinds of rows need care, because the bank will send them again:
+   - **Rows imported while still pending.** Their text, amount or date can change when they post. Mark them as provisional.
+   - **Rows typed by hand** that no bank file contains yet, such as an expected loan payment. Mark them as expected.
 
-The same matched rows are the first honest test of the classifier: hold back the latest weeks, predict them and compare with the owner's choices.
+   When a later bank file has a row in the same account that resembles one of these (same direction, up to five days apart, and the same payee or an amount within 10%), show both and ask whether it is the same transaction. If so, do not export it again; tell the user which MMEX entry to correct.
+7. All other matched transactions are recorded as **already in MMEX**, so the next export leaves them out. Without this step the first export would duplicate everything imported by hand.
 
-## 8. Still to verify by a real import
+The same matched rows are the first real test of the classifier (§8).
+
+## 8. Test against the owner's history
+
+**Method.** All 621 bank rows matched the MMEX export by account, date and amount. Rows were then replayed in date order. For each one, only earlier rows were used to predict the category, and the result was compared with the owner's choice. Five rows without a real category were left out. Counts only; no transactions are recorded here.
+
+Rules tested: cash and own-account transfers recognized by text; accept automatically when the payee was seen at least twice in the same direction and always with one category; otherwise suggest the most common one; for a new payee, suggest from the bank's category.
+
+| Last four weeks, 264 rows | Categories as entered | After merging five overlapping names |
+|---|---|---|
+| Accepted automatically | 165 (62%) | 165 (62%) |
+| Of those, correct | 87% | 96% |
+| Suggested, correct | 60 | 60 |
+| Suggested, wrong | 23 | 23 |
+| No idea, new payee | 16 | 16 |
+| Right category without typing | 77% | 83% |
+
+What this says:
+
+- **Two consistent choices is the right threshold.** Accepting after one raises coverage to 77% but lowers precision to 93%. Asking for three lowers coverage to 52% and barely improves precision.
+- **Overlapping category names cause most automatic errors,** not the method. Cleaning them up first matters more than any model.
+- **General stores stay suggestions.** Online marketplaces, warehouse clubs, department stores and drugstores were filed under several categories, sometimes for good reason.
+- **A simple method is enough for the first version.** No machine learning was involved.
+
+Limits: one household and three and a half months. The name cleanup rules were written with these files in view, so a new bank or a new month may do somewhat worse. Repeat the test with the real code and the next statements (CE-27).
+
+## 9. Still to verify by a real import
 
 - A QIF file with two accounts: one linked transfer, no new accounts, and nothing added when the same file is imported again.
 - For CSV, preset order and settings above give the expected dates, signs and categories.

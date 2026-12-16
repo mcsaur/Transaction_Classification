@@ -84,6 +84,7 @@ Format adapter contract suite: test headered/headerless CSV, quoted delimiters/n
 | FIN-23 | MMEX file content | One file per account, exact columns and order, signs, quoting, category paths spelled as in MMEX; no uncategorized row unless chosen |
 | FIN-24 | Transfers between two accounts: same day, equal amounts twice, other side missing, three days apart, different currencies | Same-day pairs by count; the rest waits or is proposed; nothing paired across currencies; no amount counted twice |
 | FIN-25 | QIF file with two accounts, a linked transfer, a category containing a slash and bank text containing line breaks | Valid entries, exact account names, one line per field, unique numbers, totals reconcile; in MMEX a second import adds nothing |
+| FIN-26 | History contains a row imported while pending and a row typed by hand; the next bank file has both, one with a changed amount | Both recognized and shown to the user; neither exported again |
 
 Reconciliation oracle: partition parsed data rows into new accepted, linked existing, rejected and unresolved dispositions (plus explicitly documented ignored non-data lines). For committed accepted rows reconcile mapped amounts to canonical links; do not double-count a canonical transaction linked by multiple imports. Reconcile unique newly created transactions separately, grouped by account and currency, with Decimal sums. Report counts, signs, dates, currency and mapping differences. Do not sum unlike currencies. A failed import must not leave a misleading committed status. Test the declared NUMERIC(20,8) bounds and currency precision validation before database insertion. Exact supported minor-unit and source precision rules still require an ADR.
 
@@ -270,7 +271,7 @@ Each implementation issue/PR links a requirement ID, test scenario IDs and evide
 | FR-031 | P1 | TAX-09–12, explicit crosswalk/export mapping |
 | FR-033 | P0 | CE-23, DB-13, review UI and API |
 | FR-034–035 | P0 | FIN-13–15, DB-14, import history and export UI |
-| FR-038 | P0 | FIN-22, CE-26 |
+| FR-038 | P0 | FIN-22/26, CE-26/27 |
 | FR-036–037 | P0 | FIN-17/18/20, CE-24/25, preview and review UI |
 | FR-032 | P2 | Version/jurisdiction tests, approved mapping recommendation, TAX-13 |
 | NFR-01–03 | P0 | SEC-01–04/08–10/14/16, offline E2E and privacy |
@@ -279,7 +280,7 @@ Each implementation issue/PR links a requirement ID, test scenario IDs and evide
 | NFR-09–11 | P1 | Tenant tests, privacy-safe telemetry and Unicode/regional fixtures |
 | NFR-12 | P2 | SEC-20 and hosted readiness review |
 
-The eleven MVP acceptance scenarios in Requirements section 11 map to FIN-01–25, the P0 CE and TAX scenarios, SEC local scenarios, quick-start, offline E2E and MMEX compatibility. P0 security controls required by Security Design apply even where their broader NFR is P1.
+The eleven MVP acceptance scenarios in Requirements section 11 map to FIN-01–26, the P0 CE and TAX scenarios, SEC local scenarios, quick-start, offline E2E and MMEX compatibility. P0 security controls required by Security Design apply even where their broader NFR is P1.
 
 ## 13. Repository organization and developer workflow
 

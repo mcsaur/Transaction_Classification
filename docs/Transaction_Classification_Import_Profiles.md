@@ -1,6 +1,6 @@
 # Financial Transaction Classification Engine — Import Profiles
 
-**Draft v0.6 | 2026-12-15 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
+**Draft v0.6.1 | 2026-12-15 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
 
 This document describes each supported bank file and how it becomes canonical transactions. It governs bank-specific details. [Engine Design](Transaction_Classification_Engine_Design.md) governs classification, [Database Design](Transaction_Classification_Database_Design.md) governs storage.
 
@@ -80,9 +80,10 @@ Type patterns, first match wins:
 | `NSF FEE` | `fee` |
 | `INTERNET BILL PAYMENT` followed by a card network name | `transfer_candidate` (card payment) |
 | `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate`, payee Cash (see §6) |
+| `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named (see OD-28) |
 | `INTEREST` | `income` |
 
-Fallback, set by the owner: **money out is `expense`, money in is `income`**. This includes e-transfers sent and received. Both are shown as assumed. Type alone does not choose a category, so these rows still go to review until a payee is remembered.
+Fallback, set by the owner: **money out is `expense`, money in is `income`**. Both are shown as assumed. E-transfers have their own pattern because the owner's records file nearly all of them, in both directions, as transfers. Type alone does not choose a category, so these rows still go to review until a payee is remembered.
 
 ## 5. USAA profile
 

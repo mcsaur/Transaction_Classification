@@ -1,5 +1,16 @@
 # Documentation changelog
 
+## v0.6.1 — 2026-12-15
+
+Other documents keep the v0.6 label.
+
+- Tested the approach against the owner's categorized history. Over the last four weeks, 62% of rows would be categorized automatically at 96% precision, once overlapping category names are merged. Totals and limits are in MMEX Integration §8.
+- Learning from history now starts with a category cleanup step.
+- Added handling for rows that were imported while pending or typed by hand, so that the bank's final version does not duplicate them (FIN-26).
+- Simplii e-transfers are transfer candidates, following the owner's records (OD-28, to be confirmed).
+- A remembered choice may use any category, even if its kind does not match the transaction type.
+- New open decisions OD-28, OD-29 and OD-30.
+
 ## v0.6 — 2026-12-15
 
 - Owner decision (OD-27, closed): QIF output is part of the first version, next to CSV. CSV stays the only input format.

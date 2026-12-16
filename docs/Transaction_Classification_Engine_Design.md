@@ -138,7 +138,7 @@ Profile patterns are an ordered, anchored list that the user can edit. The check
 | Transfer between own accounts; cash withdrawal or deposit | `transfer_candidate` |
 | Service charge, overdraft fee, interest charged | `fee` |
 | Refund, return, reversal | `refund` |
-| Person-to-person e-transfer | No pattern; use the profile's fallback |
+| Person-to-person e-transfer | Depends on the user; set it in the profile (Simplii: `transfer_candidate`, OD-28) |
 
 Fallback when nothing else matched. A profile can override the default:
 
@@ -150,7 +150,7 @@ Fallback when nothing else matched. A profile can override the default:
 
 A zero amount is always `unknown`. An assumed expense takes part in rules like any other expense; without this, most card purchases would be unknown and no expense rule would ever match. Report how many rows each method decided, so that a weak pattern list is visible after the first import.
 
-Automatic decisions may only use these category kinds. A person may choose any category; for an `unknown` transaction the UI also asks for the type and suggests one from the category.
+Rules, hints and bank categories may only use these category kinds. A person may choose any category, and a remembered default may repeat that choice even when the kind does not match, for example a payment service filed under credit card payments; for an `unknown` transaction the UI also asks for the type and suggests one from the category.
 
 | Type | Allowed category kinds |
 |---|---|
@@ -247,7 +247,7 @@ A correction offers two choices: "just this one" (the default) and "always for t
 
 For merchants that sell many kinds of things, such as Amazon or Costco, the UI should keep "just this one" selected and say that a single category may not fit.
 
-**From existing history (FR-038):** defaults can also be proposed from transactions the user already categorized in Money Manager Ex. Propose one only when the payee has at least two matched transactions in that direction and all have the same category. The user approves them in bulk. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §7.
+**From existing history (FR-038):** defaults can also be proposed from transactions the user already categorized in Money Manager Ex. Propose one only when the payee has at least two matched transactions in that direction and all have the same category. In a test on the owner's history this threshold gave 96% correct automatic categories once overlapping category names were merged. The user approves them in bulk. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §7.
 
 ### 8.2 Bank categories (P0)
 
@@ -410,6 +410,7 @@ Proposed 95% auto-accept precision target from Technology Standards, with covera
 | CE-24 | P0 | A prefix alias recognizes a shortened name and a name with a changing reference; exact beats prefix; longer prefix beats shorter; equal matches for different payees go to review. |
 | CE-25 | P0 | A mapped bank category is suggested only when nothing stronger applies, is never auto-accepted, and changing it later does not alter existing decisions. |
 | CE-26 | P0 | History with a consistent payee proposes one default; a payee with mixed categories proposes none; nothing applies before approval; category names keep the owner's exact spelling. |
+| CE-27 | P0 | Replay of matched history in date order, using only earlier rows: report automatic coverage and precision, suggestions and unknowns. Target: at least 95% precision for automatic categories. Run locally on private data; publish totals only. |
 
 Use pytest, Hypothesis for decimal boundaries, rule trees and state invariants; integration tests with real PostgreSQL for concurrency, workspace FKs and interrupted jobs; contract tests for decision fields and RFC 9457 failures; Playwright for explanation/review/dry-run workflows. Stub optional models in normal CI; real model tests are optional, reproducible experiments. Proposed P0 performance target from standards: 10,000 typical rows in 60 seconds on documented hardware; separate import and classification timings and exclude optional AI from baseline. No benchmark has yet been run.
 

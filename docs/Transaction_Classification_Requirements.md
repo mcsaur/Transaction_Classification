@@ -76,7 +76,7 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | FR-035 | P0 | Track which transactions were exported to each target. New exports select only transactions not yet exported to that target by default, flag those changed since export, and let the user void an export that was never used. |
 | FR-036 | P0 | Skip rows the bank marks as pending. Count and show them in the preview; do not create transactions, report errors or block the import. |
 | FR-037 | P0 | Use the bank's cleaned payee name and category, where supplied, as suggestions. Let the user map each bank category to one of their own. A bank category never overrides a user decision and is never accepted automatically. |
-| FR-038 | P0 | Learn from transactions already categorized in Money Manager Ex: read its CSV export, match it to the raw bank rows, take over the owner's category names, and propose payees, aliases and remembered defaults for bulk approval. Record matched transactions as already in Money Manager Ex so that they are never exported again. |
+| FR-038 | P0 | Learn from transactions already categorized in Money Manager Ex: read its CSV export, match it to the raw bank rows, take over the owner's category names after offering to merge overlapping ones, and propose payees, aliases and remembered defaults for bulk approval. Record matched transactions as already in Money Manager Ex so that they are never exported again. Recognize the posted version of a row that was imported while pending, or typed by hand, instead of adding it twice. |
 
 See [Classification Standards and Taxonomy Design v0.6](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 

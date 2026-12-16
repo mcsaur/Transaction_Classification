@@ -31,6 +31,9 @@ Status: proposed baseline, not blanket approval. The owner confirmed CSV input, 
 | OD-25 | Cash deposits and withdrawals | **Decided by owner, 2026-12-15:** cash moved between the owner's accounts is a transfer, never income or spending. Rules in [Import Profiles](Transaction_Classification_Import_Profiles.md) §6 | Closed / 006 |
 | OD-26 | Pending rows | Skipped until posted (FR-036) | M2 / 005 |
 | OD-27 | QIF output for MMEX | **Decided by owner, 2026-12-15:** QIF and CSV are both first-version outputs. Includes pairing of same-currency transfers between own accounts. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §4 and §5 | Closed / 014 |
+| OD-28 | E-transfers with other people (Simplii) | The owner's rule says money in is income, but 40 of 42 e-transfers in the owner's records, and all 29 received, are filed as transfers. The design follows the records. Owner to confirm | M2 / 006 |
+| OD-29 | Overlapping category names | Owner to decide which to merge before history is learned; proposed pairs are listed by the application | M4 / 006 |
+| OD-30 | Category for refunds | The owner's records use both the original category and an income category for refunds. Proposed: the original category, so that spending totals are right | M4 / 006 |
 
 ## Hard gates versus experimental targets
 
