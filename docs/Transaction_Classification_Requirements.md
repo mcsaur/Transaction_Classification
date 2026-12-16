@@ -1,6 +1,6 @@
 # Open-source Financial Transaction Classification Engine
 
-**Software requirements document | Draft v0.6 | 2026-12-15**
+**Software requirements document | Draft v0.7 | 2026-12-16**
 
 Status: Proposed for review. Requirements describe intended behavior, not implemented capabilities. Working product name is descriptive and not final.
 
@@ -10,7 +10,15 @@ Status: Proposed for review. Requirements describe intended behavior, not implem
 
 Build a privacy-first, adaptive transaction enrichment tool that converts inconsistent bank exports into clean, categorized transactions for use in existing personal finance applications. It should remember user corrections from the first release, explain its recommendations, and work without paid services or AI. Optional local AI and machine learning should improve difficult classifications only where measured evidence justifies them.
 
-The initial use case is Canadian and US personal finances, but the core must not be tied to a bank, country, category taxonomy, AI provider, or budgeting application. The product is both a useful personal tool and a public demonstration of data engineering, applied AI, and software architecture.
+The initial use case is Canadian and US personal finances, but the core must not be tied to a bank, country, category taxonomy, AI provider, or budgeting application.
+
+**Goals, in order:**
+
+1. **Personal tool.** The owner uses it every month for their own budget. If it does not save time there, it has failed.
+2. **Open source.** Other people can use it, add their bank and improve it.
+3. **Portfolio.** It demonstrates the owner's skills to potential employers: requirements, data engineering, software architecture, testing, security and, later, applied AI.
+
+When the goals conflict, the first one decides. In particular, do not add technology only because it looks good in a portfolio.
 
 **In the owner's words:** read the raw files from different banks, and output a file that cleans up the data and adds what would otherwise be typed into Money Manager Ex by hand. After the clean file is imported, nothing should need editing there. [MMEX Integration](Transaction_Classification_MMEX_Integration.md) describes that file.
 
@@ -44,7 +52,7 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | FR-003 | P0 | Store original source row and import lineage; validate fields, report row-level errors, and preserve rejected records for correction without silently discarding them. |
 | FR-004 | P0 | Reimporting the same file must not create duplicates. For overlapping statements, use trusted source IDs where available; otherwise compare how many identical rows the account already has with how many the file contains, propose which rows are already imported, and let the user confirm the whole proposal in one step. Warn when a file matches another account better than the chosen one, because bank files may not name the account. Do not silently merge legitimate identical transactions. |
 | FR-005 | P0 | Support multiple accounts, institutions and ISO currency codes (initially CAD/USD). Preserve original amounts as decimal values; do not convert amounts implicitly. |
-| FR-006 | P0 | Identify transaction direction and type independently of category: expense, income, transfer candidate, refund, fee, unknown. Use the documented order: user choice, remembered payee default, profile patterns, then the profile's fallback for money out and money in, labelled as assumed (Engine Design §4.1). Recognized transfers and card payments must not be treated as spending. |
+| FR-006 | P0 | Identify transaction direction and type independently of category: expense, income, transfer candidate, refund, fee, unknown. Use the documented order: user choice, remembered payee default, profile patterns, then the profile's fallback for money out and money in, labelled as assumed (Engine Design §4.1). Recognized transfers and card payments must not be treated as spending. A refund returns to the category of the original purchase, never to income (Taxonomy Design §6.2). |
 | FR-007 | P0 | Normalize descriptions using adapter-specific cleanup while retaining original text; resolve known aliases to canonical payees, matching either the whole text or its start, because some banks cut names short or append changing references. Preserve useful merchant/location identifiers separately where possible. |
 | FR-008 | P0 | Manage payees, aliases, merchant types and many-to-many possible categories. Merchant type must remain independent of spending category. Payees need not be merchants. |
 | FR-009 | P0 | Provide editable hierarchical income/expense categories, stable IDs, optional starter taxonomy, and import/export of category mappings. Renaming categories must not break historical references. Use expense/income/transfer/neutral kinds and an original starter template; external crosswalks are optional P1. |
@@ -56,7 +64,7 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | FR-015 | P0 | Export reviewed transactions as CSV, using a generic writer and configurable target profiles, and as QIF for Money Manager Ex, with transfers between own accounts linked and a unique number on every entry. Verify both with a real import before declaring support. Export selections, category mappings, unresolved-row handling and transfer handling must be explicit. |
 | FR-016 | P1 | Use confirmed historical classifications to rank likely categories by payee, amount band, currency, account and transaction patterns. Do not train on unconfirmed AI predictions by default. |
 | FR-017 | P1 | Implement fuzzy merchant matching using string similarity; ambiguous candidates require review rather than forced merging. |
-| FR-018 | P1 | Detect candidate recurring payments, refunds and paired transfers across accounts, including cross-currency candidates; confirmation required for ambiguous matches. Summarize cash withdrawn and deposited per currency, and allow linking them as a group. P0 already pairs same-currency transfers between own accounts ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §5). In P0, cash withdrawals, cash deposits and ATM rebates are already treated as transfers, never as income or spending. |
+| FR-018 | P1 | Detect candidate recurring payments, refunds and paired transfers across accounts, including cross-currency candidates; confirmation required for ambiguous matches. Summarize cash withdrawn and deposited per currency, and allow linking them as a group. Show a running balance per person for money between friends. P0 already pairs same-currency transfers between own accounts ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §5). In P0, cash withdrawals, cash deposits and ATM rebates are already treated as transfers, never as income or spending. |
 | FR-019 | P1 | Suggest new aliases or contextual rules from repeated corrections. User must approve persistent changes. The direct "always for this payee" action is P0 (FR-033). |
 | FR-020 | P1 | Suggest missing categories, duplicate categories, conflicting rules and payees with frequent corrections; no automatic taxonomy changes. |
 | FR-021 | P1 | Extend import and export format adapters independently of institution/target profiles. Evaluate QFX/OFX first, because it normally carries a bank transaction ID for each entry; then QIF, XLSX and JSON. Prioritize based on demand, security and verified interoperability. Evaluate Actual Budget and Firefly III target profiles independently. Reading QIF files is P1; writing them is P0 (FR-015). Importing categorized history from Money Manager Ex is P0 (FR-038); other sources are P1. |
@@ -71,14 +79,14 @@ Full budgeting, account balance management, bill payments, bank credential colle
 | FR-030 | P0 | Ship an original editable starter category template as a versioned file in the repository; preserve stable keys and IDs. P1: reference releases and community data require documented rights, provenance and checksums before distribution. Updates never silently rewrite confirmed decisions. |
 | FR-031 | P1 | Support workspace payee code assertions, directional versioned crosswalks and category reference mappings (COICOP and optional Plaid); ambiguous mappings require review and explicit export choices. |
 | FR-032 | P2 | Support optional jurisdiction/version-specific NAICS and ISIC enrichment and evaluated AI-assisted taxonomy mapping; never create categories automatically. |
-| FR-033 | P0 | Remember a correction: "always for this payee" stores a payee default (transaction type and category) for money out or money in, optionally limited to one account. Confirm the payee and the text that identifies it first. Later matching transactions are accepted automatically, show the reason, stay unlocked and can be changed. Contextual rules outrank payee defaults. Nothing is remembered unless the user chooses it. |
+| FR-033 | P0 | Remember a correction: "always for this payee" stores a payee default (transaction type and category) for money out or money in, optionally limited to one account. Confirm the payee and the text that identifies it first. Later matching transactions are accepted automatically, show the reason, stay unlocked and can be changed. Contextual rules outrank payee defaults. Nothing is remembered unless the user chooses it. Payments to and from people ask for the reason each time unless the user turns that off for the person (Taxonomy Design §6.3). |
 | FR-034 | P0 | Reverse a committed import after a preview of what it affects, including reviewed and already exported transactions, then allow the same file to be imported again with a corrected profile. Allow rejected or skipped rows of a committed file to be retried without reversing it. |
 | FR-035 | P0 | Track which transactions were exported to each target. New exports select only transactions not yet exported to that target by default, flag those changed since export, and let the user void an export that was never used. |
 | FR-036 | P0 | Skip rows the bank marks as pending. Count and show them in the preview; do not create transactions, report errors or block the import. |
 | FR-037 | P0 | Use the bank's cleaned payee name and category, where supplied, as suggestions. Let the user map each bank category to one of their own. A bank category never overrides a user decision and is never accepted automatically. |
-| FR-038 | P0 | Learn from transactions already categorized in Money Manager Ex: read its CSV export, match it to the raw bank rows, take over the owner's category names after offering to merge overlapping ones, and propose payees, aliases and remembered defaults for bulk approval. Record matched transactions as already in Money Manager Ex so that they are never exported again. Recognize the posted version of a row that was imported while pending, or typed by hand, instead of adding it twice. |
+| FR-038 | P0 | Learn from transactions already categorized in Money Manager Ex: read its CSV export, match it to the raw bank rows, take over the owner's category names after offering to merge or rename them, and propose payees, aliases and remembered defaults for bulk approval. Record matched transactions as already in Money Manager Ex so that they are never exported again. Recognize the posted version of a row that was imported while pending, or typed by hand, instead of adding it twice. |
 
-See [Classification Standards and Taxonomy Design v0.6](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
+See [Classification Standards and Taxonomy Design v0.7](Transaction_Classification_Standards_and_Taxonomy_Design.md) for scheme semantics, provenance, release handling and adoption priorities.
 
 ## 5. Classification design
 
@@ -122,7 +130,7 @@ Stages may short-circuit on an unambiguous accepted result. Transaction type det
 }
 ```
 
-This is an illustrative rule, not a universal default. Rules saved in a workspace refer to a category by `category_id`. Portable templates and packs use `category_key` (here `groceries.snacks`), which is resolved to an ID when adopted. A CAD 8.75 Mobil purchase might be gas or snacks; CAD 15.00 does not satisfy the less-than condition. USD thresholds must be configured independently. Rules may target a merchant type or a specific merchant. Merchant defaults should be weaker than explicit contextual rules. No numerical confidence should be presented as a calibrated probability until tested.
+This is an illustrative rule, not a universal default. Rules saved in a workspace refer to a category by `category_id`. Portable templates and packs use `category_key` (here `food.snacks`), which is resolved to an ID when adopted. A CAD 8.75 Mobil purchase might be gas or snacks; CAD 15.00 does not satisfy the less-than condition. USD thresholds must be configured independently. Rules may target a merchant type or a specific merchant. Merchant defaults should be weaker than explicit contextual rules. No numerical confidence should be presented as a calibrated probability until tested.
 
 ### 5.3 Learning and knowledge sharing
 

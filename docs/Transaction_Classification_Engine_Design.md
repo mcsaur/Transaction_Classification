@@ -138,7 +138,7 @@ Profile patterns are an ordered, anchored list that the user can edit. The check
 | Transfer between own accounts; cash withdrawal or deposit | `transfer_candidate` |
 | Service charge, overdraft fee, interest charged | `fee` |
 | Refund, return, reversal | `refund` |
-| Person-to-person e-transfer | Depends on the user; set it in the profile (Simplii: `transfer_candidate`, OD-28) |
+| Person-to-person e-transfer | `transfer_candidate`, then ask what it was for ([Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3) |
 
 Fallback when nothing else matched. A profile can override the default:
 
@@ -161,7 +161,7 @@ Rules, hints and bank categories may only use these category kinds. A person may
 | `transfer_candidate` | transfer, neutral |
 | `unknown` | none automatically |
 
-A transfer candidate therefore can never become an expense automatically, but a remembered default may file a monthly card payment, or transfers between the user's own accounts, under a transfer category. Refunds keep their source sign and need review if no category can be established. P0 pairs same-currency transfers between own accounts by text, amount, sign and date ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §5). P1 pairs refunds and other transfers as candidates, never solely on matching amounts. Loan principal/interest is not inferable from statement text. P1 reported bank codes become an additional source between steps 2 and 3.
+A transfer candidate therefore can never become an expense automatically, but a remembered default may file a monthly card payment, or transfers between the user's own accounts, under a transfer category. Refunds keep their source sign and go to the category of the original purchase. When that purchase is unknown, suggest the payee's last used category and send the row to review. P0 pairs same-currency transfers between own accounts by text, amount, sign and date ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §5). P1 pairs refunds and other transfers as candidates, never solely on matching amounts. Loan principal/interest is not inferable from statement text. P1 reported bank codes become an additional source between steps 2 and 3.
 
 ## 5. Merchant entity resolution
 
@@ -216,7 +216,7 @@ Rules use immutable versioned JSON trees, stable category IDs, enabled flag, opt
 }
 ```
 
-Opt-in heuristic, not shipped as an enabled universal default. A category template key such as `groceries.snacks` resolves to an active workspace ID before activation. The example requires the category to exist. Exactly CAD 15.00, USD 8.75, a refund or unknown currency does not match. With P1 codes, a validated reported MCC 5542 may suggest fuel instead, but cannot override an explicit rule; show contradictory evidence and send uncertain suggestions to review. A separate, explicitly higher-ranked reported-code rule can be configured if desired. A statement cannot determine whether snacks or fuel were purchased.
+Opt-in heuristic, not shipped as an enabled universal default. A category template key such as `food.snacks` resolves to an active workspace ID before activation. The example requires the category to exist. Exactly CAD 15.00, USD 8.75, a refund or unknown currency does not match. With P1 codes, a validated reported MCC 5542 may suggest fuel instead, but cannot override an explicit rule; show contradictory evidence and send uncertain suggestions to review. A separate, explicitly higher-ranked reported-code rule can be configured if desired. A statement cannot determine whether snacks or fuel were purchased.
 
 ### 7.2 Precedence and conflict algorithm
 
@@ -240,14 +240,16 @@ A correction offers two choices: "just this one" (the default) and "always for t
 - **Scope:** payee, direction (money out or money in) and optionally one account. An account-specific default beats a general one.
 - **Content:** transaction type and category. Remembering both means a salary deposit or a monthly card payment stops needing review.
 - **Recognition:** before saving, show the payee and the text that identifies it, for example `mobil`. If the payee is new or unresolved, create the payee and alias in the same step. Otherwise next month's transaction would not be recognized.
-- **Effect:** later matching transactions are accepted automatically with method `payee_default` and the reason "You chose Automotive:Gas for Mobil on 15 December". They are not locked and are not confirmed labels for learning.
-- **Precedence:** explicit rules win. If Mobil defaults to Automotive:Gas and a rule suggests Groceries:Snacks below CAD 15, a CAD 8.75 purchase gets the snack suggestion and a CAD 60 purchase gets Gas.
+- **Effect:** later matching transactions are accepted automatically with method `payee_default` and the reason "You chose Automobile:Gas for Mobil on 15 December". They are not locked and are not confirmed labels for learning.
+- **Precedence:** explicit rules win. If Mobil defaults to Automobile:Gas and a rule suggests Food:Snacks below CAD 15, a CAD 8.75 purchase gets the snack suggestion and a CAD 60 purchase gets Gas.
 - **Existing transactions:** offer to apply the default to other unreviewed transactions of the payee through a normal classification run. Confirmed decisions never change.
 - **Changing it:** the payee page lists its defaults, which can be edited or turned off. A later "always" choice replaces the earlier one.
 
 For merchants that sell many kinds of things, such as Amazon or Costco, the UI should keep "just this one" selected and say that a single category may not fit.
 
-**From existing history (FR-038):** defaults can also be proposed from transactions the user already categorized in Money Manager Ex. Propose one only when the payee has at least two matched transactions in that direction and all have the same category. In a test on the owner's history this threshold gave 96% correct automatic categories once overlapping category names were merged. The user approves them in bulk. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §7.
+**Payments to and from people** are never learned automatically, not even from a consistent history, because the same friend can repay a purchase once and lend money the next time. A payee marked as a person goes to review with the choices in [Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3. Choosing "repays something I bought" sets the type to `refund` and asks for the category of that purchase. The user can turn the question off for one person, for example for a monthly shared bill.
+
+**From existing history (FR-038):** defaults can also be proposed from transactions the user already categorized in Money Manager Ex. Propose one only when the payee has at least two matched transactions in that direction and all have the same category. In a test on a real history this threshold gave 96% correct automatic categories once overlapping category names were merged. The user approves them in bulk. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §7.
 
 ### 8.2 Bank categories (P0)
 
@@ -332,7 +334,7 @@ Prompt contract: versioned system instruction to classify only supplied transact
 ```json
 {
   "transaction": {"payee":"Mobil","merchant_type":"gas_station","amount":"-8.75","currency_code":"CAD","transaction_type":"expense"},
-  "candidates": [{"id":"cat-snacks","label":"Groceries:Snacks"},{"id":"cat-fuel","label":"Automotive:Gas"}],
+  "candidates": [{"id":"cat-snacks","label":"Food:Snacks"},{"id":"cat-fuel","label":"Automobile:Gas"}],
   "confirmed_examples": [{"amount":"-7.50","currency_code":"CAD","category_id":"cat-snacks"}],
   "reported_codes": []
 }
@@ -409,7 +411,7 @@ Proposed 95% auto-accept precision target from Technology Standards, with covera
 | CE-23 | P0 | "Always for this payee" creates alias and default together; the next import is accepted automatically; a contextual rule still wins; turning the default off stops it; a money-out default does not apply to money in. |
 | CE-24 | P0 | A prefix alias recognizes a shortened name and a name with a changing reference; exact beats prefix; longer prefix beats shorter; equal matches for different payees go to review. |
 | CE-25 | P0 | A mapped bank category is suggested only when nothing stronger applies, is never auto-accepted, and changing it later does not alter existing decisions. |
-| CE-26 | P0 | History with a consistent payee proposes one default; a payee with mixed categories proposes none; nothing applies before approval; category names keep the owner's exact spelling. |
+| CE-26 | P0 | History with a consistent payee proposes one default; a payee with mixed categories proposes none; nothing applies before approval; category names keep the user's exact spelling; payments to and from people propose none. |
 | CE-27 | P0 | Replay of matched history in date order, using only earlier rows: report automatic coverage and precision, suggestions and unknowns. Target: at least 95% precision for automatic categories. Run locally on private data; publish totals only. |
 
 Use pytest, Hypothesis for decimal boundaries, rule trees and state invariants; integration tests with real PostgreSQL for concurrency, workspace FKs and interrupted jobs; contract tests for decision fields and RFC 9457 failures; Playwright for explanation/review/dry-run workflows. Stub optional models in normal CI; real model tests are optional, reproducible experiments. Proposed P0 performance target from standards: 10,000 typical rows in 60 seconds on documented hardware; separate import and classification timings and exclude optional AI from baseline. No benchmark has yet been run.

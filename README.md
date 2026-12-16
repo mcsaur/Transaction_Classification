@@ -1,0 +1,124 @@
+# Transaction Classification
+
+**Turn raw bank files into clean, categorized transactions that are ready for your budgeting app.**
+
+> **Status: design stage.** There is no working software yet. The design documents are written, the approach has been tested on real data in a small experiment, and coding starts with milestone M0. Everything below describes what is being built.
+
+## Why this exists
+
+Every bank exports transactions differently. One gives separate columns for money in and money out, another gives a single signed amount. Store names arrive like this:
+
+```text
+10/02/2026, POS MERCHANDISE EXAMPLE GROCER #0421,41.23,
+```
+
+I use [Money Manager Ex](https://www.moneymanagerex.org/) for my budget. Importing a bank file is easy. The work comes afterwards: fixing the payee names and choosing a category for each transaction, one by one, every month. Banks do offer categories, but they are often too general, and some banks give none at all.
+
+This program takes over that manual step. It reads the raw files from different banks and writes one clean file with the missing information filled in:
+
+| Date | Payee | Amount | Category |
+|---|---|---|---|
+| 2026-10-02 | Example Grocer | -41.23 | Food:Groceries |
+
+**The goal: after importing the clean file, there is nothing left to fix by hand.**
+
+It is not another budgeting app. It sits between your bank and the app you already use.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Bank files<br/>CSV, any layout] --> B[Read and clean up]
+    B --> C[Recognize the payee]
+    C --> D[Choose a category]
+    D --> E[You check only<br/>what is uncertain]
+    E --> F[Clean file<br/>QIF or CSV]
+    F --> G[Money Manager Ex]
+    E -. remembers your choices .-> C
+```
+
+1. **Import** a bank's CSV file. Known banks are recognized. For a new bank, you match the columns once on a mapping screen and save the result.
+2. **Clean up** names, so that `EXAMPLE GROCER #0421` and `EXAMPLE GROCER 17 ANYTOWN` become one payee.
+3. **Categorize** using your own rules and earlier choices. Every result shows its reason.
+4. **Review** the uncertain ones. Say "just this one" or "always for this payee", and the program remembers.
+5. **Export** to Money Manager Ex.
+
+## Planned for the first release
+
+- CSV import with ready-made profiles for Simplii Financial (Canada) and USAA (US), and a mapping screen for other banks
+- Payee cleanup and your own categories, with a starter list
+- Remembered corrections, and rules such as "a small purchase at a gas station is probably a snack"
+- Learning from transactions you already categorized in Money Manager Ex
+- Transfers, cash withdrawals and refunds handled correctly, so they do not distort income or spending
+- CSV and QIF export that never sends the same transaction twice
+- Any import can be undone
+- Canadian and US dollars, never mixed or converted silently
+
+**Later:** more file formats, better guesses from history, shared households, and optional AI that runs on your own computer. AI is added only if it measurably beats the simple methods.
+
+## Your data stays on your computer
+
+- Runs locally and works offline. No bank login, cloud account, paid service or tracking.
+- The original bank row is always kept, so every change can be traced.
+- No real financial data belongs in this repository. Examples and tests use invented transactions only.
+
+## Project goals
+
+1. **Solve my own problem.** I built the plan around my own monthly routine, and I will be its first user.
+2. **Be useful to others.** The project is meant to be open source, so that anyone can use it, add their bank or improve it.
+3. **Show how I work.** This is also a portfolio project. It shows how I take a real problem from requirements through design to tested software.
+
+For readers interested in the third goal, good places to start:
+
+| Topic | Where to look |
+|---|---|
+| Turning a need into requirements | [Requirements](docs/Transaction_Classification_Requirements.md) |
+| Architecture and trade-offs | [System Architecture](docs/Transaction_Classification_System_Architecture.md), [decision records](docs/adr/README.md) |
+| Data modeling | [Database Design](docs/Transaction_Classification_Database_Design.md) |
+| API design | [API Specification](docs/Transaction_Classification_API_Specification.md) |
+| Testing an idea before building it | [Test against real history](docs/Transaction_Classification_MMEX_Integration.md#8-test-against-a-real-history) |
+| Security and privacy | [Security and Privacy Design](docs/Transaction_Classification_Security_and_Privacy_Design.md) |
+| Planning | [Roadmap](docs/Transaction_Classification_Development_Roadmap.md) |
+
+## Technology
+
+Planned: Python 3.14, FastAPI, Pydantic, SQLAlchemy and PostgreSQL for the backend; React and TypeScript for the interface; Docker Compose to run it; pytest, Playwright and GitHub Actions to test it. The reasons are in [Technology and Standards](docs/Transaction_Classification_Technology_and_Standards.md).
+
+## Getting started
+
+There is nothing to install yet. Setup instructions will appear here with the first runnable version. To read the design:
+
+```bash
+git clone https://github.com/mcsaur/Transaction_Classification.git
+```
+
+Then open the [documentation index](docs/README.md), which lists every document and what it covers.
+
+## Roadmap
+
+| Milestone | Result | Status |
+|---|---|---|
+| M0 | Open questions answered, project set up | In progress |
+| M1 | Secure foundation: database, login, interface shell | Planned |
+| M2 | CSV import | Planned |
+| M3 | Payees and categories | Planned |
+| M4 | Review and remembered corrections | Planned |
+| M5 | Export to Money Manager Ex: **first useful version** | Planned |
+| M6 | Rules based on amount, account and more | Planned |
+| M7 | First public release | Planned |
+
+Details are in the [Roadmap](docs/Transaction_Classification_Development_Roadmap.md), and changes are in the [Changelog](docs/CHANGELOG.md).
+
+## Contributing
+
+The project is not ready for code contributions yet, but questions and ideas are welcome as GitHub issues. Please never post real bank statements or transactions, not even a single row or a screenshot. Invent an example instead.
+
+## License
+
+Not chosen yet. Apache-2.0 is proposed. Until a `LICENSE` file is added, nobody has formal permission to reuse this work.
+
+## Author
+
+Mark Saur ([@mcsaur](https://github.com/mcsaur)). The design documents were written with the help of AI tools; the requirements and decisions are mine.
+
+Money Manager Ex, Simplii Financial and USAA are not affiliated with this project.

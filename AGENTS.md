@@ -1,8 +1,8 @@
 # AGENTS.md — Financial Transaction Classification Engine
 
-Instructions for human and AI contributors. **Design baseline:** v0.6. **Code status:** none yet; start at M0.
+Instructions for human and AI contributors. **Design baseline:** v0.7. **Code status:** none yet; start at M0.
 
-Build a local-first, explainable transaction classifier that feeds existing budgeting tools. It reads raw bank CSV files and writes clean QIF or CSV files, so that nothing needs editing after import into Money Manager Ex (MMEX). It is not a budgeting application. Financial correctness, privacy and everyday usefulness come before feature count.
+Build a local-first, explainable transaction classifier that feeds existing budgeting tools. It reads raw bank CSV files and writes clean QIF or CSV files, so that nothing needs editing after import into Money Manager Ex (MMEX). It is not a budgeting application. It is a personal tool first, then an open-source project and a portfolio piece; do not add technology for show. Financial correctness, privacy and everyday usefulness come before feature count.
 
 ## Before changing anything
 
@@ -54,7 +54,7 @@ If documents conflict, stop on that point, name the conflict, propose a fix and 
 **Classification**
 - Order: locked user decision, account rule, workspace rule, remembered payee default, history (P1), merchant hint, mapped bank category, optional AI (P2), otherwise review.
 - Only explicit `auto_accept` rules and remembered payee defaults accept automatically in P0. Nothing is remembered unless the user chooses it.
-- An unresolved transfer never becomes an expense automatically.
+- An unresolved transfer never becomes an expense automatically. A refund returns to its original category, never to income. Payments between friends are asked about each time.
 - Background work never overwrites a user's correction; check the revision and lock when saving.
 - Show a plain reason for every decision. Do not present a rule match or similarity score as a probability.
 

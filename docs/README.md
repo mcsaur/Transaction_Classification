@@ -1,6 +1,8 @@
-# Documentation index — v0.6
+# Documentation index — v0.7
 
-2026-12-15 · Proposed design baseline. CSV input, CSV and QIF output, and the v0.4 scope changes are owner-requested; other proposed defaults remain subject to ADRs and validation.
+New here? Start with the [project README](../README.md), which explains what the program is for.
+
+2026-12-16 · Proposed design baseline. CSV input, CSV and QIF output, and the v0.4 scope changes are owner-requested; other proposed defaults remain subject to ADRs and validation.
 
 ## Reading order and authority
 

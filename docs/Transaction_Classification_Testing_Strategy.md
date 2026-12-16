@@ -85,6 +85,8 @@ Format adapter contract suite: test headered/headerless CSV, quoted delimiters/n
 | FIN-24 | Transfers between two accounts: same day, equal amounts twice, other side missing, three days apart, different currencies | Same-day pairs by count; the rest waits or is proposed; nothing paired across currencies; no amount counted twice |
 | FIN-25 | QIF file with two accounts, a linked transfer, a category containing a slash and bank text containing line breaks | Valid entries, exact account names, one line per field, unique numbers, totals reconcile; in MMEX a second import adds nothing |
 | FIN-26 | History contains a row imported while pending and a row typed by hand; the next bank file has both, one with a changed amount | Both recognized and shown to the user; neither exported again |
+| FIN-27 | Same friend sends three payments: a repayment, help, and help returned | All three go to review, also when earlier ones had the same category; the repayment lowers the purchase category; the others change neither income nor spending |
+| FIN-28 | Refund from a known store and from a general store | The first suggests the original category, the second stays in review; neither becomes income |
 
 Reconciliation oracle: partition parsed data rows into new accepted, linked existing, rejected and unresolved dispositions (plus explicitly documented ignored non-data lines). For committed accepted rows reconcile mapped amounts to canonical links; do not double-count a canonical transaction linked by multiple imports. Reconcile unique newly created transactions separately, grouped by account and currency, with Decimal sums. Report counts, signs, dates, currency and mapping differences. Do not sum unlike currencies. A failed import must not leave a misleading committed status. Test the declared NUMERIC(20,8) bounds and currency precision validation before database insertion. Exact supported minor-unit and source precision rules still require an ADR.
 
@@ -96,7 +98,7 @@ Use existing CE-01–22 and TAX-01–13 acceptance IDs from their companion desi
 
 | Input (synthetic) | Expected under sample rule |
 |---|---|
-| Mobil gas station expense, CAD -8.75 | Suggest Groceries:Snacks; do not auto-accept |
+| Mobil gas station expense, CAD -8.75 | Suggest Food:Snacks; do not auto-accept |
 | CAD -14.99 | Suggest snacks |
 | CAD -15.00 or -15.01 | No match for small-purchase rule |
 | USD -8.75 | No match for CAD rule |
@@ -108,8 +110,8 @@ Use existing CE-01–22 and TAX-01–13 acceptance IDs from their companion desi
 | Equal scope/priority, differing categories or modes | Conflict, review required |
 | Account-specific versus workspace rule | Account-specific wins under proposed precedence |
 | Confirmed and locked category | Preserve regardless of new rule or model |
-| Mobil default Automotive:Gas, CAD -60.00, sample rule active | Auto-accept Automotive:Gas with method payee_default |
-| Mobil default Automotive:Gas, CAD -8.75, sample rule active | Suggest snacks; the rule outranks the default |
+| Mobil default Automobile:Gas, CAD -60.00, sample rule active | Auto-accept Automobile:Gas with method payee_default |
+| Mobil default Automobile:Gas, CAD -8.75, sample rule active | Suggest snacks; the rule outranks the default |
 
 Use explicit fixture rules for each expected result; merchant knowledge alone cannot establish what was purchased. Test true/false/unknown truth tables for nested AND/OR, missing fields, typed comparisons and bounds on regex/predicate complexity. Check invalid rule versions, archived categories, foreign workspace IDs, deterministic ordering, duplicate equivalent outcomes and conflicting outcomes. Ensure suggestion rules terminate the pipeline without escalation to learned auto-acceptance. P0 automatic acceptance is limited to eligible explicit auto_accept rules and remembered payee defaults; merchant hints stay suggestions.
 

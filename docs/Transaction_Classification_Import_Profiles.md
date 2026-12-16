@@ -80,10 +80,10 @@ Type patterns, first match wins:
 | `NSF FEE` | `fee` |
 | `INTERNET BILL PAYMENT` followed by a card network name | `transfer_candidate` (card payment) |
 | `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate`, payee Cash (see §6) |
-| `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named (see OD-28) |
+| `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named; the user says what it was for ([Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3) |
 | `INTEREST` | `income` |
 
-Fallback, set by the owner: **money out is `expense`, money in is `income`**. Both are shown as assumed. E-transfers have their own pattern because the owner's records file nearly all of them, in both directions, as transfers. Type alone does not choose a category, so these rows still go to review until a payee is remembered.
+Fallback, set by the owner: **money out is `expense`, money in is `income`**. Both are shown as assumed. E-transfers have their own pattern, because money between friends is usually neither income nor spending. Type alone does not choose a category, so these rows still go to review.
 
 ## 5. USAA profile
 
@@ -123,16 +123,16 @@ A transfer between two USAA accounts appears once in each file, with opposite si
 
 ## 6. Moving cash between accounts
 
-The owner moves money from the US account to the Canadian account in cash: withdraw at a Canadian ATM with the USAA card, then deposit at a Simplii ATM. **Neither step is spending or income.**
+Some people move money between banks or countries in cash: withdraw from one account, then deposit into another. **Neither step is spending or income.**
 
 Rules in P0:
 
 - Withdrawals, deposits and ATM rebates are `transfer_candidate` with the payee **Cash**, whichever machine was used. ATM rows name the machine's location, so without this every location would become its own payee.
-- The starter category is `transfers.cash`. Choosing "always for this payee" once for money out and once for money in covers all later cash rows.
+- The starter category is `transfer.cash`. Choosing "always for this payee" once for money out and once for money in covers all later cash rows.
 - An ATM rebate belongs with the withdrawal. The machine's fee is inside the withdrawn amount and the rebate returns it. Filing the rebate under bank fees would show a negative fee that was never recorded as a cost.
-- A withdrawal is in USD and a deposit in CAD. Both keep their own amount and currency. Nothing is converted.
+- A withdrawal and a deposit can be in different currencies. Both keep their own amount and currency. Nothing is converted.
 
-**Do not match withdrawals to deposits one to one.** In the owner's files, several withdrawals can feed one deposit, deposits can follow days later, and only part of the cash is deposited. Cash that is not deposited was spent or is still in hand, and the bank files cannot say which. The user may file such an amount under a spending category; splitting one withdrawal between transfer and spending is P2 (FR-027).
+**Do not match withdrawals to deposits one to one.** Several withdrawals can feed one deposit, deposits can follow days later, and sometimes only part of the cash is deposited. Cash that is not deposited was spent or is still in hand, and the bank files cannot say which. The user may file such an amount under a spending category; splitting one withdrawal between transfer and spending is P2 (FR-027).
 
 P1 adds a cash summary for a chosen period: total withdrawn less rebates, and total deposited, side by side per currency. It helps the user notice cash spending that no category shows. The user can also link withdrawals and deposits as a group and see the implied exchange rate.
 
@@ -191,9 +191,9 @@ The same screen layout serves the **output** side: choose which fields to write,
 
 To add a bank: open its file here, map the columns, compare the totals with the bank's website, add patterns for texts whose type came out wrong, and save. To contribute a profile, write an invented sample file and expected results; real rows are never accepted.
 
-## 9. What the owner's files showed
+## 9. What a check on real files showed
 
-Counts only, from 621 rows: about three and a half months of one Simplii account and six weeks of two USAA accounts.
+Counts only, from 621 rows in three bank files. No transactions are recorded here.
 
 | Question | Result |
 |---|---|

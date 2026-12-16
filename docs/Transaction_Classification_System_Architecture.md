@@ -219,7 +219,7 @@ Context includes workspace-scoped transaction, resolved merchant candidate, perm
 
 Manual confirmation/lock > applicable explicit rule > remembered payee default > confirmed history > merchant hints > mapped bank category > learned candidates. Within explicit rules, evaluate scope and priority deterministically; equally ranked divergent actions require review. Proposed tie policy: same priority and same outcome may consolidate evidence; never break conflicting ties using creation time. User rules can override public hints. Rules are validated JSON predicate trees with bounded nesting and safe regex execution; no executable code.
 
-Example: gas station, expense, CAD, absolute expense amount < 15.00 → suggest `groceries.snacks`. Exactly CAD 15 does not match. Unknown currency or transfer type does not match. A user can choose a different category or approve a future rule separately. The application cannot infer item-level purchases from a bank statement alone.
+Example: gas station, expense, CAD, absolute expense amount < 15.00 → suggest `food.snacks`. Exactly CAD 15 does not match. Unknown currency or transfer type does not match. A user can choose a different category or approve a future rule separately. The application cannot infer item-level purchases from a bank statement alone.
 
 Reported codes are optional P1 evidence, not a mandatory stage or overriding authority. Code-dependent predicates abstain on missing/invalid required evidence; raw predicates remain pending approval. Preserve locks and transfer guardrails. Record used assertion IDs and release/mapping versions in decisions. P1 crosswalks are directional and never silently alter effective categories.
 

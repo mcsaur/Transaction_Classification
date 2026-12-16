@@ -1,6 +1,6 @@
 # Financial Transaction Classification Engine — Classification Standards and Taxonomy Design
 
-**Version:** 0.6 · **Status:** Proposed design · **Date:** 2026-12-15  
+**Version:** 0.7 · **Status:** Proposed design · **Date:** 2026-12-15  
 **Companion documents:** Requirements, Technology and Engineering Standards, System Architecture, Database Design, API Specification (all v0.6).  
 **Priority:** P0 = MVP; P1 = enrichment/community; P2 = advanced experimentation.
 
@@ -43,8 +43,8 @@ MVP must work without any downloaded reference dataset, internet connection, mod
 | Industry | Establishment/payee | NAICS code | Multiple candidates by jurisdiction/activity |
 | Financial activity | Transaction | BTC combination; internal `expense` | Zero or more external assertions; one effective internal type |
 | Consumption purpose | Transaction/category mapping | Motor fuel | Optional; may be ambiguous |
-| Budget category | Transaction | `automotive.gas` | One effective category in MVP, future splits |
-| Export mapping | Category and target profile | Automotive:Gas | Profile-specific, explicit |
+| Budget category | Transaction | `automobile.gas` | One effective category in MVP, future splits |
+| Export mapping | Category and target profile | Automobile:Gas | Profile-specific, explicit |
 
 A payee need not be a merchant (employer, individual, bank, landlord). Do not assign an MCC to every counterparty. MCC at a merchant location or terminal can differ from the brand-level association. A reported MCC is a source fact, not a guarantee of the purchased item or a globally verified merchant identity.
 
@@ -71,9 +71,9 @@ Illustrative associations (not a distributable MCC catalog): `5541` service stat
 
 | Hypothetical Mobil purchase | Reported MCC | Candidate | Handling |
 |---|---|---|---|
-| CAD 8.75 | 5541 | Groceries:Snacks | Conditional user rule may suggest; review if uncertain |
-| CAD 8.75 | 5542 | Automotive:Gas | Fuel evidence; review conflicting user rules |
-| CAD 75.00 | absent | Automotive:Gas | Merchant hint or explicit rule, not a reported MCC |
+| CAD 8.75 | 5541 | Food:Snacks | Conditional user rule may suggest; review if uncertain |
+| CAD 8.75 | 5542 | Automobile:Gas | Fuel evidence; review conflicting user rules |
+| CAD 75.00 | absent | Automobile:Gas | Merchant hint or explicit rule, not a reported MCC |
 | USD 8.75 | absent | Unknown | CAD threshold must not apply |
 
 Payee-level inferred codes must not be copied into a transaction's reported-code field. Preserve conflicting assertions, including differences between sources; expose conflict evidence rather than choosing silently. Permit merchant rules to use reported MCC separately from inferred MCC; default to reported-only for MCC predicates unless the user explicitly opts into inferred data.
@@ -88,44 +88,99 @@ The existing P0 `transaction_type` enum remains `expense`, `income`, `transfer_c
 |---|---|---|
 | Card purchase | expense if purchase evidence supports it | Candidate expense category |
 | Card balance payment | transfer_candidate | Exclude from automatic expense classification |
-| ATM withdrawal, cash deposit, ATM rebate | transfer_candidate | Transfers:Cash; never income or spending automatically (Import Profiles §6) |
+| ATM withdrawal, cash deposit, ATM rebate | transfer_candidate | Transfer:Cash; never income or spending automatically (Import Profiles §6) |
 | Salary deposit | income if supported | Income:Salary |
-| Bank charge | fee | Financial:Bank Fees |
-| Refund | refund | Preserve original sign; later link to purchase |
+| Bank charge | fee | Banking:Fees |
+| Refund | refund | Category of the original purchase (§6.2); preserve original sign; later link to purchase |
+| Person-to-person payment | transfer_candidate until the user says what it was for | Ask each time (§6.3) |
 | Loan repayment | unknown or expense/transfer candidate depending on evidence | Do not infer principal/interest split |
 
 Direction and signed amount are retained independently. A bank description alone cannot establish final transfer pairing or identify individual loan components. A BTC crosswalk MUST support abstention, and MUST NOT force classification of ambiguous movements.
 
 ## 6. COICOP and the default budget taxonomy
 
-Use COICOP 2018 as a reference for consumption purpose, not as the application's mandatory category hierarchy. A workspace may rename, move, add or archive categories without changing external standards. COICOP household divisions cover food, clothing, housing, health, transport, communication, recreation, education, hospitality, financial services and other consumption purposes; non-consumption cash flows require separate treatment.
+Use COICOP 2018 as a reference for consumption purpose, not as the application's mandatory category hierarchy. A workspace may rename, move, add or archive categories without changing external standards. COICOP sorts household spending into 13 divisions; non-consumption cash flows, such as transfers, income and loan payments, require separate treatment.
 
-Proposed original starter categories (not a reproduction of a third-party taxonomy):
+### 6.1 How the starter categories were chosen
 
-| Kind | Stable key | Display path examples |
+Bank categories are often too general, and a list that grows by hand collects overlapping names, such as Gas next to Automobile:Gas. The starter list follows six rules:
+
+1. **Two levels.** A parent answers "which part of life", a child answers "what exactly". Reports can use either level.
+2. **One place for each purchase.** If two categories could both be right, merge them or write down the difference.
+3. **Purpose, not store.** The same store can sell food, medicine and clothing.
+4. **Only categories someone would act on.** Split when it helps a budget decision, not because a standard has a code for it.
+5. **Transfers are not spending.** Own accounts, cash, card payments and money between friends are kept apart from income and expenses.
+6. **No "Miscellaneous".** Shopping:General is the one deliberate exception, for stores that sell everything. The unsure rest stays in review.
+
+Proposed original starter categories (not a reproduction of a third-party taxonomy). Every `parent.child` key has a parent, such as Food, which is installed first. The COICOP column is a project reading for orientation, not an official mapping.
+
+| Kind | Stable key | Display path | Nearest COICOP 2018 division |
+|---|---|---|---|
+| expense | food.groceries | Food:Groceries | 01 Food and non-alcoholic beverages |
+| expense | food.snacks | Food:Snacks | 01, or 11 if served |
+| expense | food.restaurants | Food:Restaurants | 11 Restaurants and accommodation |
+| expense | food.fast_food | Food:Fast Food | 11 |
+| expense | bills.rent | Bills:Rent | 04 Housing and utilities |
+| expense | bills.utilities | Bills:Utilities | 04 |
+| expense | bills.internet | Bills:Internet | 08 Information and communication |
+| expense | bills.telephone | Bills:Telephone | 08 |
+| expense | bills.insurance | Bills:Insurance | 12 Insurance and financial services |
+| expense | home.improvement | Home:Improvement | 04 or 05, by item |
+| expense | home.furnishings | Home:Furnishings | 05 Household goods |
+| expense | home.supplies | Home:Supplies | 05 |
+| expense | automobile.gas | Automobile:Gas | 07 Transport |
+| expense | automobile.tolls | Automobile:Tolls | 07 |
+| expense | automobile.maintenance | Automobile:Maintenance | 07 |
+| expense | automobile.loan | Automobile:Loan | Not applicable |
+| expense | health.medical | Health:Medical | 06 Health |
+| expense | health.pharmacy | Health:Pharmacy | 06 |
+| expense | health.fitness | Health:Fitness | 09 Recreation, sport and culture |
+| expense | personal.clothing | Personal:Clothing | 03 Clothing and footwear |
+| expense | personal.beauty | Personal:Beauty | 13 Personal care and other |
+| expense | pets | Pets | 09 |
+| expense | entertainment.subscriptions | Entertainment:Subscriptions | 08 or 09, by service |
+| expense | entertainment.activities | Entertainment:Activities | 09 |
+| expense | hobbies | Hobbies | 09 |
+| expense | education | Education | 10 Education |
+| expense | travel.lodging | Travel:Lodging | 11 |
+| expense | travel.activities | Travel:Activities | 09 |
+| expense | gifts.gifts | Gifts:Gifts | By item |
+| expense | gifts.donations | Gifts:Donations | Not applicable |
+| expense | shopping.general | Shopping:General | Mixed |
+| expense | taxes | Taxes | Not applicable |
+| expense | banking.fees | Banking:Fees | 12 |
+| expense | banking.loan_payments | Banking:Loan Payments | Not applicable |
+| income | income.salary | Income:Salary | Not applicable |
+| income | income.benefits | Income:Benefits | Not applicable |
+| income | income.interest | Income:Interest | Not applicable |
+| income | income.other | Income:Other | Not applicable |
+| transfer | transfer.own_accounts | Transfer:Own Accounts | Not applicable |
+| transfer | transfer.cash | Transfer:Cash | Not applicable |
+| transfer | transfer.credit_card | Transfer:Credit Card Payment | Not applicable |
+| transfer | transfer.friends | Transfer:Friends | Not applicable |
+| neutral | unallocated.cash | Unallocated:Cash (cash spent, purpose unknown) | Unknown |
+
+Existing category kinds (`expense`, `income`, `transfer`, `neutral`) remain unchanged. Unknown/unclassified is a review state, not an expense category required for every workspace. Category labels are editable, keys and UUIDs are stable; colon paths are derived. Do not auto-create categories from a standard, model or incoming file without user approval.
+
+### 6.2 Refunds
+
+A refund goes back to the category of the original purchase, not to income. Returning a 60.00 shirt lowers Personal:Clothing by 60.00, so the budget shows what was really spent. If the original purchase is unknown, suggest the category last used for that payee and leave the row in review.
+
+### 6.3 Money between friends
+
+The bank text for a person-to-person payment names the person but not the reason, and the same friend can repay a purchase one week and lend money the next. The application therefore asks each time and offers these choices:
+
+| What happened | Category | Effect on the budget |
 |---|---|---|
-| expense | groceries | Groceries |
-| expense | groceries.snacks | Groceries:Snacks |
-| expense | dining | Dining |
-| expense | automotive.gas | Automotive:Gas |
-| expense | automotive.maintenance | Automotive:Maintenance |
-| expense | housing.rent | Housing:Rent |
-| expense | utilities.internet | Utilities:Internet |
-| expense | household.supplies | Household:Supplies |
-| expense | entertainment.streaming | Entertainment:Streaming |
-| expense | health | Health |
-| expense | clothing | Clothing |
-| expense | financial.bank_fees | Financial:Bank Fees |
-| income | income.salary | Income:Salary |
-| income | income.other | Income:Other |
-| transfer | transfers.credit_card | Transfers:Credit Card Payment |
-| transfer | transfers.own_accounts | Transfers:Own Accounts |
-| transfer | transfers.cash | Transfers:Cash |
-| neutral | unallocated.cash | Unallocated:Cash (cash spent, purpose unknown) |
+| A friend repays something you bought for them | The category of that purchase, like a refund | Spending falls to your own share |
+| A friend sends money to help you, or you repay them | Transfer:Friends | None; it is neither income nor spending |
+| You send money to help a friend, or they repay you | Transfer:Friends | None |
+| You pay a friend for your share of something | The category of what it was for | Counts as spending |
+| It was a gift and nobody expects it back | Gifts:Gifts when sent, Income:Other when received | Counts |
 
-This is a starting subset; parents must be installed before children. Existing category kinds (`expense`, `income`, `transfer`, `neutral`) remain unchanged. Unknown/unclassified is a review state, not an expense category required for every workspace. Refunds remain a transaction type; avoid inventing an income category for every refund. Category labels are editable, keys and UUIDs are stable; colon paths are derived. Do not auto-create categories from a standard, model or incoming file without user approval.
+The payee is the person. Adding up Transfer:Friends for one person shows who is ahead: money sent minus money received. A view of that balance per person is P1. If a loan becomes a gift, change its category.
 
-P1 mappings can associate `automotive.gas` with the relevant COICOP motor fuel class and `groceries.snacks` with one or more appropriate food classes. A mixed basket or broad budget category may map to multiple consumption purposes and cannot be automatically allocated by amount. Transfers, salary and loan principal may be explicitly `not_applicable` to COICOP. Do not claim COICOP-compatible totals without a verified mapping and adequate transaction evidence.
+P1 mappings can associate `automobile.gas` with the relevant COICOP motor fuel class and `food.snacks` with one or more appropriate food classes. A mixed basket or broad budget category may map to multiple consumption purposes and cannot be automatically allocated by amount. Transfers, salary and loan principal may be explicitly `not_applicable` to COICOP. Do not claim COICOP-compatible totals without a verified mapping and adequate transaction evidence.
 
 ## 7. Interoperability and crosswalk semantics
 

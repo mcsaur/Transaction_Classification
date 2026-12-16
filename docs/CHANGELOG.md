@@ -1,5 +1,16 @@
 # Documentation changelog
 
+## v0.7 — 2026-12-16
+
+Changed: Requirements, Standards and Taxonomy Design, Engine Design, Import Profiles, MMEX Integration, Testing Strategy and the indexes. Other documents keep the v0.6 label.
+
+- Added a project README: purpose, how it works, status, goals, technology, roadmap and license status.
+- Stated the three goals in Requirements §1: personal tool, open source, portfolio.
+- New starter category list with the rules behind it (OD-29). Example names changed to match, for example `Automobile:Gas` and `Food:Snacks`.
+- Owner decision (OD-30, closed): refunds return to the category of the original purchase.
+- Money between friends: ask each time; repayments lower the original category, the rest is `Transfer:Friends` (OD-28).
+- Removed descriptions of personal habits from the documents.
+
 ## v0.6.1 — 2026-12-15
 
 Other documents keep the v0.6 label.
@@ -7,7 +18,7 @@ Other documents keep the v0.6 label.
 - Tested the approach against the owner's categorized history. Over the last four weeks, 62% of rows would be categorized automatically at 96% precision, once overlapping category names are merged. Totals and limits are in MMEX Integration §8.
 - Learning from history now starts with a category cleanup step.
 - Added handling for rows that were imported while pending or typed by hand, so that the bank's final version does not duplicate them (FIN-26).
-- Simplii e-transfers are transfer candidates, following the owner's records (OD-28, to be confirmed).
+- Simplii e-transfers are transfer candidates (OD-28, to be confirmed).
 - A remembered choice may use any category, even if its kind does not match the transaction type.
 - New open decisions OD-28, OD-29 and OD-30.
 

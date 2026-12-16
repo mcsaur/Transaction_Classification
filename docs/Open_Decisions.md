@@ -1,4 +1,4 @@
-# Open decisions and validation register — v0.6
+# Open decisions and validation register — v0.7
 
 Status: proposed baseline, not blanket approval. The owner confirmed CSV input, and CSV and QIF output, for the first version, and future extensibility. On 2026-12-15 the owner also asked for the v0.4 scope changes: a thinner first release, remembered corrections, reversible imports, one-step overlap confirmation and export tracking. The other choices below are proposed working designs or validation gates. ADRs must record alternatives, rationale and approval. Resolve items before the indicated milestone or capability; do not block P0 on P2 research.
 
@@ -15,7 +15,7 @@ Status: proposed baseline, not blanket approval. The owner confirmed CSV input, 
 | OD-09 | Rule precedence and execution bounds | Account scope then priority, ties with conflicts review, rules above remembered payee defaults, bounded regex and three-valued logic | M6 / 006 |
 | OD-10 | API contracts | REST/OpenAPI 3.1, RFC 9457, ETags, typed PATCH; validate schemas, generated clients, exact endpoints | M1 / 007 |
 | OD-11 | Retention and purge | Temporary files after commit/cancel; failed uploads/exports seven days; logs 30 days; proposed backups 30 days; finalize purge ledger, encryption, session invalidation on restore | M2/M7 / 008 |
-| OD-12 | Open-source license and community governance | Apache-2.0 proposed; declarative packs, provenance and separate data license; review redistribution and model terms | M0 license; M9 packs / 009 |
+| OD-12 | Open-source license and community governance | Apache-2.0 proposed. The repository is not open source until a LICENSE file is added; declarative packs, provenance and separate data license; review redistribution and model terms | M0 license; M9 packs / 009 |
 | OD-13 | Evaluation and learned acceptance | 95% proposed precision, report coverage and sample size; learned auto-accept disabled until validated; experiment with 60/20/20 split where sufficient, similarity 0.85, historical support 5, retrieval 5–10, LLM timeout 30s | M8–M11 / 010 |
 | OD-14 | Packaging and hosting | Docker Compose, loopback, Windows-friendly; SQLite and hosting deferred, separate security/legal gate for hosting | M0/M7 / 011 |
 | OD-15 | External code evidence | Reported, catalog-validated, unambiguous codes only for positive reported-code predicates; raw/unvalidated predicates deferred; the whole capability moved to P1 because no code list ships with P0 | M9 / 012,013 |
@@ -26,14 +26,14 @@ Status: proposed baseline, not blanket approval. The owner confirmed CSV input, 
 | OD-20 | Limits and defaults | 20 MiB upload, 50k rows, 200 bulk/page maximum proposed; benchmark and document configuration | M2/M7 / 007,014 |
 | OD-21 | Starter category template | Editable local categories; no unlicensed external taxonomy required; verify stable IDs and mappings | M3 / 012 |
 | OD-22 | Project naming, distribution and release numbers | Select name, license and packaging before public release; no hosted user data in P0 | M0/M7 / 009,011 |
-| OD-23 | Transaction type identification | Order of user choice, remembered default, profile patterns, labelled fallback; fallback is set per bank profile. Owner decision for Simplii: money out is expense, money in is income. Patterns for refunds, fees, card payments and cash come first. Tested by count against the owner's files; confirm USAA money in stays unknown | M2 / 006 |
+| OD-23 | Transaction type identification | Order of user choice, remembered default, profile patterns, labelled fallback; fallback is set per bank profile. Owner decision for Simplii: money out is expense, money in is income. Patterns for refunds, fees, card payments, cash and e-transfers come first. Tested by count against real files; confirm USAA money in stays unknown | M2 / 006 |
 | OD-24 | Remembered payee defaults | Scope is payee, direction and optional account; auto-accept without locking; confirm wording and the text that identifies the payee | M4 / 006 |
-| OD-25 | Cash deposits and withdrawals | **Decided by owner, 2026-12-15:** cash moved between the owner's accounts is a transfer, never income or spending. Rules in [Import Profiles](Transaction_Classification_Import_Profiles.md) §6 | Closed / 006 |
+| OD-25 | Cash deposits and withdrawals | **Decided by owner, 2026-12-15:** cash moved between own accounts is a transfer, never income or spending. Rules in [Import Profiles](Transaction_Classification_Import_Profiles.md) §6 | Closed / 006 |
 | OD-26 | Pending rows | Skipped until posted (FR-036) | M2 / 005 |
 | OD-27 | QIF output for MMEX | **Decided by owner, 2026-12-15:** QIF and CSV are both first-version outputs. Includes pairing of same-currency transfers between own accounts. See [MMEX Integration](Transaction_Classification_MMEX_Integration.md) §4 and §5 | Closed / 014 |
-| OD-28 | E-transfers with other people (Simplii) | The owner's rule says money in is income, but 40 of 42 e-transfers in the owner's records, and all 29 received, are filed as transfers. The design follows the records. Owner to confirm | M2 / 006 |
-| OD-29 | Overlapping category names | Owner to decide which to merge before history is learned; proposed pairs are listed by the application | M4 / 006 |
-| OD-30 | Category for refunds | The owner's records use both the original category and an income category for refunds. Proposed: the original category, so that spending totals are right | M4 / 006 |
+| OD-28 | Money between friends | **Direction decided by owner, 2026-12-16:** these payments are repayments for purchases, or friends helping each other, so they are not income. Proposed tracking: ask each time, repayments return to the purchase category, the rest is `Transfer:Friends`. See [Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3. Owner to confirm the tracking | M4 / 006 |
+| OD-29 | Category list | Owner wants a sensible list rather than merged defaults, and will update Money Manager Ex to match. Proposed list: [Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6. Owner to approve | M3 / 006, 012 |
+| OD-30 | Category for refunds | **Decided by owner, 2026-12-16:** the category of the original purchase, so that the budget is right; never income | Closed / 006 |
 
 ## Hard gates versus experimental targets
 

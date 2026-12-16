@@ -1,12 +1,12 @@
 # Financial Transaction Classification Engine — Money Manager Ex Integration
 
-**Draft v0.6.1 | 2026-12-15 | QIF and CSV output requested by the owner; importer behavior read from the source code of release 1.9.5; not yet tested by importing a file**
+**Draft v0.7 | 2026-12-16 | QIF and CSV output requested by the owner; importer behavior read from the source code of release 1.9.5; not yet tested by importing a file**
 
 This document governs what the application writes for Money Manager Ex (MMEX), and how it learns from what is already there. [Import Profiles](Transaction_Classification_Import_Profiles.md) governs the bank files coming in.
 
 ## 1. The job
 
-The owner imports bank files into MMEX today, then fixes payees and picks categories by hand. This application takes over that manual step:
+Today, bank files are imported into MMEX as they are, and payees and categories are fixed by hand afterwards. This application takes over that manual step:
 
 ```mermaid
 flowchart LR
@@ -42,8 +42,8 @@ Do not import both files for the same transactions: that enters them twice.
 | Lists Account, Currency, Status, ID and Balance but ignores them on import | Never rely on them. Currency comes from the chosen account |
 | Creates only withdrawals and deposits, never transfers | Transfers arrive as a withdrawal or deposit with a transfer category (§4) |
 | Does not check for duplicates | Importing a file twice doubles everything. The application must track what was already sent (FR-035) |
-| Creates any category or payee it does not know, without asking | A spelling difference makes a second category. Use the owner's exact MMEX names |
-| Reads a category path with a colon, such as `Automotive:Gas` | One Category column is enough |
+| Creates any category or payee it does not know, without asking | A spelling difference makes a second category. Use the exact MMEX names |
+| Reads a category path with a colon, such as `Automobile:Gas` | One Category column is enough |
 | With no category, uses the payee's default category in MMEX, otherwise `Unknown` | Never write an uncategorized row unless the user chooses to |
 | Rejects rows dated before the account's opening date | Warn if the user enters that date |
 | Saves field order and settings as a preset, which can load automatically per account | The owner sets this up once |
@@ -64,7 +64,7 @@ One file per account, UTF-8, comma-separated, with one header row.
 ```csv
 Date,Payee,Amount,Category,Number,Notes
 2026-10-02,Example Grocer,-41.23,Groceries,TC-000101,POS MERCHANDISE EXAMPLE GROCER
-2026-10-05,Cash,555.00,Transfers:Cash,TC-000102,ABM DEPOSIT
+2026-10-05,Cash,555.00,Transfer:Cash,TC-000102,ABM DEPOSIT
 ```
 
 Settings in the MMEX window, saved as a preset: the six fields in this order, date format `YYYY-MM-DD`, delimiter `,`, encoding UTF-8, "Positive values are deposits", and 1 row ignored from the start.
@@ -131,7 +131,7 @@ QIF needs both accounts of a transfer. The application pairs two rows when all o
 3. Same date. If no match exists on that date, up to three days apart is proposed for review but not paired automatically.
 4. Equal rows are paired by count, so two transfers of the same amount on one day give two pairs.
 
-In the owner's files, 19 of the 20 transfers in one USAA account matched the other account on the same day, with no ambiguous match.
+In a check on real files, 19 of the 20 transfers in one USAA account matched the other account on the same day, with no ambiguous match.
 
 **When the other side is missing**, for example because that account's file has not been imported yet, the row is held back and listed as waiting. The user can:
 
@@ -141,7 +141,7 @@ In the owner's files, 19 of the 20 transfers in one USAA account matched the oth
 
 Once one side has been exported as an ordinary row, the other side is exported the same way, so that the money is not counted twice.
 
-Cash moved from the US account to the Canadian account does not match one to one ([Import Profiles](Transaction_Classification_Import_Profiles.md) §6). It stays as ordinary rows under `Transfers:Cash` in both outputs.
+Cash moved between accounts does not match one to one ([Import Profiles](Transaction_Classification_Import_Profiles.md) §6). It stays as ordinary rows under `Transfer:Cash` in both outputs.
 
 ## 6. Other MMEX import formats
 
@@ -153,12 +153,12 @@ Cash moved from the US account to the Canadian account does not match one to one
 
 ## 7. Learning from what is already in MMEX (FR-038)
 
-The owner has already categorized several months by hand. That work is the best possible starting point and must not be repeated.
+A user may already have categorized months of transactions by hand. That work is the best possible starting point and must not be repeated.
 
 1. In MMEX, choose **Export as → MMEX CSV File** and select the accounts. This one file holds all of them, with the columns ID, Date, Status, Type, Account, Payee, Category, Amount, Currency, Number and Notes. The ordinary CSV export covers one account at a time.
 2. The application reads that file with a shipped profile and matches its rows to the raw bank rows of the same account by date and amount. Transfers appear once per account. Equal rows are matched by count, as with overlapping statements. Unmatched rows are listed, not guessed.
-3. It lists every category name found, with counts, and points out names that seem to overlap, such as `Gas` next to `Automobile:Gas`. The user decides which to merge **before** anything is learned. The result becomes the category list; the starter categories are only for users without a history. Placeholder names such as `Unknown` and `Category Pending` are ignored for learning and listed for review.
-4. For each bank text it proposes a payee, an alias and, where the owner was consistent, an "always for this payee" default. Show how often each category was used. If a payee was filed under several categories, propose no default and list it for review.
+3. It lists every category name found, with counts, and points out names that seem to overlap, such as `Gas` next to `Automobile:Gas`. The user decides which to merge or rename **before** anything is learned. Each old name is mapped to a new one, so that the history uses the new list. A vague old name, such as Miscellaneous, is mapped payee by payee instead. The result becomes the category list; the starter categories are only for users without a history. Placeholder names such as `Unknown` and `Category Pending` are ignored for learning and listed for review.
+4. For each bank text it proposes a payee, an alias and, where the user was consistent, an "always for this payee" default. Show how often each category was used. If a payee was filed under several categories, propose no default and list it for review. Payments to and from people never get a default.
 5. The user approves proposals in bulk. Nothing becomes a rule without approval.
 6. Two kinds of rows need care, because the bank will send them again:
    - **Rows imported while still pending.** Their text, amount or date can change when they post. Mark them as provisional.
@@ -169,9 +169,9 @@ The owner has already categorized several months by hand. That work is the best 
 
 The same matched rows are the first real test of the classifier (§8).
 
-## 8. Test against the owner's history
+## 8. Test against a real history
 
-**Method.** All 621 bank rows matched the MMEX export by account, date and amount. Rows were then replayed in date order. For each one, only earlier rows were used to predict the category, and the result was compared with the owner's choice. Five rows without a real category were left out. Counts only; no transactions are recorded here.
+**Method.** All 621 bank rows matched the MMEX export by account, date and amount. Rows were then replayed in date order. For each one, only earlier rows were used to predict the category, and the result was compared with the user's own choice. Five rows without a real category were left out. Counts only; no transactions are recorded here.
 
 Rules tested: cash and own-account transfers recognized by text; accept automatically when the payee was seen at least twice in the same direction and always with one category; otherwise suggest the most common one; for a new payee, suggest from the bank's category.
 
@@ -184,6 +184,8 @@ Rules tested: cash and own-account transfers recognized by text; accept automati
 | No idea, new payee | 16 | 16 |
 | Right category without typing | 77% | 83% |
 
+This run let the history decide payments between friends. Nine of the automatic rows were of that kind. Asking about them each time (Taxonomy Design §6.3) leaves 156 automatic rows (59%) at the same 96%.
+
 What this says:
 
 - **Two consistent choices is the right threshold.** Accepting after one raises coverage to 77% but lowers precision to 93%. Asking for three lowers coverage to 52% and barely improves precision.
@@ -191,13 +193,14 @@ What this says:
 - **General stores stay suggestions.** Online marketplaces, warehouse clubs, department stores and drugstores were filed under several categories, sometimes for good reason.
 - **A simple method is enough for the first version.** No machine learning was involved.
 
-Limits: one household and three and a half months. The name cleanup rules were written with these files in view, so a new bank or a new month may do somewhat worse. Repeat the test with the real code and the next statements (CE-27).
+Limits: one household and a few months. The name cleanup rules were written with these files in view, so a new bank or a new month may do somewhat worse. Repeat the test with the real code and the next statements (CE-27).
 
 ## 9. Still to verify by a real import
 
 - A QIF file with two accounts: one linked transfer, no new accounts, and nothing added when the same file is imported again.
 - For CSV, preset order and settings above give the expected dates, signs and categories.
+- Changing category names in MMEX first, then importing a file that uses the new names: no duplicates are created.
 - Non-ASCII payee names, and notes that contain commas or quotes.
-- Which installed version the owner uses. The window matches 1.9.5, but the version number has not been confirmed.
+- Which MMEX version is installed for the test. The design assumes 1.9.5.
 
 Use a copy of the MMEX database for the first test.
