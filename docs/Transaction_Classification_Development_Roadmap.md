@@ -1,6 +1,6 @@
 # Transaction Classification — Development Roadmap
 
-**Draft v0.9.1 | 2026-12-16 | Issue numbers are new since v0.8; none has been created on GitHub yet**
+**Draft v0.9.2 | 2026-12-16 | Issue numbers are new since v0.8; none has been created on GitHub yet**
 
 ## 1. The plan in one picture
 
@@ -27,10 +27,10 @@ M0 to M5 are the shortest way to something the owner can use every month. Milest
 
 | Issue | What | Done when |
 |---|---|---|
-| M0-01 | Repository with README, license, CONTRIBUTING, SECURITY and `.gitignore` for private files | Present; secret scan of the history is clean. **Mostly done** |
+| M0-01 | Repository with README, license, CONTRIBUTING, SECURITY and `.gitignore` for private files | Present; secret scan of the history is clean. **SECURITY is missing** |
 | M0-02 | MMEX test with two invented QIF files | Balances match and the second import adds only the new entries. **Passed;** balances still to be recorded |
 | M0-03 | Compare two real downloads of the same period from each bank (OD-31) | The owner compares them locally and reports only whether the texts are identical. If not, the number scheme changes before any code |
-| M0-04 | Tools: Python 3.14 and uv, Node LTS, lint, types, tests, secret scan and CI | A clean checkout passes on Windows and in CI; every dependency supports Python 3.14 |
+| M0-04 | Tools: Python 3.14 and uv, Node LTS, lint, types, tests, secret scan and CI | A clean checkout passes on Windows and in CI; every dependency supports Python 3.14; UI-01, UI-03. **Built;** done when the first run on GitHub is green |
 
 Optional: see whether the banks offer QFX files with transaction IDs. It decides how soon M8 reads them.
 
@@ -41,7 +41,7 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 | M1-01 | Start, free local port, open the browser with a start key, come back after closing the browser, quit | SEC-01 to 03, SEC-14, API-08 |
 | M1-02 | Settings file with first tables, upgrades and automatic copy | DB-02, 03, 07 |
 | M1-03 | API skeleton, errors, contract and generated types | API-01, 02, 06 |
-| M1-04 | Page skeleton with accounts, including reference key and changeover date, and the choice of theme | Keyboard use; accounts survive a restart; UI-01, 03, 04 |
+| M1-04 | Page skeleton with accounts, including reference key and changeover date, and the choice of theme | Keyboard use; accounts survive a restart; UI-04 |
 
 ## 4. M2 — Open files
 
@@ -145,5 +145,5 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M0-04, the tools. Nothing blocks this.
+1. M1-01, start the program and open the page. Nothing blocks this.
 2. Owner: compare two downloads of the same period from each bank (M0-03). Needed before M2-05.

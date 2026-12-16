@@ -1,0 +1,5 @@
+# The same line endings on every system
+* text=auto eol=lf
+
+# Test files must stay exactly as they are, byte by byte
+/fixtures/** -text

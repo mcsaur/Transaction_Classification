@@ -1,6 +1,6 @@
 # Transaction Classification — Technology and Engineering Standards
 
-**Draft v0.9.1 | 2026-12-16 | SQLite is an owner decision; all Python packages were found for Python 3.14 on Windows, macOS and Linux**
+**Draft v0.9.2 | 2026-12-16 | SQLite is an owner decision; all Python packages were found for Python 3.14 on Windows, macOS and Linux**
 
 ## 1. Principles
 
@@ -20,13 +20,13 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 | API | FastAPI, Pydantic v2, Uvicorn | P0 | Checked input and a generated contract |
 | Settings storage | SQLite, SQLAlchemy 2, Alembic | P0 | No server; safe upgrades (ADR-016) |
 | Settings folder | platformdirs | P0 | The right folder on each system |
-| Page | React, strict TypeScript, Vite | P0 | Typed and widely known |
+| Page | React, strict TypeScript 6, Vite; Node.js 26 to build it | P0 | Typed and widely known. TypeScript 7 follows when typescript-eslint supports it |
 | Page data and forms | TanStack Query, React Hook Form | P0 | Less code for lists and the review form |
-| Components and styling | shadcn/ui on Base UI, Tailwind CSS 4, TanStack Table, Lucide icons. **Proposed (OD-36)** | P0 | Accessible parts whose code lives in this repository; colors are plain CSS variables |
+| Components and styling | shadcn/ui on Base UI, Tailwind CSS 4, TanStack Table, Lucide icons. | P0 | Accessible parts whose code lives in this repository; colors are plain CSS variables (OD-36) |
 | Fonts | IBM Plex Sans and IBM Plex Mono, included in the program | P0 | Even-width numbers; works offline |
 | File reading | Python `csv` and `decimal` | P0 | No table library needed |
 | Text patterns | RE2 (`google-re2`), which has a guaranteed running time; confirmed in M6 | P0 | A bad pattern must not hang the program |
-| Tests | pytest, Hypothesis, HTTPX, Vitest, Testing Library, Playwright, axe-core | P0 | From single functions to the whole month |
+| Tests | pytest, Hypothesis, HTTPX2, Vitest, Testing Library, Playwright, axe-core | P0 | From single functions to the whole month |
 | Quality | Ruff, mypy, ESLint, Prettier | P0 | Same style everywhere |
 | Contract | OpenAPI 3.1, openapi-typescript | P0 | Page and program cannot drift apart |
 | CI | GitHub Actions, Gitleaks, pip-audit, npm audit, Dependabot | P0 | Every change is checked |
@@ -36,7 +36,7 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 
 Removed in v0.8: PostgreSQL, psycopg, pg_trgm, pgvector, Docker, Testcontainers, Argon2, OpenTelemetry, the job worker.
 
-**Checked on 2026-12-16:** for every Python package above that is used in P0, and for RapidFuzz, a ready-made version for Python 3.14 exists on Windows, macOS and Linux. They can be installed together. Whether they also work together is shown by the first tests in M0. Exact versions go into the lock files.
+**Checked on 2026-12-16:** for every Python package above that is used in P0, and for RapidFuzz, a ready-made version for Python 3.14 exists on Windows, macOS and Linux. They can be installed together, and a small test shows that FastAPI, Pydantic and SQLAlchemy work together. `google-re2` is added in M6. Exact versions are in the lock files.
 
 ## 3. Structure
 
@@ -56,6 +56,7 @@ frontend/
 packs/
   import-profiles/   target-profiles/   starter-categories/
 contracts/openapi.json
+scripts/check.py     all checks with one command
 fixtures/synthetic/  invented files and expected results
 docs/
 ```
@@ -136,7 +137,8 @@ The values above were checked by calculation on 2026-12-16: text reaches at leas
 ## 10. Git, CI and releases
 
 - Short branches and pull requests into `main`; Conventional Commits (`feat:`, `fix:`, `docs:`).
-- Checks on every pull request: format, lint, types, tests, contract, build, secret scan, dependency scan.
+- Checks on every pull request: format, lint, types, tests, contract, build, secret scan, dependency scan. `uv run scripts/check.py` runs the same checks locally, except for the two scans and the contract, which follows in M1-03.
+- Actions are pinned to an exact commit. Dependabot proposes updates once a month, for versions that are at least seven days old.
 - Semantic versions, starting with 0.1.0. The version of the documents is separate.
 - A release contains the program with the built page, checksums, a component list and notes.
 - **Installing:** the first releases use `uv tool install`, which brings its own Python. A single Windows `.exe` is evaluated in M7, including how Windows reacts to an unsigned program.

@@ -47,9 +47,10 @@ If documents conflict, stop on that point, name the conflict, propose a fix and 
 
 ## Engineering
 
-- Stack: Python 3.14, uv, FastAPI, Pydantic v2, SQLite, SQLAlchemy 2, Alembic; React, strict TypeScript, Vite, TanStack Query, React Hook Form. Add a dependency only after checking need, maintenance, license and security.
+- Stack: Python 3.14, uv, FastAPI, Pydantic v2, SQLite, SQLAlchemy 2, Alembic; React, strict TypeScript, Vite, Tailwind CSS 4, shadcn/ui on Base UI, TanStack Query, React Hook Form. Add a dependency only after checking need, maintenance, license and security.
 - `core` imports no FastAPI, SQLAlchemy, Pydantic or file handling. Interfaces only where a second implementation is expected.
 - REST with OpenAPI 3.1, RFC 9457 errors, `If-Match` for changes. Commit the contract and the generated types.
+- Colors come only from `frontend/src/theme.css`. Run `uv run scripts/check.py` before reporting; everything must pass.
 - Conventional Commits, small pull requests, documents updated in the same change.
 
 ## Tests

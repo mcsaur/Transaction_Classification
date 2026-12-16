@@ -1,8 +1,10 @@
 # Transaction Classification
 
+[![Checks](https://github.com/mcsaur/Transaction_Classification/actions/workflows/checks.yml/badge.svg)](https://github.com/mcsaur/Transaction_Classification/actions/workflows/checks.yml)
+
 **Turn raw bank files into clean, categorized transactions that are ready for your budgeting app.**
 
-> **Status: design stage.** There is no working software yet. The design is being finalized, and the approach has been tested on real data in a small experiment. Everything below describes what is being built.
+> **Status: early development.** The design is finished and the project is set up, but the program cannot open files yet. The approach has been tested on real data in a small experiment. Everything below describes what is being built.
 
 ## Why this exists
 
@@ -88,17 +90,11 @@ For readers interested in the third goal, good places to start:
 
 ## Technology
 
-Planned: Python 3.14, FastAPI and Pydantic for the program; SQLite for the settings; React and TypeScript for the page; pytest, Playwright and GitHub Actions to test it. No Docker and no database server. The reasons are in [Technology and Standards](docs/Transaction_Classification_Technology_and_Standards.md).
+Python 3.14, FastAPI and Pydantic for the program; SQLite for the settings; React, TypeScript, Tailwind CSS and shadcn/ui for the page; pytest, Playwright and GitHub Actions to test it. No Docker and no database server. The reasons are in [Technology and Standards](docs/Transaction_Classification_Technology_and_Standards.md).
 
 ## Getting started
 
-There is nothing to install yet. Setup instructions will appear here with the first runnable version. To read the design:
-
-```bash
-git clone https://github.com/mcsaur/Transaction_Classification.git
-```
-
-Then open the [documentation index](docs/README.md), which lists every document and what it covers.
+There is nothing to use yet. To look at the first page and run the checks, follow [CONTRIBUTING](CONTRIBUTING.md). To read the design, open the [documentation index](docs/README.md), which lists every document and what it covers.
 
 ## Roadmap
 
@@ -118,7 +114,7 @@ Details are in the [Roadmap](docs/Transaction_Classification_Development_Roadmap
 
 ## Contributing
 
-The project is not ready for code contributions yet, but questions and ideas are welcome as GitHub issues. Please never post real bank statements or transactions, not even a single row or a screenshot. Invent an example instead.
+Questions and ideas are welcome as GitHub issues; [CONTRIBUTING](CONTRIBUTING.md) explains the setup. Please never post real bank statements or transactions, not even a single row or a screenshot. Invent an example instead.
 
 ## License
 
@@ -126,6 +122,6 @@ Copyright 2026 Mark Saur. Licensed under the [Apache License 2.0](LICENSE): you 
 
 ## Author
 
-Mark Saur ([@mcsaur](https://github.com/mcsaur)). The design documents were written with the help of AI tools; the requirements and decisions are mine.
+Mark Saur ([@mcsaur](https://github.com/mcsaur)). The design documents and the code are written with the help of AI tools; the requirements and decisions are mine.
 
 Money Manager Ex, Simplii Financial and USAA are not affiliated with this project.

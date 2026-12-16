@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.1 | 2026-12-16 | Plan only; no test has been written or run**
+**Draft v0.9.2 | 2026-12-16 | Written so far: UI-01, UI-03 and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 
