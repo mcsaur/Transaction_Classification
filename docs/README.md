@@ -1,8 +1,8 @@
-# Documentation index — v0.9.1
+# Documentation index — v0.9.2
 
 New here? Start with the [project README](../README.md), which explains what the program is for.
 
-2026-12-16 · Design stage, no code yet. Since v0.8 the program stores no transactions. The documents were rewritten for that and are about a third as long as before.
+2026-12-16 · The project is set up; the program itself comes next. Since v0.8 the program stores no transactions. The documents were rewritten for that and are about a third as long as before.
 
 ## Reading order
 
@@ -22,7 +22,7 @@ New here? Start with the [project README](../README.md), which explains what the
 | [Testing Strategy](Transaction_Classification_Testing_Strategy.md) | How do we know that it works? |
 | [Roadmap](Transaction_Classification_Development_Roadmap.md) | What is built, in which order? |
 
-Also: [Open Decisions](Open_Decisions.md), [decision records](adr/README.md), [Changelog](CHANGELOG.md) and [AGENTS.md](../AGENTS.md) for coding agents.
+Also: [Open Decisions](Open_Decisions.md), [decision records](adr/README.md), [Contributing](../CONTRIBUTING.md), [Changelog](CHANGELOG.md) and [AGENTS.md](../AGENTS.md) for coding agents.
 
 ## Rules for the documents
 

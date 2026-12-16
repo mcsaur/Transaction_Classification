@@ -1,0 +1,75 @@
+[project]
+name = "transaction-classification"
+version = "0.1.0.dev0"
+description = "Turns bank files into one clean, categorized file for your budget program."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic>=1.20",
+    "fastapi>=0.168",
+    "platformdirs>=4.15",
+    "pydantic>=2.14",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.57",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "hypothesis>=6.140",
+    "mypy>=2.4",
+    "pytest>=9.2",
+    "pytest-cov>=7.0",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+    "A",    # names that hide built-in ones
+    "ANN",  # type hints
+    "B",    # likely mistakes
+    "BLE",  # catching every error
+    "DTZ",  # dates without a time zone
+    "E",
+    "F",
+    "I",    # order of imports
+    "N",    # naming
+    "PT",   # pytest style
+    "PTH",  # pathlib
+    "RUF",
+    "S",    # security
+    "SIM",
+    "T20",  # print, which could show private data
+    "UP",   # current Python style
+    "W",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest works
+"../scripts/**" = ["S603", "T20"]  # a tool for developers: it prints and starts programs
+
+[tool.mypy]
+strict = true
+packages = ["transaction_classification", "tests"]
+mypy_path = ["src", "."]
+explicit_package_bases = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest]
+addopts = ["--strict-markers", "--strict-config"]
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["transaction_classification"]
+# M1 switches on the minimum coverage: 80%, and 95% for core.

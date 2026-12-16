@@ -1,6 +1,6 @@
 # Transaction Classification — System Architecture
 
-**Draft v0.9 | 2026-12-16 | Proposed; no code exists yet**
+**Draft v0.9.2 | 2026-12-16 | The parts exist as empty packages; nothing described here works yet**
 
 ## 1. The shape
 

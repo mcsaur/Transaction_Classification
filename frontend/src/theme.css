@@ -1,0 +1,68 @@
+/*
+ * All colors of the page. Components use the names, never a value.
+ *
+ * light-dark(a, b) is a in light mode and b in dark mode. A new theme is one more block
+ * below plus its name in lib/theme.ts. tests/theme.test.ts checks that everything stays readable.
+ *
+ *   background          page               input                borders of fields and buttons
+ *   card                tables, cards      primary              main button, links, focus
+ *   foreground          text               primary-foreground   text on the main button
+ *   muted-foreground    secondary text     accent               selected row, hints
+ *   border              dividing lines
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* A status looks the same in every theme. Always show its icon and word as well. */
+  --ready: light-dark(#1b6a3b, #86d6a3);
+  --ready-background: light-dark(#e2f3e7, #17382a);
+  --review: light-dark(#7a4b00, #f2c465);
+  --review-background: light-dark(#fcefd0, #40300f);
+  --error: light-dark(#a3261b, #f4a297);
+  --error-background: light-dark(#fbe6e3, #4a201c);
+}
+
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="harbor"] {
+  --background: light-dark(#f5f8fa, #0e161c);
+  --card: light-dark(#ffffff, #16212a);
+  --foreground: light-dark(#14212b, #e6edf2);
+  --muted-foreground: light-dark(#536270, #9fb0bd);
+  --border: light-dark(#d7dfe6, #2b3a46);
+  --input: light-dark(#7c8b98, #6f8291);
+  --primary: light-dark(#0b5a82, #74bde4);
+  --primary-foreground: light-dark(#ffffff, #08202e);
+  --accent: light-dark(#e1eff7, #17394d);
+}
+
+:root[data-theme="evergreen"] {
+  --background: light-dark(#f5f8f5, #0f1612);
+  --card: light-dark(#ffffff, #17211b);
+  --foreground: light-dark(#17231c, #e5ede7);
+  --muted-foreground: light-dark(#54645a, #9fb1a5);
+  --border: light-dark(#d6e0d9, #2b3a31);
+  --input: light-dark(#7b8c81, #70857a);
+  --primary: light-dark(#1f6b45, #78cb9e);
+  --primary-foreground: light-dark(#ffffff, #0b2417);
+  --accent: light-dark(#e1f1e7, #1b3d2b);
+}
+
+:root[data-theme="plum"] {
+  --background: light-dark(#f9f7f9, #161117);
+  --card: light-dark(#ffffff, #201922);
+  --foreground: light-dark(#241a27, #eee6f0);
+  --muted-foreground: light-dark(#665a6a, #b1a3b5);
+  --border: light-dark(#e2dae4, #3a2e3e);
+  --input: light-dark(#8d7f91, #85768a);
+  --primary: light-dark(#74356f, #dba0d5);
+  --primary-foreground: light-dark(#ffffff, #2f0f2c);
+  --accent: light-dark(#f4e6f2, #472845);
+}

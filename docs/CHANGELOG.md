@@ -1,5 +1,14 @@
 # Documentation changelog
 
+## v0.9.2 — 2026-12-16
+
+First code: the project setup (M0-04).
+
+- Owner decision: shadcn/ui on Base UI with Tailwind CSS for the page (OD-36).
+- New: CONTRIBUTING with the setup steps, one command for all checks, and the same checks on GitHub for Windows, macOS and Linux.
+- The theme file and its contrast test exist already. Saving the choice follows in M1-04.
+- Changed: HTTPX2 replaces HTTPX, because FastAPI's test client moved to it. TypeScript 6 is used until the code checker supports version 7.
+
 ## v0.9.1 — 2026-12-16
 
 - Owner decision: three color themes to choose from, Harbor, Evergreen and Plum, each light and dark. Harbor is the default (FR-045, OD-35).
