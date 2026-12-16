@@ -80,6 +80,7 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 | T09 | A dependency or release is compromised | Lock files, scans, pinned CI actions, checksums for releases |
 | T10 | An AI experiment sends data away or follows text in a bank row (P2) | Local only, no tools, checked output, off by default |
 | T11 | Shared settings reveal private payees | Safe selection by default and a preview of every field |
+| T12 | Looking up a store tells a search engine where someone shops | Only on request, one name at a time, shown before it is sent; not offered for people |
 
 ## 7. Settings file and copies
 
@@ -116,6 +117,7 @@ Off unless the user installs a local model. The program sends only the cleaned p
 | SEC-10 | Shared profile with unknown fields or code | Refused |
 | SEC-11 | Export settings for sharing | No payee or account unless chosen |
 | SEC-12 | Model answers with an unknown category or follows text in a row (P2) | Ignored; the row goes to review |
+| SEC-13 | Look up a store with a name, city and amount in the row; try it on a payment to a person | The search holds the cleaned store name only; nothing is sent before the button is pressed; no button for people |
 
 SEC-01 to SEC-07 and SEC-09 must pass before the owner uses real bank files (Roadmap, end of M5).
 

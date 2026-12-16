@@ -21,14 +21,14 @@ M0 to M5 are the shortest way to something the owner can use every month. Milest
 
 | Size | v0.7 | v0.8 |
 |---|---|---|
-| Issues for the first release (M0–M7) | 37 | 29 |
+| Issues for the first release (M0–M7) | 37 | 30 |
 
 ## 2. M0 — Check the facts and set up
 
 | Issue | What | Done when |
 |---|---|---|
 | M0-01 | Repository with README, license, CONTRIBUTING, SECURITY and `.gitignore` for private files | Present; secret scan of the history is clean. **Mostly done** |
-| M0-02 | MMEX test with two invented QIF files | Balances match and the second import adds only the new entries. **Under way** |
+| M0-02 | MMEX test with two invented QIF files | Balances match and the second import adds only the new entries. **Passed;** balances still to be recorded |
 | M0-03 | Compare two real downloads of the same period from each bank (OD-31) | The owner compares them locally and reports only whether the texts are identical. If not, the number scheme changes before any code |
 | M0-04 | Tools: Python 3.14 and uv, Node LTS, lint, types, tests, secret scan and CI | A clean checkout passes on Windows and in CI; every dependency supports Python 3.14 |
 
@@ -59,7 +59,7 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 |---|---|---|
 | M3-01 | Text cleanup and identifying texts | CE-01, 02, 24 |
 | M3-02 | Payees, including people, with possible categories | Managed on one page |
-| M3-03 | Categories: starter list, edit, archive, merge | DB-04, TAX-07, TAX-08. Needs the approved list (OD-29) |
+| M3-03 | Categories: starter list, edit, archive, merge | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
 
 ## 6. M4 — Review and remember
 
@@ -69,6 +69,7 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 | M4-02 | "Always for this payee" | CE-23, DB-05: next month's rows are ready |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an MMEX export | CE-26, 27; FIN-22 |
+| M4-05 | Look up a store: a button that opens a web search | SEC-13 |
 
 ## 7. M5 — Export to MMEX: first useful version
 
@@ -100,7 +101,7 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 
 | Idea | Phase | Requirements |
 |---|---|---|
-| M8: read QFX/OFX; suggestions from an MMEX export; similar spelling; recurring payments; balance per person | P1 | FR-016 to 021 |
+| M8: read QFX/OFX; suggestions from an MMEX export; similar spelling; recurring payments; balance per person; offline list of known brands | P1 | FR-016 to 021, 042 |
 | M9: share bank layouts and rule files; other budgeting programs; merchant codes; more languages | P1 | FR-021, 023, 029, 031; NFR-10, 11 |
 | M10: compare a conventional classifier, embeddings and a small local model with the simple methods | P2 | FR-024 to 026 |
 | M11: splits, command line, industry codes | P2 | FR-027, 028, 032 |
@@ -116,7 +117,7 @@ These are options, not promises. Each starts only when the one before has shown 
 | FR-005 | M1, M2 |
 | FR-007–009, 030 | M3 |
 | FR-010–012 | M6 |
-| FR-013, 014, 033, 037, 038 | M4 |
+| FR-013, 014, 033, 037, 038, 042 | M4 |
 | FR-015, 018 (P0 part), 041 | M5 |
 | NFR-01–03, 06, 08 | All, from the start |
 | NFR-04 | M1 |
@@ -140,7 +141,5 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. Owner: finish the MMEX test (M0-02).
-2. Owner: compare two downloads of the same period from each bank (M0-03).
-3. Owner: finish reviewing the category list (OD-29, needed at M3).
-4. Then M0-04, the tools.
+1. Owner: compare two downloads of the same period from each bank (M0-03).
+2. Then M0-04, the tools.

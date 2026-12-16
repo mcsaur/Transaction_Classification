@@ -98,7 +98,7 @@ CE-01 to CE-27 in [Engine Design](Transaction_Classification_Engine_Design.md) �
 
 ## 6. Settings, API and security
 
-DB-01 to DB-07 in [Settings Storage](Transaction_Classification_Database_Design.md) §6, API-01 to API-07 in [API](Transaction_Classification_API_Specification.md) §7, SEC-01 to SEC-12 in [Security](Transaction_Classification_Security_and_Privacy_Design.md) §10.
+DB-01 to DB-07 in [Settings Storage](Transaction_Classification_Database_Design.md) §6, API-01 to API-07 in [API](Transaction_Classification_API_Specification.md) §7, SEC-01 to SEC-13 in [Security](Transaction_Classification_Security_and_Privacy_Design.md) §10.
 
 **The marker test** (SEC-04, SEC-05, DB-01) is the most important one for privacy. Invented files contain unique marker words and amounts. After a full session, an error and a forced stop, the test searches the settings file, temporary folders, logs and console output. Finding one marker fails the build.
 
@@ -143,6 +143,7 @@ Measure opening, classifying, one "always" choice and exporting with 100, 1,000 
 | FR-038 | CE-26, CE-27; FIN-22 |
 | FR-039 | SEC-04, SEC-05; DB-01 |
 | FR-041 | FIN-32 |
+| FR-042 | SEC-13 |
 | NFR-01–08 | SEC-01 to 11; DB-02, 06, 07; speed; axe-core and keyboard run |
 | P1 and P2 | CE-17 to 20, 22; TAX-02 to 04, 09, 10, 12, 13; SEC-12 |
 

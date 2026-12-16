@@ -199,6 +199,18 @@ For stores that sell everything, the page says that one category may not fit.
 1. The payee's possible categories. One is suggested; several are shown as a choice.
 2. The bank's category, if the user mapped it to one of their own. Good for confirming many rows at once, but never automatic, because banks are sometimes wrong.
 
+### 8.3 Looking up a store
+
+A name does not always say what a store sells: something that sounds like a restaurant can be another kind of shop. Three ways to find out, in this order:
+
+1. **Button "Look up" (P0).** Opens a web search for the store name in a new browser tab. The user reads the answer and chooses. No account, key or cost, and it finds small local stores too.
+2. **Offline list of known brands (P1).** For example the open [Name Suggestion Index](https://github.com/osmlab/name-suggestion-index) of the OpenStreetMap community, which links brand names to kinds of shops. In a check against a real history it knew 82 of 171 cleaned store names, about 70 of them usefully. It misses small and local stores, says "parcel locker" for an online marketplace, and can match a wrong name. So it only suggests a merchant type.
+3. **Local AI model (P2).** Compared with the two above before it is used.
+
+Once the user has chosen "always", the answer is saved with the payee, and nobody has to look again.
+
+**Automatic lookup over the internet is not planned.** It would send the user's stores to another company every month, need an account or key, and still need a person to check. Names of people are never offered for lookup.
+
 ## 9. Results
 
 | Situation | State of the row |

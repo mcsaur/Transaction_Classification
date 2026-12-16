@@ -89,6 +89,7 @@ IDs are permanent. Withdrawn requirements stay listed in §5.2, so that a number
 | FR-039 | P0 | Keep transactions in memory only. The program writes no bank file, transaction, review decision or export to disk by itself, and says so in plain words. One action ends the session and discards everything. |
 | FR-040 | P0 | Give each exported transaction a number that is always the same for the same bank row, in any later download, and different for every other row, including identical purchases on one day ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §4.1). |
 | FR-041 | P0 | Set a changeover date per account. Rows before it are shown but not exported, because they were entered in MMEX without these numbers. Any single row can also be left out by hand. |
+| FR-042 | P0 | Look up an unknown store: a button on the row opens a web search in the browser with the cleaned store name. Only when the user presses it; never with an amount, date, account or a person's name. **P1 part:** suggest a merchant type from an offline list of known brands. |
 
 ### 5.2 Withdrawn in v0.8
 
@@ -102,8 +103,8 @@ IDs are permanent. Withdrawn requirements stay listed in §5.2, so that a number
 
 | ID | Priority | Requirement |
 |---|---|---|
-| NFR-01 | P0 | Works offline, without AI, accounts, paid services or a graphics card. |
-| NFR-02 | P0 | No telemetry. No financial data leaves the computer. Logs contain no descriptions, amounts, payees or file names. |
+| NFR-01 | P0 | Works offline (except looking up a store), without AI, accounts, paid services or a graphics card. |
+| NFR-02 | P0 | No telemetry. No financial data leaves the computer. The only exception is a store name that the user looks up on purpose (FR-042). Logs contain no descriptions, amounts, payees or file names. |
 | NFR-03 | P0 | Reachable only from the same computer, and protected against other websites and other programs without a login ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4). Limit file size, treat file content as untrusted, and make CSV output safe to open in a spreadsheet. |
 | NFR-04 | P0 | The settings are one file. Document how to copy, restore and delete it; make a copy automatically before an upgrade changes it. |
 | NFR-05 | P0 | Installs and runs on Windows without Docker or a database server. Also runs on macOS and Linux. Include invented demo files. |

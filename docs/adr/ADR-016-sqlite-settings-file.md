@@ -25,6 +25,8 @@ Good: nothing else to install or run, backup is copying one file, tests use the 
 
 Accepted: no similar-text search inside the database; that happens in memory (P1). If shared use over a network is ever wanted, the storage has to be decided again.
 
+**What about vector search for AI later (asked 2026-12-16)?** A vector database is not a reason to keep PostgreSQL. The program knows hundreds of payee texts, not millions. In a quick test, comparing one text with 10,000 others in memory took less than a millisecond and 15 MB. Vectors of transactions would also be stored financial data, which ADR-015 excludes. If an AI experiment ever needs more, only the settings storage adapter or the experiment changes, not the core.
+
 A project should use the technology it needs. Choosing the smaller one and writing down why is part of what this project wants to show.
 
 ## Verification

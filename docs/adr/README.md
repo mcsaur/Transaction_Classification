@@ -20,7 +20,7 @@ Each record says what was decided, what else was considered and what it costs. A
 | [ADR-014: CSV first, more formats later](ADR-014-extensible-file-format-adapters-csv-first-implementation.md) | Scope accepted; details in M2 |
 | [ADR-015: Clean the data, do not store it](ADR-015-clean-do-not-store.md) | Accepted |
 | [ADR-016: One SQLite file for settings, no Docker](ADR-016-sqlite-settings-file.md) | Accepted |
-| [ADR-017: Stable transaction numbers](ADR-017-stable-transaction-numbers.md) | Accepted in principle; two checks open |
+| [ADR-017: Stable transaction numbers](ADR-017-stable-transaction-numbers.md) | Accepted in principle; one check open |
 | [ADR-018: Local access without a login](ADR-018-local-access-without-login.md) | Accepted; details in M1 |
 
 The owner accepts records. Contributors propose changes in a pull request.

@@ -1,6 +1,6 @@
 # Transaction Classification — Categories and Standards
 
-**Draft v0.8 | 2026-12-16 | Category list under review by the owner (OD-29)**
+**Draft v0.8 | 2026-12-16 | Category list accepted as a starting point (OD-29)**
 
 ## 1. Purpose
 

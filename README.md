@@ -50,6 +50,7 @@ Downloads may overlap. Every transaction gets a number computed from its own con
 - CSV files from Simplii Financial (Canada) and USAA (US), and a mapping screen for other banks
 - Payee cleanup and your own categories, with a starter list
 - Remembered corrections, and rules such as "a small purchase at a gas station is probably a snack"
+- A button to look up a store you do not recognize
 - Learning from transactions you already categorized in Money Manager Ex
 - Transfers, cash withdrawals and refunds handled correctly, so they do not distort income or spending
 - QIF output with linked transfers, and CSV output
@@ -61,7 +62,7 @@ Downloads may overlap. Every transaction gets a number computed from its own con
 
 - Transactions are only in memory while you work. When you finish, they are gone.
 - It saves what you taught it: categories, payees, rules and bank layouts, in one small file on your computer.
-- It works offline. No bank login, account, cloud service or tracking.
+- It works offline. No bank login, account, cloud service or tracking. Only when you press "Look up" does a store name go to your browser's web search.
 - No real financial data belongs in this repository. Examples and tests use invented transactions only.
 
 ## Project goals

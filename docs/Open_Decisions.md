@@ -1,4 +1,4 @@
-# Open decisions — v0.8
+# Open decisions — v0.8.1
 
 Updated 2026-12-16. Numbers are permanent. Coding starts when §1 is done, not when everything is.
 
@@ -6,14 +6,13 @@ Updated 2026-12-16. Numbers are permanent. Coding starts when §1 is done, not w
 
 | ID | What is open | Who | Why it matters |
 |---|---|---|---|
-| OD-18 | Import two invented QIF files into a copy of the MMEX database and compare the balances | Owner, **under way** | The design relies on MMEX skipping known numbers and linking transfers |
 | OD-31 | Download the same period twice from each bank, some days apart, and compare the posted rows. Report only whether the texts are identical | Owner | If a bank changes its texts, the transaction numbers change and MMEX would add those rows again |
 
 ## 2. Soon after
 
 | ID | What is open | Needed at | Working answer |
 |---|---|---|---|
-| OD-29 | The category list | M3 | Proposed in [Categories and Standards](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6; the owner is reviewing it |
+| OD-33 | Looking up an unknown store | M4 for the button, P1 for the rest | Proposed: a button opens a web search for the store name only. Later an offline list of known brands. Nothing is looked up automatically (Engine Design §8.3) |
 | OD-08 | Undo, and what "confirmed" means | M4 | Confirmed rows never change by themselves; undo covers the open session |
 | OD-09 | Order of rules and limits for conditions | M6 | Account before general, then priority; a tie goes to review |
 | OD-23 | Type when nothing else matches | M2 | Simplii: money in is income, money out is spending (owner decision). USAA: money in stays unknown; owner to confirm |
@@ -51,12 +50,14 @@ Updated 2026-12-16. Numbers are permanent. Coding starts when §1 is done, not w
 | OD-10 | REST with OpenAPI (ADR-007) | Owner, 2026-12-16 |
 | OD-11 | Transactions are not stored (ADR-015) | Owner, 2026-12-16 |
 | OD-12 | License: Apache-2.0 | Owner, 2026-12-16 |
+| OD-18 | MMEX skips known transaction numbers: tested with two invented QIF files. The second import added only the 2 new entries, also with the other side of a transfer ([MMEX Integration](Transaction_Classification_MMEX_Integration.md) §9) | Test by the owner, 2026-12-16 |
 | OD-25 | Cash moved between own accounts is a transfer, never income or spending | Owner, 2026-12-15 |
 | OD-26 | Pending rows are skipped | Design, 2026-12-15 |
 | OD-27 | QIF and CSV output in the first version | Owner, 2026-12-15 |
 | OD-28 | Money between friends: ask each time; repayments return to the purchase category, the rest is `Transfer:Friends` | Owner, 2026-12-16 |
+| OD-29 | The category list is accepted as a starting point. It can change when there is more data | Owner, 2026-12-16 |
 | OD-30 | Refunds return to the original category | Owner, 2026-12-16 |
 
 ## 6. Never traded away
 
-Exact amounts, no lost or doubled rows, no stored transactions, no real data in public, and no claim that something works before it has been tested. MMEX compatibility is not claimed yet.
+Exact amounts, no lost or doubled rows, no stored transactions, no real data in public, and no claim that something works before it has been tested. MMEX compatibility is claimed only for a version with a recorded test of the real output.

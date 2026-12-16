@@ -1,6 +1,6 @@
 # Transaction Classification — Money Manager Ex Integration
 
-**Draft v0.8 | 2026-12-16 | Importer behavior read from the source code of release 1.9.5; a first import test is under way**
+**Draft v0.8 | 2026-12-16 | Importer behavior read from the source code of release 1.9.5; duplicate skipping confirmed by a first import test**
 
 This document describes what the program writes for Money Manager Ex (MMEX), how duplicates are avoided, and how the program learns from what is already there.
 
@@ -151,7 +151,7 @@ The page shows these steps after every export:
 Things to know:
 
 - Do not choose "By amount and date". In 1.9.5 it ignores the account and the direction, so a purchase can be mistaken for a different one of the same amount. In the checked files, 68 of 621 rows share their day and amount with another row.
-- "Duplicates Detected" stays at 0 with this method. Skipped entries are listed in the import log.
+- "Duplicates Detected" stays at 0 with this method, even when entries are skipped. The import log lists them as "Error: Transaction skipped as duplicate". Both look alarming and are normal.
 - An entry deleted in MMEX comes back if its period is imported again.
 - Changing a category in MMEX is safe: the entry is still recognized and not overwritten.
 
@@ -223,8 +223,9 @@ Limits: one household and a few months, and the cleanup rules were written with 
 
 | Check | How |
 |---|---|
-| Linked transfer, right balances, second import adds only what is new, also when the other side of a transfer comes later | Two small invented QIF files, handed to the owner on 2026-12-16 |
-| Category names with `&`, payees with accents, notes with quotes | Next test file |
+| **Passed 2026-12-16:** the second import adds only what is new, skips identical purchases it already has, and skips the other side of a transfer when it comes later. Category names with `&` are read | Two small invented QIF files: 2 imported, 6 skipped, as expected |
+| Balances after both imports | -276.02 and 201.05 expected; not yet recorded |
+| Payees with accents, notes with quotes | Next test file |
 | Renamed categories in MMEX are found, not created again | Next test file |
 | Two real downloads of the same period have identical texts | Owner compares locally (OD-31) |
 | The installed MMEX version | The design assumes 1.9.5 |

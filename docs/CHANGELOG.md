@@ -1,5 +1,12 @@
 # Documentation changelog
 
+## v0.8.1 — 2026-12-16
+
+- MMEX import test passed (OD-18): the second import added only the new entries.
+- Category list accepted as a starting point (OD-29).
+- New: look up an unknown store with a button; an offline list of known brands follows in P1 (FR-042, OD-33).
+- ADR-016 explains why later AI work does not need PostgreSQL.
+
 ## v0.8 — 2026-12-16
 
 The program cleans the data and forgets it. All documents were revised; most were rewritten and shortened.
