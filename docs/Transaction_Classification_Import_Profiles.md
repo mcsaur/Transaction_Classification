@@ -1,6 +1,6 @@
 # Transaction Classification — Import Profiles
 
-**Draft v0.9 | 2026-12-16 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
+**Draft v0.9.3 | 2026-12-17 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
 
 This document describes each supported bank file and how its rows become transactions in the open session. [Engine Design](Transaction_Classification_Engine_Design.md) covers classification, [Export Design](Transaction_Classification_Export_Design.md) the output.
 
@@ -87,6 +87,25 @@ Type patterns, first match wins:
 
 Fallback, set by the owner: **money out is `expense`, money in is `income`**. Both are shown as assumed. E-transfers have their own pattern, because money between friends is usually neither income nor spending. Type alone does not choose a category, so these rows still go to review.
 
+### Quicken and Sage files from Simplii (for M8)
+
+Simplii also offers files for Quicken (`.qfx`) and Sage 50 (`.aso`). Both are **the same OFX 1.02 file**; only one header line and the time differ. One reader covers both, if it recognizes the content (`OFXHEADER`) and not the file ending.
+
+| Compared with the CSV file | OFX |
+|---|---|
+| Rows, dates, amounts | Equal, in the same order |
+| Store names | Not longer: also cut to 15 characters |
+| Start of the text | A code such as `EF9C` instead of words such as `POS MERCHANDISE` |
+| Extra | Currency, account number, closing balance, a type and an ID for each row |
+
+What follows from this:
+
+- **CSV stays the first format.** OFX adds checks, not better names.
+- **One format per account.** The texts differ, so the same transaction gets another number from CSV than from OFX. Changing the format of an account needs a new changeover date.
+- **The account number can prevent the wrong account.** The page shows at most the last four digits. The full number is never saved, logged or exported.
+- **The bank's ID is not used as it is.** It consists of the account number, the date and the position within the day. It would carry the account number into other programs, and it changes if the bank ever inserts a row. In two CSV downloads the order within each day stayed the same.
+- **The type is only a hint.** `CHECK` is also used for automatic payments, and `POS` for refunds.
+
 ## 5. USAA profile
 
 ```csv
@@ -102,8 +121,11 @@ Details to handle:
 
 - Import only rows whose `Status` is `Posted`. Skip `Pending`. Any other value is an error the user sees.
 - `Original Description` is the matching text. `Description` is `bank_payee`.
-- Card rows use fixed positions in 40 characters: merchant (25), city (13), region (2). Split them before collapsing spaces. The city position may hold a phone number or website instead.
-- Remove changing references from the matching text: text after `*` in order numbers, and masked numbers such as `***********0000`. Keep them as evidence.
+- Two kinds of rows use fixed positions. Split them before collapsing spaces:
+  - **Card rows**, 40 characters: merchant (25), city (13), region (2). The city position may hold a phone number or website instead, and the region can be missing.
+  - **Bank payments**, up to 43 characters: company (16), a space, purpose (10), a space, reference (15) that starts with `***********`. Only the company names the payee; the purpose is a word such as `PURCHASE` or `PAYROLL`.
+  - All other rows are plain text.
+- Remove changing references from the matching text: text after `*` in order numbers, masked numbers such as `***********0000`, and the code after `BILL` in card bills. Keep them as evidence.
 - `Category Pending` and `Uncategorized` mean the bank has no category. A posted row can still say `Category Pending`.
 - The bank's categories are useful but sometimes wrong, so they only suggest.
 - Cash withdrawals have no keyword in the text. The bank's `Cash` category is the only signal.
@@ -115,11 +137,15 @@ Type patterns, first match wins:
 |---|---|---|
 | Original description | starts with `USAA FUNDS TRANSFER` | `transfer_candidate`, payee Own account transfer |
 | Original description | starts with `ATM REBATE` | `transfer_candidate`, payee Cash (see §6) |
+| Original description | starts with `Zelle` | `transfer_candidate`, ask each time. The other side can be a friend or the user's own account |
+| Original description | starts with `DEPOSIT@MOBILE` | `unknown`, ask each time: the bank says `Income`, but a deposited check can be anything, often a repaid expense (OD-37) |
 | Bank category | is `Cash` | `transfer_candidate`, payee Cash (see §6) |
 | Bank category | is `Credit Card Payment` | `transfer_candidate` |
-| Bank category | is `Income` or `Interest Income` | `income` |
+| Bank category | is `Income`, `Interest Income` or `Paycheck`, and money comes in | `income` |
 
-Do not use the bank category `Transfer` as a type pattern: it was seen on an ordinary purchase. Fallback: money out is `expense`; money in is `unknown`, because it is usually a merchant refund.
+Do not use the bank category `Transfer` as a type pattern: it was seen on ordinary purchases. Fallback: money out is `expense`; money in is `unknown`, because it is usually a merchant refund.
+
+**Payment services hide the store.** A row from a service such as PayPal names the service, not the store, and the bank usually has no category for it. Such a payee is asked about each time, like a person (`ask_each_time`), because one "always" choice would file every purchase under the same category. A default can be filled in and accepted or changed (OD-38). Card rows such as `PAYPAL *EXAMPLE` do name the store and are treated normally.
 
 A transfer between two USAA accounts appears once in each file, with opposite signs. Both rows are kept, one per account, and filed under a transfer category. They are paired so that the QIF export can write one linked transfer ([Export Design](Transaction_Classification_Export_Design.md) §4).
 
@@ -150,7 +176,7 @@ Profiles are versioned data, not code. The shipped Simplii and USAA profiles liv
   "header": ["Date", "Description", "Original Description", "Category", "Amount", "Status"],
   "columns": {
     "transaction_date": {"name": "Date", "format": "YYYY-MM-DD"},
-    "original_description": {"name": "Original Description", "fixed_width": [25, 13, 2]},
+    "original_description": {"name": "Original Description", "layouts": ["card-25-13-2", "bank-16-10-15"]},
     "bank_payee": {"name": "Description"},
     "bank_category": {"name": "Category", "empty_values": ["Category Pending", "Uncategorized"]},
     "amount": {"name": "Amount", "money_out": "negative"},
@@ -164,7 +190,7 @@ Profiles are versioned data, not code. The shipped Simplii and USAA profiles liv
 }
 ```
 
-A pattern's optional `payee` is used only when no alias of the user's matches. The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
+A pattern's optional `payee` is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved. The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
 
 ## 8. Mapping screen
 
@@ -207,5 +233,28 @@ Counts only, from 621 rows in three bank files. No transactions are recorded her
 | Simplii: distinct names after simple cleanup; names covering 80% of rows | 125; 57 |
 | USAA ATM rebates on the same day and account as a cash withdrawal | 13 of 13 |
 | Identical rows on one day that look like real repeat transactions | Present in both banks, so count matching is needed |
+
+**Second USAA download, 2026-12-17.** Six months of one account, 314 rows, downloaded about two days after the first file:
+
+| Question | Result |
+|---|---|
+| Posted rows of the first file that came back with the same date, amount, text and transaction number | 98 of 98 |
+| Pending rows of the first file that changed when they posted | 3 of 3: text in all, amount in two, date in one |
+| New rows on a day that the first file already contained | 4, three of them formerly pending |
+| Posted rows that need the counter | 5 |
+| Rows with unknown type | 10 with the old patterns, all pay; now 2, both mobile deposits |
+| Rows from a payment service that do not name the store; of these without a bank category | 10; 7 |
+| Stores that the bank filed under two or three different categories | 3 |
+
+**Second Simplii download, 2026-12-17.** 158 rows in CSV, downloaded about two days after the first file, and the same period as OFX:
+
+| Question | Result |
+|---|---|
+| Rows of the first file in the shared period that came back with the same date, amount, text and transaction number | 143 of 143 |
+| New rows on a day that the first file already contained | 0 |
+| Days on which the order of the rows changed | 0 of 25 |
+| OFX rows that match a CSV row in date, amount and store | 158 of 158 |
+
+So both banks repeat their texts, skipping pending rows is necessary, and the last days of a download can still be incomplete. The transaction numbers handle all three.
 
 These counts test type identification only. They say nothing about category accuracy. A full year would give a better picture of yearly bills.

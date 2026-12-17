@@ -1,5 +1,21 @@
 # Documentation changelog
 
+## v0.9.4 — 2026-12-17
+
+- Checked: Simplii also repeats its texts exactly. The transaction numbers are safe to build, and M0-03 is done (OD-31).
+- Owner decisions: checks deposited by phone (OD-37) and purchases through PayPal (OD-38) are asked about each time. A default can be filled in and accepted or changed; this works for every payee that is asked about each time (CE-28).
+- New: what Simplii's Quicken and Sage 50 files contain. Both are the same OFX file; reading it stays in M8.
+- SECURITY.md explains how to report a security problem privately.
+
+## v0.9.3 — 2026-12-17
+
+Results of a second, longer USAA download. Only counts are recorded.
+
+- Checked: the bank repeats the text of posted rows exactly, so the transaction numbers stay the same (OD-31). Simplii is still to be checked.
+- Fixed in the USAA profile: pay is income; Zelle is asked about like other payments between people; a second fixed-width text layout for bank payments.
+- Proposed: ask each time about checks deposited by phone (OD-37) and purchases through PayPal (OD-38).
+- M0-04 is done.
+
 ## v0.9.2 — 2026-12-16
 
 First code: the project setup (M0-04).

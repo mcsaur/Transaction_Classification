@@ -1,6 +1,6 @@
 # Transaction Classification — Money Manager Ex Integration
 
-**Draft v0.9 | 2026-12-16 | Importer behavior read from the source code of release 1.9.5; duplicate skipping confirmed by a first import test**
+**Draft v0.9.4 | 2026-12-17 | Importer behavior read from the source code of release 1.9.5; duplicate skipping confirmed by a first import test**
 
 Money Manager Ex (MMEX) is the first supported budget program. This document covers only what is special about it. Transaction numbers, transfers, the changeover date and learning from an existing budget work the same for every program and are in [Export Design](Transaction_Classification_Export_Design.md).
 
@@ -134,7 +134,7 @@ Limits: one household and a few months, and the cleanup rules were written with 
 | Balances after both imports | -276.02 and 201.05 expected; not yet recorded |
 | Payees with accents, notes with quotes | Next test file |
 | Renamed categories in MMEX are found, not created again | Next test file |
-| Two real downloads of the same period have identical texts | Owner compares locally (OD-31) |
+| **Passed 2026-12-17:** two real downloads of the same period have identical texts | Both banks (OD-31) |
 | The installed MMEX version | The design assumes 1.9.5 |
 
 Always use a copy of the MMEX database.
