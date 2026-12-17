@@ -33,10 +33,17 @@ def access(clock: Clock) -> Access:
 
 
 @pytest.fixture
-def browser(tmp_path: Path, access: Access) -> TestClient:
+def stops() -> list[str]:
+    """One entry for each time the program was told to stop."""
+    return []
+
+
+@pytest.fixture
+def browser(tmp_path: Path, access: Access, stops: list[str]) -> TestClient:
     """A browser that has not used a start key yet."""
     (tmp_path / "index.html").write_text("<h1>Invented page</h1>", encoding="utf-8")
-    return TestClient(create_app(tmp_path, access), base_url=OWN, follow_redirects=False)
+    app = create_app(tmp_path, access, lambda: stops.append("stop"))
+    return TestClient(app, base_url=OWN, follow_redirects=False)
 
 
 @pytest.fixture
@@ -120,9 +127,8 @@ def test_a_wrong_cookie_is_refused(browser: TestClient, value: str) -> None:
 
 
 def test_the_cookie_of_an_earlier_start_is_refused(opened: TestClient, tmp_path: Path) -> None:
-    restarted = TestClient(
-        create_app(tmp_path, Access("127.0.0.1", PORT)), base_url=OWN, cookies=opened.cookies
-    )
+    app = create_app(tmp_path, Access("127.0.0.1", PORT), lambda: None)
+    restarted = TestClient(app, base_url=OWN, cookies=opened.cookies)
 
     assert restarted.get("/").status_code == 401
 
@@ -163,6 +169,35 @@ def test_a_change_needs_the_cookie(browser: TestClient) -> None:
 def test_a_change_from_the_page_gets_through(opened: TestClient) -> None:
     # 405: it passed the checks, but there is nothing to change yet.
     assert opened.post("/", headers=CHANGE).status_code == 405
+
+
+def test_the_page_can_stop_the_program(opened: TestClient, stops: list[str]) -> None:
+    answer = opened.post("/api/v1/quit", headers=CHANGE)
+
+    assert answer.status_code == 204
+    assert stops == ["stop"]
+
+
+@pytest.mark.parametrize("missing", ["Origin", "X-TC-Request"])
+def test_another_website_cannot_stop_the_program(
+    opened: TestClient, stops: list[str], missing: str
+) -> None:
+    headers = {name: value for name, value in CHANGE.items() if name != missing}
+
+    assert opened.post("/api/v1/quit", headers=headers).status_code == 403
+    assert stops == []
+
+
+def test_stopping_needs_the_cookie(browser: TestClient, stops: list[str]) -> None:
+    assert browser.post("/api/v1/quit", headers=CHANGE).status_code == 401
+    assert stops == []
+
+
+def test_reading_the_address_does_not_stop_the_program(
+    opened: TestClient, stops: list[str]
+) -> None:
+    assert opened.get("/api/v1/quit").status_code in (404, 405)
+    assert stops == []
 
 
 def test_every_answer_is_protected(opened: TestClient, access: Access) -> None:

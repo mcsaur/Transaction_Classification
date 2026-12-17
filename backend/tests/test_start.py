@@ -42,7 +42,7 @@ def test_two_programs_get_different_ports() -> None:
 def opened_client(page_folder: Path) -> TestClient:
     """Return a browser that has already used its start key."""
     access = Access("127.0.0.1", 50123)
-    client = TestClient(create_app(page_folder, access), base_url=access.origin)
+    client = TestClient(create_app(page_folder, access, lambda: None), base_url=access.origin)
     assert client.get(access.new_start_address()).status_code == 200
     return client
 
@@ -78,6 +78,47 @@ def test_it_opens_the_page_and_stops_on_ctrl_c(
     printed = "".join(capfd.readouterr())
     assert "open in your browser" in printed
     assert parse_qs(urlsplit(opened[0]).query)["key"][0] not in printed
+    port = urlsplit(opened[0]).port
+    assert port is not None
+    with pytest.raises(OSError):  # noqa: PT011 - refused or timed out, depending on the system
+        socket.create_connection(("127.0.0.1", port), timeout=1)
+
+
+def test_the_page_can_stop_the_program_without_a_signal(page_folder: Path) -> None:
+    opened: list[str] = []
+    statuses: list[int] = []
+    signals: list[str] = []
+
+    def press_ctrl_c(reason: str) -> None:
+        signals.append(reason)
+        signal.raise_signal(signal.SIGINT)
+
+    def visit_then_quit(url: str) -> None:
+        try:
+            statuses.append(client.get(url, timeout=60).status_code)
+            origin = url.partition("/start")[0]
+            headers = {"Origin": origin, "X-TC-Request": "1"}
+            statuses.append(client.post(f"{origin}/api/v1/quit", headers=headers).status_code)
+        except httpx2.HTTPError:
+            press_ctrl_c("the page got no answer")
+
+    def open_browser(url: str) -> bool:
+        opened.append(url)
+        visitor.start()
+        return True
+
+    # Without this, a broken Quit would let the test run forever.
+    rescue = threading.Timer(90, press_ctrl_c, ["the program did not stop"])
+    with httpx2.Client(trust_env=False, follow_redirects=True) as client:
+        visitor = threading.Thread(target=lambda: visit_then_quit(opened[0]))
+        rescue.start()
+        exit_code = run(page_folder, open_browser)
+        rescue.cancel()
+        visitor.join(timeout=10)
+
+    assert signals == []
+    assert statuses == [200, 204]  # the answer arrived before the program stopped
+    assert exit_code == 0
     port = urlsplit(opened[0]).port
     assert port is not None
     with pytest.raises(OSError):  # noqa: PT011 - refused or timed out, depending on the system

@@ -37,6 +37,8 @@ There are two groups: the **session** (open files, in memory) and the **settings
 }
 ```
 
+The page decides by the status and the `code`, never by the text of an answer.
+
 | Status | Used for |
 |---|---|
 | 400 | Unreadable request |
@@ -146,7 +148,7 @@ After any change, the answer contains the new session revision, because open row
 |---|---|
 | `GET /start?key=…` | Exchanges the one-time key for the cookie and redirects to the page |
 | `GET /health` | `{"status": "ok"}`, nothing else |
-| `POST /api/v1/quit` | Ends the session and stops the program |
+| `POST /api/v1/quit` | Ends the session and stops the program. `204`; the answer is sent before the program stops |
 
 ## 6. Example
 

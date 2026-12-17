@@ -40,20 +40,28 @@ def run(page_folder: Path, open_browser: Callable[[str], bool]) -> int:
     try:
         with listen_on_free_port() as listener:
             access = Access(ADDRESS, listener.getsockname()[1])
+
+            def stop() -> None:
+                # Not a signal: those work differently on Windows. Open requests are finished first.
+                server.should_exit = True
+
             config = uvicorn.Config(
-                create_app(page_folder, access),
+                create_app(page_folder, access, stop),
                 access_log=False,  # it would contain the start key
                 log_level="warning",
                 timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,
             )
+            server = uvicorn.Server(config)
             # The socket is listening already: an early request waits until the server runs.
             if not open_browser(access.new_start_address()):
                 return _cannot_start("No browser could be opened.")
             # Without the start key the address is useless, and the key must not be shown.
             print(  # noqa: T201 - no private data
-                "The program is open in your browser.\nPress Ctrl+C here to stop it.", flush=True
+                "The program is open in your browser.\n"
+                "Choose Quit there or press Ctrl+C here to stop it.",
+                flush=True,
             )
-            uvicorn.Server(config).run(sockets=[listener])
+            server.run(sockets=[listener])
     except KeyboardInterrupt:
         pass  # Uvicorn stops cleanly on Ctrl+C and then raises it again.
     return 0
