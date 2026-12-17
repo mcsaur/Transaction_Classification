@@ -1,6 +1,6 @@
 # Transaction Classification — Settings Storage (Database Design)
 
-**Draft v0.9.1 | 2026-12-16 | Proposed; no migration exists yet**
+**Draft v0.9.4 | 2026-12-17 | Proposed; no migration exists yet**
 
 ## 1. One small file
 
@@ -41,10 +41,10 @@ erDiagram
 | `import_profiles` | id, key, version, institution, definition, is_builtin | Unique key and version. Built-in profiles come from the repository and cannot be edited, only copied |
 | `target_profiles` | id, key, version, program, definition, is_builtin | Same rules as import profiles (Export Design §2) |
 | `categories` | id, template_key?, parent_id?, name, kind, is_active | Name unique under its parent, ignoring case. Two levels. Kind is expense, income, transfer or neutral and matches the parent |
-| `payees` | id, name, kind, merchant_type?, ask_each_time, is_active | Name unique, ignoring case. Kind is merchant, person, own_account, cash or other. `ask_each_time` starts as true for a person |
+| `payees` | id, name, kind, merchant_type?, ask_each_time, is_active | Name unique, ignoring case. Kind is merchant, person, payment_service, own_account, cash or other. `ask_each_time` starts as true for a person and a payment service |
 | `payee_aliases` | id, payee_id, institution?, match, text | Match is `exact` or `prefix`. Unique institution, match and text. A prefix has at least five characters |
 | `payee_categories` | payee_id, category_id | Possible categories of a payee; used as suggestions |
-| `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee". One enabled choice per payee, direction and account |
+| `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee", or the default that is only filled in if the payee has `ask_each_time`. One enabled choice per payee, direction and account |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |
 | `bank_category_mappings` | institution, bank_category, category_id | Unique institution and bank category, ignoring case |
 | `app_settings` | key, value | The preferred target profile, `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default |

@@ -1,12 +1,10 @@
-# Open decisions — v0.9.3
+# Open decisions — v0.9.4
 
-Updated 2026-12-17. Numbers are permanent. M0 and M1 can start now; §1 must be done before transaction numbers are coded.
+Updated 2026-12-17. Numbers are permanent. Nothing blocks M0, M1 or the transaction numbers.
 
 ## 1. Before transaction numbers are coded (M2-05)
 
-| ID | What is open | Who | Why it matters |
-|---|---|---|---|
-| OD-31 | Download the same period twice from each bank, some days apart, and compare the posted rows. **USAA passed on 2026-12-17:** 98 of 98 rows identical. Simplii is open | Owner | If a bank changes its texts, the transaction numbers change and the budget program would add those rows again |
+Nothing is open. Both banks repeat their texts exactly (OD-31).
 
 ## 2. Soon after
 
@@ -16,8 +14,6 @@ Updated 2026-12-17. Numbers are permanent. M0 and M1 can start now; §1 must be 
 | OD-08 | Undo, and what "confirmed" means | M4 | Confirmed rows never change by themselves; undo covers the open session |
 | OD-09 | Order of rules and limits for conditions | M6 | Account before general, then priority; a tie goes to review |
 | OD-23 | Type when nothing else matches | M2 | Simplii: money in is income, money out is spending (owner decision). USAA: money in stays unknown; owner to confirm. In six months of real rows the patterns covered all money in, so this is only a safety net |
-| OD-37 | Checks deposited by phone | M2 | Proposed: ask each time. The bank calls them income, but they can also be a refund, a gift or a repayment |
-| OD-38 | Purchases through PayPal and similar services | M3 | Proposed: ask each time, because the bank text does not name the store |
 | OD-24 | Wording of "just this one" and "always for this payee" | M4 | As written |
 | OD-07 | Amounts with too many decimals | M2 | Reported as an error, never rounded |
 | OD-20 | Limits: 20 MiB per file, 50,000 rows per session | M2 | Proposed |
@@ -37,7 +33,7 @@ Updated 2026-12-17. Numbers are permanent. M0 and M1 can start now; §1 must be 
 |---|---|---|
 | OD-12 | Rules for shared files: source, license, review | P1 |
 | OD-15, OD-16 | Merchant and bank codes, and which lists may be used | P1 |
-| OD-17 | Which formats and which second budget program come first in M8 | P1. Working answer: OFX, then one free program by demand |
+| OD-17 | Which formats and which second budget program come first in M8 | P1. Working answer: OFX, then one free program by demand. Simplii offers OFX files for Quicken and Sage 50 (Import Profiles §4) |
 | OD-21 | Starter list for other countries and languages | P1 |
 
 ## 5. Closed
@@ -51,7 +47,10 @@ Updated 2026-12-17. Numbers are permanent. M0 and M1 can start now; §1 must be 
 | OD-34 | Not tied to one budget program; target profiles and an invented second program from the start (ADR-019) | Owner, 2026-12-16 |
 | OD-35 | Three color themes to choose from, Harbor first ([Technology and Standards](Transaction_Classification_Technology_and_Standards.md) §9.1) | Owner, 2026-12-16 |
 | OD-36 | shadcn/ui on Base UI with Tailwind CSS for the page. The component code is in this repository, so it can be read and changed, but the project also maintains it. The alternative was Mantine, a ready-made package | Owner, 2026-12-16 |
-| OD-06 | The budget program skips duplicates by transaction number (ADR-017) | Owner, 2026-12-16, subject to §1 |
+| OD-31 | Both banks repeat the text of posted rows exactly: 98 of 98 USAA rows and 143 of 143 Simplii rows had the same number in a second download | Checked, 2026-12-17 |
+| OD-37 | Checks deposited by phone: ask each time. Lately they repay expenses, but that can change | Owner, 2026-12-17 |
+| OD-38 | Purchases through PayPal and similar services: ask each time, with a default that can be accepted or changed | Owner, 2026-12-17 |
+| OD-06 | The budget program skips duplicates by transaction number (ADR-017) | Owner, 2026-12-16 |
 | OD-10 | REST with OpenAPI (ADR-007) | Owner, 2026-12-16 |
 | OD-11 | Transactions are not stored (ADR-015) | Owner, 2026-12-16 |
 | OD-12 | License: Apache-2.0 | Owner, 2026-12-16 |
@@ -65,7 +64,7 @@ Updated 2026-12-17. Numbers are permanent. M0 and M1 can start now; §1 must be 
 
 ## 6. Final design review, 2026-12-16
 
-**Result: ready for M0 and M1.** The design fits the goal, and nothing found requires another large change. OD-31 can change the number recipe, so it must be answered before M2-05, not before the first code.
+**Result: ready for M0 and M1.** The design fits the goal, and nothing found requires another large change. OD-31 can change the number recipe, so it had to be answered before M2-05. It was, on 2026-12-17.
 
 | Found | Fixed in |
 |---|---|

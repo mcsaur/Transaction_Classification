@@ -87,6 +87,25 @@ Type patterns, first match wins:
 
 Fallback, set by the owner: **money out is `expense`, money in is `income`**. Both are shown as assumed. E-transfers have their own pattern, because money between friends is usually neither income nor spending. Type alone does not choose a category, so these rows still go to review.
 
+### Quicken and Sage files from Simplii (for M8)
+
+Simplii also offers files for Quicken (`.qfx`) and Sage 50 (`.aso`). Both are **the same OFX 1.02 file**; only one header line and the time differ. One reader covers both, if it recognizes the content (`OFXHEADER`) and not the file ending.
+
+| Compared with the CSV file | OFX |
+|---|---|
+| Rows, dates, amounts | Equal, in the same order |
+| Store names | Not longer: also cut to 15 characters |
+| Start of the text | A code such as `EF9C` instead of words such as `POS MERCHANDISE` |
+| Extra | Currency, account number, closing balance, a type and an ID for each row |
+
+What follows from this:
+
+- **CSV stays the first format.** OFX adds checks, not better names.
+- **One format per account.** The texts differ, so the same transaction gets another number from CSV than from OFX. Changing the format of an account needs a new changeover date.
+- **The account number can prevent the wrong account.** The page shows at most the last four digits. The full number is never saved, logged or exported.
+- **The bank's ID is not used as it is.** It consists of the account number, the date and the position within the day. It would carry the account number into other programs, and it changes if the bank ever inserts a row. In two CSV downloads the order within each day stayed the same.
+- **The type is only a hint.** `CHECK` is also used for automatic payments, and `POS` for refunds.
+
 ## 5. USAA profile
 
 ```csv
@@ -119,14 +138,14 @@ Type patterns, first match wins:
 | Original description | starts with `USAA FUNDS TRANSFER` | `transfer_candidate`, payee Own account transfer |
 | Original description | starts with `ATM REBATE` | `transfer_candidate`, payee Cash (see §6) |
 | Original description | starts with `Zelle` | `transfer_candidate`, ask each time. The other side can be a friend or the user's own account |
-| Original description | starts with `DEPOSIT@MOBILE` | `unknown`, ask each time: the bank says `Income`, but a deposited check can be anything (OD-37, proposed) |
+| Original description | starts with `DEPOSIT@MOBILE` | `unknown`, ask each time: the bank says `Income`, but a deposited check can be anything, often a repaid expense (OD-37) |
 | Bank category | is `Cash` | `transfer_candidate`, payee Cash (see §6) |
 | Bank category | is `Credit Card Payment` | `transfer_candidate` |
 | Bank category | is `Income`, `Interest Income` or `Paycheck`, and money comes in | `income` |
 
 Do not use the bank category `Transfer` as a type pattern: it was seen on ordinary purchases. Fallback: money out is `expense`; money in is `unknown`, because it is usually a merchant refund.
 
-**Payment services hide the store.** A row from a service such as PayPal names the service, not the store, and the bank usually has no category for it. Such a payee is asked about each time, like a person (`ask_each_time`), because one "always" choice would file every purchase under the same category (OD-38, proposed). Card rows such as `PAYPAL *EXAMPLE` do name the store and are treated normally.
+**Payment services hide the store.** A row from a service such as PayPal names the service, not the store, and the bank usually has no category for it. Such a payee is asked about each time, like a person (`ask_each_time`), because one "always" choice would file every purchase under the same category. A default can be filled in and accepted or changed (OD-38). Card rows such as `PAYPAL *EXAMPLE` do name the store and are treated normally.
 
 A transfer between two USAA accounts appears once in each file, with opposite signs. Both rows are kept, one per account, and filed under a transfer category. They are paired so that the QIF export can write one linked transfer ([Export Design](Transaction_Classification_Export_Design.md) §4).
 
@@ -171,7 +190,7 @@ Profiles are versioned data, not code. The shipped Simplii and USAA profiles liv
 }
 ```
 
-A pattern's optional `payee` is used only when no alias of the user's matches. The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
+A pattern's optional `payee` is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved. The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
 
 ## 8. Mapping screen
 
@@ -227,6 +246,15 @@ Counts only, from 621 rows in three bank files. No transactions are recorded her
 | Rows from a payment service that do not name the store; of these without a bank category | 10; 7 |
 | Stores that the bank filed under two or three different categories | 3 |
 
-So the bank repeats its texts, skipping pending rows is necessary, and the last days of a download can still be incomplete. The transaction numbers handle all three.
+**Second Simplii download, 2026-12-17.** 158 rows in CSV, downloaded about two days after the first file, and the same period as OFX:
+
+| Question | Result |
+|---|---|
+| Rows of the first file in the shared period that came back with the same date, amount, text and transaction number | 143 of 143 |
+| New rows on a day that the first file already contained | 0 |
+| Days on which the order of the rows changed | 0 of 25 |
+| OFX rows that match a CSV row in date, amount and store | 158 of 158 |
+
+So both banks repeat their texts, skipping pending rows is necessary, and the last days of a download can still be incomplete. The transaction numbers handle all three.
 
 These counts test type identification only. They say nothing about category accuracy. A full year would give a better picture of yearly bills.

@@ -1,6 +1,6 @@
 # Transaction Classification — Engine Design
 
-**Draft v0.9 | 2026-12-16 | Proposed; tested only with a script on history, see MMEX Integration §6**
+**Draft v0.9.4 | 2026-12-17 | Proposed; tested only with a script on history, see MMEX Integration §6**
 
 ## 1. What the engine does
 
@@ -192,6 +192,10 @@ For stores that sell everything, the page says that one category may not fit.
 
 **People are asked about each time,** even when earlier payments all had the same category. Choosing "repays something I bought" makes the row a refund and asks for that category. The question can be turned off for one person, for example for a monthly shared bill.
 
+**The same applies to payment services and checks deposited by phone,** because the bank text does not say what the money was for.
+
+**A default saves typing (owner decision, OD-38).** For a payee that is asked about each time, the correction offers "just this one" and "use as default" instead of "always". Later rows arrive with the default filled in and the status Needs review. The user accepts it with one key or click, or picks something else. Picking something else changes only this row; the default stays until the user sets a new one. "Confirm many" includes such a row only if the user selected it.
+
 **Learning from an existing budget (FR-038):** propose an "always" choice when a payee has at least two past transactions in one direction and all have the same category. The user approves the list ([Export Design](Transaction_Classification_Export_Design.md) §6).
 
 ### 8.2 Suggestions
@@ -288,6 +292,7 @@ Never report one without the others, and always with the number of rows.
 | CE-25 | P0 | A mapped bank category is suggested only when nothing stronger applies and is never automatic |
 | CE-26 | P0 | Learning proposes a choice for consistent payees, none for mixed ones and none for people; nothing is saved before approval |
 | CE-27 | P0 | Replay of history in date order, using earlier rows only; private data stays on the owner's computer, totals may be published |
+| CE-28 | P0 | A payee that is asked about each time: the default is filled in but the row stays in review; one step accepts it; another choice changes only this row; without a default nothing is filled in |
 
 CE-08, CE-09, CE-13, CE-15 and CE-21 were withdrawn with stored decisions, background jobs and shared use, or moved to the Taxonomy Design.
 

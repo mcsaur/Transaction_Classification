@@ -1,6 +1,6 @@
 # Transaction Classification — Security and Privacy Design
 
-**Draft v0.9 | 2026-12-16 | Proposed; no audit or certification is claimed**
+**Draft v0.9.4 | 2026-12-17 | Proposed; no audit or certification is claimed**
 
 ## 1. The main protection
 
@@ -94,7 +94,7 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 - Invented data only, also in issues, screenshots and AI coding tools. See [AGENTS.md](../AGENTS.md).
 - CI: secret scan, dependency check, least permissions, actions pinned to a commit, no secrets for outside pull requests.
 - Releases: built in CI from a tag, with checksums and a list of components (SBOM).
-- `SECURITY.md` explains how to report a problem privately.
+- [SECURITY.md](../SECURITY.md) explains how to report a problem privately.
 - OWASP ASVS 5.0 is used as a checklist for the parts that apply. No certification is claimed.
 
 ## 9. AI experiments (P2)

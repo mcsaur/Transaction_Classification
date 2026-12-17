@@ -1,6 +1,6 @@
 # Transaction Classification — Requirements
 
-**Draft v0.9.1 | 2026-12-16 | Stores no transactions and works with any budget program (owner decisions). Requirements describe intended behavior, not finished software.**
+**Draft v0.9.4 | 2026-12-17 | Stores no transactions and works with any budget program (owner decisions). Requirements describe intended behavior, not finished software.**
 
 ## 1. Purpose
 
@@ -84,7 +84,7 @@ IDs are permanent. Withdrawn requirements stay listed in §5.2, so that a number
 | FR-030 | P0 | Ship an original, editable list of starter categories as a file in the repository (Taxonomy Design §6). |
 | FR-031 | P1 | Optional reference from the user's categories to COICOP and similar lists. |
 | FR-032 | P2 | Optional industry codes (NAICS, ISIC). |
-| FR-033 | P0 | "Always for this payee" saves a type and category for money out or money in, optionally for one account. Confirm the payee and the identifying text first. Later matching transactions are ready without review, show the reason and can be changed. Rules outrank these choices. Nothing is remembered unless the user asks. Payments to and from people ask each time, unless the user turns that off for the person (Taxonomy Design §6.3). |
+| FR-033 | P0 | "Always for this payee" saves a type and category for money out or money in, optionally for one account. Confirm the payee and the identifying text first. Later matching transactions are ready without review, show the reason and can be changed. Rules outrank these choices. Nothing is remembered unless the user asks. Payments to and from people, payment services such as PayPal, and checks deposited by phone ask each time, with an optional default that is filled in and can be accepted or changed. The user can turn the question off for a payee (Engine Design §8.1). |
 | FR-036 | P0 | Skip rows the bank marks as pending, and show how many. |
 | FR-037 | P0 | Use the bank's cleaned payee name and category as suggestions. The user can map each bank category to one of their own. A bank category is never accepted automatically. |
 | FR-038 | P0 | Learn from an existing budget: read a CSV export of the budget program together with the matching bank files, take over the category names after offering to merge or rename them, and propose payees, identifying texts and "always" choices for approval. Nothing from the export is kept except what the user approves. |
@@ -159,7 +159,7 @@ Public tests use invented data only. Real data may be used for a private test on
 
 | Risk | Handling |
 |---|---|
-| A bank changes the text of a transaction between downloads, so its number changes and it is added twice | Skip pending rows; use only the bank's original text; compare two real downloads of the same period before relying on it (OD-31) |
+| A bank changes the text of a transaction between downloads, so its number changes and it is added twice | Skip pending rows; use only the bank's original text; two real downloads of each bank were compared and matched (OD-31) |
 | The user forgets the duplicate setting at the import | Show the import steps after every export; recommend a backup first |
 | Two different transactions get the same number, so a real one is skipped | 80-bit numbers and a counter for identical rows; the program refuses to export if two rows share a number |
 | A crash loses an unfinished review | Accepted. "Always" choices are saved at once, so a second pass is shorter |

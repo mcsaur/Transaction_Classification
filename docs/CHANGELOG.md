@@ -1,5 +1,12 @@
 # Documentation changelog
 
+## v0.9.4 — 2026-12-17
+
+- Checked: Simplii also repeats its texts exactly. The transaction numbers are safe to build, and M0-03 is done (OD-31).
+- Owner decisions: checks deposited by phone (OD-37) and purchases through PayPal (OD-38) are asked about each time. A default can be filled in and accepted or changed; this works for every payee that is asked about each time (CE-28).
+- New: what Simplii's Quicken and Sage 50 files contain. Both are the same OFX file; reading it stays in M8.
+- SECURITY.md explains how to report a security problem privately.
+
 ## v0.9.3 — 2026-12-17
 
 Results of a second, longer USAA download. Only counts are recorded.

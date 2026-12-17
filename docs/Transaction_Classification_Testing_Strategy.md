@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.3 | 2026-12-17 | Written so far: UI-01, UI-03 and the rules between the parts of the program**
+**Draft v0.9.4 | 2026-12-17 | Written so far: UI-01, UI-03 and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 
@@ -86,7 +86,7 @@ FIN-09, FIN-11, FIN-13, FIN-14, FIN-15, FIN-19 and FIN-26 were withdrawn with st
 
 ## 5. Classification
 
-CE-01 to CE-27 in [Engine Design](Transaction_Classification_Engine_Design.md) §14 and TAX tests in [Categories and Standards](Transaction_Classification_Standards_and_Taxonomy_Design.md) §9. Limits used in these tests:
+CE-01 to CE-28 in [Engine Design](Transaction_Classification_Engine_Design.md) §14 and TAX tests in [Categories and Standards](Transaction_Classification_Standards_and_Taxonomy_Design.md) §9. Limits used in these tests:
 
 | Input | Expected with the example rules |
 |---|---|
@@ -149,7 +149,7 @@ Measure opening, classifying, one "always" choice and exporting with 100, 1,000 
 | FR-013, FR-014 | CE-12, CE-14; API-03, API-04; whole month |
 | FR-015 | FIN-12, 23, 25; TGT-04, 05; API-07; Budget programs by hand |
 | FR-018 (P0 part) | FIN-21, FIN-24 |
-| FR-033 | CE-23; DB-05; FIN-27 |
+| FR-033 | CE-23, CE-28; DB-05; FIN-27 |
 | FR-036, FR-037 | FIN-17; CE-25 |
 | FR-038 | CE-26, CE-27; FIN-22 |
 | FR-039 | SEC-04, SEC-05; DB-01 |

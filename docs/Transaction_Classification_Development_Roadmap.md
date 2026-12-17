@@ -1,6 +1,6 @@
 # Transaction Classification — Development Roadmap
 
-**Draft v0.9.3 | 2026-12-16 | Issue numbers are new since v0.8; none has been created on GitHub yet**
+**Draft v0.9.4 | 2026-12-16 | Issue numbers are new since v0.8; none has been created on GitHub yet**
 
 ## 1. The plan in one picture
 
@@ -27,12 +27,12 @@ M0 to M5 are the shortest way to something the owner can use every month. Milest
 
 | Issue | What | Done when |
 |---|---|---|
-| M0-01 | Repository with README, license, CONTRIBUTING, SECURITY and `.gitignore` for private files | Present; secret scan of the history is clean. **SECURITY still has the sample text** |
+| M0-01 | Repository with README, license, CONTRIBUTING, SECURITY and `.gitignore` for private files | Present; secret scan of the history is clean. **Done** |
 | M0-02 | MMEX test with two invented QIF files | Balances match and the second import adds only the new entries. **Passed;** balances still to be recorded |
-| M0-03 | Compare two real downloads of the same period from each bank (OD-31) | The owner compares them locally and reports only whether the texts are identical. If not, the number scheme changes before any code. **USAA passed;** Simplii is open |
+| M0-03 | Compare two real downloads of the same period from each bank (OD-31) | The owner compares them locally and reports only whether the texts are identical. If not, the number scheme changes before any code. **Passed** for both banks |
 | M0-04 | Tools: Python 3.14 and uv, Node LTS, lint, types, tests, secret scan and CI | A clean checkout passes on Windows and in CI; every dependency supports Python 3.14; UI-01, UI-03. **Done** |
 
-Optional: see whether the banks offer QFX files with transaction IDs. It decides how soon M8 reads them.
+Simplii also offers QFX files (Import Profiles §4). They bring no better store names, so reading them stays in M8.
 
 ## 3. M1 — A program that starts
 
@@ -66,7 +66,7 @@ Optional: see whether the banks offer QFX files with transaction IDs. It decides
 | Issue | What | Done when |
 |---|---|---|
 | M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only |
-| M4-02 | "Always for this payee" | CE-23, DB-05: next month's rows are ready |
+| M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
@@ -138,7 +138,7 @@ These are options, not promises. Each starts only when the one before has shown 
 
 | Risk | Handling |
 |---|---|
-| A bank does not repeat its texts exactly | M0-03 checks this first. Other ways exist: ignore the changing part in the profile, or a changeover date per download |
+| A bank does not repeat its texts exactly | M0-03 found no difference. If it happens later, other ways exist: ignore the changing part in the profile, or a changeover date per download |
 | MMEX behaves differently from its source code | M0-02 now, M5-04 with real output |
 | Design without end | M0 and M1 can start now. [Open Decisions](Open_Decisions.md) lists what must be settled before which issue |
 | One person, limited time | M5 is useful on its own |
@@ -146,4 +146,3 @@ These are options, not promises. Each starts only when the one before has shown 
 ## 14. Next
 
 1. M1-01, start the program and open the page. Nothing blocks this.
-2. Owner: a second Simplii download that overlaps the first (M0-03). Needed before M2-05.

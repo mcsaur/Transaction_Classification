@@ -1,6 +1,6 @@
 # Transaction Classification — API Specification
 
-**Draft v0.9.1 | 2026-12-16 | REST style approved by the owner (ADR-007); paths are a working proposal until M1**
+**Draft v0.9.4 | 2026-12-17 | REST style approved by the owner (ADR-007); paths are a working proposal until M1**
 
 ## 1. What it is for
 
@@ -132,7 +132,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
 | `/categories` | GET, POST, PATCH | `POST /categories/{id}/merge` moves everything to another category |
 | `/payees`, `/payees/{id}/aliases` | GET, POST, PATCH, DELETE | Creating an alias shows what else it would match |
-| `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices |
+| `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | Per institution |
 | `/preferences` | GET, PATCH | Preferred target profile, theme and color mode (FR-045) |
