@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.4 | 2026-12-17 | Written so far: UI-01, UI-03 and the rules between the parts of the program**
+**Draft v0.9.4 | 2026-12-17 | Written so far: SEC-02, SEC-03, API-06, the port part of SEC-01, UI-01, UI-03 and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 

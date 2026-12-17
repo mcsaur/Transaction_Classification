@@ -8,6 +8,7 @@ from pathlib import Path
 
 import uvicorn
 
+from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 
 # Never make this a setting: no other computer may reach the program (Security, section 4).
@@ -30,31 +31,37 @@ def listen_on_free_port() -> socket.socket:
     return listener
 
 
-def run(page_folder: Path, open_browser: Callable[[str], object]) -> int:
+def run(page_folder: Path, open_browser: Callable[[str], bool]) -> int:
     """Serve the page until the user stops the program. Return the exit code."""
     if not (page_folder / "index.html").is_file():
-        print(  # noqa: T201 - no private data
-            "The page is not built yet. Run 'npm run build' in the frontend folder first.",
-            file=sys.stderr,
+        return _cannot_start(
+            "The page is not built yet. Run 'npm run build' in the frontend folder first."
         )
-        return 1
-
-    config = uvicorn.Config(
-        create_app(page_folder),
-        access_log=False,  # addresses will contain the start key
-        log_level="warning",
-        timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,
-    )
     try:
         with listen_on_free_port() as listener:
-            url = f"http://{ADDRESS}:{listener.getsockname()[1]}/"
-            print(f"Running at {url}\nPress Ctrl+C to stop.", flush=True)  # noqa: T201 - no private data
+            access = Access(ADDRESS, listener.getsockname()[1])
+            config = uvicorn.Config(
+                create_app(page_folder, access),
+                access_log=False,  # it would contain the start key
+                log_level="warning",
+                timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,
+            )
             # The socket is listening already: an early request waits until the server runs.
-            open_browser(url)
+            if not open_browser(access.new_start_address()):
+                return _cannot_start("No browser could be opened.")
+            # Without the start key the address is useless, and the key must not be shown.
+            print(  # noqa: T201 - no private data
+                "The program is open in your browser.\nPress Ctrl+C here to stop it.", flush=True
+            )
             uvicorn.Server(config).run(sockets=[listener])
     except KeyboardInterrupt:
         pass  # Uvicorn stops cleanly on Ctrl+C and then raises it again.
     return 0
+
+
+def _cannot_start(reason: str) -> int:
+    print(reason, file=sys.stderr)  # noqa: T201 - no private data
+    return 1
 
 
 def main() -> int:

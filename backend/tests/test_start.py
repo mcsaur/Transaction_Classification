@@ -5,12 +5,13 @@ import signal
 import socket
 import threading
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.main import listen_on_free_port, run
 
@@ -38,7 +39,17 @@ def test_two_programs_get_different_ports() -> None:
         assert first.getsockname() != second.getsockname()
 
 
-def test_it_opens_the_page_and_stops_on_ctrl_c(page_folder: Path) -> None:
+def opened_client(page_folder: Path) -> TestClient:
+    """Return a browser that has already used its start key."""
+    access = Access("127.0.0.1", 50123)
+    client = TestClient(create_app(page_folder, access), base_url=access.origin)
+    assert client.get(access.new_start_address()).status_code == 200
+    return client
+
+
+def test_it_opens_the_page_and_stops_on_ctrl_c(
+    page_folder: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
     opened: list[str] = []
     answers: list[httpx2.Response] = []
 
@@ -50,17 +61,23 @@ def test_it_opens_the_page_and_stops_on_ctrl_c(page_folder: Path) -> None:
         finally:
             signal.raise_signal(signal.SIGINT)
 
-    def open_browser(url: str) -> None:
+    def open_browser(url: str) -> bool:
         opened.append(url)
         visitor.start()
+        return True
 
-    with httpx2.Client(trust_env=False) as client:
+    with httpx2.Client(trust_env=False, follow_redirects=True) as client:
         visitor = threading.Thread(target=lambda: visit_then_press_ctrl_c(opened[0]))
         exit_code = run(page_folder, open_browser)
         visitor.join(timeout=10)
 
     assert exit_code == 0
     assert [answer.text for answer in answers] == ["<h1>Invented page</h1>"]
+    # The key is gone from the address, and nothing that the program printed contains it (SEC-02).
+    assert urlsplit(str(answers[0].url)).query == ""
+    printed = "".join(capfd.readouterr())
+    assert "open in your browser" in printed
+    assert parse_qs(urlsplit(opened[0]).query)["key"][0] not in printed
     port = urlsplit(opened[0]).port
     assert port is not None
     with pytest.raises(OSError):  # noqa: PT011 - refused or timed out, depending on the system
@@ -70,16 +87,35 @@ def test_it_opens_the_page_and_stops_on_ctrl_c(page_folder: Path) -> None:
 def test_a_missing_page_is_explained(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     opened: list[str] = []
 
-    assert run(tmp_path, opened.append) == 1
+    def open_browser(url: str) -> bool:
+        opened.append(url)
+        return True
+
+    assert run(tmp_path, open_browser) == 1
     assert "npm run build" in capsys.readouterr().err
     assert opened == []
+
+
+def test_it_stops_if_no_browser_opens(
+    page_folder: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    opened: list[str] = []
+
+    def no_browser(url: str) -> bool:
+        opened.append(url)
+        return False
+
+    assert run(page_folder, no_browser) == 1
+    printed = "".join(capsys.readouterr())
+    assert "No browser could be opened" in printed
+    assert parse_qs(urlsplit(opened[0]).query)["key"][0] not in printed
 
 
 def test_scripts_have_the_right_type_whatever_the_system_says(page_folder: Path) -> None:
     original = mimetypes.guess_type("page.js")[0] or "text/javascript"
     mimetypes.add_type("text/plain", ".js")
     try:
-        answer = TestClient(create_app(page_folder)).get("/page.js")
+        answer = opened_client(page_folder).get("/page.js")
     finally:
         mimetypes.add_type(original, ".js")
 
@@ -88,4 +124,4 @@ def test_scripts_have_the_right_type_whatever_the_system_says(page_folder: Path)
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
 def test_pages_that_need_the_internet_are_off(page_folder: Path, path: str) -> None:
-    assert TestClient(create_app(page_folder)).get(path).status_code == 404
+    assert opened_client(page_folder).get(path).status_code == 404

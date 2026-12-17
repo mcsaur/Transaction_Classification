@@ -1,9 +1,9 @@
 # ADR-017: Stable transaction numbers, duplicates skipped by MMEX
 
-- **Status:** Accepted by the owner in principle, 2026-12-16. The MMEX import test (M0-02) passed the same day. One check is left before code: the comparison of real downloads (M0-03, OD-31)
+- **Status:** Accepted by the owner in principle, 2026-12-16. The MMEX import test (M0-02) passed the same day. The comparison of real downloads (M0-03, OD-31) passed for both banks on 2026-12-17
 - **Date:** 2026-12-16
 - **Supersedes:** ADR-005
-- **Open decisions:** OD-06 closed, OD-31 open
+- **Open decisions:** OD-06, OD-31, closed
 
 ## Context
 
