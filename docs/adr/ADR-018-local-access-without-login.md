@@ -1,9 +1,9 @@
 # ADR-018: Local access without a login
 
-- **Status:** Accepted by the owner (no login), 2026-12-16; the technical protection below is proposed and confirmed in M1
+- **Status:** Accepted by the owner: no login, 2026-12-16; the technical protection below, 2026-12-17
 - **Date:** 2026-12-16
 - **Supersedes:** ADR-004
-- **Open decisions:** OD-04, OD-05, closed
+- **Open decisions:** OD-04, OD-05, OD-32, closed
 
 ## Context
 

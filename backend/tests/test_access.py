@@ -1,0 +1,183 @@
+"""Who may use the program: SEC-02, SEC-03 and API-06, with an invented page."""
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from transaction_classification.api.access import Access
+from transaction_classification.api.app import create_app
+
+PORT = 50123
+OWN = f"http://127.0.0.1:{PORT}"
+CHANGE = {"Origin": OWN, "X-TC-Request": "1"}
+
+
+class Clock:
+    """A clock that moves only when the test says so."""
+
+    now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def access(clock: Clock) -> Access:
+    return Access("127.0.0.1", PORT, clock)
+
+
+@pytest.fixture
+def browser(tmp_path: Path, access: Access) -> TestClient:
+    """A browser that has not used a start key yet."""
+    (tmp_path / "index.html").write_text("<h1>Invented page</h1>", encoding="utf-8")
+    return TestClient(create_app(tmp_path, access), base_url=OWN, follow_redirects=False)
+
+
+@pytest.fixture
+def opened(browser: TestClient, access: Access) -> TestClient:
+    """A browser that the program opened."""
+    assert browser.get(access.new_start_address()).status_code == 303
+    return browser
+
+
+def test_the_start_key_opens_the_page_and_leaves_the_address(
+    browser: TestClient, access: Access
+) -> None:
+    answer = browser.get(access.new_start_address())
+
+    assert answer.status_code == 303
+    assert answer.headers["location"] == "/"
+    cookie = answer.headers["set-cookie"].lower()
+    assert cookie.startswith(f"tc_session_{PORT}=")
+    assert "httponly" in cookie
+    assert "samesite=strict" in cookie
+    # Only for this address, and forgotten when the browser closes.
+    assert not any(word in cookie for word in ("domain", "expires", "max-age"))
+    assert browser.get("/").text == "<h1>Invented page</h1>"
+
+
+def test_a_start_key_works_only_once(browser: TestClient, access: Access) -> None:
+    address = access.new_start_address()
+    browser.get(address)
+    browser.cookies.clear()
+
+    answer = browser.get(address)
+
+    assert answer.status_code == 401
+    assert "set-cookie" not in answer.headers
+
+
+@pytest.mark.parametrize(("seconds", "status"), [(59.9, 303), (60, 401)])
+def test_a_start_key_works_for_one_minute(
+    browser: TestClient, access: Access, clock: Clock, seconds: float, status: int
+) -> None:
+    address = access.new_start_address()
+    clock.now += seconds
+
+    assert browser.get(address).status_code == status
+
+
+@pytest.mark.parametrize("query", ["", "?key=", "?key=wrong", "?key=%C3%A9", "?key=%FF"])
+def test_a_wrong_start_key_is_refused_and_does_not_use_up_the_right_one(
+    browser: TestClient, access: Access, query: str
+) -> None:
+    address = access.new_start_address()
+
+    assert browser.get(f"/start{query}").status_code == 401
+    assert browser.get(address).status_code == 303
+
+
+def test_no_key_works_before_one_was_made(browser: TestClient) -> None:
+    assert browser.get("/start?key=").status_code == 401
+
+
+def test_a_new_start_key_replaces_the_old_one(browser: TestClient, access: Access) -> None:
+    old, new = access.new_start_address(), access.new_start_address()
+
+    assert browser.get(old).status_code == 401
+    assert browser.get(new).status_code == 303
+
+
+@pytest.mark.parametrize("path", ["/", "/index.html", "/unknown", "//start", "/start/"])
+def test_nothing_is_shown_without_the_cookie(browser: TestClient, path: str) -> None:
+    answer = browser.get(OWN + path)
+
+    assert answer.status_code == 401
+    assert "start it again" in answer.text
+
+
+@pytest.mark.parametrize("value", ["", "wrong", "é"])
+def test_a_wrong_cookie_is_refused(browser: TestClient, value: str) -> None:
+    cookie = f"tc_session_{PORT}={value}".encode("latin-1")
+
+    assert browser.get("/", headers={b"Cookie": cookie}).status_code == 401
+
+
+def test_the_cookie_of_an_earlier_start_is_refused(opened: TestClient, tmp_path: Path) -> None:
+    restarted = TestClient(
+        create_app(tmp_path, Access("127.0.0.1", PORT)), base_url=OWN, cookies=opened.cookies
+    )
+
+    assert restarted.get("/").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "host", ["website.example", f"website.example:{PORT}", "127.0.0.1", "127.0.0.1:1", "localhost"]
+)
+def test_another_host_is_refused(opened: TestClient, access: Access, host: str) -> None:
+    assert opened.get("/", headers={"Host": host}).status_code == 403
+    # It must not be able to use the start key either.
+    address = access.new_start_address()
+    assert opened.get(address, headers={"Host": host}).status_code == 403
+    assert opened.get(address).status_code == 303
+
+
+@pytest.mark.parametrize("origin", ["http://website.example", "http://127.0.0.1:1", "null", ""])
+def test_another_website_is_refused(opened: TestClient, origin: str) -> None:
+    answer = opened.get("/", headers={"Origin": origin})
+
+    assert answer.status_code == 403
+    assert "access-control-allow-origin" not in answer.headers
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS", "UNKNOWN"])
+@pytest.mark.parametrize("missing", ["Origin", "X-TC-Request"])
+def test_a_change_needs_the_origin_and_the_header(
+    opened: TestClient, method: str, missing: str
+) -> None:
+    headers = {name: value for name, value in CHANGE.items() if name != missing}
+
+    assert opened.request(method, "/", headers=headers).status_code == 403
+
+
+def test_a_change_needs_the_cookie(browser: TestClient) -> None:
+    assert browser.post("/", headers=CHANGE).status_code == 401
+
+
+def test_a_change_from_the_page_gets_through(opened: TestClient) -> None:
+    # 405: it passed the checks, but there is nothing to change yet.
+    assert opened.post("/", headers=CHANGE).status_code == 405
+
+
+def test_every_answer_is_protected(opened: TestClient, access: Access) -> None:
+    answers = {
+        200: opened.get("/"),
+        303: opened.get(access.new_start_address()),
+        401: opened.get("/start?key=wrong"),
+        403: opened.get("/", headers={"Host": "website.example"}),
+        404: opened.get("/unknown"),
+    }
+
+    for status, answer in answers.items():
+        assert answer.status_code == status
+        assert answer.headers["cache-control"] == "no-store"
+        assert "default-src 'self'" in answer.headers["content-security-policy"]
+        assert "frame-ancestors 'none'" in answer.headers["content-security-policy"]
+        assert answer.headers["referrer-policy"] == "no-referrer"
+        assert answer.headers["x-content-type-options"] == "nosniff"

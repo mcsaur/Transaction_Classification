@@ -1,6 +1,6 @@
 # Transaction Classification — Security and Privacy Design
 
-**Draft v0.9.4 | 2026-12-17 | Proposed; no audit or certification is claimed**
+**Draft v0.9.4 | 2026-12-17 | §4 approved by the owner (OD-32), the rest proposed; no audit or certification is claimed**
 
 ## 1. The main protection
 
@@ -18,6 +18,11 @@
 | Repository, tests, issues | Public | Public | Invented data only |
 
 **Limits, said plainly.** The operating system can move memory to its page file or into a crash report. Someone who controls the computer or the user's account can read everything. Deleting a file does not always erase it from the disk. Disk encryption is recommended for these cases.
+
+Two limits of the start key and the cookie:
+
+- Browsers share cookies between all ports of `127.0.0.1`. If the user opens a page of another local program in the same browser, that program receives the cookie too. The Origin check stops its page, but not the program itself.
+- On some systems, other users can see the address with which a browser was started, and with it the start key. It works once and for one minute, so they would have to be faster than the browser.
 
 ## 3. Trust boundaries
 
@@ -40,7 +45,7 @@ There is no password. One person uses the program on their own computer, and not
 |---|---|
 | Listen on `127.0.0.1` only; refuse to start with any other address | Other computers |
 | One-time start key: 256 random bits in the address that the program opens, valid once and for one minute, then replaced by a cookie and removed from the address | Other users and programs that guess the port |
-| Cookie: `HttpOnly`, `SameSite=Strict`, host only, valid until the program stops | Scripts and cross-site requests |
+| Cookie: `HttpOnly`, `SameSite=Strict`, host only, the port in its name, valid until the program stops | Scripts and cross-site requests |
 | Host must be the exact local address and port | DNS rebinding |
 | Origin must match, and every change needs the header `X-TC-Request` | Cross-site requests |
 | No CORS permissions | Other sites reading answers |

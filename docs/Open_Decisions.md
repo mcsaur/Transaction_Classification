@@ -17,7 +17,6 @@ Nothing is open. Both banks repeat their texts exactly (OD-31).
 | OD-24 | Wording of "just this one" and "always for this payee" | M4 | As written |
 | OD-07 | Amounts with too many decimals | M2 | Reported as an error, never rounded |
 | OD-20 | Limits: 20 MiB per file, 50,000 rows per session | M2 | Proposed |
-| OD-32 | Protection of the local page without a login | M1 | One-time start key, see ADR-018 |
 
 ## 3. Before the first release
 
@@ -44,6 +43,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31).
 | OD-02, OD-14 | SQLite settings file; no PostgreSQL, no Docker (ADR-016) | Owner, 2026-12-16 |
 | OD-03 | No background jobs (ADR-015) | Follows from no storage |
 | OD-04, OD-05 | No login, no users or workspaces (ADR-018) | Owner, 2026-12-16 |
+| OD-32 | Protection of the local page without a login: one-time start key, cookie, and checks of Host, Origin and change header, as in ADR-018 and [Security](Transaction_Classification_Security_and_Privacy_Design.md) §4 | Owner, 2026-12-17 |
 | OD-34 | Not tied to one budget program; target profiles and an invented second program from the start (ADR-019) | Owner, 2026-12-16 |
 | OD-35 | Three color themes to choose from, Harbor first ([Technology and Standards](Transaction_Classification_Technology_and_Standards.md) §9.1) | Owner, 2026-12-16 |
 | OD-36 | shadcn/ui on Base UI with Tailwind CSS for the page. The component code is in this repository, so it can be read and changed, but the project also maintains it. The alternative was Mantine, a ready-made package | Owner, 2026-12-16 |

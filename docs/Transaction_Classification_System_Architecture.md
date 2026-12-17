@@ -1,6 +1,6 @@
 # Transaction Classification — System Architecture
 
-**Draft v0.9.2 | 2026-12-16 | The program starts, shows its page and stops (§7, without the start key); the rest does not exist yet**
+**Draft v0.9.2 | 2026-12-16 | The program starts, protects and shows its page, and stops (§7, without coming back and the Quit button); the rest does not exist yet**
 
 ## 1. The shape
 

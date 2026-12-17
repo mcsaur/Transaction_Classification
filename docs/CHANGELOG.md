@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+Second part of M1-01: only the page that the program opened can use it.
+
+- Owner decision: the protection without a login is approved as described in ADR-018 and Security §4 (OD-32).
+- New: the start key, the session cookie, the checks of Host, Origin and change header, and the security headers.
+- New limits in Security §2: who else can receive the cookie or see the start key. The cookie has the port in its name, so that two running programs do not disturb each other.
+- The terminal no longer shows the address, because it is useless without the key.
+- Corrected: ADR-017 still called the comparison of downloads open.
+- Not built yet: coming back to a running program and the Quit button.
+
 First part of M1-01: one command starts the program on a free port of `127.0.0.1`, opens the browser, shows the built page and stops cleanly on Ctrl+C.
 
-- Not built yet: the start key, the other access checks, coming back to a running program, and the Quit button.
 - CONTRIBUTING shows how to build the page and start the program.
 
 ## v0.9.4 — 2026-12-17
