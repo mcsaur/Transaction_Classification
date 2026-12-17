@@ -94,7 +94,7 @@ Python 3.14, FastAPI and Pydantic for the program; SQLite for the settings; Reac
 
 ## Getting started
 
-There is nothing to use yet. To look at the first page and run the checks, follow [CONTRIBUTING](CONTRIBUTING.md). To read the design, open the [documentation index](docs/README.md), which lists every document and what it covers.
+There is nothing to use yet. To start the program, look at its first page and run the checks, follow [CONTRIBUTING](CONTRIBUTING.md). To read the design, open the [documentation index](docs/README.md), which lists every document and what it covers.
 
 ## Roadmap
 
