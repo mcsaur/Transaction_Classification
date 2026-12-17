@@ -1,5 +1,12 @@
 # Documentation changelog
 
+## Unreleased
+
+First part of M1-01: one command starts the program on a free port of `127.0.0.1`, opens the browser, shows the built page and stops cleanly on Ctrl+C.
+
+- Not built yet: the start key, the other access checks, coming back to a running program, and the Quit button.
+- CONTRIBUTING shows how to build the page and start the program.
+
 ## v0.9.4 — 2026-12-17
 
 - Checked: Simplii also repeats its texts exactly. The transaction numbers are safe to build, and M0-03 is done (OD-31).
