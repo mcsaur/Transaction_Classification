@@ -8,7 +8,7 @@ The program keeps one SQLite file with the user's settings. **No table holds a t
 
 | Question | Answer |
 |---|---|
-| Where | The user's application data folder, for example `%LOCALAPPDATA%\TransactionClassification\settings.db` on Windows |
+| Where | The user's application data folder, for example `%LOCALAPPDATA%\TransactionClassification\settings.db` on Windows. The program creates this folder so that other users cannot read it ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4) |
 | How big | Usually well under a few megabytes |
 | Back it up | Copy the file while the program is closed, or use "Export settings" |
 | Move to another computer | Copy the file or import the exported settings |

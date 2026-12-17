@@ -11,6 +11,14 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+from transaction_classification import main
+from transaction_classification.adapters.running_program import (
+    RunningProgram,
+    announced,
+    create_private_folder,
+    find_running_program,
+    only_one_program,
+)
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.main import listen_on_free_port, run
@@ -21,6 +29,12 @@ def page_folder(tmp_path: Path) -> Path:
     (tmp_path / "index.html").write_text("<h1>Invented page</h1>", encoding="utf-8")
     (tmp_path / "page.js").write_text("export {};", encoding="utf-8")
     return tmp_path
+
+
+@pytest.fixture
+def own_folder(tmp_path: Path) -> Path:
+    """The folder of this user. The program has to create it."""
+    return tmp_path / "data" / "own"
 
 
 def test_only_this_computer_can_connect() -> None:
@@ -48,7 +62,7 @@ def opened_client(page_folder: Path) -> TestClient:
 
 
 def test_it_opens_the_page_and_stops_on_ctrl_c(
-    page_folder: Path, capfd: pytest.CaptureFixture[str]
+    page_folder: Path, own_folder: Path, capfd: pytest.CaptureFixture[str]
 ) -> None:
     opened: list[str] = []
     answers: list[httpx2.Response] = []
@@ -68,7 +82,7 @@ def test_it_opens_the_page_and_stops_on_ctrl_c(
 
     with httpx2.Client(trust_env=False, follow_redirects=True) as client:
         visitor = threading.Thread(target=lambda: visit_then_press_ctrl_c(opened[0]))
-        exit_code = run(page_folder, open_browser)
+        exit_code = run(page_folder, own_folder, open_browser)
         visitor.join(timeout=10)
 
     assert exit_code == 0
@@ -84,7 +98,9 @@ def test_it_opens_the_page_and_stops_on_ctrl_c(
         socket.create_connection(("127.0.0.1", port), timeout=1)
 
 
-def test_the_page_can_stop_the_program_without_a_signal(page_folder: Path) -> None:
+def test_the_page_can_stop_the_program_without_a_signal(
+    page_folder: Path, own_folder: Path
+) -> None:
     opened: list[str] = []
     statuses: list[int] = []
     signals: list[str] = []
@@ -112,7 +128,7 @@ def test_the_page_can_stop_the_program_without_a_signal(page_folder: Path) -> No
     with httpx2.Client(trust_env=False, follow_redirects=True) as client:
         visitor = threading.Thread(target=lambda: visit_then_quit(opened[0]))
         rescue.start()
-        exit_code = run(page_folder, open_browser)
+        exit_code = run(page_folder, own_folder, open_browser)
         rescue.cancel()
         visitor.join(timeout=10)
 
@@ -125,6 +141,94 @@ def test_the_page_can_stop_the_program_without_a_signal(page_folder: Path) -> No
         socket.create_connection(("127.0.0.1", port), timeout=1)
 
 
+def test_a_second_start_opens_the_running_program_again(
+    page_folder: Path, own_folder: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """API-08."""
+    opened: list[str] = []
+    results: dict[str, object] = {}
+    secrets: list[str] = []
+
+    def remember(url: str) -> bool:
+        opened.append(url)
+        return True
+
+    def visit_come_back_and_quit() -> None:
+        with (
+            httpx2.Client(trust_env=False, follow_redirects=True, timeout=60) as first,
+            httpx2.Client(trust_env=False, follow_redirects=True, timeout=60) as second,
+        ):
+            try:
+                results["first page"] = first.get(opened[0]).status_code
+                program = find_running_program(own_folder)
+                assert program is not None
+                secrets.append(program.secret)
+                results["second start"] = run(page_folder, own_folder, remember)
+                results["second page"] = second.get(opened[1]).status_code
+                # The open review belongs to the same program, and the first page still works.
+                origin = opened[0].partition("/start")[0]
+                results["same program"] = opened[1].startswith(f"{origin}/start?key=")
+                results["first page later"] = first.get(origin).status_code
+                headers = {"Origin": origin, "X-TC-Request": "1"}
+                results["quit"] = first.post(f"{origin}/api/v1/quit", headers=headers).status_code
+            finally:
+                if results.get("quit") != 204:
+                    signal.raise_signal(signal.SIGINT)
+
+    def open_browser(url: str) -> bool:
+        remember(url)
+        visitor.start()
+        return True
+
+    visitor = threading.Thread(target=visit_come_back_and_quit)
+    exit_code = run(page_folder, own_folder, open_browser)
+    visitor.join(timeout=10)
+
+    assert results == {
+        "first page": 200,
+        "second start": 0,
+        "second page": 200,
+        "same program": True,
+        "first page later": 200,
+        "quit": 204,
+    }
+    assert exit_code == 0
+    printed = "".join(capfd.readouterr())
+    assert "already running" in printed
+    for private in (*secrets, *(parse_qs(urlsplit(url).query)["key"][0] for url in opened)):
+        assert private not in printed
+    # Nothing is left that a later start could mistake for a running program.
+    assert find_running_program(own_folder) is None
+    with only_one_program(own_folder) as is_only_one:
+        assert is_only_one
+
+
+def test_a_running_program_that_does_not_answer_is_explained(
+    page_folder: Path,
+    own_folder: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(main, "SECONDS_TO_FIND_PROGRAM", 0)
+    with listen_on_free_port() as listener:
+        unused_port = listener.getsockname()[1]
+    opened: list[str] = []
+
+    def open_browser(url: str) -> bool:
+        opened.append(url)
+        return True
+
+    create_private_folder(own_folder)
+    silent = RunningProgram(unused_port, "invented-secret")
+    with only_one_program(own_folder), announced(own_folder, silent):
+        assert run(page_folder, own_folder, open_browser) == 1
+
+    printed = "".join(capsys.readouterr())
+    assert "does not answer" in printed
+    assert "invented-secret" not in printed
+    assert opened == []
+
+
 def test_a_missing_page_is_explained(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     opened: list[str] = []
 
@@ -132,13 +236,13 @@ def test_a_missing_page_is_explained(tmp_path: Path, capsys: pytest.CaptureFixtu
         opened.append(url)
         return True
 
-    assert run(tmp_path, open_browser) == 1
+    assert run(tmp_path, tmp_path / "own", open_browser) == 1
     assert "npm run build" in capsys.readouterr().err
     assert opened == []
 
 
 def test_it_stops_if_no_browser_opens(
-    page_folder: Path, capsys: pytest.CaptureFixture[str]
+    page_folder: Path, own_folder: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     opened: list[str] = []
 
@@ -146,7 +250,7 @@ def test_it_stops_if_no_browser_opens(
         opened.append(url)
         return False
 
-    assert run(page_folder, no_browser) == 1
+    assert run(page_folder, own_folder, no_browser) == 1
     printed = "".join(capsys.readouterr())
     assert "No browser could be opened" in printed
     assert parse_qs(urlsplit(opened[0]).query)["key"][0] not in printed

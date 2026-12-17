@@ -1,4 +1,4 @@
-"""Who may use the program: SEC-02, SEC-03 and API-06, with an invented page."""
+"""Who may use the program: SEC-02, SEC-03, SEC-14, API-06 and API-08, with an invented page."""
 
 from pathlib import Path
 
@@ -116,7 +116,8 @@ def test_nothing_is_shown_without_the_cookie(browser: TestClient, path: str) -> 
     answer = browser.get(OWN + path)
 
     assert answer.status_code == 401
-    assert "start it again" in answer.text
+    assert "Start the program again" in answer.text
+    assert "review is kept" in answer.text
 
 
 @pytest.mark.parametrize("value", ["", "wrong", "é"])
@@ -198,6 +199,64 @@ def test_reading_the_address_does_not_stop_the_program(
 ) -> None:
     assert opened.get("/api/v1/quit").status_code in (404, 405)
     assert stops == []
+
+
+def second_start(secret: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {secret}", "X-TC-Request": "1"}
+
+
+def test_a_second_start_gets_a_new_key(browser: TestClient, access: Access) -> None:
+    answer = browser.post("/start", headers=second_start(access.restart_secret))
+
+    assert answer.status_code == 200
+    assert browser.get(f"/start?key={answer.json()['start_key']}").status_code == 303
+
+
+def test_coming_back_keeps_open_pages_working(opened: TestClient, access: Access) -> None:
+    opened.post("/start", headers=second_start(access.restart_secret))
+
+    assert opened.get("/").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"Authorization": ""},
+        {"Authorization": "Bearer wrong"},
+        {"Authorization": "Bearer "},
+        {"X-TC-Request": ""},
+        {"Origin": OWN},  # a page, even the program's own
+        {"Origin": "http://website.example"},
+        {"Origin": "null"},
+        {"Host": "website.example"},
+    ],
+)
+def test_nobody_else_gets_a_new_key(
+    opened: TestClient, access: Access, changes: dict[str, str]
+) -> None:
+    waiting = access.new_start_address()
+
+    answer = opened.post("/start", headers=second_start(access.restart_secret) | changes)
+
+    assert answer.status_code == 403
+    assert "key" not in answer.text
+    assert opened.get(waiting).status_code == 303  # the key of the real start still works
+
+
+def test_the_secret_of_an_earlier_start_is_refused(browser: TestClient) -> None:
+    earlier = Access("127.0.0.1", PORT)
+
+    answer = browser.post("/start", headers=second_start(earlier.restart_secret))
+
+    assert answer.status_code == 403
+
+
+def test_the_restart_secret_opens_nothing_else(browser: TestClient, access: Access) -> None:
+    headers = second_start(access.restart_secret)
+
+    assert browser.get("/", headers=headers).status_code == 401
+    assert browser.get(f"/start?key={access.restart_secret}").status_code == 401
+    assert browser.post("/api/v1/quit", headers=headers | CHANGE).status_code == 401
 
 
 def test_every_answer_is_protected(opened: TestClient, access: Access) -> None:

@@ -1,19 +1,29 @@
-"""Starts the program: a free port on this computer, the browser, and a clean stop."""
+"""Starts the program, or opens the page of the one that is already running."""
 
 import socket
 import sys
+import time
 import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 
+import platformdirs
 import uvicorn
 
-from transaction_classification.api.access import Access
+from transaction_classification.adapters.running_program import (
+    RunningProgram,
+    announced,
+    create_private_folder,
+    find_running_program,
+    only_one_program,
+)
+from transaction_classification.api.access import Access, ask_for_start_address
 from transaction_classification.api.app import create_app
 
 # Never make this a setting: no other computer may reach the program (Security, section 4).
 ADDRESS = "127.0.0.1"
 SECONDS_TO_FINISH_REQUESTS = 3
+SECONDS_TO_FIND_PROGRAM = 15
 
 # Works in a copy of the repository. M7 puts the built page into the installed program.
 PAGE_FOLDER = Path(__file__).parents[3] / "frontend" / "dist"
@@ -31,47 +41,81 @@ def listen_on_free_port() -> socket.socket:
     return listener
 
 
-def run(page_folder: Path, open_browser: Callable[[str], bool]) -> int:
-    """Serve the page until the user stops the program. Return the exit code."""
+def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]) -> int:
+    """Start the program, or open the page of the running one. Return the exit code."""
     if not (page_folder / "index.html").is_file():
         return _cannot_start(
             "The page is not built yet. Run 'npm run build' in the frontend folder first."
         )
+    create_private_folder(own_folder)
+    give_up = time.monotonic() + SECONDS_TO_FIND_PROGRAM
     try:
-        with listen_on_free_port() as listener:
-            access = Access(ADDRESS, listener.getsockname()[1])
+        while True:
+            with only_one_program(own_folder) as is_only_one:
+                if is_only_one:
+                    return _serve(page_folder, own_folder, open_browser)
+            program = find_running_program(own_folder)
+            address = program and ask_for_start_address(ADDRESS, program.port, program.secret)
+            if address:
+                return _come_back(address, open_browser)
+            # The other program is just starting or just stopping: look again.
+            if time.monotonic() >= give_up:
+                return _cannot_start(
+                    "The program is already running, but it does not answer. "
+                    "Close its window and start it again."
+                )
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        return 0  # Uvicorn stops cleanly on Ctrl+C and then raises it again.
 
-            def stop() -> None:
-                # Not a signal: those work differently on Windows. Open requests are finished first.
-                server.should_exit = True
 
-            config = uvicorn.Config(
-                create_app(page_folder, access, stop),
-                access_log=False,  # it would contain the start key
-                log_level="warning",
-                timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,
-            )
-            server = uvicorn.Server(config)
+def _serve(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]) -> int:
+    """Serve the page until the user stops the program."""
+    with listen_on_free_port() as listener:
+        port = listener.getsockname()[1]
+        access = Access(ADDRESS, port)
+
+        def stop() -> None:
+            # Not a signal: those work differently on Windows. Open requests are finished first.
+            server.should_exit = True
+
+        config = uvicorn.Config(
+            create_app(page_folder, access, stop),
+            access_log=False,  # it would contain the start key
+            log_level="warning",
+            timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,
+        )
+        server = uvicorn.Server(config)
+        with announced(own_folder, RunningProgram(port, access.restart_secret)):
             # The socket is listening already: an early request waits until the server runs.
             if not open_browser(access.new_start_address()):
                 return _cannot_start("No browser could be opened.")
             # Without the start key the address is useless, and the key must not be shown.
-            print(  # noqa: T201 - no private data
+            _say(
                 "The program is open in your browser.\n"
-                "Choose Quit there or press Ctrl+C here to stop it.",
-                flush=True,
+                "Choose Quit there or press Ctrl+C here to stop it."
             )
             server.run(sockets=[listener])
-    except KeyboardInterrupt:
-        pass  # Uvicorn stops cleanly on Ctrl+C and then raises it again.
     return 0
 
 
+def _come_back(address: str, open_browser: Callable[[str], bool]) -> int:
+    if not open_browser(address):
+        return _cannot_start("No browser could be opened.")
+    _say("The program was already running. Its page is open in your browser again.")
+    return 0
+
+
+def _say(text: str) -> None:
+    print(text, flush=True)  # noqa: T201 - fixed texts only, no private data
+
+
 def _cannot_start(reason: str) -> int:
-    print(reason, file=sys.stderr)  # noqa: T201 - no private data
+    print(reason, file=sys.stderr)  # noqa: T201 - fixed texts only, no private data
     return 1
 
 
 def main() -> int:
-    """Run the program with the user's own browser."""
-    return run(PAGE_FOLDER, webbrowser.open)
+    """Run the program with the user's own browser and folder."""
+    own_folder = platformdirs.user_data_path("TransactionClassification", appauthor=False)
+    return run(PAGE_FOLDER, own_folder, webbrowser.open)
