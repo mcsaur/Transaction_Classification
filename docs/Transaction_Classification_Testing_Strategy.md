@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.2 | 2026-12-16 | Written so far: UI-01, UI-03 and the rules between the parts of the program**
+**Draft v0.9.3 | 2026-12-17 | Written so far: UI-01, UI-03 and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 
@@ -33,7 +33,7 @@ Core tests run without files, network or database. Clock, random values and fold
 | Set | Contents |
 |---|---|
 | `simplii_style` | Separate out and in columns, spaces in header names, names cut at 15 characters, exchange-rate text, broken rows, accents |
-| `usaa_style` | Signed amounts, two descriptions, bank categories, fixed-width card text, pending rows; a second file in which they have posted with changed text |
+| `usaa_style` | Signed amounts, two descriptions, bank categories, both fixed-width texts, pay, a mobile deposit, a payment service, pending rows; a second file in which they have posted with another text, amount and date |
 | `usaa_second_account` | Same layout with the other side of the transfers |
 | `unknown_layout` | Other columns and order for the mapping screen |
 | `three_months` | Overlapping downloads with repeated payees, salary, card payments, friends and refunds |

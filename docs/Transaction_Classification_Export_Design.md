@@ -1,6 +1,6 @@
 # Transaction Classification — Export Design
 
-**Draft v0.9 | 2026-12-16 | Works with any budget program (owner decision, ADR-019); Money Manager Ex is the first one supported**
+**Draft v0.9.3 | 2026-12-17 | Works with any budget program (owner decision, ADR-019); Money Manager Ex is the first one supported**
 
 This document describes what every export has in common. What is special about one program is in that program's own document, for now [MMEX Integration](Transaction_Classification_MMEX_Integration.md).
 
@@ -102,7 +102,7 @@ These six values are written as a JSON list without extra spaces, hashed with SH
 - The scheme is frozen once it has been used for real data. Another scheme needs a new decision and a new changeover date.
 - If two different rows in a session get the same number, the export stops and says so.
 
-**Checked so far:** with a script and three real files, all 621 rows got different numbers; 7 of them needed the counter. In a simulated second download of 266 overlapping rows, exactly the 92 new rows had new numbers. The simulation assumes that a bank repeats its text unchanged. That still has to be checked with two real downloads (OD-31).
+**Checked so far:** with a script and three real files, all 621 rows got different numbers; 7 of them needed the counter. In a simulated second download of 266 overlapping rows, exactly the 92 new rows had new numbers. Two real USAA downloads then confirmed it: all 98 posted rows of the first had the same number in the second. Simplii still has to be checked (OD-31).
 
 ## 4. Transfers between own accounts
 

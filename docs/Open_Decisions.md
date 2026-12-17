@@ -1,12 +1,12 @@
-# Open decisions — v0.9.2
+# Open decisions — v0.9.3
 
-Updated 2026-12-16. Numbers are permanent. M0 and M1 can start now; §1 must be done before transaction numbers are coded.
+Updated 2026-12-17. Numbers are permanent. M0 and M1 can start now; §1 must be done before transaction numbers are coded.
 
 ## 1. Before transaction numbers are coded (M2-05)
 
 | ID | What is open | Who | Why it matters |
 |---|---|---|---|
-| OD-31 | Download the same period twice from each bank, some days apart, and compare the posted rows. Report only whether the texts are identical | Owner | If a bank changes its texts, the transaction numbers change and the budget program would add those rows again |
+| OD-31 | Download the same period twice from each bank, some days apart, and compare the posted rows. **USAA passed on 2026-12-17:** 98 of 98 rows identical. Simplii is open | Owner | If a bank changes its texts, the transaction numbers change and the budget program would add those rows again |
 
 ## 2. Soon after
 
@@ -15,7 +15,9 @@ Updated 2026-12-16. Numbers are permanent. M0 and M1 can start now; §1 must be 
 | OD-33 | Looking up an unknown store | M4 for the button, P1 for the rest | Proposed: a button opens a web search for the store name only. Later an offline list of known brands. Nothing is looked up automatically (Engine Design §8.3) |
 | OD-08 | Undo, and what "confirmed" means | M4 | Confirmed rows never change by themselves; undo covers the open session |
 | OD-09 | Order of rules and limits for conditions | M6 | Account before general, then priority; a tie goes to review |
-| OD-23 | Type when nothing else matches | M2 | Simplii: money in is income, money out is spending (owner decision). USAA: money in stays unknown; owner to confirm |
+| OD-23 | Type when nothing else matches | M2 | Simplii: money in is income, money out is spending (owner decision). USAA: money in stays unknown; owner to confirm. In six months of real rows the patterns covered all money in, so this is only a safety net |
+| OD-37 | Checks deposited by phone | M2 | Proposed: ask each time. The bank calls them income, but they can also be a refund, a gift or a repayment |
+| OD-38 | Purchases through PayPal and similar services | M3 | Proposed: ask each time, because the bank text does not name the store |
 | OD-24 | Wording of "just this one" and "always for this payee" | M4 | As written |
 | OD-07 | Amounts with too many decimals | M2 | Reported as an error, never rounded |
 | OD-20 | Limits: 20 MiB per file, 50,000 rows per session | M2 | Proposed |
