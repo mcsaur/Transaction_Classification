@@ -29,8 +29,9 @@ test("changes the theme at once and keeps the mode", async () => {
 test("can be used with the keyboard only", async () => {
   render(<App />);
 
-  await userEvent.tab();
-  await userEvent.tab();
+  await userEvent.tab(); // Quit
+  await userEvent.tab(); // Harbor
+  await userEvent.tab(); // Evergreen
   await userEvent.keyboard("{Enter}");
 
   expect(page.dataset.theme).toBe("evergreen");

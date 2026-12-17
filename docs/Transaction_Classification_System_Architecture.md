@@ -1,6 +1,6 @@
 # Transaction Classification — System Architecture
 
-**Draft v0.9.2 | 2026-12-16 | The program starts, protects and shows its page, and stops (§7, without coming back and the Quit button); the rest does not exist yet**
+**Draft v0.9.2 | 2026-12-16 | The program starts, protects and shows its page, and stops (§7, without coming back); the rest does not exist yet**
 
 ## 1. The shape
 
@@ -146,7 +146,7 @@ Later steps plug in at the suggestion stage and are off unless installed: past c
 - The program listens on `127.0.0.1` with a free port, then opens the browser with a one-time start key. The key becomes a session cookie and cannot be used again ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4). The user never sees a login.
 - **Coming back.** The cookie disappears when the whole browser is closed. Starting the program again finds the running one and opens the page again with a new start key. The open review is still there. To do this safely, the running program keeps a small file with its port and a random secret that only this user can read; it is deleted at the end.
 - Settings live in the user's own application data folder, not in the project folder and not in a synchronized folder.
-- Stopping: a "Quit" button in the page, or closing the program window. Closing only the browser tab keeps the session, so an accidental close loses nothing.
+- Stopping: a "Quit" button in the page, Ctrl+C in the program window, or closing that window. Closing only the browser tab keeps the session, so an accidental close loses nothing.
 
 ## 8. Logs and errors
 
