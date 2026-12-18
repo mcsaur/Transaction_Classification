@@ -137,7 +137,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | Per institution |
-| `/preferences` | GET, PATCH | Preferred target profile, theme and color mode (FR-045) |
+| `/preferences` | GET, PATCH | Preferred target profile, theme and color mode (FR-045). Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
 After any change, the answer contains the new session revision, because open rows may have changed.
@@ -147,6 +147,7 @@ After any change, the answer contains the new session revision, because open row
 | Path | Purpose |
 |---|---|
 | `GET /start?key=…` | Exchanges the one-time key for the cookie and redirects to the page |
+| `POST /start` | A second start of the program asks for a new key: `{"start_key": "…"}`. Needs `Authorization: Bearer` with the secret from the file of the running program ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4) and the change header, but no cookie. Refused with `403` if there is an Origin, because only web pages send one |
 | `GET /health` | `{"status": "ok"}`, nothing else |
 | `POST /api/v1/quit` | Ends the session and stops the program. `204`; the answer is sent before the program stops |
 

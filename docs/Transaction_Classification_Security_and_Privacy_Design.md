@@ -14,6 +14,7 @@
 | Settings: payees, categories, rules, account names | One file in the user's data folder | Private; may name people and show habits | The computer account; optional disk encryption |
 | Bank files and exported files | Wherever the user saves them | High | Outside the program's control; the page reminds the user to delete them |
 | Start key and session cookie | Memory | Secret | Random, short-lived, never logged |
+| Port and secret of the running program | One file in the program's private folder | Secret | Readable only by this user and administrators; worthless after the program stops |
 | Logs | Terminal or a small local file | Low | No financial content by design |
 | Repository, tests, issues | Public | Public | Invented data only |
 
@@ -51,7 +52,9 @@ There is no password. One person uses the program on their own computer, and not
 | No CORS permissions | Other sites reading answers |
 | Content Security Policy that allows only the program's own files; no framing | Injected scripts, clickjacking |
 
-The cookie cannot carry `Secure`, because the connection is plain HTTP inside the computer. If the page is opened without a valid cookie, it says to start the program again. The second start asks the running program for a new start key, using a secret from a file that only this user can read. The file holds the port and the secret, no financial data, and is deleted at the end.
+The cookie cannot carry `Secure`, because the connection is plain HTTP inside the computer. If the page is opened without a valid cookie, it says to start the program again. The second start asks the running program for a new start key, using a secret from a file that only this user can read. The file holds the port and the secret, no financial data, and is deleted at the end. A request for a key with an Origin is refused, so no web page can make one.
+
+**The private folder.** The program creates its folder in the user's application data so that only this user and administrators can read it. The folder must not take over the permissions of its parent: other programs can have given other users access there. If the folder already exists, the program corrects its permissions on macOS and Linux, but not on Windows.
 
 A login, encryption of the settings file and access from other devices are not planned. Each would need a new decision record.
 
@@ -89,7 +92,7 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 
 ## 7. Settings file and copies
 
-- Created with access for the current user only, where the system supports it.
+- Created with access for the current user only, in the private folder (§4).
 - Not placed in a synchronized folder. The documentation explains the choice to the user.
 - Copies made before an upgrade stay in the same folder; the last three are kept.
 - "Delete all settings" removes the file and these copies after a clear question.

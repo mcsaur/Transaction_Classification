@@ -2,8 +2,13 @@
 
 There is no login. The program opens the browser with a start key that works once. The key is
 exchanged for a cookie, and every other request needs that cookie.
+
+A second start of the program cannot have the cookie. It shows the restart secret instead, which
+it reads from a file of this user, and gets a new start key.
 """
 
+import http.client
+import json
 import secrets
 import time
 from collections.abc import Callable
@@ -17,6 +22,7 @@ START_PATH = "/start"
 CHANGE_HEADER = "X-TC-Request"
 KEY_BYTES = 32  # 256 bits
 KEY_SECONDS = 60
+ANSWER_SECONDS = 10  # the running program may still be starting
 
 ANSWER_HEADERS = {
     "Cache-Control": "no-store",
@@ -30,7 +36,7 @@ ANSWER_HEADERS = {
 
 
 class Access:
-    """Holds the secrets of one running program. They exist only in memory."""
+    """Holds the secrets of one running program. Only the restart secret leaves the memory."""
 
     def __init__(
         self, address: str, port: int, clock: Callable[[], float] = time.monotonic
@@ -40,16 +46,21 @@ class Access:
         # Browsers share cookies between all ports of an address. With the port in the name,
         # two running programs do not overwrite each other's cookie.
         self.cookie_name = f"tc_session_{port}"
+        self.restart_secret = secrets.token_urlsafe(KEY_BYTES)
         self._cookie = secrets.token_urlsafe(KEY_BYTES)
         self._start_key: str | None = None
         self._start_key_ends = 0.0
         self._clock = clock
 
-    def new_start_address(self) -> str:
-        """Return the address to open. It works once and for one minute. Never log or print it."""
+    def new_start_key(self) -> str:
+        """Return a key that works once and for one minute. An earlier key stops working."""
         self._start_key = secrets.token_urlsafe(KEY_BYTES)
         self._start_key_ends = self._clock() + KEY_SECONDS
-        return f"{self.origin}{START_PATH}?key={self._start_key}"
+        return self._start_key
+
+    def new_start_address(self) -> str:
+        """Return the address to open. Never log or print it."""
+        return _start_address(self.host, self.new_start_key())
 
     def exchange(self, key: str) -> Response:
         """Trade the start key for the cookie and go to the page, or refuse."""
@@ -75,6 +86,15 @@ class Access:
             return _forbidden()
         is_change = method not in ("GET", "HEAD")
         origins = headers.getlist("origin")
+        if method == "POST" and connection.url.path == START_PATH:
+            # Only a second start of the program asks for a key. Browsers always send an Origin
+            # with a POST, so a page is refused even if it knows the secret.
+            is_second_start = (
+                not origins
+                and headers.get(CHANGE_HEADER) == "1"
+                and _equal(headers.get("Authorization", ""), f"Bearer {self.restart_secret}")
+            )
+            return None if is_second_start else _forbidden()
         # Browsers may leave out the Origin when reading, but send it with every change.
         if (origins or is_change) and origins != [self.origin]:
             return _forbidden()
@@ -112,6 +132,26 @@ class AccessMiddleware:
         await (refusal or self._app)(scope, receive, send_protected)
 
 
+def ask_for_start_address(address: str, port: int, restart_secret: str) -> str | None:
+    """Ask the running program for a new address to open. None if it refuses or does not answer."""
+    connection = http.client.HTTPConnection(address, port, timeout=ANSWER_SECONDS)
+    try:
+        headers = {"Authorization": f"Bearer {restart_secret}", CHANGE_HEADER: "1"}
+        connection.request("POST", START_PATH, headers=headers)
+        answer = connection.getresponse()
+        if answer.status != 200:
+            return None
+        return _start_address(f"{address}:{port}", json.loads(answer.read())["start_key"])
+    except OSError, http.client.HTTPException, ValueError, KeyError:
+        return None
+    finally:
+        connection.close()
+
+
+def _start_address(host: str, key: str) -> str:
+    return f"http://{host}{START_PATH}?key={key}"
+
+
 def _equal(given: str, expected: str) -> bool:
     """Compare in constant time, so that the duration says nothing about the secret."""
     return secrets.compare_digest(given.encode(), expected.encode())
@@ -119,7 +159,9 @@ def _equal(given: str, expected: str) -> bool:
 
 def _start_again() -> Response:
     return PlainTextResponse(
-        "This page is not open any more. Stop the program and start it again.", status_code=401
+        "Start the program again to open this page. "
+        "If it is still running, your open review is kept.",
+        status_code=401,
     )
 
 

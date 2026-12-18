@@ -2,12 +2,18 @@
 
 ## Unreleased
 
+Last part of M1-01: coming back to a running program. M1-01 is done.
+
+- New: a second start opens the page of the running program again, with a new start key. The open review is kept. A lock makes sure that only one program runs.
+- New in Security §4: the private folder. The settings file will be there too.
+- New in the API: `POST /start`, only for a second start of the program.
+- M1-04: the theme picker moves from the start page to a Settings page in the main menu, under "Appearance". The choice is saved through `/preferences` in the settings file, not in a cookie or browser storage, because the port changes at every start.
+
 Third part of M1-01: the Quit button.
 
 - New: the button stops the program, and the page then says that it has stopped.
 - The page decides by the status and the `code` of an answer, never by its text (API §2).
 - M2-02 now includes asking first when files are open.
-- Not built yet: coming back to a running program.
 
 Second part of M1-01: only the page that the program opened can use it.
 

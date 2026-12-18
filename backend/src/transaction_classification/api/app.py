@@ -26,6 +26,10 @@ def create_app(page_folder: Path, access: Access, stop_program: Callable[[], Non
     async def start(key: str = "") -> Response:
         return access.exchange(key)
 
+    @app.post(START_PATH)
+    async def new_start_key() -> dict[str, str]:
+        return {"start_key": access.new_start_key()}
+
     @app.post("/api/v1/quit", status_code=204)
     async def quit_program() -> None:
         stop_program()
