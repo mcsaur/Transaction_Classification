@@ -16,7 +16,8 @@ If documents conflict, stop on that point, name the conflict, propose a fix and 
 
 - Build M0–M5 first: open files, payees and categories, review with remembered choices, export. Then rules (M6) and release (M7).
 - Do not start later milestones without a task that asks for them.
-- Not wanted: stored transactions, login, users or workspaces, Docker, a database server, background jobs, telemetry, cloud services, AI in P0.
+- Not wanted: stored transactions, login, several users or workspaces, Docker, a database server, background jobs, telemetry, cloud services, AI in P0. Hosting needs a decision first (OD-39).
+- **Every setting belongs to a user** (ADR-020). Today there is one local user without a name. Every settings table except `users` has `user_id` in its key and in its links, and code reads and writes settings only for a given user.
 - **No budget program and no bank may be named in `core`, `application` or `adapters`.** Their differences belong in target profiles and bank layouts under `packs/`. If a profile cannot express something, extend the profile schema for everyone.
 - Everything must work offline after installation.
 

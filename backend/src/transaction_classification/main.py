@@ -10,13 +10,14 @@ from pathlib import Path
 import platformdirs
 import uvicorn
 
+from transaction_classification.adapters.private_folder import create_private_folder
 from transaction_classification.adapters.running_program import (
     RunningProgram,
     announced,
-    create_private_folder,
     find_running_program,
     only_one_program,
 )
+from transaction_classification.adapters.settings_file import SettingsFileError, open_settings
 from transaction_classification.api.access import Access, ask_for_start_address
 from transaction_classification.api.app import create_app
 
@@ -47,12 +48,18 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
         return _cannot_start(
             "The page is not built yet. Run 'npm run build' in the frontend folder first."
         )
-    create_private_folder(own_folder)
+    try:
+        create_private_folder(own_folder)
+    except OSError:
+        return _cannot_start(
+            f"The program cannot create or protect its folder for your settings.\n{own_folder}"
+        )
     give_up = time.monotonic() + SECONDS_TO_FIND_PROGRAM
     try:
         while True:
             with only_one_program(own_folder) as is_only_one:
                 if is_only_one:
+                    open_settings(own_folder)  # M1-04 passes them on to the page
                     return _serve(page_folder, own_folder, open_browser)
             program = find_running_program(own_folder)
             address = program and ask_for_start_address(ADDRESS, program.port, program.secret)
@@ -65,6 +72,8 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                     "Close its window and start it again."
                 )
             time.sleep(0.2)
+    except SettingsFileError as error:
+        return _cannot_start(str(error))
     except KeyboardInterrupt:
         return 0  # Uvicorn stops cleanly on Ctrl+C and then raises it again.
 
@@ -111,7 +120,7 @@ def _say(text: str) -> None:
 
 
 def _cannot_start(reason: str) -> int:
-    print(reason, file=sys.stderr)  # noqa: T201 - fixed texts only, no private data
+    print(reason, file=sys.stderr)  # noqa: T201 - fixed texts and the place of the own folder
     return 1
 
 

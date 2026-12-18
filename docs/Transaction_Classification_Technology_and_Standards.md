@@ -46,10 +46,9 @@ backend/
   src/transaction_classification/
     core/          money, numbers, text, payees, engine, pairing
     application/   session, settings, learning, export
-    adapters/      csv_reader, csv_writer, qif_writer, sqlite
+    adapters/      csv_reader, csv_writer, qif_writer, settings file, migrations
     api/           routes, schemas, access control
     main.py        start, port, browser, shutdown
-  migrations/
   tests/
 frontend/
   package.json  package-lock.json  src/  tests/

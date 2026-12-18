@@ -43,7 +43,7 @@ Similar tools exist (§11). What is different here: it works between any bank an
 
 **P0:** first release. **P1:** later improvements. **P2:** experiments.
 
-**Not in scope:** budgets and balances, storing transactions, connecting to banks, bank credentials, PDF statements or receipts, tax or investment advice, user accounts, and a hosted service.
+**Not in scope:** budgets and balances, storing transactions, connecting to banks, bank credentials, PDF statements or receipts, tax or investment advice, user accounts, and a hosted service. The settings are prepared for several users ([ADR-020](adr/ADR-020-ready-for-several-users-later.md)), but hosting is not decided (OD-39).
 
 ## 5. Functional requirements
 
@@ -119,7 +119,7 @@ IDs are permanent. Withdrawn requirements stay listed in §5.2, so that a number
 | NFR-10 | P1 | Timing and error counts that help with bug reports and contain no financial data. |
 | NFR-11 | P1 | Regional date and number formats, and translated labels. |
 
-NFR-09 (multi-user isolation) and NFR-12 (hosted service) are withdrawn with FR-022.
+NFR-09 (multi-user isolation) and NFR-12 (hosted service) are withdrawn with FR-022. They stay withdrawn; a hosted mode would get new numbers.
 
 ## 7. How a month looks
 

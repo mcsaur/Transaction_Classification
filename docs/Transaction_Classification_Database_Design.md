@@ -1,6 +1,6 @@
 # Transaction Classification — Settings Storage (Database Design)
 
-**Draft v0.9.4 | 2026-12-17 | Proposed; no migration exists yet**
+**Draft v0.9.4 | 2026-12-17 | The file with `users`, `accounts` and `app_settings` exists; upgrades and the other tables do not**
 
 ## 1. One small file
 
@@ -20,6 +20,10 @@ It is still private: payee names can include friends, an employer or a doctor. I
 
 ## 2. Tables
 
+**Every setting belongs to a user** ([ADR-020](adr/ADR-020-ready-for-several-users-later.md)). Today there is exactly one, the local user. It is created with the file and has an ID, but no name. Every table except `users` has a `user_id`, which is part of its key; the list below does not repeat it. "Unique" always means unique for one user. A link to another table includes the `user_id`, so that the database refuses a link between two users. The user ID is never part of a transaction number, an exported file or exported settings.
+
+Tables are added with the features that use them.
+
 ```mermaid
 erDiagram
     ACCOUNTS }o--o| IMPORT_PROFILES : "usually uses"
@@ -37,7 +41,8 @@ erDiagram
 
 | Table | Columns | Rules |
 |---|---|---|
-| `accounts` | id, reference_key, name, institution, currency_code, import_profile_id?, changeover_date?, is_imported, is_active | `reference_key` and `name` unique. `name` is the exact name in the budget program. `is_imported` is false for accounts that exist only there, such as a credit card paid from here |
+| `users` | id | One local user. No name, address or password |
+| `accounts` | id, reference_key, name, institution, currency_code, import_profile_id?, changeover_date?, is_imported, is_active, revision | `reference_key` and `name` unique. The database refuses to change a `reference_key`. `revision` grows with every change (API Specification §2); other tables that the page can edit get one too. `import_profile_id` follows in M2. `name` is the exact name in the budget program. `is_imported` is false for accounts that exist only there, such as a credit card paid from here |
 | `import_profiles` | id, key, version, institution, definition, is_builtin | Unique key and version. Built-in profiles come from the repository and cannot be edited, only copied |
 | `target_profiles` | id, key, version, program, definition, is_builtin | Same rules as import profiles (Export Design §2) |
 | `categories` | id, template_key?, parent_id?, name, kind, is_active | Name unique under its parent, ignoring case. Two levels. Kind is expense, income, transfer or neutral and matches the parent |
@@ -47,7 +52,7 @@ erDiagram
 | `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee", or the default that is only filled in if the payee has `ask_each_time`. One enabled choice per payee, direction and account |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |
 | `bank_category_mappings` | institution, bank_category, category_id | Unique institution and bank category, ignoring case |
-| `app_settings` | key, value | The preferred target profile, `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default |
+| `app_settings` | key, value | The preferred target profile, `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default. How `/preferences` gets its revision is decided in M1-03 |
 
 IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one place only, as limits inside rule conditions, and are stored as decimal text, never as floating-point numbers.
 
@@ -62,6 +67,8 @@ IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one plac
 - A payee default or rule must use an active category. Saving a choice together with a new payee and its identifying text is one transaction: all or nothing.
 - A rule's account, payee and category are stored by ID and checked when the rule is saved.
 - One program instance uses the file at a time.
+- A new file gets its name only when it is complete, so a start that was cut off leaves no half file.
+- If the file cannot be used, the program does not start. Starting with empty settings would look as if everything were lost.
 
 ## 4. Upgrades
 

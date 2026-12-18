@@ -54,9 +54,9 @@ There is no password. One person uses the program on their own computer, and not
 
 The cookie cannot carry `Secure`, because the connection is plain HTTP inside the computer. If the page is opened without a valid cookie, it says to start the program again. The second start asks the running program for a new start key, using a secret from a file that only this user can read. The file holds the port and the secret, no financial data, and is deleted at the end. A request for a key with an Origin is refused, so no web page can make one.
 
-**The private folder.** The program creates its folder in the user's application data so that only this user and administrators can read it. The folder must not take over the permissions of its parent: other programs can have given other users access there. If the folder already exists, the program corrects its permissions on macOS and Linux, but not on Windows.
+**The private folder.** The program creates its folder in the user's application data so that only this user and administrators can read it. The folder must not take over the permissions of its parent: other programs can have given other users access there. The program corrects the permissions at every start, also for a folder that already exists. If that fails, it does not start.
 
-A login, encryption of the settings file and access from other devices are not planned. Each would need a new decision record.
+A login, encryption of the settings file and access from other devices are not planned. Each would need a new decision record. The settings belong to a local user, but this is a preparation and not a protection ([ADR-020](adr/ADR-020-ready-for-several-users-later.md)).
 
 ## 5. Untrusted content
 
@@ -132,4 +132,4 @@ SEC-01 to SEC-07 and SEC-09 must pass before the owner uses real bank files (Roa
 
 ## 11. Not covered
 
-Shared use by several people, access over a network and a hosted service. The earlier design for these is in Git under v0.7.1.
+Shared use by several people, access over a network and a hosted service. The earlier design for these is in Git under v0.7.1. What a hosted mode would need is in [ADR-020](adr/ADR-020-ready-for-several-users-later.md); whether it is built is open (OD-39).
