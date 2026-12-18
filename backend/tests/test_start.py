@@ -255,6 +255,24 @@ def test_the_first_start_creates_the_settings(page_folder: Path, own_folder: Pat
     assert open_settings(own_folder).local_user_id
 
 
+def test_an_upgrade_says_where_the_copy_is(
+    page_folder: Path,
+    own_folder: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    create_private_folder(own_folder)
+    opened = open_settings(own_folder)
+    run(page_folder, own_folder, lambda _: False)
+    assert "upgraded" not in capsys.readouterr().out
+
+    opened.copy_before_upgrade = own_folder / "settings-before-0002.db"
+    monkeypatch.setattr(main, "open_settings", lambda _: opened)
+    run(page_folder, own_folder, lambda _: False)
+
+    assert str(opened.copy_before_upgrade) in capsys.readouterr().out
+
+
 def test_a_folder_that_cannot_be_protected_is_explained(
     page_folder: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

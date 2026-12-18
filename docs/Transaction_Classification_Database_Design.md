@@ -1,6 +1,6 @@
 # Transaction Classification — Settings Storage (Database Design)
 
-**Draft v0.9.4 | 2026-12-17 | The file with `users`, `accounts` and `app_settings` exists; upgrades and the other tables do not**
+**Draft v0.9.4 | 2026-12-17 | The file with `users`, `accounts` and `app_settings` exists and can be upgraded; the other tables do not exist yet**
 
 ## 1. One small file
 
@@ -77,9 +77,24 @@ Alembic migrations are part of the release. At the start, the program compares v
 | File is | Action |
 |---|---|
 | Current | Open |
-| Older | Copy it to `settings-before-<version>.db`, upgrade, and tell the user where the copy is. Keep the last three copies |
+| Older | Upgrade it as described below, and tell the user where the copy of the old file is |
 | Newer than the program | Do not open; explain that a newer version is needed |
 | Damaged | Do not change it; explain how to use a copy |
+
+An upgrade works on another file, so the settings stay as they were until the last step:
+
+1. Copy the file to `settings.new` and run the migrations there, all in one transaction.
+2. Check the result: undamaged, every link valid, the same local user.
+3. Save the old file as `settings-before-<number>.db`. The number is the new version of the tables, for example `0002`. If the name is taken, `-2` is added; a copy is never overwritten.
+4. Replace `settings.db` in one step. Then delete all copies except the last three.
+
+If a step fails, the program explains it and does not start. The old file is unchanged, and no copy is added. To go back to a copy, close the program, rename the copy to `settings.db` and use the earlier version of the program.
+
+**Rules for migrations**
+
+- A migration never changes after it was used. A new one gets the next number.
+- SQLite changes most tables by replacing them. Links are switched off during the migrations, because SQLite would otherwise delete every row that links to the replaced table without an error. Triggers of a replaced table are gone and must be created again.
+- Every version of the tables has a file with invented settings in `fixtures/synthetic/settings/`. It never changes either. A test fails if one is missing, and every later version must be able to upgrade all of them.
 
 ## 5. Exported settings
 
@@ -90,7 +105,7 @@ A readable JSON file with a schema version, for moving and sharing. The user pic
 | ID | Check |
 |---|---|
 | DB-01 | The schema contains no table or column for transactions, and after a full session the file contains none of the marker texts used in the test files |
-| DB-02 | Migrations run from empty and from every released version; the copy is made first |
+| DB-02 | Migrations run from empty and from every released version; the copy is made before the settings are replaced |
 | DB-03 | Foreign keys, uniqueness and allowed values are enforced by the database |
 | DB-04 | Merging or renaming a category keeps every choice, rule and mapping that used it |
 | DB-05 | Payee, identifying text and "always" choice are saved together or not at all |

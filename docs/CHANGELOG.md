@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Second part of M1-02: upgrades of the settings file. M1-02 is done.
+
+- New: settings of an earlier version are upgraded at the start, and the program says where the copy of the old file is. The last three copies are kept. A failed upgrade leaves the settings as they were.
+- Changed in Settings Storage §4: the copy is named after the version of the tables, not of the program, and it is saved after the upgrade worked but before the settings are replaced. A failed upgrade can therefore not push out a good copy.
+- New in Settings Storage §4: rules for migrations.
+- New: `fixtures/synthetic/settings/` has invented settings for every version of the tables.
+
 First part of M1-02: the settings file.
 
 - Owner decision: ready for several users later, with one local user now (ADR-020). Every setting belongs to a user. Login, PostgreSQL and hosting are not built.
@@ -10,7 +17,6 @@ First part of M1-02: the settings file.
 - Corrected: `accounts` has a `revision`, as the API Specification already said.
 - Corrected: migrations are in `adapters/migrations/`, because they have to be part of the installed program.
 - The permissions of the private folder are now corrected at every start, also on Windows (Security §4).
-- Not built yet: upgrades with an automatic copy.
 
 Last part of M1-01: coming back to a running program. M1-01 is done.
 
