@@ -1,0 +1,53 @@
+"""The tables of the settings file (Settings Storage, section 2).
+
+Every table except users has a user_id, also as part of its key. A link to another settings table
+must include it, so that the database refuses a link between two users (ADR-020).
+
+A change here needs a migration. A test compares both.
+"""
+
+import sqlalchemy as sa
+
+metadata = sa.MetaData()
+
+users = sa.Table(
+    "users",
+    metadata,
+    sa.Column("id", sa.Text, primary_key=True, nullable=False),
+    sqlite_strict=True,
+)
+
+accounts = sa.Table(
+    "accounts",
+    metadata,
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id"), primary_key=True, nullable=False),
+    sa.Column("id", sa.Text, primary_key=True, nullable=False),
+    sa.Column("reference_key", sa.Text, nullable=False),
+    sa.Column("name", sa.Text, nullable=False),
+    sa.Column("institution", sa.Text, nullable=False),
+    sa.Column("currency_code", sa.Text, nullable=False),
+    sa.Column("changeover_date", sa.Text),
+    sa.Column("is_imported", sa.Integer, nullable=False),
+    sa.Column("is_active", sa.Integer, nullable=False),
+    sa.Column("revision", sa.Integer, nullable=False),
+    sa.UniqueConstraint("user_id", "reference_key"),
+    sa.UniqueConstraint("user_id", "name"),
+    sa.CheckConstraint("reference_key <> '' AND reference_key = trim(reference_key)"),
+    sa.CheckConstraint("name <> '' AND name = trim(name)"),
+    sa.CheckConstraint("currency_code GLOB '[A-Z][A-Z][A-Z]'"),
+    # date() corrects an impossible day such as 2026-02-30, so it is not the same text any more.
+    sa.CheckConstraint("changeover_date IS date(changeover_date)"),
+    sa.CheckConstraint("is_imported IN (0, 1)"),
+    sa.CheckConstraint("is_active IN (0, 1)"),
+    sa.CheckConstraint("revision >= 1"),
+    sqlite_strict=True,
+)
+
+app_settings = sa.Table(
+    "app_settings",
+    metadata,
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id"), primary_key=True, nullable=False),
+    sa.Column("key", sa.Text, primary_key=True, nullable=False),
+    sa.Column("value", sa.Text, nullable=False),
+    sqlite_strict=True,
+)

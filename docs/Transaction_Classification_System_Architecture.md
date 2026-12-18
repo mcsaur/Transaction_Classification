@@ -1,6 +1,6 @@
 # Transaction Classification — System Architecture
 
-**Draft v0.9.2 | 2026-12-16 | Starting, coming back and stopping work (§7); the rest does not exist yet**
+**Draft v0.9.2 | 2026-12-16 | Starting, coming back and stopping work (§7), and the settings file is created; the rest does not exist yet**
 
 ## 1. The shape
 
@@ -162,7 +162,7 @@ Logs hold event names, counts, durations and error codes. They never hold text, 
 | Import batches, overlap check, reversal | Open and close files | The budget program skips duplicates (ADR-015, ADR-017) |
 | Export history | Stable numbers | Same |
 | Job table and worker | Direct calls | A month of rows is processed at once |
-| Workspaces, members, tenant isolation | None | One settings file per person |
+| Workspaces, members, tenant isolation | One local user without a name in the settings file | Ready for several users later, without building it ([ADR-020](adr/ADR-020-ready-for-several-users-later.md)) |
 
 The earlier design is in Git under v0.7.1. If one of these is ever needed again, start from a new decision record.
 

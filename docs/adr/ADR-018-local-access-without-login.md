@@ -4,6 +4,7 @@
 - **Date:** 2026-12-16
 - **Supersedes:** ADR-004
 - **Open decisions:** OD-04, OD-05, OD-32, closed
+- **Changed by:** [ADR-020](ADR-020-ready-for-several-users-later.md), 2026-12-18. There is still no login, but the settings belong to one local user without a name
 
 ## Context
 

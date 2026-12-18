@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+First part of M1-02: the settings file.
+
+- Owner decision: ready for several users later, with one local user now (ADR-020). Every setting belongs to a user. Login, PostgreSQL and hosting are not built.
+- New: OD-39, whether to host the program or offer a public demo. The roadmap lists them as M13 (demo) and M14 (hosted mode), both P2.
+- New: the program creates `settings.db` at the first start, with the tables `users`, `accounts` and `app_settings`. A newer, damaged or locked file is explained and left untouched, and the program does not start.
+- Corrected: `accounts` has a `revision`, as the API Specification already said.
+- Corrected: migrations are in `adapters/migrations/`, because they have to be part of the installed program.
+- The permissions of the private folder are now corrected at every start, also on Windows (Security §4).
+- Not built yet: upgrades with an automatic copy.
+
 Last part of M1-01: coming back to a running program. M1-01 is done.
 
 - New: a second start opens the page of the running program again, with a new start key. The open review is kept. A lock makes sure that only one program runs.

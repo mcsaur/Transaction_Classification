@@ -23,5 +23,6 @@ Each record says what was decided, what else was considered and what it costs. A
 | [ADR-017: Stable transaction numbers](ADR-017-stable-transaction-numbers.md) | Accepted in principle; checks passed |
 | [ADR-018: Local access without a login](ADR-018-local-access-without-login.md) | Accepted |
 | [ADR-019: Not tied to one budget program](ADR-019-any-budget-program.md) | Accepted |
+| [ADR-020: Ready for several users later](ADR-020-ready-for-several-users-later.md) | Accepted; hosting is open (OD-39) |
 
 The owner accepts records. Contributors propose changes in a pull request.

@@ -12,13 +12,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from transaction_classification import main
+from transaction_classification.adapters.private_folder import create_private_folder
 from transaction_classification.adapters.running_program import (
     RunningProgram,
     announced,
-    create_private_folder,
     find_running_program,
     only_one_program,
 )
+from transaction_classification.adapters.settings_file import FILE_NAME, open_settings
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.main import listen_on_free_port, run
@@ -227,6 +228,40 @@ def test_a_running_program_that_does_not_answer_is_explained(
     assert "does not answer" in printed
     assert "invented-secret" not in printed
     assert opened == []
+
+
+def test_it_does_not_start_without_usable_settings(
+    page_folder: Path, own_folder: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    opened: list[str] = []
+
+    def open_browser(url: str) -> bool:
+        opened.append(url)
+        return True
+
+    create_private_folder(own_folder)
+    (own_folder / FILE_NAME).write_text("not a settings file", encoding="utf-8")
+
+    assert run(page_folder, own_folder, open_browser) == 1
+    assert "damaged" in capsys.readouterr().err
+    assert opened == []
+    assert find_running_program(own_folder) is None
+
+
+def test_the_first_start_creates_the_settings(page_folder: Path, own_folder: Path) -> None:
+    run(page_folder, own_folder, lambda _: False)
+
+    assert (own_folder / FILE_NAME).is_file()
+    assert open_settings(own_folder).local_user_id
+
+
+def test_a_folder_that_cannot_be_protected_is_explained(
+    page_folder: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "file").touch()
+
+    assert run(page_folder, tmp_path / "file", lambda _: True) == 1
+    assert "cannot create or protect" in capsys.readouterr().err
 
 
 def test_a_missing_page_is_explained(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

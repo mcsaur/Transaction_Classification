@@ -1,7 +1,7 @@
 """Lets a second start find the program that is already running (System Architecture, section 7).
 
 The running program holds a lock and keeps a small file with its port and a secret. Whoever can
-read the file may open the page, so both are in a folder that only this user can read.
+read the file may open the page, so both are in the private folder.
 """
 
 import contextlib
@@ -27,16 +27,6 @@ class RunningProgram:
 
     port: int
     secret: str = field(repr=False)  # never in an error message
-
-
-def create_private_folder(folder: Path) -> None:
-    """Create the folder so that other users cannot read what is in it."""
-    folder.parent.mkdir(parents=True, exist_ok=True)
-    # On Windows, Python gives exactly this mode a meaning: the folder does not take over the
-    # permissions of its parent, which other users of the computer can have.
-    folder.mkdir(mode=0o700, exist_ok=True)
-    if sys.platform != "win32":
-        folder.chmod(0o700)
 
 
 @contextlib.contextmanager

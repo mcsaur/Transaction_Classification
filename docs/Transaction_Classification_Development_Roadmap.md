@@ -39,7 +39,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M1-01 | Start, free local port, open the browser with a start key, come back after closing the browser, quit | SEC-01 to 03, SEC-14, API-08. **Done** |
-| M1-02 | Settings file with first tables, upgrades and automatic copy | DB-02, 03, 07 |
+| M1-02 | Settings file with first tables for one local user (ADR-020), upgrades and automatic copy | DB-02, 03, 07. Part 1, without upgrades: DB-03 and DB-07 pass |
 | M1-03 | API skeleton, errors, contract and generated types | API-01, 02, 06 |
 | M1-04 | Page skeleton with accounts, including reference key and changeover date, and the choice of theme. The theme picker moves from the start page to a Settings page in the main menu, under "Appearance". The choice is saved through `/preferences` in the settings file, not in a cookie or browser storage, because the port changes at every start | Keyboard use; accounts survive a restart; UI-04 |
 
@@ -106,8 +106,12 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M10: sharing. Bank layouts, target profiles and rules as files; merchant codes; more languages | P1 | FR-023, 029, 031; NFR-10, 11 |
 | M11: AI experiments. Compare a conventional classifier, embeddings and a small local model with the simple methods | P2 | FR-024 to 026 |
 | M12: splits, command line, more formats, industry codes | P2 | FR-021, 027, 028, 032 |
+| M13: public demo. Invented files only, no login, nothing kept; opening other files is switched off | P2 | Only after OD-39 |
+| M14: hosted mode for several people. Login through an identity provider, PostgreSQL, HTTPS, privacy duties, sessions across several processes | P2 | Only after OD-39; new requirements, because FR-022, NFR-09 and NFR-12 stay withdrawn |
 
 M8 comes first, because the program should be useful for people who do not use MMEX, and for the owner after a change of program. The second program is chosen by demand; HomeBank, GnuCash and Actual Budget are free and can be tested by anyone.
+
+M13 and M14 do not depend on M8 to M12. What they need is in [ADR-020](adr/ADR-020-ready-for-several-users-later.md). The program on one's own computer stays the main product.
 
 These are options, not promises. Each starts only when the one before has shown its value.
 
@@ -145,4 +149,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M1-01, start the program and open the page. Nothing blocks this.
+1. M1-02, part 2: upgrades of the settings file with an automatic copy (DB-02).

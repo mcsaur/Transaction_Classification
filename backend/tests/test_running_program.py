@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
+from transaction_classification.adapters.private_folder import create_private_folder
 from transaction_classification.adapters.running_program import (
     FILE_NAME,
     LOCK_NAME,
     RunningProgram,
     announced,
-    create_private_folder,
     find_running_program,
     only_one_program,
 )
@@ -112,7 +112,10 @@ def test_other_users_cannot_read_the_folder(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Only Windows has these permissions")
-def test_other_users_cannot_read_the_folder_on_windows(tmp_path: Path) -> None:
+@pytest.mark.parametrize("exists_already", [False, True])
+def test_other_users_cannot_read_the_folder_on_windows(
+    tmp_path: Path, exists_already: bool
+) -> None:
     everyone = "*S-1-1-0"  # the same in every language
     icacls = shutil.which("icacls")
     assert icacls is not None
@@ -131,9 +134,19 @@ def test_other_users_cannot_read_the_folder_on_windows(tmp_path: Path) -> None:
     ordinary = tmp_path / "ordinary.txt"
     ordinary.touch()
     folder = tmp_path / "own"
+    if exists_already:  # for example made by hand, with a file in it
+        folder.mkdir()
+        (folder / FILE_NAME).touch()
+        assert everyone_can_read(folder / FILE_NAME)
+        subprocess.run(  # noqa: S603
+            [icacls, str(folder), "/grant", f"{everyone}:(OI)(CI)(F)"],
+            check=True,
+            capture_output=True,
+        )
     create_private_folder(folder)
     with only_one_program(folder), announced(folder, PROGRAM):
         assert everyone_can_read(ordinary)  # shows that this check notices it
         assert not everyone_can_read(folder)
         assert not everyone_can_read(folder / FILE_NAME)
         assert not everyone_can_read(folder / LOCK_NAME)
+        assert find_running_program(folder) == PROGRAM  # this user still can

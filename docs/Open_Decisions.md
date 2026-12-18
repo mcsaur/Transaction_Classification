@@ -1,6 +1,6 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-17. Numbers are permanent. Nothing blocks M0, M1 or the transaction numbers.
+Updated 2026-12-18. Numbers are permanent. Nothing blocks M1 or the transaction numbers.
 
 ## 1. Before transaction numbers are coded (M2-05)
 
@@ -34,6 +34,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31).
 | OD-15, OD-16 | Merchant and bank codes, and which lists may be used | P1 |
 | OD-17 | Which formats and which second budget program come first in M8 | P1. Working answer: OFX, then one free program by demand. Simplii offers OFX files for Quicken and Sage 50 (Import Profiles §4) |
 | OD-21 | Starter list for other countries and languages | P1 |
+| OD-39 | Whether to host the program for several people (M14), and whether to offer a public demo with invented data (M13). Two separate answers; what each needs is in [ADR-020](adr/ADR-020-ready-for-several-users-later.md) | P2. Working answer: neither before the first release. The demo can be decided first, because it needs no accounts |
 
 ## 5. Closed
 
@@ -42,7 +43,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31).
 | OD-01 | One program with a separate core (ADR-001) | Owner, 2026-12-16 |
 | OD-02, OD-14 | SQLite settings file; no PostgreSQL, no Docker (ADR-016) | Owner, 2026-12-16 |
 | OD-03 | No background jobs (ADR-015) | Follows from no storage |
-| OD-04, OD-05 | No login, no users or workspaces (ADR-018) | Owner, 2026-12-16 |
+| OD-04, OD-05 | No login, no users or workspaces (ADR-018). Changed on 2026-12-18: one local user without a name exists in the settings, to be ready for several users later ([ADR-020](adr/ADR-020-ready-for-several-users-later.md)) | Owner, 2026-12-16 |
 | OD-32 | Protection of the local page without a login: one-time start key, cookie, and checks of Host, Origin and change header, as in ADR-018 and [Security](Transaction_Classification_Security_and_Privacy_Design.md) §4 | Owner, 2026-12-17 |
 | OD-34 | Not tied to one budget program; target profiles and an invented second program from the start (ADR-019) | Owner, 2026-12-16 |
 | OD-35 | Three color themes to choose from, Harbor first ([Technology and Standards](Transaction_Classification_Technology_and_Standards.md) §9.1) | Owner, 2026-12-16 |
