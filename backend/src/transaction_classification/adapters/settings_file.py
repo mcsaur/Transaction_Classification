@@ -1,6 +1,7 @@
 """The settings file: one SQLite file in the program's private folder (Settings Storage)."""
 
 import contextlib
+import re
 import sqlite3
 import uuid
 from datetime import date
@@ -17,6 +18,10 @@ from transaction_classification.application.settings import Account, NewAccount
 
 FILE_NAME = "settings.db"
 UNFINISHED_NAME = "settings.new"
+UNFINISHED_COPY_NAME = "settings.copy"
+# Only files with exactly this name are ever deleted.
+COPY_NAME = re.compile(r"settings-before-[0-9]{4}(-[0-9]+)?\.db")
+COPIES_TO_KEEP = 3
 MIGRATIONS = Path(__file__).parent / "migrations"
 
 
@@ -27,9 +32,10 @@ class SettingsFileError(Exception):
 class SettingsFile:
     """The open settings file. It gives out settings only for a certain user (ADR-020)."""
 
-    def __init__(self, engine: sa.Engine, local_user_id: str) -> None:
+    def __init__(self, engine: sa.Engine, local_user_id: str, copy: Path | None) -> None:
         self._engine = engine
         self.local_user_id = local_user_id
+        self.copy_before_upgrade = copy  # only if this start upgraded the file
 
     def for_user(self, user_id: str) -> UserSettings:
         """Return the settings of one user."""
@@ -94,36 +100,133 @@ class UserSettings:
 
 
 def open_settings(folder: Path) -> SettingsFile:
-    """Open the settings file, or create it. Only the program that holds the lock may do this."""
+    """Open the settings file. Create or upgrade it first if needed.
+
+    Only the program that holds the lock may do this.
+    """
     file = folder / FILE_NAME
     if not file.exists():
         _create(file)
-    local_user_id = _check(file)
-    return SettingsFile(_engine(file), local_user_id)
+    version, local_user_id = _check(file)
+    copy = None
+    if version != _newest_version():
+        copy = _upgrade(file, local_user_id)
+    return SettingsFile(_engine(file), local_user_id, copy)
 
 
 def _create(file: Path) -> None:
     # Under another name until it is complete. After a crash, no half file looks like settings.
-    unfinished = file.with_name(UNFINISHED_NAME)
-    unfinished.unlink(missing_ok=True)
-    unfinished.touch(mode=0o600)
-    with _engine(unfinished).begin() as connection:
-        config = _migrations()
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
-        connection.execute(sa.insert(users).values(id=str(uuid.uuid4())))
+    unfinished = _empty(file.with_name(UNFINISHED_NAME))
+    _migrate(unfinished, new_user_id=str(uuid.uuid4()))
     unfinished.replace(file)
 
 
-def _check(file: Path) -> str:
-    """Make sure that this version can use the file. Nothing is changed. Return the local user."""
-    newest = ScriptDirectory.from_config(_migrations()).get_current_head()
+def _upgrade(file: Path, local_user_id: str) -> Path:
+    """Upgrade the file and return the copy of the old one.
+
+    All work is done on another file. The settings are replaced in one step at the very end, so
+    until then every failure leaves them as they were.
+    """
+    newest = _newest_version()
+    try:
+        unfinished = _empty(file.with_name(UNFINISHED_NAME))
+        _copy(file, unfinished)
+        _migrate(unfinished)
+        if _check(unfinished) != (newest, local_user_id):
+            raise _damaged(unfinished)
+        copy = _save_copy(file, newest)
+        try:
+            unfinished.replace(file)
+        except OSError:
+            copy.unlink()  # useless, and it would count as one of the last copies
+            raise
+    except PermissionError as error:
+        raise SettingsFileError(
+            "Your settings need an upgrade, but the file cannot be replaced. Close other programs "
+            f"that use it and start again. Your settings were not changed.\n{file}"
+        ) from error
+    except Exception as error:
+        raise SettingsFileError(
+            "Your settings could not be upgraded for this version of the program. They were not "
+            f"changed, and the version that you used before can still open them.\n{file}"
+        ) from error
+    finally:
+        # They hold settings too, so a failure must not leave them behind.
+        for name in (UNFINISHED_NAME, UNFINISHED_COPY_NAME):
+            with contextlib.suppress(OSError):
+                file.with_name(name).unlink(missing_ok=True)
+    _delete_old_copies(file.parent, copy)
+    return copy
+
+
+def _empty(file: Path) -> Path:
+    """Create an empty file that only this user can read. Remove what a crash left there."""
+    # SQLite could use the journal of the old file to "repair" the new one.
+    for old in (file, file.with_name(f"{file.name}-journal")):
+        old.unlink(missing_ok=True)
+    file.touch(mode=0o600)
+    return file
+
+
+def _migrate(file: Path, new_user_id: str | None = None) -> None:
+    """Bring the tables to the newest version, completely or not at all."""
+    # SQLite changes most tables by replacing them. With links switched on, it would silently
+    # delete every row that belongs to a row of the replaced table. They are checked at the end.
+    with _engine(file, check_links=False).begin() as connection:
+        config = _migrations()
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+        if new_user_id:
+            connection.execute(sa.insert(users).values(id=new_user_id))
+        if connection.exec_driver_sql("PRAGMA foreign_key_check").first():
+            raise _damaged(file)
+
+
+def _copy(source: Path, target: Path) -> None:
+    with (
+        contextlib.closing(_connect(source)) as old,
+        contextlib.closing(_connect(target)) as new,
+    ):
+        old.backup(new)
+
+
+def _save_copy(file: Path, newest: str) -> Path:
+    """Save the old settings under a name that is still free."""
+    copy = file.with_name(f"settings-before-{newest}.db")
+    number = 1
+    while copy.exists():  # somebody went back to an old copy and upgrades again
+        number += 1
+        copy = file.with_name(f"settings-before-{newest}-{number}.db")
+    unfinished = _empty(file.with_name(UNFINISHED_COPY_NAME))
+    _copy(file, unfinished)
+    return unfinished.replace(copy)
+
+
+def _delete_old_copies(folder: Path, newest: Path) -> None:
+    copies = [
+        path for path in folder.iterdir() if COPY_NAME.fullmatch(path.name) and path != newest
+    ]
+    copies.sort(key=lambda path: path.stat().st_mtime_ns, reverse=True)
+    for path in copies[COPIES_TO_KEEP - 1 :]:
+        # A copy that is open elsewhere is deleted after the next upgrade.
+        with contextlib.suppress(OSError):
+            path.unlink()
+
+
+def _check(file: Path) -> tuple[str, str]:
+    """Make sure that this program can use the file. Return its version and the local user.
+
+    Nothing is changed.
+    """
     try:
         with contextlib.closing(_connect(file)) as connection:
             if connection.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                 raise _damaged(file)
             versions = connection.execute("SELECT version_num FROM alembic_version").fetchall()
-            if versions != [(newest,)]:
+            if len(versions) != 1:
+                raise _damaged(file)
+            version = str(versions[0][0])
+            if version not in _known_versions():
                 raise SettingsFileError(
                     "Your settings were saved by a newer version of the program. "
                     f"Install that version or a later one. Nothing was changed.\n{file}"
@@ -143,7 +246,7 @@ def _check(file: Path) -> str:
         raise _damaged(file) from error
     if len(found) != 1:
         raise _damaged(file)
-    return str(found[0][0])
+    return version, str(found[0][0])
 
 
 def _damaged(file: Path) -> SettingsFileError:
@@ -160,6 +263,16 @@ def _migrations() -> Config:
     return config
 
 
+def _known_versions() -> list[str]:
+    """Return the versions of the tables, the newest first."""
+    script = ScriptDirectory.from_config(_migrations())
+    return [migration.revision for migration in script.walk_revisions()]
+
+
+def _newest_version() -> str:
+    return _known_versions()[0]
+
+
 def _connect(file: Path) -> sqlite3.Connection:
     # "rw": never create an empty file if the real one is missing.
     connection = sqlite3.connect(
@@ -170,7 +283,7 @@ def _connect(file: Path) -> sqlite3.Connection:
     return connection
 
 
-def _engine(file: Path) -> sa.Engine:
+def _engine(file: Path, *, check_links: bool = True) -> sa.Engine:
     engine = sa.create_engine(
         "sqlite://",
         creator=lambda: _connect(file),
@@ -179,8 +292,8 @@ def _engine(file: Path) -> sa.Engine:
     )
 
     @sa.event.listens_for(engine, "connect")
-    def check_links(connection: sqlite3.Connection, _: object) -> None:
-        connection.execute("PRAGMA foreign_keys = ON")
+    def set_links(connection: sqlite3.Connection, _: object) -> None:
+        connection.execute(f"PRAGMA foreign_keys = {'ON' if check_links else 'OFF'}")
 
     @sa.event.listens_for(engine, "begin")
     def begin(connection: sa.Connection) -> None:

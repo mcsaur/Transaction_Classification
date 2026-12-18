@@ -219,6 +219,11 @@ def _newer(file: Path) -> None:
         connection.execute("UPDATE alembic_version SET version_num = '9999'")
 
 
+def _without_version(file: Path) -> None:
+    with closing(sqlite3.connect(file, autocommit=True)) as connection:
+        connection.execute("DELETE FROM alembic_version")
+
+
 def _without_user(file: Path) -> None:
     with closing(sqlite3.connect(file, autocommit=True)) as connection:
         connection.execute("DELETE FROM users")
@@ -245,6 +250,7 @@ def _other_database(file: Path) -> None:
     ("spoil", "explanation"),
     [
         (_newer, "newer version"),
+        (_without_version, "damaged"),
         (_without_user, "damaged"),
         (_damaged_inside, "damaged"),
         (_damaged_at_the_end, "damaged"),

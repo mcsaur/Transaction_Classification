@@ -39,7 +39,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M1-01 | Start, free local port, open the browser with a start key, come back after closing the browser, quit | SEC-01 to 03, SEC-14, API-08. **Done** |
-| M1-02 | Settings file with first tables for one local user (ADR-020), upgrades and automatic copy | DB-02, 03, 07. Part 1, without upgrades: DB-03 and DB-07 pass |
+| M1-02 | Settings file with first tables for one local user (ADR-020), upgrades and automatic copy | DB-02, 03, 07. **Done** |
 | M1-03 | API skeleton, errors, contract and generated types | API-01, 02, 06 |
 | M1-04 | Page skeleton with accounts, including reference key and changeover date, and the choice of theme. The theme picker moves from the start page to a Settings page in the main menu, under "Appearance". The choice is saved through `/preferences` in the settings file, not in a cookie or browser storage, because the port changes at every start | Keyboard use; accounts survive a restart; UI-04 |
 
@@ -149,4 +149,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M1-02, part 2: upgrades of the settings file with an automatic copy (DB-02).
+1. M1-03, the API skeleton with errors, contract and generated types.

@@ -59,7 +59,12 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
         while True:
             with only_one_program(own_folder) as is_only_one:
                 if is_only_one:
-                    open_settings(own_folder)  # M1-04 passes them on to the page
+                    settings = open_settings(own_folder)  # M1-04 passes them on to the page
+                    if settings.copy_before_upgrade:
+                        _say(
+                            "Your settings were upgraded for this version of the program. "
+                            f"A copy from before is here:\n{settings.copy_before_upgrade}"
+                        )
                     return _serve(page_folder, own_folder, open_browser)
             program = find_running_program(own_folder)
             address = program and ask_for_start_address(ADDRESS, program.port, program.secret)
@@ -116,7 +121,7 @@ def _come_back(address: str, open_browser: Callable[[str], bool]) -> int:
 
 
 def _say(text: str) -> None:
-    print(text, flush=True)  # noqa: T201 - fixed texts only, no private data
+    print(text, flush=True)  # noqa: T201 - fixed texts and the place of the own folder
 
 
 def _cannot_start(reason: str) -> int:
