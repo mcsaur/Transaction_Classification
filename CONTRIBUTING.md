@@ -29,7 +29,7 @@ The last line should end with "All checks passed".
 | What | Command | Folder |
 |---|---|---|
 | Run all checks, the same as on GitHub | `uv run scripts/check.py` | Main folder |
-| Correct the format, then run all checks | `uv run scripts/check.py --fix` | Main folder |
+| Correct the format, renew the contract and the page's types, then run all checks | `uv run scripts/check.py --fix` | Main folder |
 | Build the page, after each change to it | `npm run build` | `frontend` |
 | Start the program; Ctrl+C stops it | `uv run --project backend transaction-classification` | Main folder |
 | See the page while working on it | `npm run dev` | `frontend` |

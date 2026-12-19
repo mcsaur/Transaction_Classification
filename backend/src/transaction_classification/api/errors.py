@@ -13,9 +13,12 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from transaction_classification.application.settings import OldRevisionError
 
 API_PATH = "/api/v1"
 
@@ -31,9 +34,39 @@ class Code(StrEnum):
     NOT_FROM_THE_PAGE = "NOT_FROM_THE_PAGE"
     NOT_FOUND = "NOT_FOUND"
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
+    OLD_REVISION = "OLD_REVISION"
     INVALID_INPUT = "INVALID_INPUT"
+    MISSING_REVISION = "MISSING_REVISION"
     UNEXPECTED_ERROR = "UNEXPECTED_ERROR"
 
+
+class FieldProblem(BaseModel):
+    """One wrong value. The value itself is never repeated."""
+
+    field: str
+    code: str
+
+
+class Problem(BaseModel):
+    """An error as RFC 9457 describes it."""
+
+    type: str
+    title: str
+    status: int
+    code: Code
+    detail: str
+    errors: list[FieldProblem] = []
+
+
+# For the contract: every address can answer with a problem.
+PROBLEM_ANSWERS: dict[int | str, dict[str, object]] = {
+    "default": {
+        "description": "Any error",
+        "content": {
+            "application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}
+        },
+    }
+}
 
 # Errors that the framework raises itself.
 _OF_THE_FRAMEWORK = {
@@ -47,19 +80,18 @@ def problem(
     status: int,
     code: Code,
     detail: str,
-    errors: Sequence[Mapping[str, str]] = (),
+    errors: Sequence[FieldProblem] = (),
     headers: Mapping[str, str] | None = None,
 ) -> Response:
-    """Return an error as RFC 9457 describes it. detail is a fixed text for the user."""
-    content: dict[str, object] = {
-        "type": "about:blank",
-        "title": HTTPStatus(status).phrase,
-        "status": status,
-        "code": code,
-        "detail": detail,
-    }
-    if errors:
-        content["errors"] = errors
+    """Return an error. detail is a fixed text for the user."""
+    content = Problem(
+        type="about:blank",
+        title=HTTPStatus(status).phrase,
+        status=status,
+        code=code,
+        detail=detail,
+        errors=list(errors),
+    ).model_dump(mode="json", exclude_defaults=True)
     return JSONResponse(content, status, headers, media_type="application/problem+json")
 
 
@@ -72,6 +104,7 @@ def answer_errors(api: FastAPI) -> None:
     """Replace the framework's own error answers."""
     api.exception_handler(HTTPException)(_refused)
     api.exception_handler(RequestValidationError)(_invalid)
+    api.exception_handler(OldRevisionError)(_old_revision)
     api.exception_handler(Exception)(_unexpected)
 
 
@@ -114,8 +147,18 @@ async def _invalid(_: Request, error: RequestValidationError) -> Response:
     if any(one["type"] == "json_invalid" for one in found):
         code, detail = _OF_THE_FRAMEWORK[400]
         return problem(400, code, detail)
-    errors = [{"field": _field(one["type"], one["loc"]), "code": one["type"]} for one in found]
+    if any(one["type"] == "missing" and one["loc"] == ("header", "if-match") for one in found):
+        detail = "This change does not say which version of the settings it is based on."
+        return problem(428, Code.MISSING_REVISION, detail)
+    errors = [
+        FieldProblem(field=_field(one["type"], one["loc"]), code=one["type"]) for one in found
+    ]
     return problem(422, Code.INVALID_INPUT, "Some values are not valid.", errors)
+
+
+async def _old_revision(_: Request, __: OldRevisionError) -> Response:
+    detail = "This was changed in the meantime, for example in another tab. Nothing was saved."
+    return problem(412, Code.OLD_REVISION, detail)
 
 
 async def _unexpected(_: Request, __: Exception) -> Response:

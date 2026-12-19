@@ -1,0 +1,246 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Transaction Classification",
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/preferences": {
+      "get": {
+        "summary": "Get Preferences",
+        "operationId": "get_preferences",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change Preferences",
+        "operationId": "change_preferences",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quit": {
+      "post": {
+        "summary": "Quit Program",
+        "operationId": "quit_program",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ColorMode": {
+        "type": "string",
+        "enum": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "title": "ColorMode",
+        "description": "Light, dark or the same as the computer."
+      },
+      "PreferencesAnswer": {
+        "properties": {
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          },
+          "color_mode": {
+            "$ref": "#/components/schemas/ColorMode"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "theme",
+          "color_mode",
+          "revision"
+        ],
+        "title": "PreferencesAnswer",
+        "description": "The preferences as they are saved now."
+      },
+      "PreferencesChange": {
+        "properties": {
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          },
+          "color_mode": {
+            "$ref": "#/components/schemas/ColorMode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PreferencesChange",
+        "description": "What to change. Whatever is left out stays as it is."
+      },
+      "Theme": {
+        "type": "string",
+        "enum": [
+          "harbor",
+          "evergreen",
+          "plum"
+        ],
+        "title": "Theme",
+        "description": "The colors of the page (FR-045)."
+      },
+      "Code": {
+        "description": "The page decides by these codes, so an existing one never changes its meaning.",
+        "enum": [
+          "UNREADABLE_REQUEST",
+          "START_AGAIN",
+          "NOT_FROM_THE_PAGE",
+          "NOT_FOUND",
+          "METHOD_NOT_ALLOWED",
+          "OLD_REVISION",
+          "INVALID_INPUT",
+          "MISSING_REVISION",
+          "UNEXPECTED_ERROR"
+        ],
+        "title": "Code",
+        "type": "string"
+      },
+      "FieldProblem": {
+        "description": "One wrong value. The value itself is never repeated.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code"
+        ],
+        "title": "FieldProblem",
+        "type": "object"
+      },
+      "Problem": {
+        "description": "An error as RFC 9457 describes it.",
+        "properties": {
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "code": {
+            "$ref": "#/components/schemas/Code"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FieldProblem"
+            },
+            "title": "Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "detail"
+        ],
+        "title": "Problem",
+        "type": "object"
+      }
+    }
+  }
+}

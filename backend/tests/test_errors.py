@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, ConfigDict
 from starlette.routing import Mount
 
+from transaction_classification.adapters.settings_file import UserSettings
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.api.errors import API_PATH, Code
@@ -29,9 +30,9 @@ class Limit(BaseModel):
     amount: Decimal
 
 
-def app_with_test_paths(page_folder: Path, access: Access) -> FastAPI:
+def app_with_test_paths(page_folder: Path, access: Access, settings: UserSettings) -> FastAPI:
     """Return the real application with a few more paths."""
-    app = create_app(page_folder, access, lambda: None)
+    app = create_app(page_folder, access, settings, lambda: None)
     mount = next(route for route in app.routes if isinstance(route, Mount))
     assert mount.path == API_PATH
     api = mount.app
@@ -63,10 +64,10 @@ def access() -> Access:
 
 
 @pytest.fixture
-def stranger(tmp_path: Path, access: Access) -> TestClient:
+def stranger(tmp_path: Path, access: Access, local_settings: UserSettings) -> TestClient:
     """A browser without the cookie."""
     (tmp_path / "index.html").write_text("<h1>Invented page</h1>", encoding="utf-8")
-    return TestClient(app_with_test_paths(tmp_path, access), base_url=access.origin)
+    return TestClient(app_with_test_paths(tmp_path, access, local_settings), base_url=access.origin)
 
 
 @pytest.fixture
@@ -185,14 +186,16 @@ def test_an_error_outside_the_api_is_a_plain_text(page: TestClient) -> None:
 
 
 def test_the_window_shows_the_place_of_an_error_but_not_its_text(
-    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+    tmp_path: Path, local_settings: UserSettings, capfd: pytest.CaptureFixture[str]
 ) -> None:
     """Uses the real server, because the server itself would print the whole error."""
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
         access = Access("127.0.0.1", port)
         config = uvicorn.Config(
-            app_with_test_paths(tmp_path, access), access_log=False, log_level="warning"
+            app_with_test_paths(tmp_path, access, local_settings),
+            access_log=False,
+            log_level="warning",
         )
         server = uvicorn.Server(config)
         thread = threading.Thread(target=lambda: server.run(sockets=[listener]))

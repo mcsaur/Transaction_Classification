@@ -41,7 +41,7 @@ erDiagram
 
 | Table | Columns | Rules |
 |---|---|---|
-| `users` | id | One local user. No name, address or password |
+| `users` | id, preferences_revision | One local user. No name, address or password. `preferences_revision` is one revision for all preferences in `app_settings` |
 | `accounts` | id, reference_key, name, institution, currency_code, import_profile_id?, changeover_date?, is_imported, is_active, revision | `reference_key` and `name` unique. The database refuses to change a `reference_key`. `revision` grows with every change (API Specification §2); other tables that the page can edit get one too. `import_profile_id` follows in M2. `name` is the exact name in the budget program. `is_imported` is false for accounts that exist only there, such as a credit card paid from here |
 | `import_profiles` | id, key, version, institution, definition, is_builtin | Unique key and version. Built-in profiles come from the repository and cannot be edited, only copied |
 | `target_profiles` | id, key, version, program, definition, is_builtin | Same rules as import profiles (Export Design §2) |
@@ -52,7 +52,7 @@ erDiagram
 | `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee", or the default that is only filled in if the payee has `ask_each_time`. One enabled choice per payee, direction and account |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |
 | `bank_category_mappings` | institution, bank_category, category_id | Unique institution and bank category, ignoring case |
-| `app_settings` | key, value | The preferred target profile, `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default. How `/preferences` gets its revision is decided in M1-03 |
+| `app_settings` | key, value | The preferred target profile, `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default. |
 
 IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one place only, as limits inside rule conditions, and are stored as decimal text, never as floating-point numbers.
 

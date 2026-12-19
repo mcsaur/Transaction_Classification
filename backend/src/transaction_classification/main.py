@@ -20,6 +20,7 @@ from transaction_classification.adapters.running_program import (
 from transaction_classification.adapters.settings_file import SettingsFileError, open_settings
 from transaction_classification.api.access import Access, ask_for_start_address
 from transaction_classification.api.app import create_app
+from transaction_classification.application.settings import Settings
 
 # Never make this a setting: no other computer may reach the program (Security, section 4).
 ADDRESS = "127.0.0.1"
@@ -59,13 +60,14 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
         while True:
             with only_one_program(own_folder) as is_only_one:
                 if is_only_one:
-                    settings = open_settings(own_folder)  # M1-04 passes them on to the page
+                    settings = open_settings(own_folder)
                     if settings.copy_before_upgrade:
                         _say(
                             "Your settings were upgraded for this version of the program. "
                             f"A copy from before is here:\n{settings.copy_before_upgrade}"
                         )
-                    return _serve(page_folder, own_folder, open_browser)
+                    user_settings = settings.for_user(settings.local_user_id)
+                    return _serve(page_folder, own_folder, user_settings, open_browser)
             program = find_running_program(own_folder)
             address = program and ask_for_start_address(ADDRESS, program.port, program.secret)
             if address:
@@ -83,7 +85,9 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
         return 0  # Uvicorn stops cleanly on Ctrl+C and then raises it again.
 
 
-def _serve(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]) -> int:
+def _serve(
+    page_folder: Path, own_folder: Path, settings: Settings, open_browser: Callable[[str], bool]
+) -> int:
     """Serve the page until the user stops the program."""
     with listen_on_free_port() as listener:
         port = listener.getsockname()[1]
@@ -94,7 +98,7 @@ def _serve(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bo
             server.should_exit = True
 
         config = uvicorn.Config(
-            create_app(page_folder, access, stop),
+            create_app(page_folder, access, settings, stop),
             access_log=False,  # it would contain the start key
             log_level="warning",
             timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,

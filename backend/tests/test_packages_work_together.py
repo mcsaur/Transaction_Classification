@@ -1,6 +1,6 @@
 """Shows that the chosen packages work together on this Python version.
 
-Delete this file when the tests of the real program cover the same ground (M1-02 and M1-03).
+Delete this file when the tests of the real program send an amount through the API (M2).
 """
 
 from decimal import Decimal

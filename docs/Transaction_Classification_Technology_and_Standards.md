@@ -136,7 +136,7 @@ The values above were checked by calculation on 2026-12-16: text reaches at leas
 ## 10. Git, CI and releases
 
 - Short branches and pull requests into `main`; Conventional Commits (`feat:`, `fix:`, `docs:`).
-- Checks on every pull request: format, lint, types, tests, contract, build, secret scan, dependency scan. `uv run scripts/check.py` runs the same checks locally, except for the two scans and the contract, which follows in M1-03.
+- Checks on every pull request: format, lint, types, tests, contract, build, secret scan, dependency scan. `uv run scripts/check.py` runs the same checks locally, except for the two scans. `--fix` also renews the contract and the page's types (`frontend/src/lib/contract.ts`); both are generated and never edited by hand.
 - Actions are pinned to an exact commit. Dependabot proposes updates once a month, for versions that are at least seven days old.
 - Semantic versions, starting with 0.1.0. The version of the documents is separate.
 - A release contains the program with the built page, checksums, a component list and notes.
