@@ -22,7 +22,7 @@ There are two groups: the **session** (open files, in memory) and the **settings
 | Caching | `Cache-Control: no-store` on every answer |
 | Access | Session cookie from the start key, the right Host and Origin, and the header `X-TC-Request: 1` on every change ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4) |
 
-**Changes.** The session has a `revision`; every settings record has one too. Send it in `If-Match`. An old revision gets `412`, a missing one `428`.
+**Changes.** The session has a `revision`; every settings record has one too. All preferences together have one. An answer about one record has its revision in `revision` and in the header `ETag`, for example `"3"`. Send it back in `If-Match`, with the quotation marks. An old revision gets `412`, a missing one `428`, and nothing changes.
 
 **Lists.** `limit` (default 50, at most 200) and `cursor`. Settings lists are short and are returned whole.
 
@@ -63,7 +63,9 @@ Codes so far. An existing code never changes its meaning.
 | `NOT_FROM_THE_PAGE` | 403 |
 | `NOT_FOUND` | 404 |
 | `METHOD_NOT_ALLOWED` | 405 |
+| `OLD_REVISION` | 412 |
 | `INVALID_INPUT` | 422 |
+| `MISSING_REVISION` | 428 |
 | `UNEXPECTED_ERROR` | 500 |
 
 ## 3. Session
@@ -153,10 +155,10 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | Per institution |
-| `/preferences` | GET, PATCH | Preferred target profile, theme and color mode (FR-045). Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
+| `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
-After any change, the answer contains the new session revision, because open rows may have changed.
+After a change that can affect open rows, the answer contains the new session revision (from M2).
 
 ## 5. Outside the API path
 

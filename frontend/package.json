@@ -14,11 +14,16 @@
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",
     "types": "tsc",
+    "contract": "openapi-typescript ../contracts/openapi.json -o src/lib/contract.ts",
+    "contract:check": "npm run contract -- --check",
     "test": "vitest run"
   },
   "overrides": {
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
+    },
+    "openapi-typescript": {
+      "typescript": "$typescript"
     }
   },
   "dependencies": {
@@ -49,6 +54,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4.3.5",

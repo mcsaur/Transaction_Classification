@@ -14,6 +14,9 @@ users = sa.Table(
     "users",
     metadata,
     sa.Column("id", sa.Text, primary_key=True, nullable=False),
+    # One revision for all preferences of the user in app_settings.
+    sa.Column("preferences_revision", sa.Integer, nullable=False, server_default=sa.text("1")),
+    sa.CheckConstraint("preferences_revision >= 1"),
     sqlite_strict=True,
 )
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M1-03: contract and preferences. M1-03 is done.
+
+- New: `contracts/openapi.json` and the page's types are generated from the code. The checks fail if one of them is outdated; `uv run scripts/check.py --fix` renews both.
+- New: `GET` and `PATCH /preferences` for theme and color mode. The page uses them from M1-04.
+- New: version 2 of the tables, with one revision for all preferences of a user. **The settings file is upgraded at the next start,** and an earlier version of the program cannot open it afterwards.
+- New codes: `OLD_REVISION` and `MISSING_REVISION`.
+- Owner decision: ADR-007 no longer asks for Spectral and oasdiff.
+
 First part of M1-03: errors of the API.
 
 - New: every error under `/api/v1/` has the documented shape with a fixed code, also for refused access and unknown addresses. Errors never repeat what was sent.

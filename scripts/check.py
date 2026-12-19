@@ -1,7 +1,7 @@
 """Runs the same checks as GitHub: format, mistakes, types and tests, for both parts.
 
 uv run scripts/check.py          run all checks
-uv run scripts/check.py --fix    correct the format first
+uv run scripts/check.py --fix    correct the format and renew the contract first
 """
 
 import shutil
@@ -15,6 +15,7 @@ CHECKS = [
     ("backend", "uv run --locked ruff check . ../scripts"),
     ("backend", "uv run --locked mypy"),
     ("backend", "uv run --locked pytest"),
+    ("frontend", "npm run contract:check"),
     ("frontend", "npm run format:check"),
     ("frontend", "npm run lint"),
     ("frontend", "npm run test"),
@@ -23,6 +24,8 @@ CHECKS = [
 FIXES = [
     ("backend", "uv run --locked ruff format . ../scripts"),
     ("backend", "uv run --locked ruff check --fix . ../scripts"),
+    ("backend", "uv run --locked python ../scripts/write_contract.py"),
+    ("frontend", "npm run contract"),
     ("frontend", "npm run format"),
 ]
 

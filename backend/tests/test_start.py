@@ -19,7 +19,11 @@ from transaction_classification.adapters.running_program import (
     find_running_program,
     only_one_program,
 )
-from transaction_classification.adapters.settings_file import FILE_NAME, open_settings
+from transaction_classification.adapters.settings_file import (
+    FILE_NAME,
+    UserSettings,
+    open_settings,
+)
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.main import listen_on_free_port, run
@@ -54,10 +58,11 @@ def test_two_programs_get_different_ports() -> None:
         assert first.getsockname() != second.getsockname()
 
 
-def opened_client(page_folder: Path) -> TestClient:
+def opened_client(page_folder: Path, settings: UserSettings) -> TestClient:
     """Return a browser that has already used its start key."""
     access = Access("127.0.0.1", 50123)
-    client = TestClient(create_app(page_folder, access, lambda: None), base_url=access.origin)
+    app = create_app(page_folder, access, settings, lambda: None)
+    client = TestClient(app, base_url=access.origin)
     assert client.get(access.new_start_address()).status_code == 200
     return client
 
@@ -309,11 +314,13 @@ def test_it_stops_if_no_browser_opens(
     assert parse_qs(urlsplit(opened[0]).query)["key"][0] not in printed
 
 
-def test_scripts_have_the_right_type_whatever_the_system_says(page_folder: Path) -> None:
+def test_scripts_have_the_right_type_whatever_the_system_says(
+    page_folder: Path, local_settings: UserSettings
+) -> None:
     original = mimetypes.guess_type("page.js")[0] or "text/javascript"
     mimetypes.add_type("text/plain", ".js")
     try:
-        answer = opened_client(page_folder).get("/page.js")
+        answer = opened_client(page_folder, local_settings).get("/page.js")
     finally:
         mimetypes.add_type(original, ".js")
 
@@ -321,5 +328,7 @@ def test_scripts_have_the_right_type_whatever_the_system_says(page_folder: Path)
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
-def test_pages_that_need_the_internet_are_off(page_folder: Path, path: str) -> None:
-    assert opened_client(page_folder).get(path).status_code == 404
+def test_pages_that_need_the_internet_are_off(
+    page_folder: Path, path: str, local_settings: UserSettings
+) -> None:
+    assert opened_client(page_folder, local_settings).get(path).status_code == 404

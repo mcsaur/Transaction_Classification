@@ -14,7 +14,14 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.dialects.sqlite import insert
 
 from transaction_classification.adapters.tables import accounts, app_settings, users
-from transaction_classification.application.settings import Account, NewAccount
+from transaction_classification.application.settings import (
+    Account,
+    ColorMode,
+    NewAccount,
+    OldRevisionError,
+    Preferences,
+    Theme,
+)
 
 FILE_NAME = "settings.db"
 UNFINISHED_NAME = "settings.new"
@@ -23,6 +30,10 @@ UNFINISHED_COPY_NAME = "settings.copy"
 COPY_NAME = re.compile(r"settings-before-[0-9]{4}(-[0-9]+)?\.db")
 COPIES_TO_KEEP = 3
 MIGRATIONS = Path(__file__).parent / "migrations"
+
+# Keys in app_settings
+_THEME = "theme"
+_COLOR_MODE = "color_mode"
 
 
 class SettingsFileError(Exception):
@@ -81,22 +92,49 @@ class UserSettings:
         with self._engine.begin() as connection:
             return _account(connection.execute(query).one())
 
-    def preferences(self) -> dict[str, str]:
-        """Return the saved preferences. A missing one was never chosen."""
+    def preferences(self) -> Preferences:
+        """Return the preferences of the user."""
+        with self._engine.begin() as connection:
+            return self._preferences(connection)
+
+    def change_preferences(
+        self, revision: int, *, theme: Theme | None = None, color_mode: ColorMode | None = None
+    ) -> Preferences:
+        """Save what is not None. Raise OldRevisionError if revision is not the current one."""
+        with self._engine.begin() as connection:
+            # Checks and counts in one step, so that of two changes at once only one succeeds.
+            count = (
+                sa.update(users)
+                .where(users.c.id == self._user_id, users.c.preferences_revision == revision)
+                .values(preferences_revision=revision + 1)
+            )
+            if connection.execute(count).rowcount != 1:
+                raise OldRevisionError
+            for key, value in ((_THEME, theme), (_COLOR_MODE, color_mode)):
+                if value is not None:
+                    connection.execute(self._set(key, value))
+            return self._preferences(connection)
+
+    def _preferences(self, connection: sa.Connection) -> Preferences:
+        revision = sa.select(users.c.preferences_revision).where(users.c.id == self._user_id)
         query = sa.select(app_settings.c.key, app_settings.c.value).where(
             app_settings.c.user_id == self._user_id
         )
-        with self._engine.begin() as connection:
-            return {row.key: row.value for row in connection.execute(query)}
+        saved = {row.key: row.value for row in connection.execute(query)}
+        # A later version can have saved a value that this one does not know: use the default.
+        return Preferences(
+            theme=next((one for one in Theme if one == saved.get(_THEME)), Theme.HARBOR),
+            color_mode=next(
+                (one for one in ColorMode if one == saved.get(_COLOR_MODE)), ColorMode.SYSTEM
+            ),
+            revision=connection.execute(revision).scalar_one(),
+        )
 
-    def set_preference(self, key: str, value: str) -> None:
-        """Save one preference."""
+    def _set(self, key: str, value: str) -> sa.Insert:
         query = insert(app_settings).values(user_id=self._user_id, key=key, value=value)
-        query = query.on_conflict_do_update(
+        return query.on_conflict_do_update(
             index_elements=[app_settings.c.user_id, app_settings.c.key], set_={"value": value}
         )
-        with self._engine.begin() as connection:
-            connection.execute(query)
 
 
 def open_settings(folder: Path) -> SettingsFile:

@@ -2,7 +2,8 @@
 
 import dataclasses
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -19,7 +20,13 @@ from transaction_classification.adapters.settings_file import (
     open_settings,
 )
 from transaction_classification.adapters.tables import metadata
-from transaction_classification.application.settings import NewAccount
+from transaction_classification.application.settings import (
+    ColorMode,
+    NewAccount,
+    OldRevisionError,
+    Preferences,
+    Theme,
+)
 
 CHECKING = NewAccount(
     reference_key="example-checking",
@@ -51,8 +58,8 @@ def database(tmp_path: Path, settings: UserSettings) -> Iterator[sqlite3.Connect
 
 def test_settings_survive_a_restart(tmp_path: Path, settings: UserSettings) -> None:
     saved = settings.add_account(CHECKING)
-    settings.set_preference("theme", "plum")
-    settings.set_preference("theme", "evergreen")
+    settings.change_preferences(1, theme=Theme.PLUM)
+    settings.change_preferences(2, theme=Theme.EVERGREEN)
 
     reopened = open_settings(tmp_path)
     again = reopened.for_user(reopened.local_user_id)
@@ -60,7 +67,7 @@ def test_settings_survive_a_restart(tmp_path: Path, settings: UserSettings) -> N
     assert again.accounts() == [saved]
     assert saved.changeover_date == date(2026, 12, 1)
     assert (saved.is_imported, saved.is_active, saved.revision) == (True, True, 1)
-    assert again.preferences() == {"theme": "evergreen"}
+    assert again.preferences() == Preferences(theme=Theme.EVERGREEN, revision=3)
 
 
 def test_accounts_are_sorted_by_name(settings: UserSettings) -> None:
@@ -93,6 +100,45 @@ def test_the_folder_can_have_any_name(tmp_path: Path) -> None:
     assert open_settings(folder).local_user_id == open_settings(folder).local_user_id
 
 
+def described_tables(file: Path) -> dict[str, dict[str, Sequence[object]]]:
+    """Return what each table consists of.
+
+    Its SQL text cannot be compared: SQLite writes an added column in another way than a new table.
+    """
+    with closing(sqlite3.connect(file)) as connection:
+
+        def ask(pragma: str, name: str) -> list[tuple[object, ...]]:
+            return connection.execute(f"PRAGMA {pragma}('{name}')").fetchall()
+
+        tables = connection.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'")
+        return {
+            name: {
+                # Name, type, not null, default value, position in the key
+                "columns": [column[1:] for column in ask("table_info", name)],
+                "strict": [row[5] for row in ask("table_list", name)],
+                "links": sorted(link[2:] for link in ask("foreign_key_list", name)),
+                "unique": sorted(
+                    tuple(column[2] for column in ask("index_info", str(index[1])))
+                    for index in ask("index_list", name)
+                    if index[2]
+                ),
+                "checks": sorted(checks_in(sql)),
+            }
+            for name, sql in tables.fetchall()
+        }
+
+
+def checks_in(sql: str) -> Iterator[str]:
+    """Yield the rule inside each CHECK (...)."""
+    for part in sql.split("CHECK (")[1:]:
+        open_brackets = 1
+        for position, character in enumerate(part):
+            open_brackets += {"(": 1, ")": -1}.get(character, 0)
+            if open_brackets == 0:
+                yield " ".join(part[:position].split())
+                break
+
+
 def test_the_migrations_make_the_same_tables_as_the_code(
     tmp_path: Path, settings: UserSettings
 ) -> None:
@@ -101,14 +147,80 @@ def test_the_migrations_make_the_same_tables_as_the_code(
     metadata.create_all(engine)
     engine.dispose()
 
-    def tables(name: str) -> dict[str, str]:
-        with closing(sqlite3.connect(tmp_path / name)) as connection:
-            query = "SELECT name, sql FROM sqlite_master WHERE type = 'table'"
-            return {name: " ".join(sql.split()) for name, sql in connection.execute(query)}
-
-    migrated = tables(FILE_NAME)
+    migrated = described_tables(tmp_path / FILE_NAME)
     del migrated["alembic_version"]
-    assert migrated == tables("expected.db")
+    assert migrated == described_tables(tmp_path / "expected.db")
+    # The description must not be empty by mistake.
+    assert migrated["users"]["checks"] == ["preferences_revision >= 1"]
+    assert len(migrated["accounts"]["checks"]) == 7
+    assert len(migrated["accounts"]["unique"]) == 3
+    assert migrated["accounts"]["links"]
+    assert migrated["accounts"]["strict"] == [1]
+
+
+# --- Preferences and their revision (API-03)
+
+
+def test_nothing_chosen_means_the_defaults(settings: UserSettings) -> None:
+    assert settings.preferences() == Preferences(Theme.HARBOR, ColorMode.SYSTEM, revision=1)
+
+
+def test_a_change_leaves_the_other_preference_as_it_is(settings: UserSettings) -> None:
+    settings.change_preferences(1, theme=Theme.PLUM)
+
+    saved = settings.change_preferences(2, color_mode=ColorMode.DARK)
+
+    assert saved == settings.preferences() == Preferences(Theme.PLUM, ColorMode.DARK, revision=3)
+
+
+@pytest.mark.parametrize("revision", [0, 1, 3])
+def test_a_change_based_on_another_revision_saves_nothing(
+    settings: UserSettings, revision: int
+) -> None:
+    before = settings.change_preferences(1, theme=Theme.PLUM)
+
+    with pytest.raises(OldRevisionError):
+        settings.change_preferences(revision, theme=Theme.EVERGREEN, color_mode=ColorMode.DARK)
+
+    assert settings.preferences() == before
+
+
+def test_a_change_that_fails_does_not_count(tmp_path: Path, settings: UserSettings) -> None:
+    with closing(sqlite3.connect(tmp_path / FILE_NAME, autocommit=True)) as connection:
+        connection.execute(
+            "CREATE TRIGGER fail BEFORE INSERT ON app_settings WHEN new.key = 'color_mode' "
+            "BEGIN SELECT RAISE(ABORT, 'invented failure'); END"
+        )
+
+    with pytest.raises(sa.exc.IntegrityError):
+        settings.change_preferences(1, theme=Theme.PLUM, color_mode=ColorMode.DARK)
+
+    assert settings.preferences() == Preferences()
+
+
+def test_of_many_changes_at_once_only_one_succeeds(settings: UserSettings) -> None:
+    def change(_: int) -> bool:
+        try:
+            settings.change_preferences(1, theme=Theme.PLUM)
+        except OldRevisionError:
+            return False
+        return True
+
+    with ThreadPoolExecutor(8) as threads:
+        succeeded = list(threads.map(change, range(8)))
+
+    assert succeeded.count(True) == 1
+    assert settings.preferences().revision == 2
+
+
+def test_an_unknown_saved_value_counts_as_the_default(
+    tmp_path: Path, settings: UserSettings
+) -> None:
+    settings.change_preferences(1, theme=Theme.PLUM, color_mode=ColorMode.DARK)
+    with closing(sqlite3.connect(tmp_path / FILE_NAME, autocommit=True)) as connection:
+        connection.execute("UPDATE app_settings SET value = 'later' WHERE key = 'theme'")
+
+    assert settings.preferences() == Preferences(Theme.HARBOR, ColorMode.DARK, revision=2)
 
 
 # --- DB-03: the database itself refuses wrong values
@@ -177,21 +289,22 @@ def test_the_program_checks_links_between_tables(tmp_path: Path) -> None:
 def test_one_user_neither_sees_nor_changes_the_settings_of_another(tmp_path: Path) -> None:
     opened = open_settings(tmp_path)
     with closing(sqlite3.connect(tmp_path / FILE_NAME, autocommit=True)) as connection:
-        connection.execute("INSERT INTO users VALUES ('second-user')")
+        connection.execute("INSERT INTO users (id) VALUES ('second-user')")
     first, second = opened.for_user(opened.local_user_id), opened.for_user("second-user")
     mine = first.add_account(CHECKING)
-    first.set_preference("theme", "plum")
+    first.change_preferences(1, theme=Theme.PLUM)
 
     assert second.accounts() == []
-    assert second.preferences() == {}
+    assert second.preferences() == Preferences()
 
     # The same names are allowed, because they belong to someone else.
     theirs = second.add_account(CHECKING)
-    second.set_preference("theme", "evergreen")
+    second.change_preferences(1, theme=Theme.EVERGREEN)
 
     assert first.accounts() == [mine]
     assert second.accounts() == [theirs]
-    assert first.preferences() == {"theme": "plum"}
+    assert first.preferences() == Preferences(theme=Theme.PLUM, revision=2)
+    assert second.preferences() == Preferences(theme=Theme.EVERGREEN, revision=2)
 
 
 def test_every_table_belongs_to_a_user(database: sqlite3.Connection) -> None:

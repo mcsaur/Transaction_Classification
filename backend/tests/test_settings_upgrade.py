@@ -1,7 +1,7 @@
 """Upgrades of the settings file (DB-02). All names are invented.
 
-Only one version of the tables exists so far, so most tests add an invented second one. It replaces
-a table that others link to, which is the dangerous kind of change in SQLite.
+Most tests add an invented next version. It replaces a table that others link to, which is the
+dangerous kind of change in SQLite.
 """
 
 import os
@@ -24,16 +24,16 @@ from transaction_classification.adapters.settings_file import (
     SettingsFileError,
     open_settings,
 )
-from transaction_classification.application.settings import Account
+from transaction_classification.application.settings import Account, Theme
 
 SAVED = Path(__file__).parents[2] / "fixtures" / "synthetic" / "settings"
-COPY = "settings-before-0002.db"
+# Invented, and built on the newest real version. So nothing changes here when a real one is added.
+NEWEST = max(path.stem for path in SAVED.glob("*.sql"))
+NEXT = "9999"
+COPY = f"settings-before-{NEXT}.db"
 
-SECOND_VERSION = """
+NEXT_VERSION = """
 from alembic import op
-
-revision = "0002"
-down_revision = "0001"
 
 
 def upgrade() -> None:
@@ -44,7 +44,7 @@ def upgrade() -> None:
 """
 
 
-def load(file: Path, version: str = "0001") -> None:
+def load(file: Path, version: str = NEWEST) -> None:
     """Write the saved settings of an earlier version."""
     with closing(sqlite3.connect(file, autocommit=True)) as connection:
         connection.executescript((SAVED / f"{version}.sql").read_text(encoding="utf-8"))
@@ -61,7 +61,7 @@ def names(folder: Path) -> set[str]:
 
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
-    """A private folder with settings of version 1."""
+    """A private folder with settings of the newest real version."""
     folder = tmp_path / "own"
     folder.mkdir()
     load(folder / FILE_NAME)
@@ -73,14 +73,16 @@ type AddVersion = Callable[[str], None]
 
 @pytest.fixture
 def add_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AddVersion:
-    """Return a function that gives the program an invented second version."""
+    """Return a function that gives the program an invented next version."""
 
     def add(code: str) -> None:
         migrations = tmp_path / "migrations"
         shutil.copytree(
             settings_file.MIGRATIONS, migrations, ignore=shutil.ignore_patterns("__pycache__")
         )
-        (migrations / "versions" / "m0002_invented.py").write_text(code, encoding="utf-8")
+        (migrations / "versions" / "m9999_invented.py").write_text(
+            f"revision = {NEXT!r}\ndown_revision = {NEWEST!r}\n{code}", encoding="utf-8"
+        )
         monkeypatch.setattr(settings_file, "MIGRATIONS", migrations)
 
     return add
@@ -113,7 +115,27 @@ def test_settings_of_every_version_can_be_used(tmp_path: Path, version: str) -> 
         id=checking.id,
     )
     assert (cash.name, cash.is_imported, cash.changeover_date) == ("Éxample Cash", False, None)
-    assert settings.preferences() == {"theme": "plum"}
+    assert settings.preferences().theme == Theme.PLUM
+
+
+@pytest.mark.parametrize("version", sorted(path.stem for path in SAVED.glob("*.sql")))
+def test_an_upgraded_file_protects_the_same_as_a_new_one(tmp_path: Path, version: str) -> None:
+    """A migration that replaces a table must create its triggers again."""
+
+    def triggers(folder: Path) -> list[tuple[str, str]]:
+        with closing(sqlite3.connect(folder / FILE_NAME)) as connection:
+            query = "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name"
+            return connection.execute(query).fetchall()
+
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    new.mkdir()
+    load(old / FILE_NAME, version)
+    open_settings(old)
+    open_settings(new)
+
+    assert triggers(old) == triggers(new)
+    assert "accounts_keep_reference_key" in dict(triggers(old))
 
 
 # --- A successful upgrade
@@ -122,7 +144,7 @@ def test_settings_of_every_version_can_be_used(tmp_path: Path, version: str) -> 
 def test_an_upgrade_keeps_every_setting_and_a_copy(folder: Path, add_version: AddVersion) -> None:
     file = folder / FILE_NAME
     before = {table: rows(file, table) for table in ("users", "accounts", "app_settings")}
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
 
     opened = open_settings(folder)
 
@@ -130,8 +152,8 @@ def test_an_upgrade_keeps_every_setting_and_a_copy(folder: Path, add_version: Ad
     assert names(folder) == {FILE_NAME, COPY}
     for table, content in before.items():
         assert rows(folder / COPY, table) == content
-    assert rows(folder / COPY, "alembic_version") == [("0001",)]
-    assert rows(file, "alembic_version") == [("0002",)]
+    assert rows(folder / COPY, "alembic_version") == [(NEWEST,)]
+    assert rows(file, "alembic_version") == [(NEXT,)]
     assert rows(file, "users") == [(opened.local_user_id, "new")]
     assert rows(file, "accounts") == before["accounts"]
     assert rows(file, "app_settings") == before["app_settings"]
@@ -146,7 +168,7 @@ def test_replacing_a_table_does_not_delete_the_rows_that_link_to_it(
             "CREATE TABLE notes (user_id TEXT REFERENCES users (id) ON DELETE CASCADE) STRICT"
         )
         connection.execute("INSERT INTO notes SELECT id FROM users")
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
 
     opened = open_settings(folder)
 
@@ -154,7 +176,7 @@ def test_replacing_a_table_does_not_delete_the_rows_that_link_to_it(
 
 
 def test_the_next_start_does_not_upgrade_again(folder: Path, add_version: AddVersion) -> None:
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
     open_settings(folder)
 
     assert open_settings(folder).copy_before_upgrade is None
@@ -162,26 +184,26 @@ def test_the_next_start_does_not_upgrade_again(folder: Path, add_version: AddVer
 
 
 def test_a_new_file_needs_no_upgrade(tmp_path: Path, add_version: AddVersion) -> None:
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
     empty = tmp_path / "empty"
     empty.mkdir()
 
     assert open_settings(empty).copy_before_upgrade is None
-    assert rows(empty / FILE_NAME, "alembic_version") == [("0002",)]
+    assert rows(empty / FILE_NAME, "alembic_version") == [(NEXT,)]
 
 
 # --- Copies
 
 
 def test_an_existing_copy_is_never_overwritten(folder: Path, add_version: AddVersion) -> None:
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
     open_settings(folder)
     first = (folder / COPY).read_bytes()
     shutil.copy(folder / COPY, folder / FILE_NAME)  # the user goes back
 
     again = open_settings(folder).copy_before_upgrade
 
-    assert again == folder / "settings-before-0002-2.db"
+    assert again == folder / f"settings-before-{NEXT}-2.db"
     assert (folder / COPY).read_bytes() == first
 
 
@@ -199,7 +221,7 @@ def test_only_the_last_three_copies_are_kept(folder: Path, add_version: AddVersi
         copy = folder / f"settings-before-{name}.db"
         copy.touch()
         os.utime(copy, (1_000_000 - age, 1_000_000 - age))
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
 
     open_settings(folder)
 
@@ -210,17 +232,17 @@ def test_only_the_last_three_copies_are_kept(folder: Path, add_version: AddVersi
 # --- Failures: the settings stay as they were
 
 
-def second_version_with(*statements: str) -> str:
-    """Return the invented second version with more steps at its end."""
-    return SECOND_VERSION + "".join(f"    op.execute({statement!r})\n" for statement in statements)
+def next_version_with(*statements: str) -> str:
+    """Return the invented next version with more steps at its end."""
+    return NEXT_VERSION + "".join(f"    op.execute({statement!r})\n" for statement in statements)
 
 
-FAILS_AT_THE_END = SECOND_VERSION + "    raise ValueError('Example Checking')\n"
-BREAKS_A_LINK = second_version_with("UPDATE accounts SET user_id = 'nobody'")
-LOSES_THE_USER = second_version_with(
+FAILS_AT_THE_END = NEXT_VERSION + "    raise ValueError('Example Checking')\n"
+BREAKS_A_LINK = next_version_with("UPDATE accounts SET user_id = 'nobody'")
+LOSES_THE_USER = next_version_with(
     "DELETE FROM accounts", "DELETE FROM app_settings", "DELETE FROM users"
 )
-CHANGES_THE_USER = second_version_with(
+CHANGES_THE_USER = next_version_with(
     "UPDATE users SET id = 'other'",
     "UPDATE accounts SET user_id = 'other'",
     "UPDATE app_settings SET user_id = 'other'",
@@ -247,7 +269,7 @@ def test_a_file_that_cannot_be_replaced_is_explained(
     folder: Path, add_version: AddVersion, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     before = (folder / FILE_NAME).read_bytes()
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
     replace = Path.replace
 
     def refuse(self: Path, target: Path) -> Path:
@@ -265,11 +287,11 @@ def test_a_file_that_cannot_be_replaced_is_explained(
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Other systems can replace an open file")
 def test_windows_refuses_to_replace_a_file_in_use(folder: Path, add_version: AddVersion) -> None:
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
     with (folder / FILE_NAME).open("rb"):
         with pytest.raises(SettingsFileError, match="Close other programs"):
             open_settings(folder)
-        assert rows(folder / FILE_NAME, "alembic_version") == [("0001",)]
+        assert rows(folder / FILE_NAME, "alembic_version") == [(NEWEST,)]
 
     assert open_settings(folder).copy_before_upgrade == folder / COPY
 
@@ -279,7 +301,7 @@ def test_the_next_start_repeats_an_upgrade_that_was_cut_off(
     folder: Path, add_version: AddVersion, monkeypatch: pytest.MonkeyPatch, step: str
 ) -> None:
     before = (folder / FILE_NAME).read_bytes()
-    add_version(SECOND_VERSION)
+    add_version(NEXT_VERSION)
     replace = Path.replace
 
     def crash(*_: object) -> None:
@@ -307,7 +329,7 @@ def test_the_next_start_repeats_an_upgrade_that_was_cut_off(
     copy = open_settings(folder).copy_before_upgrade
 
     assert copy
-    assert rows(copy, "alembic_version") == [("0001",)]
-    assert rows(folder / FILE_NAME, "alembic_version") == [("0002",)]
+    assert rows(copy, "alembic_version") == [(NEWEST,)]
+    assert rows(folder / FILE_NAME, "alembic_version") == [(NEXT,)]
     assert {UNFINISHED_NAME, UNFINISHED_COPY_NAME}.isdisjoint(names(folder))
     assert not [name for name in names(folder) if name.endswith("-journal")]

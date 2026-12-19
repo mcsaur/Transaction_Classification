@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from transaction_classification.adapters.settings_file import UserSettings
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 
@@ -39,10 +40,12 @@ def stops() -> list[str]:
 
 
 @pytest.fixture
-def browser(tmp_path: Path, access: Access, stops: list[str]) -> TestClient:
+def browser(
+    tmp_path: Path, access: Access, local_settings: UserSettings, stops: list[str]
+) -> TestClient:
     """A browser that has not used a start key yet."""
     (tmp_path / "index.html").write_text("<h1>Invented page</h1>", encoding="utf-8")
-    app = create_app(tmp_path, access, lambda: stops.append("stop"))
+    app = create_app(tmp_path, access, local_settings, lambda: stops.append("stop"))
     return TestClient(app, base_url=OWN, follow_redirects=False)
 
 
@@ -127,8 +130,10 @@ def test_a_wrong_cookie_is_refused(browser: TestClient, value: str) -> None:
     assert browser.get("/", headers={b"Cookie": cookie}).status_code == 401
 
 
-def test_the_cookie_of_an_earlier_start_is_refused(opened: TestClient, tmp_path: Path) -> None:
-    app = create_app(tmp_path, Access("127.0.0.1", PORT), lambda: None)
+def test_the_cookie_of_an_earlier_start_is_refused(
+    opened: TestClient, tmp_path: Path, local_settings: UserSettings
+) -> None:
+    app = create_app(tmp_path, Access("127.0.0.1", PORT), local_settings, lambda: None)
     restarted = TestClient(app, base_url=OWN, cookies=opened.cookies)
 
     assert restarted.get("/").status_code == 401
