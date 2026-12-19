@@ -47,7 +47,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M2-01 | CSV reader and profiles for Simplii and USAA | FIN-01 to 05, 17, 20 |
+| M2-01 | CSV reader and profiles for Simplii and USAA | FIN-01 to 05, 17, 20. Part 1, the CSV reader: FIN-02 passes |
 | M2-02 | Working session in memory: open, close, list, finish. With open files, the Quit button asks first | FIN-06; SEC-04 to 06 |
 | M2-03 | Mapping screen | An unknown file can be mapped once and is recognized the next time |
 | M2-04 | Type from patterns and fallback | CE-04, FIN-10, FIN-16 |
@@ -149,4 +149,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M2-01, the CSV reader and the first two profiles.
+1. M2-01, part 2: the profiles for Simplii and USAA.

@@ -1,6 +1,6 @@
 # Transaction Classification — Import Profiles
 
-**Draft v0.9.3 | 2026-12-17 | Simplii and USAA layouts checked against real downloads; profiles not yet implemented**
+**Draft v0.9.3 | 2026-12-17 | Simplii and USAA layouts checked against real downloads; the CSV reader works, profiles follow**
 
 This document describes each supported bank file and how its rows become transactions in the open session. [Engine Design](Transaction_Classification_Engine_Design.md) covers classification, [Export Design](Transaction_Classification_Export_Design.md) the output.
 
@@ -53,6 +53,17 @@ Header names are compared after trimming spaces and ignoring case, because Simpl
 **The user picks the account.** Neither bank names the account in the file, and two USAA accounts produce identical layouts and file names. The wrong account gives wrong numbers and wrong entries, so the page shows account name, currency, date range and totals prominently before the export. The same file opened for two accounts gives a warning.
 
 **Type comes from patterns first, then from the profile's fallback.** See Engine Design §4.1. Each profile sets its own fallback for money out and money in.
+
+**How a CSV file is read.**
+
+- UTF-8, with or without a BOM. Another encoding is refused, never guessed, because a wrong guess would change the text and with it the transaction numbers.
+- Lines end with LF, CRLF or CR.
+- **One line is one row.** A missing quotation mark makes only its own line invalid. Otherwise all rows up to the next quotation mark would silently become one. A bank that writes line breaks inside a text needs an extension first.
+- The first line that is not empty is the header. A row needs exactly as many columns. Lines with nothing but empty values are counted as empty, not as errors.
+- Header, rows, invalid rows and empty lines add up to all lines. An invalid row is reported with its line and a reason.
+- Amounts are digits with an optional sign and a decimal point, for example `-1234.56`. Thousands separators, currency signs and a decimal comma are invalid for now. Too many decimals are invalid, never rounded (OD-07).
+- Dates must match the format exactly, and the year is 1970 or later, so that `0026` is noticed.
+- Limits: 20 MiB, 50,000 lines below the header, 100 columns and 2,000 characters per value (OD-20).
 
 ## 4. Simplii profile
 
@@ -254,6 +265,14 @@ Counts only, from 621 rows in three bank files. No transactions are recorded her
 | New rows on a day that the first file already contained | 0 |
 | Days on which the order of the rows changed | 0 of 25 |
 | OFX rows that match a CSV row in date, amount and store | 158 of 158 |
+
+**How the files are written, 2026-12-19.** Checked by the owner in three USAA and two Simplii files:
+
+| Question | Result |
+|---|---|
+| Amounts of 1,000 or more | 60, all written like `1234.56` |
+| Amounts with more than two decimals | 0 |
+| Encoding and line ends | Plain ASCII, which is valid UTF-8; no BOM; LF |
 
 So both banks repeat their texts, skipping pending rows is necessary, and the last days of a download can still be incomplete. The transaction numbers handle all three.
 

@@ -1,6 +1,6 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-18. Numbers are permanent. Nothing blocks M1 or the transaction numbers.
+Updated 2026-12-19. Numbers are permanent. Nothing blocks M1 or the transaction numbers.
 
 ## 1. Before transaction numbers are coded (M2-05)
 
@@ -15,8 +15,6 @@ Nothing is open. Both banks repeat their texts exactly (OD-31).
 | OD-09 | Order of rules and limits for conditions | M6 | Account before general, then priority; a tie goes to review |
 | OD-23 | Type when nothing else matches | M2 | Simplii: money in is income, money out is spending (owner decision). USAA: money in stays unknown; owner to confirm. In six months of real rows the patterns covered all money in, so this is only a safety net |
 | OD-24 | Wording of "just this one" and "always for this payee" | M4 | As written |
-| OD-07 | Amounts with too many decimals | M2 | Reported as an error, never rounded |
-| OD-20 | Limits: 20 MiB per file, 50,000 rows per session | M2 | Proposed |
 
 ## 3. Before the first release
 
@@ -48,6 +46,8 @@ Nothing is open. Both banks repeat their texts exactly (OD-31).
 | OD-34 | Not tied to one budget program; target profiles and an invented second program from the start (ADR-019) | Owner, 2026-12-16 |
 | OD-35 | Three color themes to choose from, Harbor first ([Technology and Standards](Transaction_Classification_Technology_and_Standards.md) §9.1) | Owner, 2026-12-16 |
 | OD-36 | shadcn/ui on Base UI with Tailwind CSS for the page. The component code is in this repository, so it can be read and changed, but the project also maintains it. The alternative was Mantine, a ready-made package | Owner, 2026-12-16 |
+| OD-07 | Amounts with too many decimals make the row invalid; they are never rounded | Owner, 2026-12-19 |
+| OD-20 | Limits: 20 MiB per file, 50,000 rows per session | Owner, 2026-12-19 |
 | OD-31 | Both banks repeat the text of posted rows exactly: 98 of 98 USAA rows and 143 of 143 Simplii rows had the same number in a second download | Checked, 2026-12-17 |
 | OD-37 | Checks deposited by phone: ask each time. Lately they repay expenses, but that can change | Owner, 2026-12-17 |
 | OD-38 | Purchases through PayPal and similar services: ask each time, with a default that can be accepted or changed | Owner, 2026-12-17 |
