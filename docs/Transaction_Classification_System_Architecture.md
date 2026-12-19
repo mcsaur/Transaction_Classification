@@ -151,7 +151,7 @@ Later steps plug in at the suggestion stage and are off unless installed: past c
 
 ## 8. Logs and errors
 
-Logs hold event names, counts, durations and error codes. They never hold text, amounts, payees, account names or file names. Errors shown in the page may mention the row and column of the user's own file, because they stay on the computer.
+Logs hold event names, counts, durations and error codes. They never hold text, amounts, payees, account names or file names. An unexpected error appears in the program's window only with its kind and its place in the code, because its text could contain a part of a bank row. Errors shown in the page may mention the row and column of the user's own file, because they stay on the computer.
 
 ## 9. What was removed in v0.8
 

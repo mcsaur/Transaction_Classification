@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+First part of M1-03: errors of the API.
+
+- New: every error under `/api/v1/` has the documented shape with a fixed code, also for refused access and unknown addresses. Errors never repeat what was sent.
+- New: the program's window shows only the kind and the place of an unexpected error, not its text (System Architecture §8).
+- New in the API Specification §2: the statuses `405` and `500`, and the list of codes. Unreadable JSON gets `400`.
+
 Second part of M1-02: upgrades of the settings file. M1-02 is done.
 
 - New: settings of an earlier version are upgraded at the start, and the program says where the copy of the old file is. The last three copies are kept. A failed upgrade leaves the settings as they were.

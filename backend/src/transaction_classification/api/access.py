@@ -18,11 +18,22 @@ from starlette.requests import HTTPConnection
 from starlette.responses import PlainTextResponse, RedirectResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from transaction_classification.api.errors import Code, is_api, problem
+
 START_PATH = "/start"
 CHANGE_HEADER = "X-TC-Request"
 KEY_BYTES = 32  # 256 bits
 KEY_SECONDS = 60
 ANSWER_SECONDS = 10  # the running program may still be starting
+
+REFUSALS = {
+    401: (
+        Code.START_AGAIN,
+        "Start the program again to open this page. "
+        "If it is still running, your open review is kept.",
+    ),
+    403: (Code.NOT_FROM_THE_PAGE, "This request did not come from the program's page."),
+}
 
 ANSWER_HEADERS = {
     "Cache-Control": "no-store",
@@ -70,7 +81,7 @@ class Access:
             or self._clock() >= self._start_key_ends
             or not _equal(key, self._start_key)
         ):
-            return _start_again()
+            return _plain_refusal(401)
         self._start_key = None
         answer = RedirectResponse("/", status_code=303)
         # No "secure": the connection is plain HTTP inside this computer.
@@ -80,10 +91,18 @@ class Access:
 
     def refusal(self, connection: HTTPConnection, method: str) -> Response | None:
         """Return the answer for a request that must not continue, or None if it may."""
+        status = self._refused_with(connection, method)
+        if status is None:
+            return None
+        if is_api(connection.scope["path"]):
+            return problem(status, *REFUSALS[status])
+        return _plain_refusal(status)
+
+    def _refused_with(self, connection: HTTPConnection, method: str) -> int | None:
         headers = connection.headers
         # A website can point its own name at this computer, but it cannot change the Host.
         if headers.getlist("host") != [self.host]:
-            return _forbidden()
+            return 403
         is_change = method not in ("GET", "HEAD")
         origins = headers.getlist("origin")
         if method == "POST" and connection.url.path == START_PATH:
@@ -94,17 +113,17 @@ class Access:
                 and headers.get(CHANGE_HEADER) == "1"
                 and _equal(headers.get("Authorization", ""), f"Bearer {self.restart_secret}")
             )
-            return None if is_second_start else _forbidden()
+            return None if is_second_start else 403
         # Browsers may leave out the Origin when reading, but send it with every change.
         if (origins or is_change) and origins != [self.origin]:
-            return _forbidden()
+            return 403
         # Other websites cannot add this header without asking, and they are never allowed.
         if is_change and headers.get(CHANGE_HEADER) != "1":
-            return _forbidden()
+            return 403
         if connection.url.path == START_PATH:
             return None
         if not _equal(connection.cookies.get(self.cookie_name, ""), self._cookie):
-            return _start_again()
+            return 401
         return None
 
 
@@ -157,13 +176,6 @@ def _equal(given: str, expected: str) -> bool:
     return secrets.compare_digest(given.encode(), expected.encode())
 
 
-def _start_again() -> Response:
-    return PlainTextResponse(
-        "Start the program again to open this page. "
-        "If it is still running, your open review is kept.",
-        status_code=401,
-    )
-
-
-def _forbidden() -> Response:
-    return PlainTextResponse("This request did not come from the program's page.", status_code=403)
+def _plain_refusal(status: int) -> Response:
+    """Return a text without any format, because a person reads it."""
+    return PlainTextResponse(REFUSALS[status][1], status)
