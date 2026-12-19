@@ -37,18 +37,34 @@ There are two groups: the **session** (open files, in memory) and the **settings
 }
 ```
 
-The page decides by the status and the `code`, never by the text of an answer.
+The page decides by the status and the `code`, never by the text of an answer. An error names the field and the problem, but never repeats the value that was sent. For wrong input, each entry of `errors` has a `field` such as `body.theme` and a `code`; an unknown field is reported without its name.
+
+Addresses outside `/api/v1/` are opened by a person, so their errors are a plain text.
 
 | Status | Used for |
 |---|---|
 | 400 | Unreadable request |
 | 401 | No valid session cookie: open the page from the program again |
 | 403 | Wrong Host, Origin or missing change header |
-| 404 | Unknown or already closed file or row |
+| 404 | Unknown address, or unknown or already closed file or row |
+| 405 | The address exists, but not with this method |
 | 409 | Not possible now, for example an export with unresolved rows |
 | 412, 428 | Old or missing revision |
 | 413 | File or session too large |
 | 422 | Understood but not valid |
+| 500 | A mistake in the program. Its window shows the kind of error and the place in the code, nothing else |
+
+Codes so far. An existing code never changes its meaning.
+
+| Code | Status |
+|---|---|
+| `UNREADABLE_REQUEST` | 400 |
+| `START_AGAIN` | 401 |
+| `NOT_FROM_THE_PAGE` | 403 |
+| `NOT_FOUND` | 404 |
+| `METHOD_NOT_ALLOWED` | 405 |
+| `INVALID_INPUT` | 422 |
+| `UNEXPECTED_ERROR` | 500 |
 
 ## 3. Session
 
