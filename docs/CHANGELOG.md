@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+First part of M1-04: main menu and Settings page.
+
+- New: a main menu with "Start" and "Settings". The theme picker moved to the Settings page, under "Appearance".
+- New: the choice of colors is saved at once and survives a restart. The program puts it into the page before sending it.
+- New in Technology and Standards §9.2: addresses of pages, focus after a change of page, and requests without the internet.
+
 Second part of M1-03: contract and preferences. M1-03 is done.
 
 - New: `contracts/openapi.json` and the page's types are generated from the code. The checks fail if one of them is outdated; `uv run scripts/check.py --fix` renews both.

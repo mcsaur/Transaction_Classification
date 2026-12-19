@@ -14,6 +14,7 @@ from transaction_classification.api.errors import (
     UnexpectedErrors,
     answer_errors,
 )
+from transaction_classification.api.page import page_routes
 from transaction_classification.api.preferences import preferences_routes
 from transaction_classification.application.settings import Settings
 
@@ -42,6 +43,7 @@ def create_app(
         return {"start_key": access.new_start_key()}
 
     app.mount(API_PATH, create_api(settings, stop_program))
+    app.include_router(page_routes(page_folder, settings))
     app.mount("/", StaticFiles(directory=page_folder, html=True))
     return app
 
