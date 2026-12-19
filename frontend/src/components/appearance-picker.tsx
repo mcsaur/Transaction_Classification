@@ -1,24 +1,15 @@
 import { Check } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
-import {
-  applyAppearance,
-  currentAppearance,
-  MODES,
-  THEMES,
-  type Appearance,
-} from "@/lib/theme";
+import { ApiError } from "@/lib/api";
+import { useAppearance, useChangeAppearance } from "@/lib/appearance";
+import { MODES, THEMES } from "@/lib/theme";
 
-/** Lets the user choose the theme and light or dark (FR-045). Saving follows in M1-04. */
+/** Lets the user choose the theme and light or dark (FR-045). Every choice is saved at once. */
 export function AppearancePicker() {
-  const [appearance, setAppearance] = useState(currentAppearance);
-
-  function choose(change: Partial<Appearance>) {
-    const next = { ...appearance, ...change };
-    applyAppearance(next);
-    setAppearance(next);
-  }
+  const appearance = useAppearance();
+  const { mutate: change, error } = useChangeAppearance();
 
   return (
     <div className="flex flex-col gap-5">
@@ -27,19 +18,35 @@ export function AppearancePicker() {
         options={THEMES}
         value={appearance.theme}
         onChoose={(theme) => {
-          choose({ theme });
+          change({ theme });
         }}
       />
       <Choice
         label="Light or dark"
         options={MODES}
-        value={appearance.mode}
-        onChoose={(mode) => {
-          choose({ mode });
+        value={appearance.color_mode}
+        onChoose={(color_mode) => {
+          change({ color_mode });
         }}
       />
+      <p role="alert" className="text-sm">
+        {error && explain(error)}
+      </p>
     </div>
   );
+}
+
+function explain(error: Error): string {
+  switch (error instanceof ApiError && error.code) {
+    case "NO_ANSWER":
+      return "Your choice was not saved, because the program does not answer. It may have stopped.";
+    case "START_AGAIN":
+      return "Your choice was not saved. Start the program again to open a new page.";
+    case "OLD_REVISION":
+      return "Your choice was not saved, because the colors were changed in another tab. Choose again.";
+    default:
+      return "Your choice was not saved. The window of the program shows where the problem is.";
+  }
 }
 
 interface ChoiceProps<Id extends string> {

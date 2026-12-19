@@ -129,9 +129,16 @@ Rules:
 - Components use the names of these colors, never a color value. All values are in one file, `frontend/src/theme.css`; once it exists, that file counts and not this table.
 - A theme changes colors only, never layout, wording or behavior.
 - The program puts the chosen theme into the page before sending it, so the page does not flash in another theme at the start.
+- A choice takes effect at once and is saved right away. If saving fails, the page shows the saved colors again and says why. Another open tab follows when the user returns to it.
 - A new theme is a new set of values that passes UI-01. Users cannot enter their own colors; this would break the contrast that the tests guarantee.
 
 The values above were checked by calculation on 2026-12-16: text reaches at least 5.2:1 on every background it is used on (4.5:1 is required), borders of fields and buttons at least 3.2:1 (3:1 is required).
+
+### 9.2 Pages and the main menu
+
+- Addresses look like `/#/settings`. The part after `#` never reaches the program, so it does not have to know the pages, and no extra package is needed.
+- After a change of page, the heading of the new page gets the focus, and the title of the tab names the page.
+- The page asks the program even if the computer has no internet connection, and it does not repeat a request by itself.
 
 ## 10. Git, CI and releases
 
