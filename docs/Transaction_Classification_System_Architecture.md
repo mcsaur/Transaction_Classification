@@ -1,6 +1,6 @@
 # Transaction Classification — System Architecture
 
-**Draft v0.9.2 | 2026-12-16 | Starting, coming back and stopping work (§7), and the settings file is created; the rest does not exist yet**
+**Draft v0.9.2 | 2026-12-16 | Starting, coming back and stopping work (§7), the settings file with accounts and colors, and the CSV reader exist; the rest does not exist yet**
 
 ## 1. The shape
 
@@ -73,7 +73,7 @@ This is a modular monolith with ports and adapters (ADR-001). Interfaces exist o
 
 ```python
 class FileReader(Protocol):
-    def read(self, content: bytes, options: ReadOptions) -> Iterator[SourceRow]: ...
+    def read(self, content: bytes, options: ReadOptions) -> SourceFile: ...
 
 class FileWriter(Protocol):
     def write(self, batch: ExportBatch, options: WriteOptions) -> bytes: ...

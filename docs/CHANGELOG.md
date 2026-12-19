@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+First part of M2-01: the CSV reader.
+
+- New: a reader for CSV files of any bank, and exact amounts and dates. The page does not use them yet; opening files follows in M2-02.
+- New in Import Profiles §3: how a CSV file is read. One line is one row, so a missing quotation mark cannot swallow other rows.
+- Owner decisions: too many decimals make a row invalid (OD-07); 20 MiB per file and 50,000 rows per session (OD-20); only UTF-8 is read, with or without a BOM.
+- New in Import Profiles §9: how both banks write amounts and text.
+- Corrected: `AGENTS.md` named an outdated state of the code.
+
 Second part of M1-04: accounts. M1-04 and with it M1 are done.
 
 - New: an Accounts page that lists, adds and changes accounts, and `GET`, `POST` and `PATCH /accounts`.

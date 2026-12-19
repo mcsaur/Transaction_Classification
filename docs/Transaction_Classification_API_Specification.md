@@ -89,7 +89,7 @@ Codes so far. An existing code never changes its meaning.
 | `POST /session/export-preview` | Counts, totals per account, warnings and what blocks the export |
 | `POST /session/export` | The finished file as a download |
 
-Opening a file with more than 20 MiB, or a session with more than 50,000 rows, is refused with `413`. Both limits are proposals.
+Opening a file with more than 20 MiB, or a session with more than 50,000 rows, is refused with `413` (OD-20).
 
 ### 3.1 Decisions
 

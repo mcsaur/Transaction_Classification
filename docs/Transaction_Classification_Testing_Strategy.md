@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences and accounts), DB-02, DB-03 (for the first tables), DB-07, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04 and the rules between the parts of the program**
+**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences and accounts), DB-02, DB-03 (for the first tables), DB-07, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-02, FIN-05 (for the CSV reader) and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 
