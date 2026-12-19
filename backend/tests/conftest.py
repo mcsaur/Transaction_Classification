@@ -3,8 +3,11 @@
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from transaction_classification.adapters.settings_file import UserSettings, open_settings
+from transaction_classification.api.access import Access
+from transaction_classification.api.app import create_app
 
 
 @pytest.fixture
@@ -13,3 +16,15 @@ def local_settings(tmp_path_factory: pytest.TempPathFactory) -> UserSettings:
     folder: Path = tmp_path_factory.mktemp("settings")
     opened = open_settings(folder)
     return opened.for_user(opened.local_user_id)
+
+
+@pytest.fixture
+def page(tmp_path: Path, local_settings: UserSettings) -> TestClient:
+    """A page that the program opened."""
+    (tmp_path / "index.html").touch()
+    access = Access("127.0.0.1", 50123)
+    app = create_app(tmp_path, access, local_settings, lambda: None)
+    headers = {"Origin": access.origin, "X-TC-Request": "1"}
+    page = TestClient(app, base_url=access.origin, headers=headers)
+    assert page.get(access.new_start_address()).status_code == 200
+    return page

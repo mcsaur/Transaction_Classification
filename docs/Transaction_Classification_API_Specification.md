@@ -46,9 +46,9 @@ Addresses outside `/api/v1/` are opened by a person, so their errors are a plain
 | 400 | Unreadable request |
 | 401 | No valid session cookie: open the page from the program again |
 | 403 | Wrong Host, Origin or missing change header |
-| 404 | Unknown address, or unknown or already closed file or row |
+| 404 | Unknown address, or unknown record, file or row, also one that is closed already |
 | 405 | The address exists, but not with this method |
-| 409 | Not possible now, for example an export with unresolved rows |
+| 409 | Not possible now, for example an export with unresolved rows, or a name that another account has |
 | 412, 428 | Old or missing revision |
 | 413 | File or session too large |
 | 422 | Understood but not valid |
@@ -63,6 +63,8 @@ Codes so far. An existing code never changes its meaning.
 | `NOT_FROM_THE_PAGE` | 403 |
 | `NOT_FOUND` | 404 |
 | `METHOD_NOT_ALLOWED` | 405 |
+| `NAME_TAKEN` | 409 |
+| `REFERENCE_KEY_TAKEN` | 409 |
 | `OLD_REVISION` | 412 |
 | `INVALID_INPUT` | 422 |
 | `MISSING_REVISION` | 428 |
@@ -147,7 +149,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 
 | Path | Methods | Notes |
 |---|---|---|
-| `/accounts` | GET, POST, PATCH | `reference_key` only when creating |
+| `/accounts`, `/accounts/{id}` | GET, POST, PATCH | Rules in §4.1. An account is switched off, never deleted |
 | `/import-profiles` | GET, POST | A change creates a new version |
 | `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
 | `/categories` | GET, POST, PATCH | `POST /categories/{id}/merge` moves everything to another category |
@@ -159,6 +161,20 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
 After a change that can affect open rows, the answer contains the new session revision (from M2).
+
+### 4.1 Accounts
+
+| Field | Rule |
+|---|---|
+| `reference_key` | Only when creating, then fixed. 3 to 60 small letters, digits and single hyphens, and never five or more digits in a row. Hyphens between the digits do not help, because card numbers are written that way. Unique |
+| `currency_code` | Only when creating, then fixed. `CAD`, `USD`, `EUR` or `GBP`; all have two decimals |
+| `name` | 1 to 80 characters on one line, without spaces at the ends. Unique |
+| `institution` | Up to 80 characters on one line. Can be empty, for example for cash |
+| `changeover_date` | Optional, from 2000 on, so that a mistyped year such as `0026` is noticed |
+| `is_imported` | `false` if the account exists only in the budget program. Default `true` |
+| `is_active` | `false` if the account is switched off. Only when changing |
+
+The page suggests a reference key from the bank and the name, and checks the same rules before it sends anything.
 
 ## 5. Outside the API path
 

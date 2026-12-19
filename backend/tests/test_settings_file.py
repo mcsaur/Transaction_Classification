@@ -2,6 +2,7 @@
 
 import dataclasses
 import sqlite3
+import traceback
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -21,10 +22,14 @@ from transaction_classification.adapters.settings_file import (
 )
 from transaction_classification.adapters.tables import metadata
 from transaction_classification.application.settings import (
+    AccountChange,
+    AccountNotFoundError,
     ColorMode,
+    NameTakenError,
     NewAccount,
     OldRevisionError,
     Preferences,
+    ReferenceKeyTakenError,
     Theme,
 )
 
@@ -260,19 +265,22 @@ def test_the_database_accepts_right_values(database: sqlite3.Connection) -> None
     assert database.execute("SELECT name, revision FROM accounts").fetchall() == [("New name", 2)]
 
 
-@pytest.mark.parametrize("field", ["reference_key", "name"])
+@pytest.mark.parametrize(
+    ("field", "expected"), [("reference_key", ReferenceKeyTakenError), ("name", NameTakenError)]
+)
 def test_an_account_exists_once_and_the_error_shows_no_private_text(
-    settings: UserSettings, field: str
+    settings: UserSettings, field: str, expected: type[Exception]
 ) -> None:
     settings.add_account(CHECKING)
     other = NewAccount("other-key", "Other name", "Example Bank", "CAD")
     twin = dataclasses.replace(other, **{field: getattr(CHECKING, field)})
 
-    with pytest.raises(sa.exc.IntegrityError) as error:
+    with pytest.raises(expected) as error:
         settings.add_account(twin)
 
+    shown = "".join(traceback.format_exception(error.value))
     for private in (twin.name, twin.reference_key, twin.institution):
-        assert private not in str(error.value)
+        assert private not in shown
     assert len(settings.accounts()) == 1
 
 
@@ -281,6 +289,44 @@ def test_the_program_checks_links_between_tables(tmp_path: Path) -> None:
 
     with pytest.raises(sa.exc.IntegrityError):
         nobody.add_account(CHECKING)
+
+
+# --- Changing an account
+
+
+def test_a_changed_account_survives_a_restart(tmp_path: Path, settings: UserSettings) -> None:
+    saved = settings.add_account(CHECKING)
+
+    first = settings.change_account(saved.id, 1, {"name": "New name", "is_active": False})
+    second = settings.change_account(saved.id, 2, {"changeover_date": None})
+
+    assert first == dataclasses.replace(saved, name="New name", is_active=False, revision=2)
+    assert second == dataclasses.replace(first, changeover_date=None, revision=3)
+    reopened = open_settings(tmp_path)
+    assert reopened.for_user(reopened.local_user_id).accounts() == [second]
+
+
+@pytest.mark.parametrize("revision", [0, 1, 3])
+def test_an_outdated_change_of_an_account_saves_nothing(
+    settings: UserSettings, revision: int
+) -> None:
+    saved = settings.add_account(CHECKING)
+    before = settings.change_account(saved.id, 1, {"name": "New name"})
+
+    with pytest.raises(OldRevisionError):
+        settings.change_account(saved.id, revision, {"name": "Newer name"})
+
+    assert settings.accounts() == [before]
+
+
+def test_an_account_cannot_take_the_name_of_another(settings: UserSettings) -> None:
+    settings.add_account(CHECKING)
+    other = settings.add_account(NewAccount("other-key", "Other name", "Example Bank", "CAD"))
+
+    with pytest.raises(NameTakenError):
+        settings.change_account(other.id, 1, {"name": CHECKING.name})
+
+    assert other in settings.accounts()
 
 
 # --- ADR-020: every setting belongs to one user
@@ -296,6 +342,9 @@ def test_one_user_neither_sees_nor_changes_the_settings_of_another(tmp_path: Pat
 
     assert second.accounts() == []
     assert second.preferences() == Preferences()
+    change: AccountChange = {"name": "Changed by someone else"}
+    with pytest.raises(AccountNotFoundError):
+        second.change_account(mine.id, mine.revision, change)
 
     # The same names are allowed, because they belong to someone else.
     theirs = second.add_account(CHECKING)

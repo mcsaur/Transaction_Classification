@@ -4,6 +4,41 @@
  */
 
 export interface paths {
+    "/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Accounts */
+        get: operations["get_accounts"];
+        put?: never;
+        /** Add Account */
+        post: operations["add_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Account */
+        patch: operations["change_account"];
+        trace?: never;
+    };
     "/preferences": {
         parameters: {
             query?: never;
@@ -44,11 +79,80 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AccountAnswer
+         * @description A saved account.
+         */
+        AccountAnswer: {
+            /** Id */
+            id: string;
+            /** Reference Key */
+            reference_key: string;
+            /** Name */
+            name: string;
+            /** Institution */
+            institution: string;
+            /** Currency Code */
+            currency_code: string;
+            /** Changeover Date */
+            changeover_date: string | null;
+            /** Is Imported */
+            is_imported: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Revision */
+            revision: number;
+        };
+        /**
+         * AccountToAdd
+         * @description A new account. The reference key and the currency can never be changed.
+         */
+        AccountToAdd: {
+            /** Reference Key */
+            reference_key: string;
+            /** Name */
+            name: string;
+            /**
+             * Institution
+             * @default
+             */
+            institution: string;
+            currency_code: components["schemas"]["Currency"];
+            /** Changeover Date */
+            changeover_date?: string | null;
+            /**
+             * Is Imported
+             * @default true
+             */
+            is_imported: boolean;
+        };
+        /**
+         * AccountToChange
+         * @description What to change. Whatever is left out stays as it is.
+         */
+        AccountToChange: {
+            /** Name */
+            name?: string;
+            /** Institution */
+            institution?: string;
+            /** Changeover Date */
+            changeover_date?: string | null;
+            /** Is Imported */
+            is_imported?: boolean;
+            /** Is Active */
+            is_active?: boolean;
+        };
+        /**
          * ColorMode
          * @description Light, dark or the same as the computer.
          * @enum {string}
          */
         ColorMode: "system" | "light" | "dark";
+        /**
+         * Currency
+         * @description The currencies that an account can have. All of them have two decimals.
+         * @enum {string}
+         */
+        Currency: "CAD" | "USD" | "EUR" | "GBP";
         /**
          * PreferencesAnswer
          * @description The preferences as they are saved now.
@@ -78,7 +182,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "OLD_REVISION" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "OLD_REVISION" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -118,6 +222,105 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountAnswer"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_account: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountToChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_preferences: {
         parameters: {
             query?: never;

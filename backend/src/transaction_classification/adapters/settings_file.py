@@ -4,6 +4,7 @@ import contextlib
 import re
 import sqlite3
 import uuid
+from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
@@ -16,10 +17,14 @@ from sqlalchemy.dialects.sqlite import insert
 from transaction_classification.adapters.tables import accounts, app_settings, users
 from transaction_classification.application.settings import (
     Account,
+    AccountChange,
+    AccountNotFoundError,
     ColorMode,
+    NameTakenError,
     NewAccount,
     OldRevisionError,
     Preferences,
+    ReferenceKeyTakenError,
     Theme,
 )
 
@@ -71,7 +76,7 @@ class UserSettings:
             return [_account(row) for row in connection.execute(query)]
 
     def add_account(self, new: NewAccount) -> Account:
-        """Save a new account."""
+        """Save a new account. Raise NameTakenError or ReferenceKeyTakenError."""
         changeover = new.changeover_date
         query = (
             sa.insert(accounts)
@@ -89,8 +94,33 @@ class UserSettings:
             )
             .returning(accounts)
         )
-        with self._engine.begin() as connection:
+        with _explained(), self._engine.begin() as connection:
             return _account(connection.execute(query).one())
+
+    def change_account(self, account_id: str, revision: int, change: AccountChange) -> Account:
+        """Save what is in the change.
+
+        Raise AccountNotFoundError, NameTakenError, or OldRevisionError if revision is not the
+        current one.
+        """
+        values: dict[str, object] = {"revision": revision + 1, **change}
+        if "changeover_date" in change:
+            changeover = change["changeover_date"]
+            values["changeover_date"] = changeover and changeover.isoformat()
+        this_one = sa.and_(accounts.c.user_id == self._user_id, accounts.c.id == account_id)
+        # Checks and changes in one step, so that of two changes at once only one succeeds.
+        query = (
+            sa.update(accounts)
+            .where(this_one, accounts.c.revision == revision)
+            .values(values)
+            .returning(accounts)
+        )
+        with _explained(), self._engine.begin() as connection:
+            if saved := connection.execute(query).one_or_none():
+                return _account(saved)
+            if connection.execute(sa.select(accounts.c.id).where(this_one)).first():
+                raise OldRevisionError
+            raise AccountNotFoundError
 
     def preferences(self) -> Preferences:
         """Return the preferences of the user."""
@@ -339,6 +369,20 @@ def _engine(file: Path, *, check_links: bool = True) -> sa.Engine:
         connection.exec_driver_sql("BEGIN")
 
     return engine
+
+
+@contextlib.contextmanager
+def _explained() -> Iterator[None]:
+    """Say which value exists already, when the database refuses it."""
+    try:
+        yield
+    except sa.exc.IntegrityError as error:
+        # SQLite names only the columns here, never a value.
+        if "accounts.reference_key" in str(error.orig):
+            raise ReferenceKeyTakenError from None
+        if "accounts.name" in str(error.orig):
+            raise NameTakenError from None
+        raise
 
 
 def _account(row: sa.Row[tuple[object, ...]]) -> Account:

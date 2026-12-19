@@ -44,6 +44,7 @@ const PAIRS: [color: string, background: string, needed: number][] = [
       ["muted-foreground", background, 4.5],
       ["primary", background, 4.5],
       ["ready", background, 4.5],
+      ["error", background, 4.5],
     ],
   ),
   ["input", "background", 3],

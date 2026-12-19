@@ -1,9 +1,10 @@
 """What the program remembers for a user."""
 
+import re
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
-from typing import Protocol
+from typing import Protocol, TypedDict
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,33 @@ class Account(NewAccount):
     is_active: bool = True
     # Grows with every change, so that an outdated page cannot overwrite a newer change.
     revision: int = 1
+
+
+class AccountChange(TypedDict, total=False):
+    """What to change in an account. The reference key and the currency stay as they are."""
+
+    name: str
+    institution: str
+    changeover_date: date | None
+    is_imported: bool
+    is_active: bool
+
+
+class Currency(StrEnum):
+    """The currencies that an account can have. All of them have two decimals."""
+
+    CAD = "CAD"
+    USD = "USD"
+    EUR = "EUR"
+    GBP = "GBP"
+
+
+def contains_long_number(reference_key: str) -> bool:
+    """Say whether the key has five or more digits in a row, as a real account number would.
+
+    Hyphens between the digits do not count, because card numbers are written that way.
+    """
+    return re.search(r"[0-9](-?[0-9]){4}", reference_key) is not None
 
 
 class Theme(StrEnum):
@@ -60,8 +88,33 @@ class OldRevisionError(Exception):
     """The settings were changed in the meantime. Nothing was saved."""
 
 
+class NameTakenError(Exception):
+    """Another account has this name already. Nothing was saved."""
+
+
+class ReferenceKeyTakenError(Exception):
+    """Another account has this reference key already. Nothing was saved."""
+
+
+class AccountNotFoundError(Exception):
+    """The user has no such account."""
+
+
 class Settings(Protocol):
     """The settings of one user, however they are stored."""
+
+    def accounts(self) -> list[Account]:
+        """Return all accounts, sorted by name."""
+
+    def add_account(self, new: NewAccount) -> Account:
+        """Save a new account. Raise NameTakenError or ReferenceKeyTakenError."""
+
+    def change_account(self, account_id: str, revision: int, change: AccountChange) -> Account:
+        """Save what is in the change.
+
+        Raise AccountNotFoundError, NameTakenError, or OldRevisionError if revision is not the
+        current one.
+        """
 
     def preferences(self) -> Preferences:
         """Return the preferences of the user."""

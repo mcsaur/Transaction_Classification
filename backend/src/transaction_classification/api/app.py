@@ -8,6 +8,7 @@ from fastapi import FastAPI, Response
 from fastapi.staticfiles import StaticFiles
 
 from transaction_classification.api.access import START_PATH, Access, AccessMiddleware
+from transaction_classification.api.accounts import accounts_routes
 from transaction_classification.api.errors import (
     API_PATH,
     PROBLEM_ANSWERS,
@@ -62,6 +63,7 @@ def create_api(settings: Settings, stop_program: Callable[[], None]) -> FastAPI:
         redirect_slashes=False,
     )
     answer_errors(api)
+    api.include_router(accounts_routes(settings))
     api.include_router(preferences_routes(settings))
 
     @api.post("/quit", status_code=204)
