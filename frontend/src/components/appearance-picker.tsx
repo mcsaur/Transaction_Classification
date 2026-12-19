@@ -2,8 +2,8 @@ import { Check } from "lucide-react";
 import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
-import { ApiError } from "@/lib/api";
 import { useAppearance, useChangeAppearance } from "@/lib/appearance";
+import { explain } from "@/lib/problems";
 import { MODES, THEMES } from "@/lib/theme";
 
 /** Lets the user choose the theme and light or dark (FR-045). Every choice is saved at once. */
@@ -30,23 +30,15 @@ export function AppearancePicker() {
         }}
       />
       <p role="alert" className="text-sm">
-        {error && explain(error)}
+        {error &&
+          explain(
+            error,
+            "Your choice",
+            "the colors were changed in another tab. Choose again.",
+          )}
       </p>
     </div>
   );
-}
-
-function explain(error: Error): string {
-  switch (error instanceof ApiError && error.code) {
-    case "NO_ANSWER":
-      return "Your choice was not saved, because the program does not answer. It may have stopped.";
-    case "START_AGAIN":
-      return "Your choice was not saved. Start the program again to open a new page.";
-    case "OLD_REVISION":
-      return "Your choice was not saved, because the colors were changed in another tab. Choose again.";
-    default:
-      return "Your choice was not saved. The window of the program shows where the problem is.";
-  }
 }
 
 interface ChoiceProps<Id extends string> {

@@ -18,7 +18,12 @@ from starlette.exceptions import HTTPException
 from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from transaction_classification.application.settings import OldRevisionError
+from transaction_classification.application.settings import (
+    AccountNotFoundError,
+    NameTakenError,
+    OldRevisionError,
+    ReferenceKeyTakenError,
+)
 
 API_PATH = "/api/v1"
 
@@ -34,6 +39,8 @@ class Code(StrEnum):
     NOT_FROM_THE_PAGE = "NOT_FROM_THE_PAGE"
     NOT_FOUND = "NOT_FOUND"
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
+    NAME_TAKEN = "NAME_TAKEN"
+    REFERENCE_KEY_TAKEN = "REFERENCE_KEY_TAKEN"
     OLD_REVISION = "OLD_REVISION"
     INVALID_INPUT = "INVALID_INPUT"
     MISSING_REVISION = "MISSING_REVISION"
@@ -76,6 +83,23 @@ _OF_THE_FRAMEWORK = {
 }
 
 
+# Reasons why the settings did not save something.
+_OF_THE_SETTINGS: dict[type[Exception], tuple[int, Code, str]] = {
+    AccountNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
+    NameTakenError: (409, Code.NAME_TAKEN, "Another account has this name already."),
+    ReferenceKeyTakenError: (
+        409,
+        Code.REFERENCE_KEY_TAKEN,
+        "Another account has this reference key already.",
+    ),
+    OldRevisionError: (
+        412,
+        Code.OLD_REVISION,
+        "This was changed in the meantime, for example in another tab. Nothing was saved.",
+    ),
+}
+
+
 def problem(
     status: int,
     code: Code,
@@ -104,7 +128,8 @@ def answer_errors(api: FastAPI) -> None:
     """Replace the framework's own error answers."""
     api.exception_handler(HTTPException)(_refused)
     api.exception_handler(RequestValidationError)(_invalid)
-    api.exception_handler(OldRevisionError)(_old_revision)
+    for kind in _OF_THE_SETTINGS:
+        api.exception_handler(kind)(_settings_refused)
     api.exception_handler(Exception)(_unexpected)
 
 
@@ -156,9 +181,8 @@ async def _invalid(_: Request, error: RequestValidationError) -> Response:
     return problem(422, Code.INVALID_INPUT, "Some values are not valid.", errors)
 
 
-async def _old_revision(_: Request, __: OldRevisionError) -> Response:
-    detail = "This was changed in the meantime, for example in another tab. Nothing was saved."
-    return problem(412, Code.OLD_REVISION, detail)
+async def _settings_refused(_: Request, error: Exception) -> Response:
+    return problem(*_OF_THE_SETTINGS[type(error)])
 
 
 async def _unexpected(_: Request, __: Exception) -> Response:

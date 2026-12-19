@@ -6,11 +6,13 @@ import { StoppedPage } from "@/components/stopped-page";
 import { useAppearance } from "@/lib/appearance";
 import { useCurrentPage, type PageName } from "@/lib/navigation";
 import { applyAppearance } from "@/lib/theme";
+import { AccountsPage } from "@/pages/accounts-page";
 import { SettingsPage } from "@/pages/settings-page";
 import { StartPage } from "@/pages/start-page";
 
 const CONTENT: Record<PageName, () => React.ReactNode> = {
   Start: StartPage,
+  Accounts: AccountsPage,
   Settings: SettingsPage,
 };
 

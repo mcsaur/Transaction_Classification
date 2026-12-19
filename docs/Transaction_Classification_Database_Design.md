@@ -58,7 +58,7 @@ IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one plac
 
 ### The reference key of an account
 
-`reference_key` is part of every transaction number (Export Design §3), so it must never change. It is suggested when the account is created, for example `example-us-checking`, and cannot be edited afterwards. Renaming the account changes only `name`. If the settings file is lost, create the account again with the same reference key and the numbers stay the same. The key is therefore shown on the account page and included in the exported settings. Do not put a real account number in it.
+`reference_key` is part of every transaction number (Export Design §3), so it must never change. It is suggested when the account is created, for example `example-us-checking`, and cannot be edited afterwards. Renaming the account changes only `name`. If the settings file is lost, create the account again with the same reference key and the numbers stay the same. The key is therefore shown on the account page and included in the exported settings. Do not put a real account number in it; the program refuses keys with five or more digits in a row (API Specification §4.1).
 
 ## 3. Integrity
 

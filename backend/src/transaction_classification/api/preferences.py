@@ -1,14 +1,13 @@
 """Reads and changes the preferences of the user."""
 
-import re
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.application.settings import (
     ColorMode,
-    OldRevisionError,
     Preferences,
     Settings,
     Theme,
@@ -54,16 +53,8 @@ def preferences_routes(settings: Settings) -> APIRouter:
     return routes
 
 
-def revision_in(if_match: str) -> int:
-    """Return the revision from a header such as "3", with the quotation marks."""
-    found = re.fullmatch(r'"([1-9][0-9]{0,15})"', if_match)
-    if not found:  # no revision that this program gave out
-        raise OldRevisionError
-    return int(found[1])
-
-
 def _answer(preferences: Preferences, response: Response) -> PreferencesAnswer:
-    response.headers["ETag"] = f'"{preferences.revision}"'
+    response.headers["ETag"] = revision_out(preferences.revision)
     return PreferencesAnswer(
         theme=preferences.theme,
         color_mode=preferences.color_mode,

@@ -10,6 +10,132 @@
     }
   ],
   "paths": {
+    "/accounts": {
+      "get": {
+        "summary": "Get Accounts",
+        "operationId": "get_accounts",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Get Accounts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Account",
+        "operationId": "add_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{account_id}": {
+      "patch": {
+        "summary": "Change Account",
+        "operationId": "change_account",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountToChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/preferences": {
       "get": {
         "summary": "Get Preferences",
@@ -109,6 +235,165 @@
   },
   "components": {
     "schemas": {
+      "AccountAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "reference_key": {
+            "type": "string",
+            "title": "Reference Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "changeover_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changeover Date"
+          },
+          "is_imported": {
+            "type": "boolean",
+            "title": "Is Imported"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference_key",
+          "name",
+          "institution",
+          "currency_code",
+          "changeover_date",
+          "is_imported",
+          "is_active",
+          "revision"
+        ],
+        "title": "AccountAnswer",
+        "description": "A saved account."
+      },
+      "AccountToAdd": {
+        "properties": {
+          "reference_key": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 3,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Reference Key"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "institution": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Institution",
+            "default": ""
+          },
+          "currency_code": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "changeover_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "ge": "2000-01-01"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changeover Date"
+          },
+          "is_imported": {
+            "type": "boolean",
+            "title": "Is Imported",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reference_key",
+          "name",
+          "currency_code"
+        ],
+        "title": "AccountToAdd",
+        "description": "A new account. The reference key and the currency can never be changed."
+      },
+      "AccountToChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "institution": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Institution"
+          },
+          "changeover_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "ge": "2000-01-01"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changeover Date"
+          },
+          "is_imported": {
+            "type": "boolean",
+            "title": "Is Imported"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AccountToChange",
+        "description": "What to change. Whatever is left out stays as it is."
+      },
       "ColorMode": {
         "type": "string",
         "enum": [
@@ -118,6 +403,17 @@
         ],
         "title": "ColorMode",
         "description": "Light, dark or the same as the computer."
+      },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "CAD",
+          "USD",
+          "EUR",
+          "GBP"
+        ],
+        "title": "Currency",
+        "description": "The currencies that an account can have. All of them have two decimals."
       },
       "PreferencesAnswer": {
         "properties": {
@@ -173,6 +469,8 @@
           "NOT_FROM_THE_PAGE",
           "NOT_FOUND",
           "METHOD_NOT_ALLOWED",
+          "NAME_TAKEN",
+          "REFERENCE_KEY_TAKEN",
           "OLD_REVISION",
           "INVALID_INPUT",
           "MISSING_REVISION",

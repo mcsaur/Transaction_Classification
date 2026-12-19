@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M1-04: accounts. M1-04 and with it M1 are done.
+
+- New: an Accounts page that lists, adds and changes accounts, and `GET`, `POST` and `PATCH /accounts`.
+- Owner decision: a reference key has small letters, digits and hyphens, and never five or more digits in a row. It is suggested from the bank and the name.
+- Owner decision: currencies are CAD, USD, EUR and GBP at first. The currency of an account is fixed.
+- Owner decision: accounts are switched off, not deleted.
+- New in the API Specification: the rules for accounts (§4.1) and the codes `NAME_TAKEN` and `REFERENCE_KEY_TAKEN`.
+
 First part of M1-04: main menu and Settings page.
 
 - New: a main menu with "Start" and "Settings". The theme picker moved to the Settings page, under "Appearance".
