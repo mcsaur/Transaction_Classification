@@ -65,7 +65,11 @@ Codes so far. An existing code never changes its meaning.
 | `METHOD_NOT_ALLOWED` | 405 |
 | `NAME_TAKEN` | 409 |
 | `REFERENCE_KEY_TAKEN` | 409 |
+| `ACCOUNT_CANNOT_BE_USED` | 409 |
+| `FILES_ARE_OPEN` | 409 |
 | `OLD_REVISION` | 412 |
+| `FILE_TOO_LARGE`, `TOO_MANY_ROWS` | 413 |
+| `NOT_UTF8`, `NOT_A_TEXT_FILE`, `EMPTY_FILE`, `BROKEN_HEADER`, `UNKNOWN_LAYOUT` | 422 |
 | `INVALID_INPUT` | 422 |
 | `MISSING_REVISION` | 428 |
 | `UNEXPECTED_ERROR` | 500 |
@@ -74,11 +78,11 @@ Codes so far. An existing code never changes its meaning.
 
 | Method and path | Purpose |
 |---|---|
-| `GET /session` | Revision, open files, counts per state, totals per account and currency |
+| `GET /session` | Revision, open files with counts and totals, and totals per account with each transaction once. Counts per state follow in M4 |
 | `DELETE /session` | Finish: discard everything |
-| `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`, percent-encoded, because file names can contain accents. Answers with the recognized profile, the header and the first rows |
-| `GET /session/files/{file_id}` | Rows read, skipped and invalid, with reasons |
-| `PATCH /session/files/{file_id}` | Set the account, and a profile or a mapping that is still being edited; rows are read again |
+| `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`, percent-encoded, because file names can contain accents. The file has no amounts yet, because its currency comes from the account |
+| `GET /session/files/{file_id}` | The first ten transactions, the lines skipped, and the invalid rows with line, reason and column |
+| `PATCH /session/files/{file_id}` | Set the account; rows are read again. A profile, or a mapping that is still being edited, follows in M2-03 |
 | `DELETE /session/files/{file_id}` | Close one file and drop its rows |
 | `GET /session/rows` | Filter by state, account, date, type, payee, category, bank category or text |
 | `GET /session/rows/{row_id}` | Original text, cleaned text, type, payee, category, each with method and reason, and other candidates |
@@ -90,6 +94,12 @@ Codes so far. An existing code never changes its meaning.
 | `POST /session/export` | The finished file as a download |
 
 Opening a file with more than 20 MiB, or a session with more than 50,000 rows, is refused with `413` (OD-20).
+
+**State and revision.** Every change answers with the whole new state, as in `GET /session`, and its revision. Changing the account, closing a file and finishing need `If-Match`. Opening a file does not, because it overwrites nothing. The revision never starts again while the program runs.
+
+**Overlapping files.** Rows of one account are compared by date, amount, text and counter, as in the transaction number (Export Design §3). `already_open` says how many transactions of a file an earlier open file contains already.
+
+**Account.** Only an account that is in use and has bank files can be chosen; otherwise `ACCOUNT_CANNOT_BE_USED`.
 
 ### 3.1 Decisions
 
@@ -183,7 +193,7 @@ The page suggests a reference key from the bank and the name, and checks the sam
 | `GET /start?key=…` | Exchanges the one-time key for the cookie and redirects to the page |
 | `POST /start` | A second start of the program asks for a new key: `{"start_key": "…"}`. Needs `Authorization: Bearer` with the secret from the file of the running program ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4) and the change header, but no cookie. Refused with `403` if there is an Origin, because only web pages send one |
 | `GET /health` | `{"status": "ok"}`, nothing else |
-| `POST /api/v1/quit` | Ends the session and stops the program. `204`; the answer is sent before the program stops |
+| `POST /api/v1/quit` | Ends the session and stops the program. `204`; the answer is sent before the program stops. With open files it is refused with `FILES_ARE_OPEN`, until `If-Match` names the revision that the user agreed to discard |
 
 ## 6. Example
 

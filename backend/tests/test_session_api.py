@@ -1,0 +1,238 @@
+"""Open files through the API: API-03, API-05 and SEC-06. All rows are invented."""
+
+import asyncio
+import tracemalloc
+from collections.abc import AsyncIterator
+from typing import Any, cast
+
+import httpx2
+import pytest
+from fastapi import Request
+from fastapi.testclient import TestClient
+
+from transaction_classification.api.session import _read_body
+from transaction_classification.application.reading import MAX_FILE_BYTES, FileRefusedError
+
+PATH = "/api/v1/session"
+FILES = f"{PATH}/files"
+CONTENT = (
+    "Date,Transaction Details,Funds Out,Funds In\n"
+    "10/05/2026, COFFEE,3.50,\n"
+    "10/02/2026,PAY,,2000.00\n"
+    "10/06/2026,WRONG,abc,\n"
+    "10/06/2026,TOO FEW\n"
+)
+
+
+def open_file(
+    page: TestClient, content: str | bytes = CONTENT, name: str = "a.csv"
+) -> httpx2.Response:
+    headers = {"X-File-Name": name, "Content-Type": "text/csv"}
+    return page.post(FILES, content=content, headers=headers)
+
+
+def new_account(page: TestClient, **other: object) -> str:
+    body = {"reference_key": "example-one", "name": "One", "currency_code": "CAD", **other}
+    return str(page.post("/api/v1/accounts", json=body).json()["id"])
+
+
+def at(revision: int) -> dict[str, str]:
+    return {"If-Match": f'"{revision}"'}
+
+
+def opened_for_account(page: TestClient) -> dict[str, Any]:
+    account_id = new_account(page)
+    state = open_file(page).json()
+    path = f"{FILES}/{state['files'][0]['id']}"
+    answer = page.patch(path, json={"account_id": account_id}, headers=at(state["revision"]))
+    assert answer.status_code == 200
+    return cast("dict[str, Any]", answer.json())
+
+
+def test_a_file_from_opening_to_closing(page: TestClient) -> None:
+    assert page.get(PATH).json() == {"revision": 1, "files": [], "accounts": []}
+
+    answer = open_file(page, name="Relev%C3%A9%20%231.csv")
+    assert (answer.status_code, answer.headers["etag"]) == (201, '"2"')
+    (file,) = answer.json()["files"]
+    assert file == {
+        "id": file["id"],
+        "name": "Relevé #1.csv",
+        "profile_key": "simplii-bank-csv",
+        "account_id": None,
+        "reading": None,
+    }
+    path = f"{FILES}/{file['id']}"
+    assert page.get(path).json() == {"first_transactions": [], "skipped": [], "invalid": []}
+
+    account_id = new_account(page)
+    answer = page.patch(path, json={"account_id": account_id}, headers=at(2))
+    totals = {
+        "currency_code": "CAD",
+        "transactions": 2,
+        "money_in": "2000.00",
+        "money_out": "-3.50",
+    }
+    reading = {
+        "totals": totals,
+        "already_open": 0,
+        "skipped": 0,
+        "invalid": 2,
+        "first_date": "2026-10-02",
+        "last_date": "2026-10-05",
+    }
+    assert answer.json() == {
+        "revision": 3,
+        "files": [{**file, "account_id": account_id, "reading": reading}],
+        "accounts": [{"account_id": account_id, "totals": totals}],
+    }
+    assert page.get(PATH).json() == answer.json()
+    assert page.get(path).json() == {
+        "first_transactions": [
+            {
+                "line": 2,
+                "date": "2026-10-05",
+                "amount": "-3.50",
+                "currency_code": "CAD",
+                "original_text": " COFFEE",
+            },
+            {
+                "line": 3,
+                "date": "2026-10-02",
+                "amount": "2000.00",
+                "currency_code": "CAD",
+                "original_text": "PAY",
+            },
+        ],
+        "skipped": [],
+        "invalid": [
+            {"line": 4, "problem": "not_an_amount", "column": "Funds Out"},
+            {"line": 5, "problem": "wrong_number_of_columns", "column": None},
+        ],
+    }
+
+    closed = page.delete(path, headers=at(3))
+    assert closed.json() == {"revision": 4, "files": [], "accounts": []}
+    assert page.get(path).status_code == 404
+
+
+def test_pending_rows_are_listed_and_only_the_first_rows_are_sent(page: TestClient) -> None:
+    content = "Date,Description,Original Description,Category,Amount,Status\n"
+    content += "2026-12-14,A,A,,-1.00,Pending\n" + "2026-12-13,A,A,,-1.00,Posted\n" * 12
+    state = open_file(page, content).json()
+    path = f"{FILES}/{state['files'][0]['id']}"
+    body = {"account_id": new_account(page, currency_code="USD")}
+    state = page.patch(path, json=body, headers=at(2)).json()
+
+    assert state["files"][0]["reading"]["skipped"] == 1
+    assert state["files"][0]["reading"]["totals"]["transactions"] == 12
+    rows = page.get(path).json()
+    assert rows["skipped"] == [2]
+    assert [one["line"] for one in rows["first_transactions"]] == list(range(3, 13))
+
+
+def test_finish_discards_everything(page: TestClient) -> None:
+    state = opened_for_account(page)
+
+    answer = page.delete(PATH, headers=at(state["revision"]))
+
+    assert answer.json() == {"revision": state["revision"] + 1, "files": [], "accounts": []}
+
+
+@pytest.mark.parametrize(
+    ("headers", "status", "code"),
+    [(at(1), 412, "OLD_REVISION"), ({}, 428, "MISSING_REVISION")],
+)
+def test_a_change_needs_the_current_revision(
+    page: TestClient, headers: dict[str, str], status: int, code: str
+) -> None:
+    state = opened_for_account(page)
+    path = f"{FILES}/{state['files'][0]['id']}"
+    body = {"account_id": state["files"][0]["account_id"]}
+
+    for answer in (
+        page.patch(path, json=body, headers=headers),
+        page.delete(path, headers=headers),
+        page.delete(PATH, headers=headers),
+    ):
+        assert (answer.status_code, answer.json()["code"]) == (status, code)
+    assert page.get(PATH).json() == state
+
+
+def test_an_account_without_bank_files_is_refused(page: TestClient) -> None:
+    state = open_file(page).json()
+    path = f"{FILES}/{state['files'][0]['id']}"
+
+    for account_id in ("unknown", new_account(page, is_imported=False)):
+        answer = page.patch(path, json={"account_id": account_id}, headers=at(2))
+        assert (answer.status_code, answer.json()["code"]) == (409, "ACCOUNT_CANNOT_BE_USED")
+
+
+# --- SEC-06: files that cannot be used
+
+
+@pytest.mark.parametrize(
+    ("content", "status", "code"),
+    [
+        (b"", 422, "EMPTY_FILE"),
+        (b"PRIVATE,\xc9\n", 422, "NOT_UTF8"),
+        (b"PRIVATE\0\n", 422, "NOT_A_TEXT_FILE"),
+        (b'"PRIVATE\n', 422, "BROKEN_HEADER"),
+        (b"PRIVATE,Other\n1,2\n", 422, "UNKNOWN_LAYOUT"),
+        (b"PRIVATE\n" * 50_002, 413, "TOO_MANY_ROWS"),
+        (b"PRIVATE\n" * (MAX_FILE_BYTES // 8 + 1), 413, "FILE_TOO_LARGE"),
+    ],
+    ids=lambda value: value if isinstance(value, str) else "",
+)
+def test_a_bad_file_is_refused_and_not_repeated(
+    page: TestClient, content: bytes, status: int, code: str
+) -> None:
+    answer = open_file(page, content)
+
+    assert (answer.status_code, answer.json()["code"]) == (status, code)
+    assert "PRIVATE" not in answer.text
+    assert page.get(PATH).json()["files"] == []
+    assert open_file(page).status_code == 201  # the program still works
+
+
+@pytest.mark.parametrize("name", ["", "%FF", "a%0Ab", "a%00", "a" * 256, "%E2%80%AEcsv.exe"])
+def test_a_bad_file_name_is_refused(page: TestClient, name: str) -> None:
+    answer = open_file(page, name=name)
+
+    assert (answer.status_code, answer.json()["code"]) == (422, "INVALID_INPUT")
+    assert page.get(PATH).json()["files"] == []
+
+
+def test_a_missing_file_name_is_refused(page: TestClient) -> None:
+    assert page.post(FILES, content=CONTENT).status_code == 422
+
+
+def test_a_huge_request_never_fills_the_memory() -> None:
+    class Endless:
+        async def stream(self) -> AsyncIterator[bytes]:
+            for _ in range(300):
+                yield bytes(1024 * 1024)
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(FileRefusedError):
+            asyncio.run(_read_body(cast("Request", Endless())))
+        _, most = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert most < 3 * MAX_FILE_BYTES
+
+
+# --- Quit
+
+
+def test_quit_needs_an_agreement_while_files_are_open(page: TestClient) -> None:
+    state = open_file(page).json()
+
+    refused = page.post("/api/v1/quit")
+    assert (refused.status_code, refused.json()["code"]) == (409, "FILES_ARE_OPEN")
+    refused = page.post("/api/v1/quit", headers=at(state["revision"] - 1))
+    assert (refused.status_code, refused.json()["code"]) == (412, "OLD_REVISION")
+    assert page.get(PATH).json() == state
+
+    assert page.post("/api/v1/quit", headers=at(state["revision"])).status_code == 204

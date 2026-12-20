@@ -211,10 +211,285 @@
         }
       }
     },
+    "/session": {
+      "get": {
+        "summary": "Get Session",
+        "operationId": "get_session",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Finish Session",
+        "operationId": "finish_session",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/files": {
+      "post": {
+        "summary": "Open File",
+        "operationId": "open_file",
+        "parameters": [
+          {
+            "name": "x-file-name",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-File-Name"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/files/{file_id}": {
+      "get": {
+        "summary": "Get File Rows",
+        "operationId": "get_file_rows",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileRows"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Change File",
+        "operationId": "change_file",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Close File",
+        "operationId": "close_file",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quit": {
       "post": {
         "summary": "Quit Program",
+        "description": "Stop. With open files, If-Match says which state of the session may be discarded.",
         "operationId": "quit_program",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -296,6 +571,24 @@
         ],
         "title": "AccountAnswer",
         "description": "A saved account."
+      },
+      "AccountAnswerTotals": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TotalsAnswer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "totals"
+        ],
+        "title": "AccountAnswerTotals",
+        "description": "All open files of one account together, with each transaction once."
       },
       "AccountToAdd": {
         "properties": {
@@ -415,6 +708,188 @@
         "title": "Currency",
         "description": "The currencies that an account can have. All of them have two decimals."
       },
+      "FileAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "profile_key": {
+            "type": "string",
+            "title": "Profile Key"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "profile_key",
+          "account_id",
+          "reading"
+        ],
+        "title": "FileAnswer",
+        "description": "An open file. It has no reading until the user chooses its account."
+      },
+      "FileChange": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Account Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_id"
+        ],
+        "title": "FileChange",
+        "description": "What to change in an open file."
+      },
+      "FileReading": {
+        "properties": {
+          "totals": {
+            "$ref": "#/components/schemas/TotalsAnswer"
+          },
+          "already_open": {
+            "type": "integer",
+            "title": "Already Open"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "invalid": {
+            "type": "integer",
+            "title": "Invalid"
+          },
+          "first_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Date"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "totals",
+          "already_open",
+          "skipped",
+          "invalid",
+          "first_date",
+          "last_date"
+        ],
+        "title": "FileReading",
+        "description": "What the program made of a file. Every row is in one of the three counts."
+      },
+      "FileRows": {
+        "properties": {
+          "first_transactions": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionAnswer"
+            },
+            "type": "array",
+            "title": "First Transactions"
+          },
+          "skipped": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Skipped"
+          },
+          "invalid": {
+            "items": {
+              "$ref": "#/components/schemas/InvalidRowAnswer"
+            },
+            "type": "array",
+            "title": "Invalid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_transactions",
+          "skipped",
+          "invalid"
+        ],
+        "title": "FileRows",
+        "description": "The rows of a file that help to check it."
+      },
+      "InvalidRowAnswer": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "problem": {
+            "type": "string",
+            "title": "Problem"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "problem",
+          "column"
+        ],
+        "title": "InvalidRowAnswer",
+        "description": "A row that cannot be used, and why."
+      },
       "PreferencesAnswer": {
         "properties": {
           "theme": {
@@ -451,6 +926,36 @@
         "title": "PreferencesChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "SessionAnswer": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileAnswer"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountAnswerTotals"
+            },
+            "type": "array",
+            "title": "Accounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "files",
+          "accounts"
+        ],
+        "title": "SessionAnswer",
+        "description": "Everything that is open. Every change answers with the new state."
+      },
       "Theme": {
         "type": "string",
         "enum": [
@@ -460,6 +965,70 @@
         ],
         "title": "Theme",
         "description": "The colors of the page (FR-045)."
+      },
+      "TotalsAnswer": {
+        "properties": {
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "transactions": {
+            "type": "integer",
+            "title": "Transactions"
+          },
+          "money_in": {
+            "type": "string",
+            "title": "Money In"
+          },
+          "money_out": {
+            "type": "string",
+            "title": "Money Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency_code",
+          "transactions",
+          "money_in",
+          "money_out"
+        ],
+        "title": "TotalsAnswer",
+        "description": "What some transactions add up to. Amounts are exact texts; money out is negative."
+      },
+      "TransactionAnswer": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "original_text": {
+            "type": "string",
+            "title": "Original Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "date",
+          "amount",
+          "currency_code",
+          "original_text"
+        ],
+        "title": "TransactionAnswer",
+        "description": "A row as the bank wrote it."
       },
       "Code": {
         "description": "The page decides by these codes, so an existing one never changes its meaning.",
@@ -471,7 +1040,16 @@
           "METHOD_NOT_ALLOWED",
           "NAME_TAKEN",
           "REFERENCE_KEY_TAKEN",
+          "ACCOUNT_CANNOT_BE_USED",
+          "FILES_ARE_OPEN",
           "OLD_REVISION",
+          "FILE_TOO_LARGE",
+          "TOO_MANY_ROWS",
+          "NOT_UTF8",
+          "NOT_A_TEXT_FILE",
+          "EMPTY_FILE",
+          "BROKEN_HEADER",
+          "UNKNOWN_LAYOUT",
           "INVALID_INPUT",
           "MISSING_REVISION",
           "UNEXPECTED_ERROR"

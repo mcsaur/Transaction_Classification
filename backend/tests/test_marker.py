@@ -1,0 +1,173 @@
+"""Nothing from a bank file reaches the disk, a log or the console: SEC-04 and SEC-05.
+
+Runs the real program in a folder of its own and searches every file there afterwards. The
+markers are invented.
+"""
+
+import contextlib
+import http.client
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from transaction_classification.application.reading import MAX_FILE_BYTES
+
+from .test_running_program import kill_with_children
+
+NAME, TEXT, PAYEE, AMOUNT = "Marker-Name-8841", "MARKER-TEXT-7319", "MARKER-PAYEE-5527", "64738.91"
+MARKERS = (NAME, TEXT, PAYEE, AMOUNT, "64738")
+HEADER = "Date,Description,Original Description,Category,Amount,Status\n"
+ROW = f"2026-12-01,{PAYEE},{TEXT},{PAYEE},-{AMOUNT},Posted\n"
+CRASH = ROW.replace(TEXT, f"{TEXT} CRASH")
+
+# The file "address" is how this test plays the browser. Everything else is the real program.
+PROGRAM = """
+import sys
+from pathlib import Path
+from transaction_classification import main
+from transaction_classification.application import session
+
+real = session.to_transactions
+
+def to_transactions(file, *others):
+    rows = [row.values for row in file.rows]
+    if "CRASH" in str(rows):
+        raise ValueError(f"an invented mistake with {rows}")
+    return real(file, *others)
+
+session.to_transactions = to_transactions
+folder = Path(sys.argv[1])
+
+def open_browser(address):
+    (folder / "new").write_text(address)
+    (folder / "new").rename(folder / "address")
+    return True
+
+sys.exit(main.run(folder / "page", folder / "own", open_browser))
+"""
+
+
+class Browser:
+    """Sends requests like the page."""
+
+    def __init__(self, address: str) -> None:
+        self._origin, _, start = address.partition("/start")
+        self._connection = http.client.HTTPConnection(
+            self._origin.removeprefix("http://"), timeout=60
+        )
+        self._connection.request("GET", f"/start{start}")
+        answer = self._connection.getresponse()
+        answer.read()
+        self._cookie = (answer.headers["set-cookie"] or "").partition(";")[0]
+
+    def close(self) -> None:
+        self._connection.close()
+
+    def send(
+        self, method: str, path: str, body: bytes | None = None, **headers: str
+    ) -> tuple[int, str]:
+        own = {"Cookie": self._cookie, "Origin": self._origin, "X-TC-Request": "1"}
+        more = {name.replace("_", "-"): value for name, value in headers.items()}
+        self._connection.request(method, f"/api/v1{path}", body, own | more)
+        answer = self._connection.getresponse()
+        return answer.status, answer.read().decode()
+
+
+def found_markers(folder: Path) -> list[tuple[str, str]]:
+    """Return every marker in the name or content of any file, in the usual encodings."""
+    found = []
+    for file in folder.rglob("*"):
+        content = file.name.encode() + (file.read_bytes() if file.is_file() else b"")
+        for marker in MARKERS:
+            for encoding in ("utf-8", "utf-16-le"):
+                if marker.lower().encode(encoding) in content.lower():
+                    found.append((file.name, marker))
+    return found
+
+
+def use_everything(browser: Browser) -> None:
+    """Open, read and refuse files with markers, and make the program fail on one."""
+    account = {"reference_key": "example-one", "name": "One", "currency_code": "USD"}
+    as_json = {"Content_Type": "application/json"}
+    status, text = browser.send("POST", "/accounts", json.dumps(account).encode(), **as_json)
+    assert status == 201
+    choice = json.dumps({"account_id": json.loads(text)["id"]}).encode()
+
+    def open_file(content: bytes) -> tuple[int, str]:
+        return browser.send("POST", "/session/files", content, X_File_Name=f"{NAME}.csv")
+
+    invalid = ROW.replace("2026-12-01", TEXT) + ROW.replace("Posted", TEXT) + f'"{TEXT}\n'
+    for rows, expected in ((ROW + invalid, 200), (CRASH, 500)):
+        status, text = open_file((HEADER + rows).encode())
+        assert status == 201
+        state = json.loads(text)
+        path = f"/session/files/{state['files'][-1]['id']}"
+        match = {"If_Match": f'"{state["revision"]}"'}
+        assert browser.send("PATCH", path, choice, **as_json, **match)[0] == expected
+        if expected == 200:
+            _, shown = browser.send("GET", path)
+            assert TEXT in shown  # the program really has the markers
+            assert AMOUNT in shown
+
+    for content, expected in (
+        (f"{TEXT},Other\n{ROW}".encode(), 422),
+        (f"{TEXT}\n".encode("utf-16"), 422),
+        ((HEADER + ROW).encode() + b"\xc9", 422),
+        (ROW.encode() * (MAX_FILE_BYTES // len(ROW) + 1), 413),
+    ):
+        status, text = open_file(content)
+        assert status == expected
+        assert TEXT not in text
+    assert browser.send("GET", "/session")[0] == 200
+
+
+@pytest.mark.parametrize("end", ["quit", "forced stop"])
+def test_no_marker_is_left_anywhere(tmp_path: Path, end: str) -> None:
+    for name in ("page", "temp", "home", "work"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "page" / "index.html").touch()
+    temp, home = str(tmp_path / "temp"), str(tmp_path / "home")
+    places = dict.fromkeys(("TEMP", "TMP", "TMPDIR"), temp) | dict.fromkeys(
+        ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CACHE_HOME", "XDG_DATA_HOME"), home
+    )
+    command = [sys.executable, "-c", PROGRAM, str(tmp_path)]
+    with (
+        contextlib.ExitStack() as stack,
+        (tmp_path / "console").open("wb") as console,
+        subprocess.Popen(  # noqa: S603
+            command, stdout=console, stderr=console, env=os.environ | places, cwd=tmp_path / "work"
+        ) as program,
+    ):
+        try:
+            address = tmp_path / "address"
+            give_up = time.monotonic() + 60
+            while not address.exists() and time.monotonic() < give_up:
+                time.sleep(0.05)
+            browser = Browser(address.read_text())
+            stack.callback(browser.close)
+            use_everything(browser)
+            if end == "quit":
+                _, text = browser.send("GET", "/session")
+                match = f'"{json.loads(text)["revision"]}"'
+                assert browser.send("POST", "/quit", If_Match=match)[0] == 204
+                assert program.wait(60) == 0
+        finally:
+            if program.poll() is None:
+                kill_with_children(program)
+
+    assert "Unexpected error: ValueError" in (tmp_path / "console").read_text()
+    assert (tmp_path / "own" / "settings.db").is_file()
+    assert found_markers(tmp_path) == []
+
+
+def test_the_search_finds_markers(tmp_path: Path) -> None:
+    (tmp_path / "deep").mkdir()
+    (tmp_path / "deep" / "log").write_bytes(b"\0\1" + TEXT.lower().encode("utf-16-le"))
+    (tmp_path / f"{NAME}.tmp").touch()
+
+    assert {marker for _, marker in found_markers(tmp_path)} == {TEXT, NAME}

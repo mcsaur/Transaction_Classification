@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+First part of M2-02: the working session and its API.
+
+- New: bank files can be opened, given an account, listed and closed through the API. They exist only in memory. The page follows in part 2.
+- New: each transaction counts once if files of one account overlap. Identical purchases in one file are all kept.
+- Owner decision: the program itself refuses to stop while files are open, until the page names the state that may be discarded.
+- Owner decision: the user always chooses the account. A file with an unknown layout is refused until the mapping screen exists (M2-03).
+- New: the marker test (SEC-04, SEC-05) runs the real program and searches its folder, temporary files and console output.
+- New in the API Specification §3: state and revision, overlapping files, and the codes for files that cannot be opened.
+
 Second part of M2-01: the profiles for Simplii and USAA. M2-01 is done.
 
 - New: `packs/import-profiles/` with both bank layouts, and the step from a row to a transaction. The page does not use them yet.

@@ -12,6 +12,8 @@ from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.application.settings import ColorMode, Theme
 
+from .conftest import new_session
+
 # The real page, because the program changes two of its values.
 REAL_PAGE = Path(__file__).parents[2] / "frontend" / "index.html"
 
@@ -25,7 +27,8 @@ def first_element(folder: Path, path: str = "/") -> str:
     page_folder.mkdir(exist_ok=True)
     (page_folder / "index.html").write_bytes(REAL_PAGE.read_bytes())
     client = TestClient(
-        create_app(page_folder, access, settings, lambda: None), base_url=access.origin
+        create_app(page_folder, access, settings, new_session(settings), lambda: None),
+        base_url=access.origin,
     )
     client.get(access.new_start_address())
     answer = client.get(path)

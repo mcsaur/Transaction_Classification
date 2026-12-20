@@ -15,9 +15,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
+from starlette.requests import ClientDisconnect
 from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from transaction_classification.application.reading import FileProblem, FileRefusedError
+from transaction_classification.application.session import (
+    AccountCannotBeUsedError,
+    FileNotOpenError,
+    FilesAreOpenError,
+)
 from transaction_classification.application.settings import (
     AccountNotFoundError,
     NameTakenError,
@@ -41,7 +48,16 @@ class Code(StrEnum):
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     NAME_TAKEN = "NAME_TAKEN"
     REFERENCE_KEY_TAKEN = "REFERENCE_KEY_TAKEN"
+    ACCOUNT_CANNOT_BE_USED = "ACCOUNT_CANNOT_BE_USED"
+    FILES_ARE_OPEN = "FILES_ARE_OPEN"
     OLD_REVISION = "OLD_REVISION"
+    FILE_TOO_LARGE = "FILE_TOO_LARGE"
+    TOO_MANY_ROWS = "TOO_MANY_ROWS"
+    NOT_UTF8 = "NOT_UTF8"
+    NOT_A_TEXT_FILE = "NOT_A_TEXT_FILE"
+    EMPTY_FILE = "EMPTY_FILE"
+    BROKEN_HEADER = "BROKEN_HEADER"
+    UNKNOWN_LAYOUT = "UNKNOWN_LAYOUT"
     INVALID_INPUT = "INVALID_INPUT"
     MISSING_REVISION = "MISSING_REVISION"
     UNEXPECTED_ERROR = "UNEXPECTED_ERROR"
@@ -83,8 +99,8 @@ _OF_THE_FRAMEWORK = {
 }
 
 
-# Reasons why the settings did not save something.
-_OF_THE_SETTINGS: dict[type[Exception], tuple[int, Code, str]] = {
+# Reasons why the program did not do something.
+_OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
     AccountNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
     NameTakenError: (409, Code.NAME_TAKEN, "Another account has this name already."),
     ReferenceKeyTakenError: (
@@ -97,6 +113,28 @@ _OF_THE_SETTINGS: dict[type[Exception], tuple[int, Code, str]] = {
         Code.OLD_REVISION,
         "This was changed in the meantime, for example in another tab. Nothing was saved.",
     ),
+    FileNotOpenError: (404, Code.NOT_FOUND, "This file is not open."),
+    AccountCannotBeUsedError: (
+        409,
+        Code.ACCOUNT_CANNOT_BE_USED,
+        "This account does not exist, is switched off, or has no bank files.",
+    ),
+    FilesAreOpenError: (
+        409,
+        Code.FILES_ARE_OPEN,
+        "Files are still open. Stopping the program would discard them.",
+    ),
+}
+
+# Reasons why a bank file cannot be opened. Each has the code of the same name.
+_OF_A_FILE = {
+    FileProblem.FILE_TOO_LARGE: (413, "The file is larger than 20 MiB."),
+    FileProblem.TOO_MANY_ROWS: (413, "All open files together can have 50,000 rows."),
+    FileProblem.NOT_UTF8: (422, "The file is not written in UTF-8."),
+    FileProblem.NOT_A_TEXT_FILE: (422, "The file is not a text file."),
+    FileProblem.EMPTY_FILE: (422, "The file is empty."),
+    FileProblem.BROKEN_HEADER: (422, "The first line of the file cannot be read."),
+    FileProblem.UNKNOWN_LAYOUT: (422, "The program does not know the layout of this file."),
 }
 
 
@@ -128,8 +166,10 @@ def answer_errors(api: FastAPI) -> None:
     """Replace the framework's own error answers."""
     api.exception_handler(HTTPException)(_refused)
     api.exception_handler(RequestValidationError)(_invalid)
-    for kind in _OF_THE_SETTINGS:
-        api.exception_handler(kind)(_settings_refused)
+    for kind in _OF_THE_PROGRAM:
+        api.exception_handler(kind)(_not_done)
+    api.exception_handler(FileRefusedError)(_file_refused)
+    api.exception_handler(ClientDisconnect)(_gone)
     api.exception_handler(Exception)(_unexpected)
 
 
@@ -181,8 +221,18 @@ async def _invalid(_: Request, error: RequestValidationError) -> Response:
     return problem(422, Code.INVALID_INPUT, "Some values are not valid.", errors)
 
 
-async def _settings_refused(_: Request, error: Exception) -> Response:
-    return problem(*_OF_THE_SETTINGS[type(error)])
+async def _not_done(_: Request, error: Exception) -> Response:
+    return problem(*_OF_THE_PROGRAM[type(error)])
+
+
+async def _file_refused(_: Request, error: FileRefusedError) -> Response:
+    status, detail = _OF_A_FILE[error.problem]
+    return problem(status, Code[error.problem.name], detail)
+
+
+async def _gone(_: Request, __: ClientDisconnect) -> Response:
+    """Answer nobody: the page was closed while it sent a file. That is not a mistake."""
+    return problem(400, *_OF_THE_FRAMEWORK[400])
 
 
 async def _unexpected(_: Request, __: Exception) -> Response:

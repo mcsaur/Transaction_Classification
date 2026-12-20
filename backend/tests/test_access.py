@@ -9,6 +9,8 @@ from transaction_classification.adapters.settings_file import UserSettings
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 
+from .conftest import new_session
+
 PORT = 50123
 OWN = f"http://127.0.0.1:{PORT}"
 CHANGE = {"Origin": OWN, "X-TC-Request": "1"}
@@ -45,7 +47,9 @@ def browser(
 ) -> TestClient:
     """A browser that has not used a start key yet."""
     (tmp_path / "index.html").write_text("<h1>Invented page</h1>", encoding="utf-8")
-    app = create_app(tmp_path, access, local_settings, lambda: stops.append("stop"))
+    app = create_app(
+        tmp_path, access, local_settings, new_session(local_settings), lambda: stops.append("stop")
+    )
     return TestClient(app, base_url=OWN, follow_redirects=False)
 
 
@@ -133,7 +137,13 @@ def test_a_wrong_cookie_is_refused(browser: TestClient, value: str) -> None:
 def test_the_cookie_of_an_earlier_start_is_refused(
     opened: TestClient, tmp_path: Path, local_settings: UserSettings
 ) -> None:
-    app = create_app(tmp_path, Access("127.0.0.1", PORT), local_settings, lambda: None)
+    app = create_app(
+        tmp_path,
+        Access("127.0.0.1", PORT),
+        local_settings,
+        new_session(local_settings),
+        lambda: None,
+    )
     restarted = TestClient(app, base_url=OWN, cookies=opened.cookies)
 
     assert restarted.get("/").status_code == 401
