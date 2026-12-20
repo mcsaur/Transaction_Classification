@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal, Protocol
 
+from transaction_classification.core.values import ValueProblem
+
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_ROWS = 50_000  # lines below the header, also empty and invalid ones
 MAX_COLUMNS = 100
@@ -27,6 +29,10 @@ class RowProblem(StrEnum):
     BROKEN_QUOTES = "broken_quotes"
     WRONG_NUMBER_OF_COLUMNS = "wrong_number_of_columns"
     VALUE_TOO_LONG = "value_too_long"
+    NO_TEXT = "no_text"
+    NOT_ONE_AMOUNT = "not_one_amount"
+    UNEXPECTED_SIGN = "unexpected_sign"
+    UNKNOWN_STATUS = "unknown_status"
 
 
 class FileRefusedError(Exception):
@@ -52,7 +58,9 @@ class InvalidRow:
     """A row that cannot be read. The user finds it by its line."""
 
     line: int
-    problem: RowProblem
+    problem: RowProblem | ValueProblem
+    # The name in the profile, if one column is the reason.
+    column: str | None = None
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,128 @@
+"""Turns the rows of a bank file into transactions, as the profile of the bank says."""
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from transaction_classification.application.profiles import Column, ImportProfile
+from transaction_classification.application.reading import (
+    InvalidRow,
+    RowProblem,
+    SourceFile,
+    SourceRow,
+)
+from transaction_classification.application.settings import Currency
+from transaction_classification.core.transactions import BankTransaction
+from transaction_classification.core.values import (
+    ValueProblem,
+    WrongValueError,
+    parse_amount,
+    parse_date,
+)
+
+
+@dataclass(frozen=True)
+class BankFile:
+    """Every row of a file is in exactly one of the three lists."""
+
+    transactions: tuple[BankTransaction, ...]
+    # Lines of rows that are still pending at the bank.
+    skipped: tuple[int, ...]
+    invalid: tuple[InvalidRow, ...]
+
+
+class ProfileDoesNotFitError(Exception):
+    """The header of the file is not the one of the profile."""
+
+
+def to_transactions(file: SourceFile, profile: ImportProfile, currency: Currency) -> BankFile:
+    """Convert all rows. The currency is the one of the account, because files do not name it."""
+    if not profile.matches(file.header):
+        raise ProfileDoesNotFitError
+    transactions: list[BankTransaction] = []
+    skipped: list[int] = []
+    invalid = list(file.invalid)
+    for source in file.rows:
+        row = _Row(source, profile, currency)
+        try:
+            # First, because a pending row can be incomplete.
+            if row.is_pending():
+                skipped.append(source.line)
+            else:
+                transactions.append(row.transaction())
+        except _InvalidError as error:
+            invalid.append(InvalidRow(source.line, error.problem, error.column))
+    invalid.sort(key=lambda row: row.line)
+    return BankFile(tuple(transactions), tuple(skipped), tuple(invalid))
+
+
+class _InvalidError(Exception):
+    def __init__(self, problem: RowProblem | ValueProblem, column: Column) -> None:
+        super().__init__(problem.value)
+        self.problem = problem
+        self.column = column.name
+
+
+class _Row:
+    def __init__(self, source: SourceRow, profile: ImportProfile, currency: Currency) -> None:
+        self._source = source
+        self._profile = profile
+        self._columns = profile.columns
+        self._currency = currency
+
+    def is_pending(self) -> bool:
+        status = self._columns.status
+        if status is None:
+            return False
+        value = self._value(status)
+        if value not in (*status.use, *status.skip):
+            raise _InvalidError(RowProblem.UNKNOWN_STATUS, status)
+        return value in status.skip
+
+    def transaction(self) -> BankTransaction:
+        columns = self._columns
+        try:
+            day = parse_date(self._value(columns.transaction_date), columns.transaction_date.format)
+        except WrongValueError as error:
+            raise _InvalidError(error.problem, columns.transaction_date) from None
+        if not self._value(columns.original_description):
+            raise _InvalidError(RowProblem.NO_TEXT, columns.original_description)
+        category = self._optional(columns.bank_category)
+        if columns.bank_category and category in columns.bank_category.empty_values:
+            category = None
+        return BankTransaction(
+            line=self._source.line,
+            date=day,
+            amount=self._amount(),
+            currency_code=self._currency.value,
+            original_text=self._source.values[self._profile.position(columns.original_description)],
+            bank_payee=self._optional(columns.bank_payee),
+            bank_category=category,
+        )
+
+    def _amount(self) -> Decimal:
+        columns = self._columns
+        if columns.amount:
+            return self._parse_amount(columns.amount)
+        if not columns.money_out or not columns.money_in:  # the profile has checked this
+            raise AssertionError
+        out, into = self._value(columns.money_out), self._value(columns.money_in)
+        if bool(out) == bool(into):
+            raise _InvalidError(RowProblem.NOT_ONE_AMOUNT, columns.money_out)
+        column = columns.money_out if out else columns.money_in
+        # The column gives the direction. With a sign as well, it could mean two things.
+        if self._value(column).startswith(("+", "-")):
+            raise _InvalidError(RowProblem.UNEXPECTED_SIGN, column)
+        amount = self._parse_amount(column)
+        return -amount if out else amount
+
+    def _parse_amount(self, column: Column) -> Decimal:
+        try:
+            return parse_amount(self._value(column), self._currency.decimals)
+        except WrongValueError as error:
+            raise _InvalidError(error.problem, column) from None
+
+    def _value(self, column: Column) -> str:
+        return self._source.values[self._profile.position(column)].strip()
+
+    def _optional(self, column: Column | None) -> str | None:
+        return (self._value(column) or None) if column else None

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Second part of M2-01: the profiles for Simplii and USAA. M2-01 is done.
+
+- New: `packs/import-profiles/` with both bank layouts, and the step from a row to a transaction. The page does not use them yet.
+- New in Import Profiles §7: what a profile may contain, how a file is recognized, and when a row is invalid. Unknown fields and other format versions are refused.
+- Owner decision: a profile contains only what the program uses. Type patterns follow in M2-04, fixed text positions with the text cleanup.
+- New: an invented file with expected results for every shipped profile, in `fixtures/synthetic/bank-files/`. A test fails if one is missing.
+
 First part of M2-01: the CSV reader.
 
 - New: a reader for CSV files of any bank, and exact amounts and dates. The page does not use them yet; opening files follows in M2-02.

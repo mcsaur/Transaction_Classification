@@ -49,6 +49,11 @@ class Currency(StrEnum):
     EUR = "EUR"
     GBP = "GBP"
 
+    @property
+    def decimals(self) -> int:
+        """Return how many decimals an amount has."""
+        return 2
+
 
 def contains_long_number(reference_key: str) -> bool:
     """Say whether the key has five or more digits in a row, as a real account number would.

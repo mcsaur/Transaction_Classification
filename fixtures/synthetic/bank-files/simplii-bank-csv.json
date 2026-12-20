@@ -1,0 +1,24 @@
+{
+  "currency_code": "CAD",
+  "transactions": [
+    { "line": 2, "date": "2026-10-02", "amount": "-41.23", "text": "POS MERCHANDISE EXAMPLE GROCER" },
+    { "line": 3, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM" },
+    { "line": 4, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM" },
+    { "line": 5, "date": "2026-10-05", "amount": "1111.00", "text": " INTERAC E-TRANSFER RECEIVE Sample Person" },
+    { "line": 6, "date": "2026-10-06", "amount": "22.22", "text": "RETAIL PURCHASE RETURN EXAMPLE HARDWAR" },
+    { "line": 7, "date": "2026-10-07", "amount": "-12.60", "text": " POS PURCHASE EXAMPLE APP 9.00 USD@1.40000000" },
+    { "line": 17, "date": "2026-10-09", "amount": "-3.33", "text": "POS MERCHANDISE EXAMPLE BAKERY" }
+  ],
+  "skipped": [],
+  "invalid": [
+    { "line": 9, "problem": "not_a_date", "column": "Date" },
+    { "line": 10, "problem": "not_one_amount", "column": "Funds Out" },
+    { "line": 11, "problem": "not_one_amount", "column": "Funds Out" },
+    { "line": 12, "problem": "unexpected_sign", "column": "Funds Out" },
+    { "line": 13, "problem": "too_many_decimals", "column": "Funds Out" },
+    { "line": 14, "problem": "not_an_amount", "column": "Funds Out" },
+    { "line": 15, "problem": "no_text", "column": "Transaction Details" },
+    { "line": 16, "problem": "broken_quotes", "column": null }
+  ],
+  "lines": 17
+}
