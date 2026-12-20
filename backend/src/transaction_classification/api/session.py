@@ -71,6 +71,7 @@ class FileAnswer(BaseModel):
     id: str
     name: str
     profile_key: str
+    profile_name: str
     account_id: str | None
     # Other accounts for which the same content is open. One of them is probably wrong.
     also_open_for: list[str]
@@ -232,6 +233,7 @@ def _file(state: FileState) -> FileAnswer:
         id=file.id,
         name=file.name,
         profile_key=file.profile.key,
+        profile_name=file.profile.name,
         account_id=file.account_id,
         also_open_for=list(state.also_open_for),
         reading=reading,

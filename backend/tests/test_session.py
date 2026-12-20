@@ -11,6 +11,7 @@ from hypothesis import strategies as st
 from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.profile_files import load_import_profiles
 from transaction_classification.adapters.settings_file import UserSettings
+from transaction_classification.application.profiles import ImportProfile
 from transaction_classification.application.reading import (
     MAX_ROWS,
     FileProblem,
@@ -85,6 +86,71 @@ def test_amounts_are_read_only_for_an_account() -> None:
     assert one.totals == state.accounts["one"]
     assert (one.totals.currency_code, one.totals.transactions) == ("CAD", 1)
     assert (str(one.totals.money_in), str(one.totals.money_out)) == ("0.00", "-3.50")
+
+
+# --- FIN-20: recognizing a file that is written in another way
+
+
+def layout(key: str, **how: object) -> ImportProfile:
+    columns = {
+        "transaction_date": {"name": "Tag", "format": "DD.MM.YYYY"},
+        "original_description": {"name": "Text"},
+        "amount": {"name": "Betrag", "money_out": "negative"},
+    }
+    data = {"schema_version": 1, "key": key, "name": key, "format_key": "csv", "columns": columns}
+    return ImportProfile.model_validate({**data, "header": ["Tag", "Text", "Betrag"], **how})
+
+
+SEMICOLON = layout("semicolon", delimiter=";", decimal_character=",")
+OLD = layout("old", delimiter=";", decimal_character=",", encoding="windows-1252")
+INTRO = layout("intro", delimiter=";", decimal_character=",", lines_before_header=1)
+OTHER_ROWS = "Tag;Text;Betrag\n01.02.2026;CAFÉ;-5,00\n"
+
+
+def session_with(*profiles: ImportProfile) -> Session:
+    settings: Settings = Accounts()  # type: ignore[assignment]
+    return Session(settings, CsvReader(), (*PROFILES, *profiles))
+
+
+@pytest.mark.parametrize(
+    ("content", "key"),
+    [
+        (OTHER_ROWS.encode(), "semicolon"),
+        (OTHER_ROWS.encode("windows-1252"), "old"),
+        (("Example Bank\n" + OTHER_ROWS).encode(), "intro"),
+        ((HEADER + COFFEE).encode(), "simplii-bank-csv"),
+    ],
+)
+def test_the_layout_is_found_by_header_and_way_of_writing(content: bytes, key: str) -> None:
+    session = session_with(SEMICOLON, OLD, INTRO)
+
+    (file,) = session.open("example.csv", content).files
+    assert file.file.profile.key == key
+
+    (file,) = session.set_account(file.file.id, "one", session.state().revision).files
+    assert file.file.content
+    assert (len(file.file.content.transactions), file.file.content.invalid) == (1, ())
+
+
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        (OTHER_ROWS.replace(";", ",").encode(), FileProblem.UNKNOWN_LAYOUT),
+        (("Example Bank\n\n\nMore\n" + OTHER_ROWS).encode(), FileProblem.UNKNOWN_LAYOUT),
+        # Two layouts fit, because the text has no accents. The program does not choose one.
+        (OTHER_ROWS.replace("É", "E").encode(), FileProblem.UNKNOWN_LAYOUT),
+        (b"", FileProblem.EMPTY_FILE),
+        (OTHER_ROWS.replace("É", "E").encode("utf-16-le"), FileProblem.NOT_A_TEXT_FILE),
+    ],
+)
+def test_without_exactly_one_layout_a_file_is_refused(content: bytes, problem: FileProblem) -> None:
+    session = session_with(SEMICOLON, OLD)
+
+    with pytest.raises(FileRefusedError) as error:
+        session.open("example.csv", content)
+
+    assert (error.value.problem, error.value.__context__) == (problem, None)
+    assert session.state().files == ()
 
 
 # --- FIN-06: each transaction once

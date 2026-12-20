@@ -722,6 +722,10 @@
             "type": "string",
             "title": "Profile Key"
           },
+          "profile_name": {
+            "type": "string",
+            "title": "Profile Name"
+          },
           "account_id": {
             "anyOf": [
               {
@@ -756,6 +760,7 @@
           "id",
           "name",
           "profile_key",
+          "profile_name",
           "account_id",
           "also_open_for",
           "reading"
@@ -1086,6 +1091,7 @@
           "FILE_TOO_LARGE",
           "TOO_MANY_ROWS",
           "NOT_UTF8",
+          "WRONG_ENCODING",
           "NOT_A_TEXT_FILE",
           "EMPTY_FILE",
           "BROKEN_HEADER",

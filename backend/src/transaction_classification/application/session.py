@@ -13,7 +13,6 @@ from transaction_classification.application.reading import (
     FileProblem,
     FileReader,
     FileRefusedError,
-    ReadOptions,
     SourceFile,
 )
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
@@ -121,14 +120,12 @@ class Session:
 
     def open(self, name: str, content: bytes) -> SessionState:
         """Open a file as the last one. Raise FileRefusedError if it cannot be used."""
-        source = self._reader.read(content, ReadOptions())
-        profiles = matching_profiles(source.header, self._profiles)
-        if len(profiles) != 1:  # the mapping screen (M2-03) will ask the user
-            raise FileRefusedError(FileProblem.UNKNOWN_LAYOUT)
+        profile = self._recognize(content)
+        source = self._reader.read(content, profile.read_options)
         with self._lock:
             if source.lines + sum(file.source.lines for file in self._files.values()) > MAX_ROWS:
                 raise FileRefusedError(FileProblem.TOO_MANY_ROWS)
-            file = OpenFile(str(uuid.uuid4()), name, profiles[0], source)
+            file = OpenFile(str(uuid.uuid4()), name, profile, source)
             self._files[file.id] = file
             return self._changed()
 
@@ -189,6 +186,25 @@ class Session:
             if agreed_revision is None:
                 raise FilesAreOpenError
             self._check(agreed_revision)
+
+    def _recognize(self, content: bytes) -> ImportProfile:
+        """Return the only profile that fits. Reads the header in every way that a profile names."""
+        found: list[ImportProfile] = []
+        problems: list[FileProblem] = []
+        ways = dict.fromkeys(profile.read_options for profile in self._profiles)
+        for way in ways:
+            try:
+                header = self._reader.read_header(content, way)
+            except FileRefusedError as error:
+                problems.append(error.problem)
+                continue
+            written_so = tuple(one for one in self._profiles if one.read_options == way)
+            found += matching_profiles(header, written_so)
+        if len(found) == 1:
+            return found[0]
+        if ways and len(problems) == len(ways):  # no way to read it at all
+            raise FileRefusedError(problems[0])
+        raise FileRefusedError(FileProblem.UNKNOWN_LAYOUT)  # M2-03 will ask the user
 
     def _other_accounts(self, file: OpenFile) -> tuple[str, ...]:
         if file.account_id is None or file.source.lines == 0:

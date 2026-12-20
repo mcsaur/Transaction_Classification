@@ -93,6 +93,72 @@ def test_the_delimiter_comes_from_the_options(delimiter: str) -> None:
     assert file.rows == (SourceRow(2, ("1", "A")),)
 
 
+@pytest.mark.parametrize("before", ["", "Example Bank\n", '\n"My; account\n41,23;a;b;c\n'])
+def test_lines_before_the_header_are_left_out(before: str) -> None:
+    count = before.count("\n")
+    options = ReadOptions(lines_before_header=count)
+
+    file = read(f"{before}\nDate,Details\n1,A\n", options)
+
+    # An empty line may still come first, and the numbers are those of the whole file.
+    assert file == SourceFile(("Date", "Details"), (SourceRow(count + 3, ("1", "A")),), (), 1)
+
+
+def test_a_file_with_nothing_after_the_lines_before_the_header_is_empty() -> None:
+    with pytest.raises(FileRefusedError) as error:
+        read("Date,Details\n1,A\n", ReadOptions(lines_before_header=2))
+
+    assert error.value.problem is FileProblem.EMPTY_FILE
+
+
+WINDOWS = ReadOptions(encoding="windows-1252")
+
+
+def test_windows_1252_is_read_only_if_it_is_named() -> None:
+    content = "Date,Details\n1,CAFÉ €\n".encode("windows-1252")
+
+    assert read(content, WINDOWS).rows == (SourceRow(2, ("1", "CAFÉ €")),)
+    with pytest.raises(FileRefusedError) as error:
+        read(content)
+    assert error.value.problem is FileProblem.NOT_UTF8
+
+
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        ("Date,Details\n1,PRIVATE CAFÉ\n".encode(), FileProblem.WRONG_ENCODING),
+        (BOM + b"Date,Details\n1,PRIVATE\n", FileProblem.WRONG_ENCODING),
+        (b"Date,Details\n1,PRIVATE \x81\xc9\n", FileProblem.WRONG_ENCODING),
+        ("Date,Details\n1,PRIVATE\n".encode("utf-16"), FileProblem.NOT_A_TEXT_FILE),
+    ],
+)
+def test_another_encoding_is_never_read_as_windows_1252(
+    content: bytes, problem: FileProblem
+) -> None:
+    """The texts would be wrong, and with them all transaction numbers."""
+    with pytest.raises(FileRefusedError) as error:
+        read(content, WINDOWS)
+
+    assert (error.value.problem, error.value.__context__) == (problem, None)
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["", "\n , \n", '"A,B\n', "A," * MAX_COLUMNS + "A", "Intro\n\n Date ,Details\n1,A\n", "\xc9"],
+)
+@pytest.mark.parametrize("skip", [0, 1])
+def test_the_header_alone_is_the_one_of_the_whole_file(content: str, skip: int) -> None:
+    def header_or_problem(*, alone: bool) -> tuple[str, ...] | FileProblem:
+        data, options = content.encode("windows-1252"), ReadOptions(lines_before_header=skip)
+        try:
+            reader = CsvReader()
+            return reader.read_header(data, options) if alone else reader.read(data, options).header
+        except FileRefusedError as error:
+            return error.problem
+
+    assert header_or_problem(alone=True) == header_or_problem(alone=False)
+
+
 def test_a_file_without_rows_is_not_an_error() -> None:
     assert read("Date,Details\n") == SourceFile(("Date", "Details"), (), (), 0)
 

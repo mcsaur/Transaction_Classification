@@ -25,10 +25,29 @@ from transaction_classification.main import PACKS_FOLDER
 FILES = Path(__file__).parents[2] / "fixtures" / "synthetic" / "bank-files"
 SHIPPED = load_import_profiles(PACKS_FOLDER)
 
+# Everything that a layout can say about how a file is written. Positive amounts are money out.
+OTHER_WAY: dict[str, Any] = {
+    "schema_version": 1,
+    "key": "example-other-way",
+    "name": "Example Card",
+    "format_key": "csv",
+    "encoding": "windows-1252",
+    "delimiter": ";",
+    "decimal_character": ",",
+    "lines_before_header": 2,
+    "header": ["Tag", "Text", "Betrag"],
+    "columns": {
+        "transaction_date": {"name": "Tag", "format": "DD.MM.YYYY"},
+        "original_description": {"name": "Text"},
+        "amount": {"name": "Betrag", "money_out": "positive"},
+    },
+}
+
 # Two small layouts without a real bank: one signed column, and one column for each direction.
 SIGNED: dict[str, Any] = {
     "schema_version": 1,
     "key": "example-signed",
+    "name": "Example Signed",
     "format_key": "csv",
     "header": ["Day", "Text", "Sum", "State"],
     "columns": {
@@ -193,6 +212,31 @@ def test_a_pending_row_is_skipped_even_if_it_is_incomplete() -> None:
     assert [(one.line, one.problem) for one in result.invalid] == [(4, "unknown_status")]
 
 
+def test_a_file_written_in_another_way_is_read_as_the_layout_says() -> None:
+    profile = ImportProfile.model_validate(OTHER_WAY)
+    text = (
+        "Example Bank; Überblick\n\nTag;Text;Betrag\n"
+        "01.02.2026;CAFÉ, MÜNCHEN;1234,56\n"
+        "02.02.2026;REFUND;-5\n"
+        "03.02.2026;NOTHING;0,00\n"
+        "04.02.2026;OTHER STYLE;1.234,56\n"
+        "05.02.2026;OTHER STYLE;5.00\n"
+    )
+
+    source = CsvReader().read(text.encode("windows-1252"), profile.read_options)
+    result = to_transactions(source, profile, Currency.EUR)
+
+    assert [(one.line, str(one.amount), one.original_text) for one in result.transactions] == [
+        (4, "-1234.56", "CAFÉ, MÜNCHEN"),
+        (5, "5.00", "REFUND"),
+        (6, "0.00", "NOTHING"),
+    ]
+    assert [(one.line, one.problem) for one in result.invalid] == [
+        (7, "not_an_amount"),
+        (8, "not_an_amount"),
+    ]
+
+
 def test_a_transaction_does_not_show_its_content() -> None:
     result = rows(SIGNED, "01/02/2026,PRIVATE,-1234.56,Done", "01/02/2026,PRIVATE,PRIVATE,Done")
 
@@ -244,6 +288,31 @@ WRONG = {
         with_columns(SIGNED, status={"name": "State", "import": ["Done"], "skip": ["Done"]}),
         "imported and skipped",
     ),
+    "no name": ({k: v for k, v in SIGNED.items() if k != "name"}, "name"),
+    "empty name": ({**SIGNED, "name": " "}, "name"),
+    "unknown encoding": ({**SIGNED, "encoding": "utf-16"}, "encoding"),
+    "unknown delimiter": ({**SIGNED, "delimiter": ":"}, "delimiter"),
+    "unknown decimal character": ({**SIGNED, "decimal_character": "'"}, "decimal_character"),
+    "too many lines before the header": (
+        {**SIGNED, "lines_before_header": 51},
+        "lines_before_header",
+    ),
+    "unclear sign": (
+        with_columns(SIGNED, amount={"name": "Sum", "money_out": "both"}),
+        "columns.amount.money_out",
+    ),
+    "too many status values": (
+        with_columns(SIGNED, status={"name": "State", "import": [f"Done {n}" for n in range(11)]}),
+        "columns.status.import",
+    ),
+    "long status to skip": (
+        with_columns(SIGNED, status={"name": "State", "import": ["Done"], "skip": ["A" * 41]}),
+        "columns.status.skip",
+    ),
+    "long empty category": (
+        with_columns(SIGNED, bank_category={"name": "State", "empty_values": ["A" * 41]}),
+        "columns.bank_category.empty_values",
+    ),
     "nothing to import": (
         with_columns(SIGNED, status={"name": "State", "import": [], "skip": ["Open"]}),
         "columns.status.import",
@@ -275,6 +344,39 @@ def test_a_wrong_profile_is_refused_with_its_reason(
 
     assert "example-signed.json" in str(error.value)
     assert reason in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "12/31/2026",
+        "2026-12-31",
+        "31.12.26",
+        "2026-12-31T10:00Z",
+        "41.23",
+        "-5",
+        "$1,234.56",
+        "41,23 EUR",
+        "POS 9.00 USD@1.40000000",
+        "20261231",
+        "****1234",
+    ],
+)
+def test_a_transaction_is_never_taken_for_the_header(tmp_path: Path, value: str) -> None:
+    """A file without a header would otherwise put its first row into the saved layout."""
+    profile = {**SIGNED, "header": [*SIGNED["header"], value]}
+
+    with pytest.raises(ProfileFileError, match="looks like a transaction") as error:
+        load_import_profiles(packs_with(tmp_path, "example-signed.json", json.dumps(profile)))
+
+    assert value not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "name", ["Address 2", "Amount (CAD)", "Memo/Notes", "1st Text", "Betrag €"]
+)
+def test_unusual_column_names_are_allowed(name: str) -> None:
+    ImportProfile.model_validate({**SIGNED, "header": [*SIGNED["header"], name]})
 
 
 @pytest.mark.parametrize(

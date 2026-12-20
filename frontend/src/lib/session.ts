@@ -119,6 +119,8 @@ function whyNotOpened(error: unknown): string {
       return "All open files together can have 50,000 rows. Close another file first.";
     case "NOT_UTF8":
       return "The file is not written in UTF-8. Download it again from your bank as CSV.";
+    case "WRONG_ENCODING":
+      return "The file is written in another encoding than its bank layout says.";
     case "NOT_A_TEXT_FILE":
       return "This is not a CSV file. Download it again from your bank as CSV.";
     case "EMPTY_FILE":

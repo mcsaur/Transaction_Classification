@@ -60,6 +60,22 @@ def test_anything_else_is_refused_and_not_repeated(text: str, problem: ValueProb
     assert str(error.value) == problem.value
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("41,23", "41.23"), ("-1234,5", "-1234.50"), ("5", "5.00"), (",50", "0.50")],
+)
+def test_the_decimal_character_is_given(text: str, expected: str) -> None:
+    assert str(parse_amount(text, 2, ",")) == expected
+
+
+@pytest.mark.parametrize("text", ["41.23", "1.234", "1.234,56", "1,234.56", "1,2,3", "5,"])
+def test_the_other_decimal_character_is_never_accepted(text: str) -> None:
+    with pytest.raises(WrongValueError) as error:
+        parse_amount(text, 2, ",")
+
+    assert error.value.problem is ValueProblem.NOT_AN_AMOUNT
+
+
 def test_the_number_of_decimals_depends_on_the_currency() -> None:
     assert str(parse_amount("500", 0)) == "500"
     assert str(parse_amount("1.234", 3)) == "1.234"

@@ -102,7 +102,8 @@ class _Row:
     def _amount(self) -> Decimal:
         columns = self._columns
         if columns.amount:
-            return self._parse_amount(columns.amount)
+            amount = self._parse_amount(columns.amount)
+            return -amount if columns.amount.money_out == "positive" else amount
         if not columns.money_out or not columns.money_in:  # the profile has checked this
             raise AssertionError
         out, into = self._value(columns.money_out), self._value(columns.money_in)
@@ -117,7 +118,9 @@ class _Row:
 
     def _parse_amount(self, column: Column) -> Decimal:
         try:
-            return parse_amount(self._value(column), self._currency.decimals)
+            return parse_amount(
+                self._value(column), self._currency.decimals, self._profile.decimal_character
+            )
         except WrongValueError as error:
             raise _InvalidError(error.problem, column) from None
 

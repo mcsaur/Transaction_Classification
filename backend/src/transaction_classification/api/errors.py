@@ -54,6 +54,7 @@ class Code(StrEnum):
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
     TOO_MANY_ROWS = "TOO_MANY_ROWS"
     NOT_UTF8 = "NOT_UTF8"
+    WRONG_ENCODING = "WRONG_ENCODING"
     NOT_A_TEXT_FILE = "NOT_A_TEXT_FILE"
     EMPTY_FILE = "EMPTY_FILE"
     BROKEN_HEADER = "BROKEN_HEADER"
@@ -131,6 +132,7 @@ _OF_A_FILE = {
     FileProblem.FILE_TOO_LARGE: (413, "The file is larger than 20 MiB."),
     FileProblem.TOO_MANY_ROWS: (413, "All open files together can have 50,000 rows."),
     FileProblem.NOT_UTF8: (422, "The file is not written in UTF-8."),
+    FileProblem.WRONG_ENCODING: (422, "The file is written in another encoding."),
     FileProblem.NOT_A_TEXT_FILE: (422, "The file is not a text file."),
     FileProblem.EMPTY_FILE: (422, "The file is empty."),
     FileProblem.BROKEN_HEADER: (422, "The first line of the file cannot be read."),

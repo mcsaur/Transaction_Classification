@@ -42,7 +42,7 @@ export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
             {file.name}
           </h2>
           <p className="text-sm text-muted-foreground">
-            Layout: {file.profile_key}
+            Layout: {file.profile_name}
           </p>
         </div>
         <Button

@@ -59,6 +59,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "id": file["id"],
         "name": "Relevé #1.csv",
         "profile_key": "simplii-bank-csv",
+        "profile_name": "Simplii",
         "account_id": None,
         "also_open_for": [],
         "reading": None,

@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "key": "simplii-bank-csv",
+  "name": "Simplii",
   "format_key": "csv",
   "header": ["Date", "Transaction Details", "Funds Out", "Funds In"],
   "columns": {
