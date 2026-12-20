@@ -46,6 +46,39 @@ accounts = sa.Table(
     sqlite_strict=True,
 )
 
+# One row per layout. Its versions are below. A layout is switched off, never deleted.
+import_profiles = sa.Table(
+    "import_profiles",
+    metadata,
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id"), primary_key=True, nullable=False),
+    sa.Column("key", sa.Text, primary_key=True, nullable=False),
+    # The name of the newest version, so that the database can refuse a name twice.
+    sa.Column("name", sa.Text, nullable=False),
+    sa.Column("is_active", sa.Integer, nullable=False),
+    sa.Column("revision", sa.Integer, nullable=False),
+    sa.UniqueConstraint("user_id", "name"),
+    sa.CheckConstraint("key GLOB '[a-z0-9]*' AND key NOT GLOB '*[^a-z0-9-]*'"),
+    sa.CheckConstraint("name <> '' AND name = trim(name)"),
+    sa.CheckConstraint("is_active IN (0, 1)"),
+    sa.CheckConstraint("revision >= 1"),
+    sqlite_strict=True,
+)
+
+# Every version stays as it was saved. A trigger refuses changes.
+import_profile_versions = sa.Table(
+    "import_profile_versions",
+    metadata,
+    sa.Column("user_id", sa.Text, primary_key=True, nullable=False),
+    sa.Column("key", sa.Text, primary_key=True, nullable=False),
+    sa.Column("version", sa.Integer, primary_key=True, nullable=False),
+    sa.Column("definition", sa.Text, nullable=False),
+    sa.ForeignKeyConstraint(["user_id", "key"], ["import_profiles.user_id", "import_profiles.key"]),
+    sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
+    sa.CheckConstraint("version >= 1"),
+    sa.CheckConstraint("json_valid(definition) AND json_type(definition) = 'object'"),
+    sqlite_strict=True,
+)
+
 app_settings = sa.Table(
     "app_settings",
     metadata,

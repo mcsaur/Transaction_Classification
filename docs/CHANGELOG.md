@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M2-03: the user's own layouts are saved and recognized.
+
+- New: tables `import_profiles` and `import_profile_versions` (version 0003 of the settings), and `GET`, `POST` and `PATCH /import-profiles`. The screen follows in part 4.
+- Owner decision: the key of a layout never changes. Key and name are unique, also against the layouts that come with the program.
+- Owner decision: layouts are switched off, never deleted. Every version is kept and the newest one is used. An open file keeps its version.
+- Owner decision: a column that no role uses may have no name or a repeated one.
+- Changed in Settings Storage §2: layouts that come with the program are not stored, so `institution` and `is_builtin` are gone. New test DB-08.
+
 First part of M2-03: layouts describe more kinds of CSV files.
 
 - New: a layout has a readable name, which the page shows, and can set delimiter, decimal character, encoding, the number of lines before the header, and positive amounts for money out.

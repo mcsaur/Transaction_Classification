@@ -215,12 +215,14 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 
 - **Unknown fields are refused,** so that an older program never silently ignores a field of a newer one. The same holds for a repeated field.
 - `schema_version` is the version of this description. A new optional field does not change it, because older programs refuse the field anyway. It grows when an existing field changes its meaning.
-- Either `amount`, or both `money_out` and `money_in`. Every used column is in the header, and no column is used twice.
+- Either `amount`, or both `money_out` and `money_in`. Every used column is in the header, and no column is used twice. A column that no role uses may have no name or a repeated one, for example after a delimiter at the end of the header.
 - `format` is one of `YYYY-MM-DD`, `MM/DD/YYYY`, `DD/MM/YYYY` and `DD.MM.YYYY`.
 - A status cannot be imported and skipped at once.
 - **A profile cannot contain a transaction.** A column name that looks like a date or an amount is refused: the file probably has no header, and its first row would be saved. Files without a header are not supported. Status and empty category values are limited to 10 of 40 characters each, because they are copied from rows.
 
 **Recognizing a file.** The header must have the same names in the same order, and nothing extra. Spaces at the ends and case do not matter. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
+
+**The user's own layouts** are saved in the settings file with all their versions (Settings Storage §2). Key and name are unique, also against the layouts that come with the program, and the key never changes. A file is compared with the layouts that come with the program and the user's own that are switched on. An open file keeps the version it was opened with. A saved layout that breaks a rule of a newer program is listed, but not used.
 
 The header is read in each way that a known profile names. Encoding, delimiter and the lines before the header must fit too. If several profiles fit, the program does not choose one; until the mapping screen can ask, the file is refused.
 

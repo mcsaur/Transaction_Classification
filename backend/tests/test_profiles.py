@@ -347,6 +347,25 @@ def test_a_wrong_profile_is_refused_with_its_reason(
 
 
 @pytest.mark.parametrize(
+    "header",
+    [
+        ["Day", "Text", "Sum", "State", ""],
+        ["", "Day", "", "Text", "Sum", "State", " "],
+        ["Day", "Text", "Sum", "State", "Note", "note"],
+    ],
+)
+def test_columns_that_are_not_used_may_have_no_name_or_the_same(header: list[str]) -> None:
+    profile = ImportProfile.model_validate({**SIGNED, "header": header})
+
+    assert profile.matches(tuple(header))
+    assert not profile.matches(tuple(header[:-1]))
+    values = {"Day": "01/02/2026", "Text": "A", "Sum": "-1.00", "State": "Done"}
+    row = ",".join(values.get(name.strip(), "") for name in header)
+    result = to_transactions(read(f"{','.join(header)}\n{row}"), profile, Currency.CAD)
+    assert [str(one.amount) for one in result.transactions] == ["-1.00"]
+
+
+@pytest.mark.parametrize(
     "value",
     [
         "12/31/2026",

@@ -19,6 +19,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
 from transaction_classification.application.reading import FileProblem, FileRefusedError
 from transaction_classification.application.session import (
     AccountCannotBeUsedError,
@@ -27,6 +28,9 @@ from transaction_classification.application.session import (
 )
 from transaction_classification.application.settings import (
     AccountNotFoundError,
+    LayoutKeyTakenError,
+    LayoutNameTakenError,
+    LayoutNotFoundError,
     NameTakenError,
     OldRevisionError,
     ReferenceKeyTakenError,
@@ -49,6 +53,9 @@ class Code(StrEnum):
     NAME_TAKEN = "NAME_TAKEN"
     REFERENCE_KEY_TAKEN = "REFERENCE_KEY_TAKEN"
     ACCOUNT_CANNOT_BE_USED = "ACCOUNT_CANNOT_BE_USED"
+    LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
+    LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
+    BUILT_IN_LAYOUT = "BUILT_IN_LAYOUT"
     FILES_ARE_OPEN = "FILES_ARE_OPEN"
     OLD_REVISION = "OLD_REVISION"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
@@ -114,6 +121,15 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         Code.OLD_REVISION,
         "This was changed in the meantime, for example in another tab. Nothing was saved.",
     ),
+    LayoutNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
+    LayoutNameTakenError: (409, Code.LAYOUT_NAME_TAKEN, "Another layout has this name already."),
+    LayoutKeyTakenError: (409, Code.LAYOUT_KEY_TAKEN, "Another layout has this key already."),
+    BuiltInLayoutError: (
+        409,
+        Code.BUILT_IN_LAYOUT,
+        "A layout that comes with the program cannot be changed, only copied.",
+    ),
+    KeyChangedError: (422, Code.INVALID_INPUT, "The key of a layout never changes."),
     FileNotOpenError: (404, Code.NOT_FOUND, "This file is not open."),
     AccountCannotBeUsedError: (
         409,

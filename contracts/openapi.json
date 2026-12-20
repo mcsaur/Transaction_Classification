@@ -136,6 +136,132 @@
         }
       }
     },
+    "/import-profiles": {
+      "get": {
+        "summary": "Get Layouts",
+        "operationId": "get_layouts",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LayoutAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Get Layouts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Layout",
+        "operationId": "add_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/import-profiles/{key}": {
+      "patch": {
+        "summary": "Change Layout",
+        "operationId": "change_layout",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/preferences": {
       "get": {
         "summary": "Get Preferences",
@@ -687,6 +813,34 @@
         "title": "AccountToChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "CategoryColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "empty_values": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Empty Values",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CategoryColumn",
+        "description": "The bank's own category."
+      },
       "ColorMode": {
         "type": "string",
         "enum": [
@@ -696,6 +850,101 @@
         ],
         "title": "ColorMode",
         "description": "Light, dark or the same as the computer."
+      },
+      "Column": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Column",
+        "description": "A column of the file, by its name in the header."
+      },
+      "Columns": {
+        "properties": {
+          "transaction_date": {
+            "$ref": "#/components/schemas/DateColumn"
+          },
+          "original_description": {
+            "$ref": "#/components/schemas/Column"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignedColumn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "money_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Column"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "money_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Column"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bank_payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Column"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bank_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryColumn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusColumn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transaction_date",
+          "original_description"
+        ],
+        "title": "Columns",
+        "description": "What each column means. All other columns are ignored."
       },
       "Currency": {
         "type": "string",
@@ -707,6 +956,38 @@
         ],
         "title": "Currency",
         "description": "The currencies that an account can have. All of them have two decimals."
+      },
+      "DateColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "format": {
+            "$ref": "#/components/schemas/DateFormat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "format"
+        ],
+        "title": "DateColumn",
+        "description": "The column with the date of the transaction."
+      },
+      "DateFormat": {
+        "type": "string",
+        "enum": [
+          "YYYY-MM-DD",
+          "MM/DD/YYYY",
+          "DD/MM/YYYY",
+          "DD.MM.YYYY"
+        ],
+        "title": "DateFormat",
+        "description": "How a bank writes dates. Always chosen by a profile or the user, never guessed."
       },
       "FileAnswer": {
         "properties": {
@@ -872,6 +1153,92 @@
         "title": "FileRows",
         "description": "The rows of a file that help to check it."
       },
+      "ImportProfile": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "format_key": {
+            "type": "string",
+            "const": "csv",
+            "title": "Format Key"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "windows-1252"
+            ],
+            "title": "Encoding",
+            "default": "utf-8"
+          },
+          "delimiter": {
+            "type": "string",
+            "enum": [
+              ",",
+              ";",
+              "\t",
+              "|"
+            ],
+            "title": "Delimiter",
+            "default": ","
+          },
+          "decimal_character": {
+            "type": "string",
+            "enum": [
+              ".",
+              ","
+            ],
+            "title": "Decimal Character",
+            "default": "."
+          },
+          "lines_before_header": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Lines Before Header",
+            "default": 0
+          },
+          "header": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Header"
+          },
+          "columns": {
+            "$ref": "#/components/schemas/Columns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "key",
+          "name",
+          "format_key",
+          "header",
+          "columns"
+        ],
+        "title": "ImportProfile",
+        "description": "The layout of one kind of bank file."
+      },
       "InvalidRowAnswer": {
         "properties": {
           "line": {
@@ -909,6 +1276,106 @@
         ],
         "title": "InvalidRowAnswer",
         "description": "A row that cannot be used, and why."
+      },
+      "LayoutAnswer": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "is_builtin": {
+            "type": "boolean",
+            "title": "Is Builtin"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "version",
+          "is_builtin",
+          "is_active",
+          "revision",
+          "definition"
+        ],
+        "title": "LayoutAnswer",
+        "description": "A layout that comes with the program, or one of the user."
+      },
+      "LayoutChange": {
+        "properties": {
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LayoutChange",
+        "description": "A new version, or the switch. Whatever is left out stays as it is."
+      },
+      "LayoutToAdd": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/ImportProfile"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "definition"
+        ],
+        "title": "LayoutToAdd",
+        "description": "A new layout of the user."
       },
       "PreferencesAnswer": {
         "properties": {
@@ -989,6 +1456,72 @@
         ],
         "title": "SessionAnswer",
         "description": "Everything that is open. Every change answers with the new state."
+      },
+      "SignedColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "money_out": {
+            "type": "string",
+            "enum": [
+              "negative",
+              "positive"
+            ],
+            "title": "Money Out"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "money_out"
+        ],
+        "title": "SignedColumn",
+        "description": "One column with the sign in the amount."
+      },
+      "StatusColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "import": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Import"
+          },
+          "skip": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Skip",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "import"
+        ],
+        "title": "StatusColumn",
+        "description": "Separates posted from pending rows. Any other value is an error that the user sees."
       },
       "Theme": {
         "type": "string",
@@ -1086,6 +1619,9 @@
           "NAME_TAKEN",
           "REFERENCE_KEY_TAKEN",
           "ACCOUNT_CANNOT_BE_USED",
+          "LAYOUT_NAME_TAKEN",
+          "LAYOUT_KEY_TAKEN",
+          "BUILT_IN_LAYOUT",
           "FILES_ARE_OPEN",
           "OLD_REVISION",
           "FILE_TOO_LARGE",

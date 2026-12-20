@@ -1,7 +1,7 @@
 """What the program remembers for a user."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
 from typing import Protocol, TypedDict
@@ -89,6 +89,32 @@ class Preferences:
     revision: int = 1
 
 
+@dataclass(frozen=True)
+class SavedLayout:
+    """A bank layout of the user, in its newest version."""
+
+    key: str
+    name: str
+    version: int
+    # The checked JSON document of the layout (Import Profiles, section 7).
+    definition: str = field(repr=False)
+    is_active: bool = True
+    # Grows with every change. A new version is one kind of change.
+    revision: int = 1
+
+
+class LayoutNameTakenError(Exception):
+    """Another layout has this name already. Nothing was saved."""
+
+
+class LayoutKeyTakenError(Exception):
+    """Another layout has this key already. Nothing was saved."""
+
+
+class LayoutNotFoundError(Exception):
+    """The user has no such layout."""
+
+
 class OldRevisionError(Exception):
     """The settings were changed in the meantime. Nothing was saved."""
 
@@ -119,6 +145,26 @@ class Settings(Protocol):
 
         Raise AccountNotFoundError, NameTakenError, or OldRevisionError if revision is not the
         current one.
+        """
+
+    def layouts(self) -> list[SavedLayout]:
+        """Return the newest version of every layout of the user, sorted by name."""
+
+    def add_layout(self, key: str, name: str, definition: str) -> SavedLayout:
+        """Save a new layout. Raise LayoutKeyTakenError or LayoutNameTakenError."""
+
+    def change_layout(
+        self,
+        key: str,
+        revision: int,
+        *,
+        new_version: tuple[str, str] | None = None,
+        is_active: bool | None = None,
+    ) -> SavedLayout:
+        """Save a new version, as name and definition, or switch the layout on or off.
+
+        Raise LayoutNotFoundError, LayoutNameTakenError, or OldRevisionError if revision is not
+        the current one.
         """
 
     def preferences(self) -> Preferences:

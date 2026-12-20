@@ -25,6 +25,7 @@ from transaction_classification.adapters.running_program import (
 from transaction_classification.adapters.settings_file import SettingsFileError, open_settings
 from transaction_classification.api.access import Access, ask_for_start_address
 from transaction_classification.api.app import create_app
+from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
 
@@ -79,7 +80,7 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                             f"A copy from before is here:\n{settings.copy_before_upgrade}"
                         )
                     user_settings = settings.for_user(settings.local_user_id)
-                    session = Session(user_settings, CsvReader(), profiles)
+                    session = Session(user_settings, CsvReader(), Layouts(user_settings, profiles))
                     return _serve(page_folder, own_folder, user_settings, session, open_browser)
             program = find_running_program(own_folder)
             address = program and ask_for_start_address(ADDRESS, program.port, program.secret)

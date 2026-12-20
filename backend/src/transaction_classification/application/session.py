@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from transaction_classification.application.bank_rows import BankFile, to_transactions
+from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.profiles import ImportProfile, matching_profiles
 from transaction_classification.application.reading import (
     MAX_ROWS,
@@ -84,13 +85,11 @@ class SessionState:
 class Session:
     """The working session of one running program. Several requests can use it at once."""
 
-    def __init__(
-        self, settings: Settings, reader: FileReader, profiles: tuple[ImportProfile, ...]
-    ) -> None:
+    def __init__(self, settings: Settings, reader: FileReader, layouts: Layouts) -> None:
         """Start without files."""
         self._settings = settings
         self._reader = reader
-        self._profiles = profiles
+        self.layouts = layouts
         self._files: dict[str, OpenFile] = {}
         # Grows with every change and never starts again, also not after finish().
         self._revision = 1
@@ -191,14 +190,16 @@ class Session:
         """Return the only profile that fits. Reads the header in every way that a profile names."""
         found: list[ImportProfile] = []
         problems: list[FileProblem] = []
-        ways = dict.fromkeys(profile.read_options for profile in self._profiles)
+        # Read anew, so that a layout saved a moment ago is used.
+        profiles = self.layouts.to_recognize()
+        ways = dict.fromkeys(profile.read_options for profile in profiles)
         for way in ways:
             try:
                 header = self._reader.read_header(content, way)
             except FileRefusedError as error:
                 problems.append(error.problem)
                 continue
-            written_so = tuple(one for one in self._profiles if one.read_options == way)
+            written_so = tuple(one for one in profiles if one.read_options == way)
             found += matching_profiles(header, written_so)
         if len(found) == 1:
             return found[0]
