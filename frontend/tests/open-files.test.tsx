@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { Account } from "@/lib/api";
 import { count, showAmount } from "@/lib/session";
 
-import { FakeProgram, newFile, openPage, refuse } from "./program";
+import {
+  FakeProgram,
+  fileWithoutLayout,
+  newFile,
+  openPage,
+  refuse,
+} from "./program";
 
 const CHECKING: Account = {
   id: "id-1",
@@ -257,6 +263,86 @@ describe("an open file", () => {
         name: "Checking 1,234 2,000.00 CAD -1,234,567.89 CAD",
       }),
     ).toBeVisible();
+  });
+
+  test("says that the program does not know its layout yet", async () => {
+    program.session = {
+      revision: 2,
+      files: [fileWithoutLayout("file-1", "unknown.csv")],
+      accounts: [],
+    };
+    openPage(program);
+    await screen.findByRole("heading", { name: "unknown.csv" });
+
+    const file = card("unknown.csv");
+    expect(
+      await file.findByText(/does not know the layout of this file yet/),
+    ).toBeVisible();
+    expect(file.queryByText(/^Layout:/)).toBeNull();
+    expect(file.queryByLabelText("Bank layout")).toBeNull();
+
+    await userEvent.selectOptions(
+      file.getByLabelText("Account"),
+      "Checking (CAD)",
+    );
+
+    await waitFor(() => {
+      expect(program.session.files[0]?.account_id).toBe("id-1");
+    });
+    expect(file.queryByText("Period")).toBeNull();
+  });
+
+  test("lets the user choose between layouts that fit", async () => {
+    program.session = {
+      revision: 2,
+      files: [
+        fileWithoutLayout("file-1", "twin.csv", [
+          { key: "example-one", name: "Example One" },
+          { key: "example-two", name: "Example Two" },
+        ]),
+      ],
+      accounts: [],
+    };
+    openPage(program);
+    await screen.findByRole("heading", { name: "twin.csv" });
+    const file = card("twin.csv");
+    await userEvent.selectOptions(
+      await file.findByLabelText("Account"),
+      "Checking (CAD)",
+    );
+    expect(file.queryByText("Period")).toBeNull();
+
+    await userEvent.selectOptions(
+      file.getByLabelText("Bank layout"),
+      "Example Two",
+    );
+
+    expect(await file.findByText("Layout: Example Two")).toBeVisible();
+    expect(file.queryByLabelText("Bank layout")).toBeNull();
+    expect(file.getByText("Period")).toBeVisible();
+    expect(program.fileChanges.at(-1)).toEqual({ profile_key: "example-two" });
+  });
+
+  test("explains a layout that does not fit any more", async () => {
+    program.session = {
+      revision: 2,
+      files: [
+        fileWithoutLayout("file-1", "twin.csv", [
+          { key: "example-one", name: "Example One" },
+          { key: "example-two", name: "Example Two" },
+        ]),
+      ],
+      accounts: [],
+    };
+    openPage(program);
+    await screen.findByRole("heading", { name: "twin.csv" });
+    const choice = card("twin.csv").getByLabelText("Bank layout");
+    // In the meantime, the layout was switched off in another tab.
+    program.session.files = [fileWithoutLayout("file-1", "twin.csv")];
+
+    await userEvent.selectOptions(choice, "Example One");
+
+    expect(await alertWith("does not fit the file any more")).toBeVisible();
   });
 
   test("never hides how many invalid lines there are", async () => {

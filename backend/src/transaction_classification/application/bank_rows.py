@@ -1,6 +1,7 @@
 """Turns the rows of a bank file into transactions, as the profile of the bank says."""
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from transaction_classification.application.profiles import Column, ImportProfile
@@ -28,6 +29,17 @@ class BankFile:
     # Lines of rows that are still pending at the bank.
     skipped: tuple[int, ...]
     invalid: tuple[InvalidRow, ...]
+
+
+@dataclass(frozen=True)
+class Totals:
+    """What some transactions of one account add up to."""
+
+    currency_code: str
+    transactions: int
+    money_in: Decimal = field(repr=False)
+    # Negative, like every amount that leaves the account.
+    money_out: Decimal = field(repr=False)
 
 
 class ProfileDoesNotFitError(Exception):
@@ -129,3 +141,15 @@ class _Row:
 
     def _optional(self, column: Column | None) -> str | None:
         return (self._value(column) or None) if column else None
+
+
+def add_up(transactions: Sequence[BankTransaction], currency: Currency) -> Totals:
+    """Return what the transactions add up to, money in and out apart."""
+    amounts = [one.amount for one in transactions]
+    zero = Decimal(0).scaleb(-currency.decimals)  # so that "nothing" is written as 0.00
+    return Totals(
+        currency.value,
+        len(amounts),
+        sum((amount for amount in amounts if amount > 0), zero),
+        sum((amount for amount in amounts if amount < 0), zero),
+    )

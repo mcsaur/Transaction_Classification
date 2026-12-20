@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Third part of M2-03: a file with an unknown layout stays open.
+
+- New: a file that no layout fits, or several do, opens without a layout. Only files that are too large, too long, empty or not text are refused. The page says so, and offers the layouts that fit.
+- New: `POST /session/files/{id}/preview` tries a draft layout and changes nothing. `PATCH /session/files/{id}` also takes `profile_key`. New codes `LAYOUT_ALREADY_CHOSEN` and `LAYOUT_DOES_NOT_FIT`.
+- Owner decision: such a file is kept as it was sent only until it has a layout. Every line but the first counts towards the limit of the session.
+- Owner decision: roles are suggested from common English column names only. Dates and signs are never guessed.
+- Corrected: the checks of `main` were cancelled by a run of a pull request, so the badge in the README looked red although nothing had failed.
+
 Second part of M2-03: the user's own layouts are saved and recognized.
 
 - New: tables `import_profiles` and `import_profile_versions` (version 0003 of the settings), and `GET`, `POST` and `PATCH /import-profiles`. The screen follows in part 4.

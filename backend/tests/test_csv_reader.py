@@ -243,3 +243,55 @@ def test_no_line_is_lost_whatever_it_contains(lines: list[str]) -> None:
     assert len(file.rows) + len(file.invalid) + file.empty_lines == len(lines)
     numbers = [row.line for row in file.rows] + [row.line for row in file.invalid]
     assert len(set(numbers)) == len(numbers)
+
+
+# --- Counting the lines of a file whose layout is not known
+
+
+@pytest.mark.parametrize(
+    ("content", "lines"),
+    [
+        (b"A", 1),
+        (b"A\n", 1),
+        (b"A\r\nB\r\n", 2),
+        (b"A\rB\r", 2),
+        (b"A\n\nB", 3),
+        (b"\xef\xbb\xbfA,\xc9\nB", 2),
+        ("A\u2028B\u0085C".encode(), 1),
+    ],
+)
+def test_lines_are_counted_whatever_the_encoding(content: bytes, lines: int) -> None:
+    assert CsvReader().count_lines(content) == lines
+
+
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        (b"A\n" * (MAX_ROWS + 2), FileProblem.TOO_MANY_ROWS),
+        (b"A\r" * (MAX_ROWS + 2), FileProblem.TOO_MANY_ROWS),
+        (b"A" * (MAX_FILE_BYTES + 1), FileProblem.FILE_TOO_LARGE),
+        (b"A\0B", FileProblem.NOT_A_TEXT_FILE),
+        (b"\xef\xbb\xbf;,|\t \r\n", FileProblem.EMPTY_FILE),
+    ],
+)
+def test_a_file_that_can_never_be_read_is_not_counted(content: bytes, problem: FileProblem) -> None:
+    with pytest.raises(FileRefusedError) as error:
+        CsvReader().count_lines(content)
+
+    assert error.value.problem is problem
+
+
+def test_the_most_lines_are_counted() -> None:
+    assert CsvReader().count_lines(b"A\n" * (MAX_ROWS + 1)) == MAX_ROWS + 1
+
+
+@given(st.text(alphabet='AÉ1,;\n\r"\u2028', min_size=1, max_size=30), st.integers(0, 3))
+def test_a_layout_never_finds_more_lines_than_were_counted(text: str, before: int) -> None:
+    """So choosing a layout never takes a session over its limit."""
+    content = text.encode()
+    try:
+        counted = CsvReader().count_lines(content)
+        found = CsvReader().read(content, ReadOptions(lines_before_header=before))
+    except FileRefusedError:
+        return
+    assert found.lines <= counted - 1

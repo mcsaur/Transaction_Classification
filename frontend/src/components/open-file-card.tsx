@@ -8,6 +8,7 @@ import {
   ROW_PROBLEMS,
   showAmount,
   useChooseAccount,
+  useChooseLayout,
   useCloseFile,
   useFileRows,
   whyNothingChanged,
@@ -27,8 +28,9 @@ interface OpenFileCardProps {
 export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
   const title = useId();
   const choose = useChooseAccount(file.id);
+  const chooseLayout = useChooseLayout(file.id);
   const close = useCloseFile(file.id);
-  const error = choose.error ?? close.error;
+  const error = choose.error ?? chooseLayout.error ?? close.error;
   const chosen = choose.isPending ? choose.variables : file.account_id;
 
   return (
@@ -41,9 +43,11 @@ export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
           <h2 id={title} className="font-semibold break-words">
             {file.name}
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Layout: {file.profile_name}
-          </p>
+          {file.profile_name !== null && (
+            <p className="text-sm text-muted-foreground">
+              Layout: {file.profile_name}
+            </p>
+          )}
         </div>
         <Button
           variant="outline"
@@ -58,6 +62,36 @@ export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
           Close
         </Button>
       </div>
+      {file.profile_key === null && file.layout_choices.length === 0 && (
+        <p className="rounded-md bg-review-background p-3 text-sm text-review">
+          The program does not know the layout of this file yet, so it cannot
+          read the rows. The screen to describe a new layout is not built yet.
+        </p>
+      )}
+      {file.profile_key === null && file.layout_choices.length > 0 && (
+        <Field
+          label="Bank layout"
+          hint="Several layouts fit this file. Choose the one of its bank."
+          error={undefined}
+        >
+          {(input) => (
+            <select
+              {...input}
+              value={chooseLayout.isPending ? chooseLayout.variables : ""}
+              onChange={(event) => {
+                chooseLayout.mutate(event.target.value);
+              }}
+            >
+              <option value="">Choose</option>
+              {file.layout_choices.map((layout) => (
+                <option key={layout.key} value={layout.key}>
+                  {layout.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       <Field
         label="Account"
         {...(!chosen && {

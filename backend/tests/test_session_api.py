@@ -60,6 +60,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "name": "Relevé #1.csv",
         "profile_key": "simplii-bank-csv",
         "profile_name": "Simplii",
+        "layout_choices": [],
         "account_id": None,
         "also_open_for": [],
         "reading": None,
@@ -177,10 +178,8 @@ def test_an_account_without_bank_files_is_refused(page: TestClient) -> None:
     ("content", "status", "code"),
     [
         (b"", 422, "EMPTY_FILE"),
-        (b"PRIVATE,\xc9\n", 422, "NOT_UTF8"),
+        (b" ,\n;\n", 422, "EMPTY_FILE"),
         (b"PRIVATE\0\n", 422, "NOT_A_TEXT_FILE"),
-        (b'"PRIVATE\n', 422, "BROKEN_HEADER"),
-        (b"PRIVATE,Other\n1,2\n", 422, "UNKNOWN_LAYOUT"),
         (b"PRIVATE\n" * 50_002, 413, "TOO_MANY_ROWS"),
         (b"PRIVATE\n" * (MAX_FILE_BYTES // 8 + 1), 413, "FILE_TOO_LARGE"),
     ],
@@ -238,3 +237,137 @@ def test_quit_needs_an_agreement_while_files_are_open(page: TestClient) -> None:
     assert page.get(PATH).json() == state
 
     assert page.post("/api/v1/quit", headers=at(state["revision"])).status_code == 204
+
+
+# --- M2-03: a file without a layout
+
+CARD = "Tag;Text;Betrag;\n01.02.2026;PRIVATE CAFE;12,50;\n"
+DRAFT: dict[str, Any] = {
+    "delimiter": ";",
+    "decimal_character": ",",
+    "columns": {
+        "transaction_date": {"name": "Tag", "format": "DD.MM.YYYY"},
+        "original_description": {"name": "Text"},
+        "amount": {"name": "Betrag", "money_out": "positive"},
+    },
+}
+LAYOUT = {
+    **DRAFT,
+    "schema_version": 1,
+    "key": "example-card",
+    "name": "Example Card",
+    "format_key": "csv",
+    "header": ["Tag", "Text", "Betrag", ""],
+}
+
+
+@pytest.mark.parametrize("content", [CARD.encode(), b"PRIVATE,\xc9\n", b'"PRIVATE\n1,2\n'])
+def test_a_file_without_a_layout_is_opened_without_one(page: TestClient, content: bytes) -> None:
+    answer = open_file(page, content)
+
+    assert answer.status_code == 201
+    (file,) = answer.json()["files"]
+    assert {key: file[key] for key in ("profile_key", "profile_name", "layout_choices")} == {
+        "profile_key": None,
+        "profile_name": None,
+        "layout_choices": [],
+    }
+    assert "PRIVATE" not in answer.text
+    assert page.get(f"{FILES}/{file['id']}").json()["first_transactions"] == []
+
+
+def test_a_draft_is_tried_and_the_layout_chosen(page: TestClient) -> None:
+    state = open_file(page, CARD).json()
+    path = f"{FILES}/{state['files'][0]['id']}"
+
+    shown = page.post(f"{path}/preview", json={"delimiter": ";"}).json()
+    assert shown["header"] == ["Tag", "Text", "Betrag", ""]
+    assert shown["first_rows"] == [
+        {"line": 2, "values": ["01.02.2026", "PRIVATE CAFE", "12,50", ""]}
+    ]
+    assert (shown["suggested"], shown["reading"], shown["problem"]) == ({}, None, None)
+
+    account_id = new_account(page)
+    state = page.patch(path, json={"account_id": account_id}, headers=at(2)).json()
+    tried = page.post(f"{path}/preview", json=DRAFT).json()
+    assert (tried["layout_problems"], tried["date_formats"]) == ([], ["DD.MM.YYYY"])
+    assert tried["reading"]["totals"] == {
+        "currency_code": "CAD",
+        "transactions": 1,
+        "money_in": "0.00",
+        "money_out": "-12.50",
+    }
+    assert tried["reading"]["first_transactions"][0]["amount"] == "-12.50"
+    assert page.get(PATH).json() == state  # trying changes nothing
+
+    assert page.post("/api/v1/import-profiles", json={"definition": LAYOUT}).status_code == 201
+    chosen = page.patch(path, json={"profile_key": "example-card"}, headers=at(3))
+    (file,) = chosen.json()["files"]
+    assert (file["profile_key"], file["profile_name"]) == ("example-card", "Example Card")
+    assert file["reading"]["totals"] == tried["reading"]["totals"]
+    again = page.post(f"{path}/preview", json=DRAFT)
+    assert (again.status_code, again.json()["code"]) == (409, "LAYOUT_ALREADY_CHOSEN")
+
+
+def test_a_draft_shows_every_invalid_row(page: TestClient) -> None:
+    rows = "".join(f"0{day}.02.2026;ROW;x;\n" for day in range(1, 4))
+    path = f"{FILES}/{open_file(page, 'Tag;Text;Betrag;\n' + rows).json()['files'][0]['id']}"
+    changed = page.patch(path, json={"account_id": new_account(page)}, headers=at(2))
+    assert changed.status_code == 200
+
+    reading = page.post(f"{path}/preview", json=DRAFT).json()["reading"]
+
+    assert (reading["invalid"], reading["first_transactions"]) == (3, [])
+    assert reading["invalid_rows"] == [
+        {"line": line, "problem": "not_an_amount", "column": "Betrag"} for line in (2, 3, 4)
+    ]
+
+
+def test_a_draft_that_cannot_be_read_is_explained(page: TestClient) -> None:
+    accents = CARD.replace("CAFE", "CAFÉ")
+    path = f"{FILES}/{open_file(page, accents.encode()).json()['files'][0]['id']}"
+
+    answer = page.post(f"{path}/preview", json={**DRAFT, "encoding": "windows-1252"})
+
+    assert answer.status_code == 200
+    assert answer.json()["problem"] == "wrong_encoding"
+    assert "PRIVATE" not in answer.text
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "code"),
+    [
+        ({"profile_key": "simplii-bank-csv"}, 409, "LAYOUT_DOES_NOT_FIT"),
+        ({"profile_key": "unknown"}, 409, "LAYOUT_DOES_NOT_FIT"),
+        ({}, 422, "INVALID_INPUT"),
+        ({"profile_key": ""}, 422, "INVALID_INPUT"),
+    ],
+)
+def test_a_wrong_layout_choice_is_refused(
+    page: TestClient, body: dict[str, str], status: int, code: str
+) -> None:
+    state = open_file(page, CARD).json()
+
+    answer = page.patch(f"{FILES}/{state['files'][0]['id']}", json=body, headers=at(2))
+
+    assert (answer.status_code, answer.json()["code"]) == (status, code)
+    assert page.get(PATH).json() == state
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        {"delimiter": ":"},
+        {"encoding": "utf-16"},
+        {"lines_before_header": 51},
+        {"decimal_character": "'"},
+        {"columns": []},
+        {"unknown": 1},
+    ],
+)
+def test_a_wrong_draft_is_refused(page: TestClient, draft: dict[str, object]) -> None:
+    path = f"{FILES}/{open_file(page, CARD).json()['files'][0]['id']}"
+
+    answer = page.post(f"{path}/preview", json=draft)
+
+    assert (answer.status_code, answer.json()["code"]) == (422, "INVALID_INPUT")

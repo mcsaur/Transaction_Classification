@@ -113,7 +113,7 @@ class ImportProfile(_Strict):
 
     @model_validator(mode="after")
     def _columns_are_clear(self) -> Self:
-        if any(_is_from_a_row(name) for name in self.header):
+        if any(looks_like_a_row(name) for name in self.header):
             raise ValueError("the header looks like a transaction, not like names of columns")
         header = [comparable(name) for name in self.header]
         used = [comparable(name) for name in self.columns.names()]
@@ -139,7 +139,7 @@ class ImportProfile(_Strict):
         return [comparable(name) for name in self.header].index(comparable(column.name))
 
 
-def _is_from_a_row(name: str) -> bool:
+def looks_like_a_row(name: str) -> bool:
     """Say whether this is a value. A profile is saved, and must not contain a transaction."""
     has_digit = any(character.isdigit() for character in name)
     has_letter = any(character.isalpha() for character in name)

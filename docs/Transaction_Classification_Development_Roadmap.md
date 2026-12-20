@@ -49,7 +49,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 |---|---|---|
 | M2-01 | CSV reader and profiles for Simplii and USAA | FIN-01 to 05, 17, 20. **Done,** except the parts of FIN-04 and FIN-17 that need the mapping screen and the export |
 | M2-02 | Working session in memory: open, close, list, finish. With open files, the Quit button asks first | FIN-06, FIN-08; SEC-04 to 06. **Done** |
-| M2-03 | Mapping screen, in four parts: more settings in a layout (**done**), saved layouts (**done**), unknown files in the session, the screen | An unknown file can be mapped once and is recognized the next time |
+| M2-03 | Mapping screen, in four parts: more settings in a layout (**done**), saved layouts (**done**), unknown files in the session (**done**), the screen | An unknown file can be mapped once and is recognized the next time |
 | M2-04 | Type from patterns and fallback | CE-04, FIN-10, FIN-16 |
 | M2-05 | Transaction numbers | FIN-07, 18, 29 to 31, 33 and the generated overlap test |
 
@@ -149,4 +149,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M2-03, the mapping screen: open files with a layout that the program does not know. Next is part 3: an unknown file stays open, with a preview of a mapping.
+1. M2-03, the mapping screen: open files with a layout that the program does not know. Next is part 4: the screen itself.

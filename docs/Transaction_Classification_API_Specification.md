@@ -67,10 +67,12 @@ Codes so far. An existing code never changes its meaning.
 | `REFERENCE_KEY_TAKEN` | 409 |
 | `ACCOUNT_CANNOT_BE_USED` | 409 |
 | `FILES_ARE_OPEN` | 409 |
-| `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT` | 409 |
+| `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
 | `FILE_TOO_LARGE`, `TOO_MANY_ROWS` | 413 |
 | `NOT_UTF8`, `WRONG_ENCODING`, `NOT_A_TEXT_FILE`, `EMPTY_FILE`, `BROKEN_HEADER`, `UNKNOWN_LAYOUT` | 422 |
+
+Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT_A_TEXT_FILE` and `EMPTY_FILE`. The other codes of a file keep their meaning and appear as `problem` in a preview.
 | `INVALID_INPUT` | 422 |
 | `MISSING_REVISION` | 428 |
 | `UNEXPECTED_ERROR` | 500 |
@@ -81,9 +83,10 @@ Codes so far. An existing code never changes its meaning.
 |---|---|
 | `GET /session` | Revision, open files with counts and totals, and totals per account with each transaction once. Counts per state follow in M4 |
 | `DELETE /session` | Finish: discard everything |
-| `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`, percent-encoded, because file names can contain accents. The file has no amounts yet, because its currency comes from the account |
+| `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`, percent-encoded, because file names can contain accents. The file has no amounts yet, because its currency comes from the account. A file that no layout fits, or several do, opens without a layout: `profile_key` is `null`, and `layout_choices` lists the layouts that fit. Only files that are too large, too long, empty or not text are refused |
 | `GET /session/files/{file_id}` | The first ten transactions, the lines skipped, and the invalid rows with line, reason and column |
-| `PATCH /session/files/{file_id}` | Set the account; rows are read again. A profile, or a mapping that is still being edited, follows in M2-03 |
+| `PATCH /session/files/{file_id}` | Set the account, the layout (`profile_key`), or both; rows are read again. A layout only for a file without one, and it must fit (`LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT`). All or nothing |
+| `POST /session/files/{file_id}/preview` | Try a draft layout on a file without one. Answers with the columns, the first 20 rows as they are, suggested roles, the date formats that fit every date, whether the first line looks like a transaction, the problems of the draft, and with an account the first 20 transactions, invalid rows and totals. Changes nothing, so it needs no `If-Match` |
 | `DELETE /session/files/{file_id}` | Close one file and drop its rows |
 | `GET /session/rows` | Filter by state, account, date, type, payee, category, bank category or text |
 | `GET /session/rows/{row_id}` | Original text, cleaned text, type, payee, category, each with method and reason, and other candidates |

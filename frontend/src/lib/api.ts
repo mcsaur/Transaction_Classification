@@ -121,6 +121,17 @@ export async function chooseAccount(
   return (await answer.json()) as Session;
 }
 
+/** Gives a file one of the layouts that fit it. */
+export async function chooseLayout(
+  id: string,
+  key: string,
+  revision: number,
+): Promise<Session> {
+  const change = { profile_key: key };
+  const answer = await ask(filePath(id), asPatch(change, revision));
+  return (await answer.json()) as Session;
+}
+
 export async function closeFile(
   id: string,
   revision: number,
