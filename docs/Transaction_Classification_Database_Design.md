@@ -43,7 +43,8 @@ erDiagram
 |---|---|---|
 | `users` | id, preferences_revision | One local user. No name, address or password. `preferences_revision` is one revision for all preferences in `app_settings` |
 | `accounts` | id, reference_key, name, institution, currency_code, import_profile_id?, changeover_date?, is_imported, is_active, revision | `reference_key` and `name` unique. The database refuses to change a `reference_key`. `revision` grows with every change (API Specification §2); other tables that the page can edit get one too. `import_profile_id` follows in M2. `name` is the exact name in the budget program. `is_imported` is false for accounts that exist only there, such as a credit card paid from here |
-| `import_profiles` | id, key, version, institution, definition, is_builtin | Unique key and version. Built-in profiles come from the repository and cannot be edited, only copied |
+| `import_profiles` | key, name, is_active, revision | The user's own bank layouts. Key and name unique; the key never changes. Switched off, never deleted. Layouts that come with the program are files in `packs/` and are not stored here; they cannot be changed, only copied |
+| `import_profile_versions` | key, version, definition | Every saved version of a layout, as its checked JSON document (Import Profiles §7). A version never changes; a change adds the next one, and the newest is used |
 | `target_profiles` | id, key, version, program, definition, is_builtin | Same rules as import profiles (Export Design §2) |
 | `categories` | id, template_key?, parent_id?, name, kind, is_active | Name unique under its parent, ignoring case. Two levels. Kind is expense, income, transfer or neutral and matches the parent |
 | `payees` | id, name, kind, merchant_type?, ask_each_time, is_active | Name unique, ignoring case. Kind is merchant, person, payment_service, own_account, cash or other. `ask_each_time` starts as true for a person and a payment service |
@@ -111,6 +112,7 @@ A readable JSON file with a schema version, for moving and sharing. The user pic
 | DB-05 | Payee, identifying text and "always" choice are saved together or not at all |
 | DB-06 | Export settings, import into an empty file: the same classification results and the same transaction numbers |
 | DB-07 | A newer or damaged file is left untouched |
+| DB-08 | A saved layout version never changes, and a layout is never deleted |
 
 ## 7. Later
 

@@ -114,6 +114,32 @@ def use_everything(browser: Browser) -> None:
             assert TEXT in shown  # the program really has the markers
             assert AMOUNT in shown
 
+    # A layout of the user. Its file is written in another way.
+    layout = {
+        "schema_version": 1,
+        "key": "example-own",
+        "name": "Example Own",
+        "format_key": "csv",
+        "delimiter": ";",
+        "decimal_character": ",",
+        "header": ["Day", "Text", "Sum"],
+        "columns": {
+            "transaction_date": {"name": "Day", "format": "DD.MM.YYYY"},
+            "original_description": {"name": "Text"},
+            "amount": {"name": "Sum", "money_out": "negative"},
+        },
+    }
+    body = json.dumps({"definition": layout}).encode()
+    assert browser.send("POST", "/import-profiles", body, **as_json)[0] == 201
+    own = f"Day;Text;Sum\n01.12.2026;{TEXT};-{AMOUNT.replace('.', ',')}\n".encode()
+    status, text = open_file(own)
+    assert status == 201
+    state = json.loads(text)
+    path = f"/session/files/{state['files'][-1]['id']}"
+    match = {"If_Match": f'"{state["revision"]}"'}
+    assert browser.send("PATCH", path, choice, **as_json, **match)[0] == 200
+    assert AMOUNT in browser.send("GET", path)[1]
+
     for content, expected in (
         (f"{TEXT},Other\n{ROW}".encode(), 422),
         (f"{TEXT}\n".encode("utf-16"), 422),

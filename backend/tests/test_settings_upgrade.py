@@ -24,6 +24,7 @@ from transaction_classification.adapters.settings_file import (
     SettingsFileError,
     open_settings,
 )
+from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.settings import Account, Theme
 
 SAVED = Path(__file__).parents[2] / "fixtures" / "synthetic" / "settings"
@@ -118,6 +119,22 @@ def test_settings_of_every_version_can_be_used(tmp_path: Path, version: str) -> 
     assert settings.preferences().theme == Theme.PLUM
 
 
+@pytest.mark.parametrize(
+    "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0003")
+)
+def test_saved_layouts_survive_every_upgrade(tmp_path: Path, version: str) -> None:
+    load(tmp_path / FILE_NAME, version)
+
+    opened = open_settings(tmp_path)
+    layouts = Layouts(opened.for_user(opened.local_user_id), ()).all()
+
+    assert [(one.key, one.name, one.version, one.is_active) for one in layouts] == [
+        ("example-card", "Example Card", 2, True),
+        ("example-old", "Example Old", 1, False),
+    ]
+    assert all(one.profile for one in layouts)
+
+
 @pytest.mark.parametrize("version", sorted(path.stem for path in SAVED.glob("*.sql")))
 def test_an_upgraded_file_protects_the_same_as_a_new_one(tmp_path: Path, version: str) -> None:
     """A migration that replaces a table must create its triggers again."""
@@ -136,6 +153,7 @@ def test_an_upgraded_file_protects_the_same_as_a_new_one(tmp_path: Path, version
 
     assert triggers(old) == triggers(new)
     assert "accounts_keep_reference_key" in dict(triggers(old))
+    assert "import_profile_versions_never_change" in dict(triggers(new))
 
 
 # --- A successful upgrade

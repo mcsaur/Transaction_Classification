@@ -14,17 +14,27 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy.dialects.sqlite import insert
 
-from transaction_classification.adapters.tables import accounts, app_settings, users
+from transaction_classification.adapters.tables import (
+    accounts,
+    app_settings,
+    import_profile_versions,
+    import_profiles,
+    users,
+)
 from transaction_classification.application.settings import (
     Account,
     AccountChange,
     AccountNotFoundError,
     ColorMode,
+    LayoutKeyTakenError,
+    LayoutNameTakenError,
+    LayoutNotFoundError,
     NameTakenError,
     NewAccount,
     OldRevisionError,
     Preferences,
     ReferenceKeyTakenError,
+    SavedLayout,
     Theme,
 )
 
@@ -121,6 +131,102 @@ class UserSettings:
             if connection.execute(sa.select(accounts.c.id).where(this_one)).first():
                 raise OldRevisionError
             raise AccountNotFoundError
+
+    def layouts(self) -> list[SavedLayout]:
+        """Return the newest version of every layout of the user, sorted by name."""
+        with self._engine.begin() as connection:
+            return self._layouts(connection)
+
+    def add_layout(self, key: str, name: str, definition: str) -> SavedLayout:
+        """Save a new layout. Raise LayoutKeyTakenError or LayoutNameTakenError."""
+        with _explained(), self._engine.begin() as connection:
+            connection.execute(
+                sa.insert(import_profiles).values(
+                    user_id=self._user_id, key=key, name=name, is_active=1, revision=1
+                )
+            )
+            connection.execute(
+                sa.insert(import_profile_versions).values(
+                    user_id=self._user_id, key=key, version=1, definition=definition
+                )
+            )
+            return self._layouts(connection, key)[0]
+
+    def change_layout(
+        self,
+        key: str,
+        revision: int,
+        *,
+        new_version: tuple[str, str] | None = None,
+        is_active: bool | None = None,
+    ) -> SavedLayout:
+        """Save a new version, as name and definition, or switch the layout on or off.
+
+        Raise LayoutNotFoundError, LayoutNameTakenError, or OldRevisionError if revision is not
+        the current one.
+        """
+        values: dict[str, object] = {"revision": revision + 1}
+        if is_active is not None:
+            values["is_active"] = int(is_active)
+        if new_version:
+            values["name"] = new_version[0]
+        this_one = sa.and_(import_profiles.c.user_id == self._user_id, import_profiles.c.key == key)
+        # Checks and changes in one step, so that of two changes at once only one succeeds.
+        query = sa.update(import_profiles).where(this_one, import_profiles.c.revision == revision)
+        with _explained(), self._engine.begin() as connection:
+            if connection.execute(query.values(values)).rowcount != 1:
+                if connection.execute(sa.select(import_profiles.c.key).where(this_one)).first():
+                    raise OldRevisionError
+                raise LayoutNotFoundError
+            if new_version:
+                newest = sa.select(sa.func.max(import_profile_versions.c.version)).where(
+                    import_profile_versions.c.user_id == self._user_id,
+                    import_profile_versions.c.key == key,
+                )
+                connection.execute(
+                    sa.insert(import_profile_versions).values(
+                        user_id=self._user_id,
+                        key=key,
+                        version=connection.execute(newest).scalar_one() + 1,
+                        definition=new_version[1],
+                    )
+                )
+            return self._layouts(connection, key)[0]
+
+    def _layouts(self, connection: sa.Connection, key: str | None = None) -> list[SavedLayout]:
+        versions = import_profile_versions.c
+        newest = (
+            sa.select(versions.key, sa.func.max(versions.version).label("version"))
+            .where(versions.user_id == self._user_id)
+            .group_by(versions.key)
+            .subquery()
+        )
+        layouts = import_profiles.c
+        query = (
+            sa.select(
+                layouts.key,
+                layouts.name,
+                versions.version,
+                versions.definition,
+                layouts.is_active,
+                layouts.revision,
+            )
+            .join(
+                import_profile_versions,
+                sa.and_(versions.user_id == layouts.user_id, versions.key == layouts.key),
+            )
+            .join(
+                newest, sa.and_(newest.c.key == versions.key, newest.c.version == versions.version)
+            )
+            .where(layouts.user_id == self._user_id)
+            .order_by(sa.func.lower(layouts.name), layouts.name)
+        )
+        if key is not None:
+            query = query.where(layouts.key == key)
+        return [
+            SavedLayout(**dict(row._mapping) | {"is_active": bool(row.is_active)})
+            for row in connection.execute(query)
+        ]
 
     def preferences(self) -> Preferences:
         """Return the preferences of the user."""
@@ -382,6 +488,10 @@ def _explained() -> Iterator[None]:
             raise ReferenceKeyTakenError from None
         if "accounts.name" in str(error.orig):
             raise NameTakenError from None
+        if "import_profiles.key" in str(error.orig):
+            raise LayoutKeyTakenError from None
+        if "import_profiles.name" in str(error.orig):
+            raise LayoutNameTakenError from None
         raise
 
 

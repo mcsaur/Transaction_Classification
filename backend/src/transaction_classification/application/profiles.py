@@ -9,6 +9,8 @@ from transaction_classification.application.reading import Delimiter, Encoding, 
 from transaction_classification.core.values import DateFormat, DecimalCharacter
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# A column that no role uses may have no name, or the name of another one.
+HeaderName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 # These words come from the rows of a file. With few and short ones, a profile cannot contain the
 # texts of transactions, even if somebody picks the wrong column.
 Words = Annotated[
@@ -106,7 +108,7 @@ class ImportProfile(_Strict):
     delimiter: Delimiter = ","
     decimal_character: DecimalCharacter = "."
     lines_before_header: Annotated[int, Field(ge=0, le=50)] = 0
-    header: Annotated[tuple[Name, ...], Field(min_length=1)]
+    header: Annotated[tuple[HeaderName, ...], Field(min_length=1)]
     columns: Columns
 
     @model_validator(mode="after")
@@ -115,12 +117,12 @@ class ImportProfile(_Strict):
             raise ValueError("the header looks like a transaction, not like names of columns")
         header = [comparable(name) for name in self.header]
         used = [comparable(name) for name in self.columns.names()]
-        if len(set(header)) < len(header):
-            raise ValueError("two columns in the header have the same name")
         if len(set(used)) < len(used):
             raise ValueError("a column is used twice")
         if not set(used) <= set(header):
             raise ValueError("a used column is not in the header")
+        if any(header.count(name) > 1 for name in used):
+            raise ValueError("another column in the header has the same name as a used one")
         return self
 
     @property

@@ -11,6 +11,7 @@ from hypothesis import strategies as st
 from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.profile_files import load_import_profiles
 from transaction_classification.adapters.settings_file import UserSettings
+from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.profiles import ImportProfile
 from transaction_classification.application.reading import (
     MAX_ROWS,
@@ -54,10 +55,13 @@ class Accounts:
             dataclasses.replace(one, id="later-currency", currency_code="JPY"),
         ]
 
+    def layouts(self) -> list[object]:
+        return []
+
 
 def new_session() -> Session:
     settings: Settings = Accounts()  # type: ignore[assignment]
-    return Session(settings, CsvReader(), PROFILES)
+    return Session(settings, CsvReader(), Layouts(settings, PROFILES))
 
 
 def opened(session: Session, *files: str, account: str = "one") -> SessionState:
@@ -109,7 +113,7 @@ OTHER_ROWS = "Tag;Text;Betrag\n01.02.2026;CAFÉ;-5,00\n"
 
 def session_with(*profiles: ImportProfile) -> Session:
     settings: Settings = Accounts()  # type: ignore[assignment]
-    return Session(settings, CsvReader(), (*PROFILES, *profiles))
+    return Session(settings, CsvReader(), Layouts(settings, (*PROFILES, *profiles)))
 
 
 @pytest.mark.parametrize(
@@ -402,7 +406,7 @@ def test_nothing_from_a_file_is_shown_in_messages() -> None:
 
 def test_a_real_account_can_be_used(local_settings: UserSettings) -> None:
     account = local_settings.add_account(NewAccount("example-one", "One", "Example Bank", "GBP"))
-    session = Session(local_settings, CsvReader(), PROFILES)
+    session = Session(local_settings, CsvReader(), Layouts(local_settings, PROFILES))
 
     state = opened(session, COFFEE, account=account.id)
 

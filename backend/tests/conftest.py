@@ -10,13 +10,14 @@ from transaction_classification.adapters.profile_files import load_import_profil
 from transaction_classification.adapters.settings_file import UserSettings, open_settings
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
+from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.session import Session
 from transaction_classification.main import PACKS_FOLDER
 
 
 def new_session(settings: UserSettings) -> Session:
     """Return a session without files, as the program creates it."""
-    return Session(settings, CsvReader(), load_import_profiles(PACKS_FOLDER))
+    return Session(settings, CsvReader(), Layouts(settings, load_import_profiles(PACKS_FOLDER)))
 
 
 @pytest.fixture

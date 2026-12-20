@@ -67,6 +67,7 @@ Codes so far. An existing code never changes its meaning.
 | `REFERENCE_KEY_TAKEN` | 409 |
 | `ACCOUNT_CANNOT_BE_USED` | 409 |
 | `FILES_ARE_OPEN` | 409 |
+| `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT` | 409 |
 | `OLD_REVISION` | 412 |
 | `FILE_TOO_LARGE`, `TOO_MANY_ROWS` | 413 |
 | `NOT_UTF8`, `WRONG_ENCODING`, `NOT_A_TEXT_FILE`, `EMPTY_FILE`, `BROKEN_HEADER`, `UNKNOWN_LAYOUT` | 422 |
@@ -160,7 +161,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | Path | Methods | Notes |
 |---|---|---|
 | `/accounts`, `/accounts/{id}` | GET, POST, PATCH | Rules in §4.1. An account is switched off, never deleted |
-| `/import-profiles` | GET, POST | A change creates a new version |
+| `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program |
 | `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
 | `/categories` | GET, POST, PATCH | `POST /categories/{id}/merge` moves everything to another category |
 | `/payees`, `/payees/{id}/aliases` | GET, POST, PATCH, DELETE | Creating an alias shows what else it would match |

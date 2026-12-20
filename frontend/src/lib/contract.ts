@@ -39,6 +39,41 @@ export interface paths {
         patch: operations["change_account"];
         trace?: never;
     };
+    "/import-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Layouts */
+        get: operations["get_layouts"];
+        put?: never;
+        /** Add Layout */
+        post: operations["add_layout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-profiles/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Layout */
+        patch: operations["change_layout"];
+        trace?: never;
+    };
     "/preferences": {
         parameters: {
             query?: never;
@@ -208,17 +243,67 @@ export interface components {
             is_active?: boolean;
         };
         /**
+         * CategoryColumn
+         * @description The bank's own category.
+         */
+        CategoryColumn: {
+            /** Name */
+            name: string;
+            /**
+             * Empty Values
+             * @default []
+             */
+            empty_values: string[];
+        };
+        /**
          * ColorMode
          * @description Light, dark or the same as the computer.
          * @enum {string}
          */
         ColorMode: "system" | "light" | "dark";
         /**
+         * Column
+         * @description A column of the file, by its name in the header.
+         */
+        Column: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * Columns
+         * @description What each column means. All other columns are ignored.
+         */
+        Columns: {
+            transaction_date: components["schemas"]["DateColumn"];
+            original_description: components["schemas"]["Column"];
+            amount?: components["schemas"]["SignedColumn"] | null;
+            money_out?: components["schemas"]["Column"] | null;
+            money_in?: components["schemas"]["Column"] | null;
+            bank_payee?: components["schemas"]["Column"] | null;
+            bank_category?: components["schemas"]["CategoryColumn"] | null;
+            status?: components["schemas"]["StatusColumn"] | null;
+        };
+        /**
          * Currency
          * @description The currencies that an account can have. All of them have two decimals.
          * @enum {string}
          */
         Currency: "CAD" | "USD" | "EUR" | "GBP";
+        /**
+         * DateColumn
+         * @description The column with the date of the transaction.
+         */
+        DateColumn: {
+            /** Name */
+            name: string;
+            format: components["schemas"]["DateFormat"];
+        };
+        /**
+         * DateFormat
+         * @description How a bank writes dates. Always chosen by a profile or the user, never guessed.
+         * @enum {string}
+         */
+        DateFormat: "YYYY-MM-DD" | "MM/DD/YYYY" | "DD/MM/YYYY" | "DD.MM.YYYY";
         /**
          * FileAnswer
          * @description An open file. It has no reading until the user chooses its account.
@@ -276,6 +361,52 @@ export interface components {
             invalid: components["schemas"]["InvalidRowAnswer"][];
         };
         /**
+         * ImportProfile
+         * @description The layout of one kind of bank file.
+         */
+        ImportProfile: {
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Format Key
+             * @constant
+             */
+            format_key: "csv";
+            /**
+             * Encoding
+             * @default utf-8
+             * @enum {string}
+             */
+            encoding: "utf-8" | "windows-1252";
+            /**
+             * Delimiter
+             * @default ,
+             * @enum {string}
+             */
+            delimiter: "," | ";" | "\t" | "|";
+            /**
+             * Decimal Character
+             * @default .
+             * @enum {string}
+             */
+            decimal_character: "." | ",";
+            /**
+             * Lines Before Header
+             * @default 0
+             */
+            lines_before_header: number;
+            /** Header */
+            header: string[];
+            columns: components["schemas"]["Columns"];
+        };
+        /**
          * InvalidRowAnswer
          * @description A row that cannot be used, and why.
          */
@@ -286,6 +417,41 @@ export interface components {
             problem: components["schemas"]["RowProblem"] | components["schemas"]["ValueProblem"];
             /** Column */
             column: string | null;
+        };
+        /**
+         * LayoutAnswer
+         * @description A layout that comes with the program, or one of the user.
+         */
+        LayoutAnswer: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Revision */
+            revision: number | null;
+            definition: components["schemas"]["ImportProfile"] | null;
+        };
+        /**
+         * LayoutChange
+         * @description A new version, or the switch. Whatever is left out stays as it is.
+         */
+        LayoutChange: {
+            definition?: components["schemas"]["ImportProfile"] | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
+        /**
+         * LayoutToAdd
+         * @description A new layout of the user.
+         */
+        LayoutToAdd: {
+            definition: components["schemas"]["ImportProfile"];
         };
         /**
          * PreferencesAnswer
@@ -322,6 +488,34 @@ export interface components {
             files: components["schemas"]["FileAnswer"][];
             /** Accounts */
             accounts: components["schemas"]["AccountAnswerTotals"][];
+        };
+        /**
+         * SignedColumn
+         * @description One column with the sign in the amount.
+         */
+        SignedColumn: {
+            /** Name */
+            name: string;
+            /**
+             * Money Out
+             * @enum {string}
+             */
+            money_out: "negative" | "positive";
+        };
+        /**
+         * StatusColumn
+         * @description Separates posted from pending rows. Any other value is an error that the user sees.
+         */
+        StatusColumn: {
+            /** Name */
+            name: string;
+            /** Import */
+            import: string[];
+            /**
+             * Skip
+             * @default []
+             */
+            skip: string[];
         };
         /**
          * Theme
@@ -373,7 +567,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "ACCOUNT_CANNOT_BE_USED" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -499,6 +693,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_layouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutAnswer"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_layout: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutAnswer"];
                 };
             };
             /** @description Any error */
