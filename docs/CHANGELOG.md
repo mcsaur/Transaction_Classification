@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+First part of M2-03: layouts describe more kinds of CSV files.
+
+- New: a layout has a readable name, which the page shows, and can set delimiter, decimal character, encoding, the number of lines before the header, and positive amounts for money out.
+- New: a file is recognized by its header and the way it is written.
+- Owner decision: files can be in Windows-1252 if the layout says so. The encoding is never guessed. This replaces "only UTF-8 is read" from M2-01, which contradicted FR-002.
+- Owner decision: a layout cannot contain a transaction. Column names that look like a date or an amount are refused, and status values are few and short. Files without a header are not supported.
+- New code `WRONG_ENCODING` in the API Specification §2.
+
 Second part of M2-02: the page that opens bank files. M2-02 is done.
 
 - New: the Start page opens one or several files, asks for the account of each, and shows period, totals, the first transactions, and skipped and invalid lines with the reason.

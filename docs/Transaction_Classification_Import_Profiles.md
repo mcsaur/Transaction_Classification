@@ -1,6 +1,6 @@
 # Transaction Classification — Import Profiles
 
-**Draft v0.9.3 | 2026-12-17 | Simplii and USAA layouts checked against real downloads; both profiles work, type patterns follow**
+**Draft v0.9.4 | 2026-12-20 | Simplii and USAA layouts checked against real downloads; both profiles work, type patterns follow**
 
 This document describes each supported bank file and how its rows become transactions in the open session. [Engine Design](Transaction_Classification_Engine_Design.md) covers classification, [Export Design](Transaction_Classification_Export_Design.md) the output.
 
@@ -56,12 +56,13 @@ Header names are compared after trimming spaces and ignoring case, because Simpl
 
 **How a CSV file is read.**
 
-- UTF-8, with or without a BOM. Another encoding is refused, never guessed, because a wrong guess would change the text and with it the transaction numbers.
+- UTF-8, with or without a BOM, unless the layout names Windows-1252. The encoding is never guessed, because a wrong guess would change the text and with it the transaction numbers. A file with accents in UTF-8 is also refused for a layout with Windows-1252.
 - Lines end with LF, CRLF or CR.
 - **One line is one row.** A missing quotation mark makes only its own line invalid. Otherwise all rows up to the next quotation mark would silently become one. A bank that writes line breaks inside a text needs an extension first.
-- The first line that is not empty is the header. A row needs exactly as many columns. Lines with nothing but empty values are counted as empty, not as errors.
-- Header, rows, invalid rows and empty lines add up to all lines. An invalid row is reported with its line and a reason.
-- Amounts are digits with an optional sign and a decimal point, for example `-1234.56`. Thousands separators, currency signs and a decimal comma are invalid for now. Too many decimals are invalid, never rounded (OD-07).
+- The first line that is not empty is the header. If a bank writes other lines above it, such as its name, the layout says how many. They are left out without a look at them.
+- A row needs exactly as many columns as the header. Lines with nothing but empty values are counted as empty, not as errors. Extra lines at the end of a file are shown as invalid rows, so that nothing disappears silently.
+- From the header on, header, rows, invalid rows and empty lines add up to all lines. An invalid row is reported with its line and a reason.
+- Amounts are digits with an optional sign and a decimal point, for example `-1234.56`. A layout can name the comma as decimal character instead; then a point is invalid. Thousands separators and currency signs are invalid for now. Too many decimals are invalid, never rounded (OD-07).
 - Dates must match the format exactly, and the year is 1970 or later, so that `0026` is noticed.
 - Limits: 20 MiB, 50,000 lines below the header, 100 columns and 2,000 characters per value (OD-20).
 
@@ -183,6 +184,7 @@ Profiles are versioned data, not code. The shipped ones live in `packs/import-pr
 {
   "schema_version": 1,
   "key": "usaa-bank-csv",
+  "name": "USAA",
   "format_key": "csv",
   "header": ["Date", "Description", "Original Description", "Category", "Amount", "Status"],
   "columns": {
@@ -198,6 +200,17 @@ Profiles are versioned data, not code. The shipped ones live in `packs/import-pr
 
 A bank with a column for each direction has `money_out` and `money_in` instead of `amount`: `"money_out": {"name": "Funds Out"}, "money_in": {"name": "Funds In"}`.
 
+`name` is what the page shows. These fields say how the file is written, and can be left out if the first value fits:
+
+| Field | Values |
+|---|---|
+| `encoding` | `utf-8`, `windows-1252` |
+| `delimiter` | `,`, `;`, tab or `\|` |
+| `decimal_character` | `.`, `,` |
+| `lines_before_header` | 0 to 50 |
+
+`"money_out": "negative"` is the usual sign of an amount. In files with `"positive"`, such as those of some credit cards, the sign is turned around.
+
 **Checks when a profile is loaded:**
 
 - **Unknown fields are refused,** so that an older program never silently ignores a field of a newer one. The same holds for a repeated field.
@@ -205,8 +218,11 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 - Either `amount`, or both `money_out` and `money_in`. Every used column is in the header, and no column is used twice.
 - `format` is one of `YYYY-MM-DD`, `MM/DD/YYYY`, `DD/MM/YYYY` and `DD.MM.YYYY`.
 - A status cannot be imported and skipped at once.
+- **A profile cannot contain a transaction.** A column name that looks like a date or an amount is refused: the file probably has no header, and its first row would be saved. Files without a header are not supported. Status and empty category values are limited to 10 of 40 characters each, because they are copied from rows.
 
 **Recognizing a file.** The header must have the same names in the same order, and nothing extra. Spaces at the ends and case do not matter. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
+
+The header is read in each way that a known profile names. Encoding, delimiter and the lines before the header must fit too. If several profiles fit, the program does not choose one; until the mapping screen can ask, the file is refused.
 
 **From row to transaction:**
 
@@ -227,7 +243,7 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 }
 ```
 
-A pattern's optional `payee` is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved. Fixed text positions (§5) follow with the text cleanup, the delimiter with the mapping screen.
+A pattern's optional `payee` is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved. Fixed text positions (§5) follow with the text cleanup.
 
 ## 8. Mapping screen
 

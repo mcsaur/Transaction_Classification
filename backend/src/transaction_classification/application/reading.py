@@ -11,6 +11,9 @@ MAX_ROWS = 50_000  # lines below the header, also empty and invalid ones
 MAX_COLUMNS = 100
 MAX_VALUE_LENGTH = 2_000
 
+Delimiter = Literal[",", ";", "\t", "|"]
+Encoding = Literal["utf-8", "windows-1252"]
+
 
 class FileProblem(StrEnum):
     """Why a whole file cannot be read. A code never changes its meaning."""
@@ -19,6 +22,7 @@ class FileProblem(StrEnum):
     TOO_MANY_ROWS = "too_many_rows"
     NOT_UTF8 = "not_utf8"
     NOT_A_TEXT_FILE = "not_a_text_file"
+    WRONG_ENCODING = "wrong_encoding"
     EMPTY_FILE = "empty_file"
     BROKEN_HEADER = "broken_header"
     UNKNOWN_LAYOUT = "unknown_layout"
@@ -66,7 +70,11 @@ class InvalidRow:
 
 @dataclass(frozen=True)
 class SourceFile:
-    """Everything in a file. Header, rows, invalid rows and empty lines add up to all lines."""
+    """Everything in a file, from the header on.
+
+    Header, rows, invalid rows and empty lines add up to all lines. Only the lines before the
+    header that the profile names are left out.
+    """
 
     header: tuple[str, ...]
     rows: tuple[SourceRow, ...]
@@ -83,11 +91,17 @@ class SourceFile:
 class ReadOptions:
     """How this file is written. Comes from the profile of the bank."""
 
-    delimiter: Literal[",", ";", "\t", "|"] = ","
+    delimiter: Delimiter = ","
+    encoding: Encoding = "utf-8"
+    # For example the name of the bank. They are not looked at.
+    lines_before_header: int = 0
 
 
 class FileReader(Protocol):
     """Reads one file format. Knows no bank."""
+
+    def read_header(self, content: bytes, options: ReadOptions) -> tuple[str, ...]:
+        """Return the names of the columns, as read() does. Raise FileRefusedError."""
 
     def read(self, content: bytes, options: ReadOptions) -> SourceFile:
         """Read the file. Raise FileRefusedError if that is not possible at all."""

@@ -214,6 +214,7 @@ export function newFile(id: string, name: string): OpenFile {
     id,
     name,
     profile_key: "example-bank-csv",
+    profile_name: "Example Bank",
     account_id: null,
     also_open_for: [],
     reading: null,

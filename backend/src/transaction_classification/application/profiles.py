@@ -1,12 +1,25 @@
 """Describes how a bank lays out its files (Import Profiles, section 7)."""
 
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from transaction_classification.core.values import DateFormat
+from transaction_classification.application.reading import Delimiter, Encoding, ReadOptions
+from transaction_classification.core.values import DateFormat, DecimalCharacter
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# These words come from the rows of a file. With few and short ones, a profile cannot contain the
+# texts of transactions, even if somebody picks the wrong column.
+Words = Annotated[
+    tuple[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)], ...
+    ],
+    Field(max_length=10),
+]
+
+# A date such as 12/31/2026, or an amount such as 5.00. Column names do not contain them.
+_FROM_A_ROW = re.compile(r"\d{1,4}([-/.])\d{1,2}\1\d{1,4}|\d[.,]\d{2}(?!\d)")
 
 
 class _Strict(BaseModel):
@@ -30,21 +43,22 @@ class DateColumn(Column):
 class SignedColumn(Column):
     """One column with the sign in the amount."""
 
-    money_out: Literal["negative"]
+    # Which amounts leave the account. In the files of some credit cards, the positive ones.
+    money_out: Literal["negative", "positive"]
 
 
 class CategoryColumn(Column):
     """The bank's own category."""
 
     # What the bank writes if it has no category.
-    empty_values: tuple[Name, ...] = ()
+    empty_values: Words = ()
 
 
 class StatusColumn(Column):
     """Separates posted from pending rows. Any other value is an error that the user sees."""
 
-    use: Annotated[tuple[Name, ...], Field(alias="import", min_length=1)]
-    skip: tuple[Name, ...] = ()
+    use: Annotated[Words, Field(alias="import", min_length=1)]
+    skip: Words = ()
 
     @model_validator(mode="after")
     def _is_clear(self) -> Self:
@@ -85,12 +99,20 @@ class ImportProfile(_Strict):
     # The version of this description. It grows when an existing field changes its meaning.
     schema_version: Literal[1]
     key: Annotated[str, StringConstraints(max_length=60, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+    # What the user sees.
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     format_key: Literal["csv"]
+    encoding: Encoding = "utf-8"
+    delimiter: Delimiter = ","
+    decimal_character: DecimalCharacter = "."
+    lines_before_header: Annotated[int, Field(ge=0, le=50)] = 0
     header: Annotated[tuple[Name, ...], Field(min_length=1)]
     columns: Columns
 
     @model_validator(mode="after")
     def _columns_are_clear(self) -> Self:
+        if any(_is_from_a_row(name) for name in self.header):
+            raise ValueError("the header looks like a transaction, not like names of columns")
         header = [comparable(name) for name in self.header]
         used = [comparable(name) for name in self.columns.names()]
         if len(set(header)) < len(header):
@@ -101,6 +123,11 @@ class ImportProfile(_Strict):
             raise ValueError("a used column is not in the header")
         return self
 
+    @property
+    def read_options(self) -> ReadOptions:
+        """Return what the reader needs to know."""
+        return ReadOptions(self.delimiter, self.encoding, self.lines_before_header)
+
     def matches(self, header: tuple[str, ...]) -> bool:
         """Say whether a file has exactly this header: same names, same order, nothing extra."""
         return [comparable(name) for name in header] == [comparable(name) for name in self.header]
@@ -108,6 +135,13 @@ class ImportProfile(_Strict):
     def position(self, column: Column) -> int:
         """Return where the column is in a row."""
         return [comparable(name) for name in self.header].index(comparable(column.name))
+
+
+def _is_from_a_row(name: str) -> bool:
+    """Say whether this is a value. A profile is saved, and must not contain a transaction."""
+    has_digit = any(character.isdigit() for character in name)
+    has_letter = any(character.isalpha() for character in name)
+    return (has_digit and not has_letter) or _FROM_A_ROW.search(name) is not None
 
 
 def comparable(name: str) -> str:

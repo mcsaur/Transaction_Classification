@@ -119,6 +119,7 @@ describe("opening", () => {
     [413, "FILE_TOO_LARGE", "larger than 20 MiB"],
     [413, "TOO_MANY_ROWS", "50,000 rows"],
     [422, "NOT_UTF8", "not written in UTF-8"],
+    [422, "WRONG_ENCODING", "another encoding"],
     [422, "NOT_A_TEXT_FILE", "not a CSV file"],
     [422, "EMPTY_FILE", "is empty"],
     [422, "BROKEN_HEADER", "The first line"],

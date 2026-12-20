@@ -4,6 +4,7 @@ import re
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from typing import Literal
 
 
 class ValueProblem(StrEnum):
@@ -37,16 +38,22 @@ class DateFormat(StrEnum):
 MAX_DIGITS_BEFORE_POINT = 12
 EARLIEST_YEAR = 1970  # finds a year such as 0026
 
+# Always chosen by a profile or the user, never guessed.
+DecimalCharacter = Literal[".", ","]
+
 # Decimal itself would also accept "1e5", "NaN", "1_000" and digits of other scripts.
-_AMOUNT = re.compile(r"([+-]?)([0-9]*)(?:\.([0-9]+))?")
+_AMOUNT: dict[DecimalCharacter, re.Pattern[str]] = {
+    ".": re.compile(r"([+-]?)([0-9]*)(?:\.([0-9]+))?"),
+    ",": re.compile(r"([+-]?)([0-9]*)(?:,([0-9]+))?"),
+}
 
 
-def parse_amount(text: str, decimals: int) -> Decimal:
+def parse_amount(text: str, decimals: int, decimal_character: DecimalCharacter = ".") -> Decimal:
     """Return the exact amount with this number of decimals. Nothing is ever rounded.
 
     Thousands separators are refused: in "1,234" the comma could also be a decimal character.
     """
-    found = _AMOUNT.fullmatch(text.strip())
+    found = _AMOUNT[decimal_character].fullmatch(text.strip())
     if not found or not (found[2] or found[3]):
         raise WrongValueError(ValueProblem.NOT_AN_AMOUNT)
     sign, whole, part = found[1], found[2].lstrip("0"), found[3] or ""
