@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences and accounts), DB-02, DB-03 (for the first tables), DB-07, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-01 to 03, FIN-05, FIN-20, FIN-04 (dates and decimal characters are never guessed; asking follows in M2-03), FIN-17 (pending rows are skipped; exporting them once follows in M5) and the rules between the parts of the program**
+**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences, accounts and session), DB-02, DB-03 (for the first tables), DB-07, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-01 to 03, FIN-05, FIN-06, FIN-20, SEC-04 to SEC-06 (for opening files; review and export follow), API-05 (for the session), FIN-04 (dates and decimal characters are never guessed; asking follows in M2-03), FIN-17 (pending rows are skipped; exporting them once follows in M5) and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 

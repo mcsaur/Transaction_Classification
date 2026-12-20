@@ -10,7 +10,12 @@ from pathlib import Path
 import platformdirs
 import uvicorn
 
+from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.private_folder import create_private_folder
+from transaction_classification.adapters.profile_files import (
+    ProfileFileError,
+    load_import_profiles,
+)
 from transaction_classification.adapters.running_program import (
     RunningProgram,
     announced,
@@ -20,6 +25,7 @@ from transaction_classification.adapters.running_program import (
 from transaction_classification.adapters.settings_file import SettingsFileError, open_settings
 from transaction_classification.api.access import Access, ask_for_start_address
 from transaction_classification.api.app import create_app
+from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
 
 # Never make this a setting: no other computer may reach the program (Security, section 4).
@@ -29,7 +35,7 @@ SECONDS_TO_FIND_PROGRAM = 15
 
 # Works in a copy of the repository. M7 puts the built page into the installed program.
 PAGE_FOLDER = Path(__file__).parents[3] / "frontend" / "dist"
-# The same for the bank layouts. Opening files (M2-02) loads them from here.
+# The same for the bank layouts.
 PACKS_FOLDER = Path(__file__).parents[3] / "packs"
 
 
@@ -52,6 +58,10 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
             "The page is not built yet. Run 'npm run build' in the frontend folder first."
         )
     try:
+        profiles = load_import_profiles(PACKS_FOLDER)
+    except ProfileFileError as error:
+        return _cannot_start(f"A file of the program cannot be used.\n{error}")
+    try:
         create_private_folder(own_folder)
     except OSError:
         return _cannot_start(
@@ -69,7 +79,8 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                             f"A copy from before is here:\n{settings.copy_before_upgrade}"
                         )
                     user_settings = settings.for_user(settings.local_user_id)
-                    return _serve(page_folder, own_folder, user_settings, open_browser)
+                    session = Session(user_settings, CsvReader(), profiles)
+                    return _serve(page_folder, own_folder, user_settings, session, open_browser)
             program = find_running_program(own_folder)
             address = program and ask_for_start_address(ADDRESS, program.port, program.secret)
             if address:
@@ -88,7 +99,11 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
 
 
 def _serve(
-    page_folder: Path, own_folder: Path, settings: Settings, open_browser: Callable[[str], bool]
+    page_folder: Path,
+    own_folder: Path,
+    settings: Settings,
+    session: Session,
+    open_browser: Callable[[str], bool],
 ) -> int:
     """Serve the page until the user stops the program."""
     with listen_on_free_port() as listener:
@@ -100,7 +115,7 @@ def _serve(
             server.should_exit = True
 
         config = uvicorn.Config(
-            create_app(page_folder, access, settings, stop),
+            create_app(page_folder, access, settings, session, stop),
             access_log=False,  # it would contain the start key
             log_level="warning",
             timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,

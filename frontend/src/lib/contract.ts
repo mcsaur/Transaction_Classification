@@ -57,6 +57,60 @@ export interface paths {
         patch: operations["change_preferences"];
         trace?: never;
     };
+    "/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session"];
+        put?: never;
+        post?: never;
+        /** Finish Session */
+        delete: operations["finish_session"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open File */
+        post: operations["open_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get File Rows */
+        get: operations["get_file_rows"];
+        put?: never;
+        post?: never;
+        /** Close File */
+        delete: operations["close_file"];
+        options?: never;
+        head?: never;
+        /** Change File */
+        patch: operations["change_file"];
+        trace?: never;
+    };
     "/quit": {
         parameters: {
             query?: never;
@@ -66,7 +120,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Quit Program */
+        /**
+         * Quit Program
+         * @description Stop. With open files, If-Match says which state of the session may be discarded.
+         */
         post: operations["quit_program"];
         delete?: never;
         options?: never;
@@ -101,6 +158,15 @@ export interface components {
             is_active: boolean;
             /** Revision */
             revision: number;
+        };
+        /**
+         * AccountAnswerTotals
+         * @description All open files of one account together, with each transaction once.
+         */
+        AccountAnswerTotals: {
+            /** Account Id */
+            account_id: string;
+            totals: components["schemas"]["TotalsAnswer"];
         };
         /**
          * AccountToAdd
@@ -154,6 +220,70 @@ export interface components {
          */
         Currency: "CAD" | "USD" | "EUR" | "GBP";
         /**
+         * FileAnswer
+         * @description An open file. It has no reading until the user chooses its account.
+         */
+        FileAnswer: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Profile Key */
+            profile_key: string;
+            /** Account Id */
+            account_id: string | null;
+            reading: components["schemas"]["FileReading"] | null;
+        };
+        /**
+         * FileChange
+         * @description What to change in an open file.
+         */
+        FileChange: {
+            /** Account Id */
+            account_id: string;
+        };
+        /**
+         * FileReading
+         * @description What the program made of a file. Every row is in one of the three counts.
+         */
+        FileReading: {
+            totals: components["schemas"]["TotalsAnswer"];
+            /** Already Open */
+            already_open: number;
+            /** Skipped */
+            skipped: number;
+            /** Invalid */
+            invalid: number;
+            /** First Date */
+            first_date: string | null;
+            /** Last Date */
+            last_date: string | null;
+        };
+        /**
+         * FileRows
+         * @description The rows of a file that help to check it.
+         */
+        FileRows: {
+            /** First Transactions */
+            first_transactions: components["schemas"]["TransactionAnswer"][];
+            /** Skipped */
+            skipped: number[];
+            /** Invalid */
+            invalid: components["schemas"]["InvalidRowAnswer"][];
+        };
+        /**
+         * InvalidRowAnswer
+         * @description A row that cannot be used, and why.
+         */
+        InvalidRowAnswer: {
+            /** Line */
+            line: number;
+            /** Problem */
+            problem: string;
+            /** Column */
+            column: string | null;
+        };
+        /**
          * PreferencesAnswer
          * @description The preferences as they are saved now.
          */
@@ -172,17 +302,62 @@ export interface components {
             color_mode?: components["schemas"]["ColorMode"];
         };
         /**
+         * SessionAnswer
+         * @description Everything that is open. Every change answers with the new state.
+         */
+        SessionAnswer: {
+            /** Revision */
+            revision: number;
+            /** Files */
+            files: components["schemas"]["FileAnswer"][];
+            /** Accounts */
+            accounts: components["schemas"]["AccountAnswerTotals"][];
+        };
+        /**
          * Theme
          * @description The colors of the page (FR-045).
          * @enum {string}
          */
         Theme: "harbor" | "evergreen" | "plum";
         /**
+         * TotalsAnswer
+         * @description What some transactions add up to. Amounts are exact texts; money out is negative.
+         */
+        TotalsAnswer: {
+            /** Currency Code */
+            currency_code: string;
+            /** Transactions */
+            transactions: number;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+        };
+        /**
+         * TransactionAnswer
+         * @description A row as the bank wrote it.
+         */
+        TransactionAnswer: {
+            /** Line */
+            line: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Currency Code */
+            currency_code: string;
+            /** Original Text */
+            original_text: string;
+        };
+        /**
          * Code
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "OLD_REVISION" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "ACCOUNT_CANNOT_BE_USED" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -385,10 +560,208 @@ export interface operations {
             };
         };
     };
-    quit_program: {
+    get_session: {
         parameters: {
             query?: never;
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    finish_session: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    open_file: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-file-name": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_file_rows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileRows"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    close_file: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_file: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    quit_program: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

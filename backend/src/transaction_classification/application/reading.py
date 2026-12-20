@@ -21,6 +21,7 @@ class FileProblem(StrEnum):
     NOT_A_TEXT_FILE = "not_a_text_file"
     EMPTY_FILE = "empty_file"
     BROKEN_HEADER = "broken_header"
+    UNKNOWN_LAYOUT = "unknown_layout"
 
 
 class RowProblem(StrEnum):
@@ -71,6 +72,11 @@ class SourceFile:
     rows: tuple[SourceRow, ...]
     invalid: tuple[InvalidRow, ...]
     empty_lines: int
+
+    @property
+    def lines(self) -> int:
+        """Return the number of lines below the header."""
+        return len(self.rows) + len(self.invalid) + self.empty_lines
 
 
 @dataclass(frozen=True)

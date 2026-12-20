@@ -18,6 +18,8 @@ from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.api.errors import API_PATH, Code
 
+from .conftest import new_session
+
 MARKER = "MARKER-7319"
 CHANGE = {"Origin": "http://127.0.0.1:50123", "X-TC-Request": "1"}
 
@@ -32,7 +34,7 @@ class Limit(BaseModel):
 
 def app_with_test_paths(page_folder: Path, access: Access, settings: UserSettings) -> FastAPI:
     """Return the real application with a few more paths."""
-    app = create_app(page_folder, access, settings, lambda: None)
+    app = create_app(page_folder, access, settings, new_session(settings), lambda: None)
     mount = next(route for route in app.routes if isinstance(route, Mount))
     assert mount.path == API_PATH
     api = mount.app

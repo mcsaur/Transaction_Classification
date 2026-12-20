@@ -28,6 +28,8 @@ from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.main import listen_on_free_port, run
 
+from .conftest import new_session
+
 
 @pytest.fixture
 def page_folder(tmp_path: Path) -> Path:
@@ -61,7 +63,7 @@ def test_two_programs_get_different_ports() -> None:
 def opened_client(page_folder: Path, settings: UserSettings) -> TestClient:
     """Return a browser that has already used its start key."""
     access = Access("127.0.0.1", 50123)
-    app = create_app(page_folder, access, settings, lambda: None)
+    app = create_app(page_folder, access, settings, new_session(settings), lambda: None)
     client = TestClient(app, base_url=access.origin)
     assert client.get(access.new_start_address()).status_code == 200
     return client
@@ -332,3 +334,20 @@ def test_pages_that_need_the_internet_are_off(
     page_folder: Path, path: str, local_settings: UserSettings
 ) -> None:
     assert opened_client(page_folder, local_settings).get(path).status_code == 404
+
+
+def test_a_damaged_bank_layout_is_explained(
+    page_folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    folder = tmp_path / "packs" / "import-profiles"
+    folder.mkdir(parents=True)
+    (folder / "broken.json").write_text("{", encoding="utf-8")
+    monkeypatch.setattr(main, "PACKS_FOLDER", tmp_path / "packs")
+
+    assert run(page_folder, tmp_path / "own", lambda _: True) == 1
+
+    assert "broken.json" in capsys.readouterr().err
+    assert not (tmp_path / "own").exists()

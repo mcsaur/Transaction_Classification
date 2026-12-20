@@ -5,9 +5,18 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from transaction_classification.adapters.csv_reader import CsvReader
+from transaction_classification.adapters.profile_files import load_import_profiles
 from transaction_classification.adapters.settings_file import UserSettings, open_settings
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
+from transaction_classification.application.session import Session
+from transaction_classification.main import PACKS_FOLDER
+
+
+def new_session(settings: UserSettings) -> Session:
+    """Return a session without files, as the program creates it."""
+    return Session(settings, CsvReader(), load_import_profiles(PACKS_FOLDER))
 
 
 @pytest.fixture
@@ -23,7 +32,7 @@ def page(tmp_path: Path, local_settings: UserSettings) -> TestClient:
     """A page that the program opened."""
     (tmp_path / "index.html").touch()
     access = Access("127.0.0.1", 50123)
-    app = create_app(tmp_path, access, local_settings, lambda: None)
+    app = create_app(tmp_path, access, local_settings, new_session(local_settings), lambda: None)
     headers = {"Origin": access.origin, "X-TC-Request": "1"}
     page = TestClient(app, base_url=access.origin, headers=headers)
     assert page.get(access.new_start_address()).status_code == 200

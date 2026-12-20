@@ -83,12 +83,12 @@ def test_the_lock_ends_when_the_program_is_killed(folder: Path) -> None:
         with only_one_program(folder) as while_running:
             assert not while_running
         # On Windows, Python of a virtual environment starts a child, which holds the lock.
-        _kill_with_children(other)
+        kill_with_children(other)
     with only_one_program(folder) as after_the_kill:
         assert after_the_kill
 
 
-def _kill_with_children(process: subprocess.Popen[str]) -> None:
+def kill_with_children(process: subprocess.Popen[str] | subprocess.Popen[bytes]) -> None:
     if sys.platform == "win32":
         taskkill = shutil.which("taskkill")
         assert taskkill is not None
