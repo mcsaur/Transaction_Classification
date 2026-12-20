@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "key": "usaa-bank-csv",
+  "format_key": "csv",
+  "header": ["Date", "Description", "Original Description", "Category", "Amount", "Status"],
+  "columns": {
+    "transaction_date": { "name": "Date", "format": "YYYY-MM-DD" },
+    "original_description": { "name": "Original Description" },
+    "bank_payee": { "name": "Description" },
+    "bank_category": { "name": "Category", "empty_values": ["Category Pending", "Uncategorized"] },
+    "amount": { "name": "Amount", "money_out": "negative" },
+    "status": { "name": "Status", "import": ["Posted"], "skip": ["Pending"] }
+  }
+}

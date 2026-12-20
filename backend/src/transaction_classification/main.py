@@ -29,6 +29,8 @@ SECONDS_TO_FIND_PROGRAM = 15
 
 # Works in a copy of the repository. M7 puts the built page into the installed program.
 PAGE_FOLDER = Path(__file__).parents[3] / "frontend" / "dist"
+# The same for the bank layouts. Opening files (M2-02) loads them from here.
+PACKS_FOLDER = Path(__file__).parents[3] / "packs"
 
 
 def listen_on_free_port() -> socket.socket:

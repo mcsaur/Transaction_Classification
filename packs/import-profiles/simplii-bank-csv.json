@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "key": "simplii-bank-csv",
+  "format_key": "csv",
+  "header": ["Date", "Transaction Details", "Funds Out", "Funds In"],
+  "columns": {
+    "transaction_date": { "name": "Date", "format": "MM/DD/YYYY" },
+    "original_description": { "name": "Transaction Details" },
+    "money_out": { "name": "Funds Out" },
+    "money_in": { "name": "Funds In" }
+  }
+}

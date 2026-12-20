@@ -1,6 +1,6 @@
 # Transaction Classification — Import Profiles
 
-**Draft v0.9.3 | 2026-12-17 | Simplii and USAA layouts checked against real downloads; the CSV reader works, profiles follow**
+**Draft v0.9.3 | 2026-12-17 | Simplii and USAA layouts checked against real downloads; both profiles work, type patterns follow**
 
 This document describes each supported bank file and how its rows become transactions in the open session. [Engine Design](Transaction_Classification_Engine_Design.md) covers classification, [Export Design](Transaction_Classification_Export_Design.md) the output.
 
@@ -177,7 +177,7 @@ P1 adds a cash summary for the open files: total withdrawn less rebates, and tot
 
 ## 7. Profile file
 
-Profiles are versioned data, not code. The shipped Simplii and USAA profiles live in `packs/import-profiles/`. Shape of the USAA profile (shortened; the schema is finalized in M2-01):
+Profiles are versioned data, not code. The shipped ones live in `packs/import-profiles/`, each in a file named after its key. A profile contains only what the program uses today:
 
 ```json
 {
@@ -187,12 +187,38 @@ Profiles are versioned data, not code. The shipped Simplii and USAA profiles liv
   "header": ["Date", "Description", "Original Description", "Category", "Amount", "Status"],
   "columns": {
     "transaction_date": {"name": "Date", "format": "YYYY-MM-DD"},
-    "original_description": {"name": "Original Description", "layouts": ["card-25-13-2", "bank-16-10-15"]},
+    "original_description": {"name": "Original Description"},
     "bank_payee": {"name": "Description"},
     "bank_category": {"name": "Category", "empty_values": ["Category Pending", "Uncategorized"]},
     "amount": {"name": "Amount", "money_out": "negative"},
     "status": {"name": "Status", "import": ["Posted"], "skip": ["Pending"]}
-  },
+  }
+}
+```
+
+A bank with a column for each direction has `money_out` and `money_in` instead of `amount`: `"money_out": {"name": "Funds Out"}, "money_in": {"name": "Funds In"}`.
+
+**Checks when a profile is loaded:**
+
+- **Unknown fields are refused,** so that an older program never silently ignores a field of a newer one. The same holds for a repeated field.
+- `schema_version` is the version of this description. A new optional field does not change it, because older programs refuse the field anyway. It grows when an existing field changes its meaning.
+- Either `amount`, or both `money_out` and `money_in`. Every used column is in the header, and no column is used twice.
+- `format` is one of `YYYY-MM-DD`, `MM/DD/YYYY`, `DD/MM/YYYY` and `DD.MM.YYYY`.
+- A status cannot be imported and skipped at once.
+
+**Recognizing a file.** The header must have the same names in the same order, and nothing extra. Spaces at the ends and case do not matter. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
+
+**From row to transaction:**
+
+- With two columns, exactly one is filled, and its amount has no sign. Otherwise the row is invalid, because the direction would be unclear.
+- A pending row is skipped before anything else is checked. A status in neither list makes the row invalid.
+- A row without original text is invalid, because the text is part of the transaction number.
+- The original text is kept exactly, also with spaces at its ends.
+
+**Planned fields.** `type_patterns` and `type_fallback` follow in M2-04:
+
+```json
+{
   "type_patterns": [
     {"field": "original_description", "op": "starts_with", "value": "USAA FUNDS TRANSFER", "type": "transfer_candidate"},
     {"field": "bank_category", "op": "eq", "value": "Cash", "type": "transfer_candidate", "payee": "Cash"}
@@ -201,7 +227,7 @@ Profiles are versioned data, not code. The shipped Simplii and USAA profiles liv
 }
 ```
 
-A pattern's optional `payee` is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved. The header list lets the app recognize the file and suggest the profile. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
+A pattern's optional `payee` is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved. Fixed text positions (§5) follow with the text cleanup, the delimiter with the mapping screen.
 
 ## 8. Mapping screen
 

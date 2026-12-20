@@ -1,0 +1,20 @@
+{
+  "currency_code": "USD",
+  "transactions": [
+    { "line": 3, "date": "2026-12-11", "amount": "-44.44", "text": "EXAMPLE PETS #100        SAMPLEVILLE  ON", "bank_payee": "Example Pets", "bank_category": "Pet Food & Supplies" },
+    { "line": 4, "date": "2026-12-10", "amount": "2222.00", "text": "USAA FUNDS TRANSFER CR", "bank_payee": "USAA Transfer", "bank_category": "Transfer" },
+    { "line": 5, "date": "2026-12-09", "amount": "-3.33", "text": "EXAMPLE BAKERY           SAMPLEVILLE  ON", "bank_payee": "Example Bakery" },
+    { "line": 6, "date": "2026-12-09", "amount": "-5.00", "text": "EXAMPLE KIOSK, \"NORTH\"" },
+    { "line": 7, "date": "2026-12-08", "amount": "-77.77", "text": "90000001 SAMPLE ST       SAMPLEVILLE  ON", "bank_payee": "Sample St Sampleville", "bank_category": "Cash" },
+    { "line": 8, "date": "2026-12-08", "amount": "1.11", "text": "ATM REBATE", "bank_payee": "ATM Fee Rebate", "bank_category": "Atm Fee" }
+  ],
+  "skipped": [2],
+  "invalid": [
+    { "line": 9, "problem": "unknown_status", "column": "Status" },
+    { "line": 10, "problem": "unknown_status", "column": "Status" },
+    { "line": 11, "problem": "not_an_amount", "column": "Amount" },
+    { "line": 12, "problem": "not_a_date", "column": "Date" },
+    { "line": 13, "problem": "wrong_number_of_columns", "column": null }
+  ],
+  "lines": 13
+}
