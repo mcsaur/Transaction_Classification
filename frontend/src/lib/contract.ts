@@ -232,6 +232,8 @@ export interface components {
             profile_key: string;
             /** Account Id */
             account_id: string | null;
+            /** Also Open For */
+            also_open_for: string[];
             reading: components["schemas"]["FileReading"] | null;
         };
         /**
@@ -279,7 +281,7 @@ export interface components {
             /** Line */
             line: number;
             /** Problem */
-            problem: string;
+            problem: components["schemas"]["RowProblem"] | components["schemas"]["ValueProblem"];
             /** Column */
             column: string | null;
         };
@@ -301,6 +303,12 @@ export interface components {
             theme?: components["schemas"]["Theme"];
             color_mode?: components["schemas"]["ColorMode"];
         };
+        /**
+         * RowProblem
+         * @description Why a row cannot be read. A code never changes its meaning.
+         * @enum {string}
+         */
+        RowProblem: "broken_quotes" | "wrong_number_of_columns" | "value_too_long" | "no_text" | "not_one_amount" | "unexpected_sign" | "unknown_status";
         /**
          * SessionAnswer
          * @description Everything that is open. Every change answers with the new state.
@@ -352,6 +360,12 @@ export interface components {
             /** Original Text */
             original_text: string;
         };
+        /**
+         * ValueProblem
+         * @description Why a text is not a usable value. A code never changes its meaning.
+         * @enum {string}
+         */
+        ValueProblem: "not_an_amount" | "too_many_decimals" | "amount_too_large" | "not_a_date";
         /**
          * Code
          * @description The page decides by these codes, so an existing one never changes its meaning.

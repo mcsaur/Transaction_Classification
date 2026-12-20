@@ -1,0 +1,182 @@
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
+
+import {
+  ApiError,
+  chooseAccount,
+  closeFile,
+  finishSession,
+  getFileRows,
+  getSession,
+  openFile,
+  type OpenFile,
+  type RowProblem,
+  type Session,
+} from "@/lib/api";
+
+const session = queryOptions({ queryKey: ["session"], queryFn: getSession });
+
+/** Returns the open files. They are in the program, so they survive a reload of the page. */
+export function useSession() {
+  return useQuery(session);
+}
+
+/** Returns the rows to check. The browser forgets them as soon as they are not shown. */
+export function useFileRows({ id, account_id }: OpenFile) {
+  return useQuery({
+    queryKey: ["file-rows", id, account_id],
+    queryFn: () => getFileRows(id),
+    staleTime: "static", // rows can only change with the account
+    gcTime: 0,
+  });
+}
+
+/** Asks the program again, for example after a change in another tab. */
+export function useReloadSession() {
+  const client = useQueryClient();
+  return () => client.query({ ...session, staleTime: 0 });
+}
+
+/** Changes run one after another, so that each is based on the state after the one before. */
+const ONE_AT_A_TIME = { scope: { id: "session" } };
+
+/**
+ * Opens files one after another. Returns why files were not opened; the others are open.
+ */
+export function useOpenFiles() {
+  const client = useQueryClient();
+  return useMutation({
+    ...ONE_AT_A_TIME,
+    mutationFn: async (files: File[]) => {
+      const refused: string[] = [];
+      for (const file of files) {
+        try {
+          await file.slice(0, 1).arrayBuffer();
+        } catch {
+          refused.push(`${file.name}: The browser cannot read this file.`);
+          continue;
+        }
+        try {
+          keep(client, await openFile(file));
+        } catch (error) {
+          refused.push(`${file.name}: ${whyNotOpened(error)}`);
+        }
+      }
+      return refused;
+    },
+    onSettled: () => client.invalidateQueries(session),
+  });
+}
+
+export function useChooseAccount(id: string) {
+  return useSessionChange((accountId: string, revision) =>
+    chooseAccount(id, accountId, revision),
+  );
+}
+
+export function useCloseFile(id: string) {
+  return useSessionChange((_: undefined, revision) => closeFile(id, revision));
+}
+
+/** Discards everything, but only in the state that the user agreed to discard. */
+export function useFinish() {
+  return useSessionChange((agreed: number) => finishSession(agreed));
+}
+
+function useSessionChange<What>(
+  change: (what: What, revision: number) => Promise<Session>,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    ...ONE_AT_A_TIME,
+    mutationFn: (what: What) =>
+      change(what, client.getQueryData(session.queryKey)?.revision ?? 0),
+    onSuccess: (state) => {
+      keep(client, state);
+    },
+    onError: () => client.invalidateQueries(session),
+  });
+}
+
+/** Shows a new state at once. An older one that arrives late never replaces it. */
+function keep(client: QueryClient, state: Session) {
+  void client.cancelQueries(session);
+  client.setQueryData(session.queryKey, (old) =>
+    old && old.revision > state.revision ? old : state,
+  );
+}
+
+function whyNotOpened(error: unknown): string {
+  switch (error instanceof ApiError && error.code) {
+    case "FILE_TOO_LARGE":
+      return "The file is larger than 20 MiB.";
+    case "TOO_MANY_ROWS":
+      return "All open files together can have 50,000 rows. Close another file first.";
+    case "NOT_UTF8":
+      return "The file is not written in UTF-8. Download it again from your bank as CSV.";
+    case "NOT_A_TEXT_FILE":
+      return "This is not a CSV file. Download it again from your bank as CSV.";
+    case "EMPTY_FILE":
+      return "The file is empty.";
+    case "BROKEN_HEADER":
+      return "The first line, with the names of the columns, cannot be read.";
+    case "UNKNOWN_LAYOUT":
+      return "The program does not know this bank layout yet.";
+    case "INVALID_INPUT":
+      return "The file name has unusual characters. Rename the file and open it again.";
+    default:
+      return whyNothingChanged(error);
+  }
+}
+
+/** Says why a change of the open files did not happen. */
+export function whyNothingChanged(error: unknown): string {
+  switch (error instanceof ApiError && error.code) {
+    case "NO_ANSWER":
+      return "The program does not answer. It may have stopped.";
+    case "START_AGAIN":
+      return "Start the program again to open a new page.";
+    case "OLD_REVISION":
+    case "NOT_FOUND":
+      return "The open files were changed in another tab. The page now shows the current state.";
+    case "ACCOUNT_CANNOT_BE_USED":
+      return "This account is switched off or has no bank files. Choose another one.";
+    default:
+      return "That did not work. The window of the program shows where the problem is.";
+  }
+}
+
+/** What is wrong with an invalid row. A new reason without a text does not compile. */
+export const ROW_PROBLEMS: Record<RowProblem, string> = {
+  broken_quotes: "The quotation marks do not match.",
+  wrong_number_of_columns: "It has more or fewer columns than the first line.",
+  value_too_long: "A text is too long.",
+  no_text: "The text from the bank is missing.",
+  not_one_amount: "It needs exactly one amount.",
+  unexpected_sign: "The amount has a sign where none is expected.",
+  unknown_status: "The bank's status is not known.",
+  not_an_amount: "The amount cannot be read.",
+  too_many_decimals: "The amount has more decimals than the currency.",
+  amount_too_large: "The amount is too large.",
+  not_a_date: "The date cannot be read.",
+};
+
+/**
+ * Writes an exact amount with thousands separators, for example "-1,234.56 CAD". Works on the
+ * text, because a number in the browser is not exact.
+ */
+export function showAmount(amount: string, currency: string): string {
+  const [whole = "", decimals] = amount.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, ",");
+  return `${decimals === undefined ? grouped : `${grouped}.${decimals}`} ${currency}`;
+}
+
+/** Writes a number of things, for example "1 file" or "1,200 files". */
+export function count(number: number, thing: string): string {
+  return `${number.toLocaleString("en")} ${thing}${number === 1 ? "" : "s"}`;
+}

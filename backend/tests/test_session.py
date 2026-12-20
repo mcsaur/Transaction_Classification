@@ -189,6 +189,39 @@ def test_two_overlapping_downloads_give_exactly_all_rows(
     assert parts.accounts["one"] == whole.accounts["one"]
 
 
+# --- FIN-08: the same file for two accounts
+
+
+def test_the_same_file_for_two_accounts_gives_a_warning() -> None:
+    session = new_session()
+    opened(session, COFFEE, COFFEE)  # twice for one account is no mistake
+    state = session.state()
+    assert [one.also_open_for for one in state.files] == [(), ()]
+
+    state = opened(session, COFFEE, account="two")
+    assert [one.also_open_for for one in state.files] == [("two",), ("two",), ("one",)]
+
+    state = session.set_account(state.files[2].file.id, "one", state.revision)
+    assert [one.also_open_for for one in state.files] == [(), (), ()]
+
+
+@pytest.mark.parametrize(("first", "second"), [(COFFEE, COFFEE + LUNCH), ("", "")])
+def test_single_equal_rows_and_empty_files_give_no_warning(first: str, second: str) -> None:
+    session = new_session()
+    opened(session, first)
+    state = opened(session, second, account="two")
+
+    assert [one.also_open_for for one in state.files] == [(), ()]
+
+
+def test_a_file_without_an_account_gives_no_warning() -> None:
+    session = new_session()
+    opened(session, COFFEE)
+    state = session.open("example.csv", (HEADER + COFFEE).encode())
+
+    assert [one.also_open_for for one in state.files] == [(), ()]
+
+
 # --- Changes and limits
 
 

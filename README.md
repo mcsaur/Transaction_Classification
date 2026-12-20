@@ -4,7 +4,7 @@
 
 **Turn raw bank files into clean, categorized transactions that are ready for your budgeting app.**
 
-> **Status: early development.** The design is finished and the project is set up, but the program cannot open files yet. The approach has been tested on real data in a small experiment. Everything below describes what is being built.
+> **Status: early development.** The design is finished and the project is set up, but the program can only open bank files and show them. It cannot classify or export anything yet. The approach has been tested on real data in a small experiment. Everything below describes what is being built.
 
 ## Why this exists
 
@@ -100,9 +100,9 @@ There is nothing to use yet. To start the program, look at its first page and ru
 
 | Milestone | Result | Status |
 |---|---|---|
-| M0 | Open questions answered, project set up | In progress |
-| M1 | Program starts and saves settings | Planned |
-| M2 | Open bank files | Planned |
+| M0 | Open questions answered, project set up | Done |
+| M1 | Program starts and saves settings | Done |
+| M2 | Open bank files | In progress |
 | M3 | Payees and categories | Planned |
 | M4 | Review and remembered corrections | Planned |
 | M5 | Export: **first useful version** | Planned |
