@@ -100,6 +100,12 @@ class ReadOptions:
 class FileReader(Protocol):
     """Reads one file format. Knows no bank."""
 
+    def count_lines(self, content: bytes) -> int:
+        """Return how many lines a file has, whatever its encoding. Raise FileRefusedError.
+
+        Only for a file whose layout is not known yet, so it cannot be read properly.
+        """
+
     def read_header(self, content: bytes, options: ReadOptions) -> tuple[str, ...]:
         """Return the names of the columns, as read() does. Raise FileRefusedError."""
 

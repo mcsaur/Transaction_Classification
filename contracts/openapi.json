@@ -593,6 +593,55 @@
         }
       }
     },
+    "/session/files/{file_id}/preview": {
+      "post": {
+        "summary": "Preview Layout",
+        "operationId": "preview_layout",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutDraft"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quit": {
       "post": {
         "summary": "Quit Program",
@@ -1000,12 +1049,33 @@
             "title": "Name"
           },
           "profile_key": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Profile Key"
           },
           "profile_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Profile Name"
+          },
+          "layout_choices": {
+            "items": {
+              "$ref": "#/components/schemas/LayoutChoice"
+            },
+            "type": "array",
+            "title": "Layout Choices"
           },
           "account_id": {
             "anyOf": [
@@ -1042,29 +1112,62 @@
           "name",
           "profile_key",
           "profile_name",
+          "layout_choices",
           "account_id",
           "also_open_for",
           "reading"
         ],
         "title": "FileAnswer",
-        "description": "An open file. It has no reading until the user chooses its account."
+        "description": "An open file. It has no reading until it has a layout and an account."
       },
       "FileChange": {
         "properties": {
+          "profile_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Key"
+          },
           "account_id": {
-            "type": "string",
-            "maxLength": 100,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Account Id"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "account_id"
-        ],
         "title": "FileChange",
-        "description": "What to change in an open file."
+        "description": "What to change in an open file. Whatever is left out stays as it is."
+      },
+      "FileProblem": {
+        "type": "string",
+        "enum": [
+          "file_too_large",
+          "too_many_rows",
+          "not_utf8",
+          "not_a_text_file",
+          "wrong_encoding",
+          "empty_file",
+          "broken_header",
+          "unknown_layout"
+        ],
+        "title": "FileProblem",
+        "description": "Why a whole file cannot be read. A code never changes its meaning."
       },
       "FileReading": {
         "properties": {
@@ -1363,6 +1466,105 @@
         "title": "LayoutChange",
         "description": "A new version, or the switch. Whatever is left out stays as it is."
       },
+      "LayoutChoice": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "LayoutChoice",
+        "description": "A layout that fits a file."
+      },
+      "LayoutDraft": {
+        "properties": {
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "windows-1252"
+            ],
+            "title": "Encoding",
+            "default": "utf-8"
+          },
+          "delimiter": {
+            "type": "string",
+            "enum": [
+              ",",
+              ";",
+              "\t",
+              "|"
+            ],
+            "title": "Delimiter",
+            "default": ","
+          },
+          "decimal_character": {
+            "type": "string",
+            "enum": [
+              ".",
+              ","
+            ],
+            "title": "Decimal Character",
+            "default": "."
+          },
+          "lines_before_header": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Lines Before Header",
+            "default": 0
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LayoutDraft",
+        "description": "A layout as far as the user has described it."
+      },
+      "LayoutProblemAnswer": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "code",
+          "message"
+        ],
+        "title": "LayoutProblemAnswer",
+        "description": "Why the draft is not a usable layout yet."
+      },
       "LayoutToAdd": {
         "properties": {
           "definition": {
@@ -1412,6 +1614,136 @@
         "type": "object",
         "title": "PreferencesChange",
         "description": "What to change. Whatever is left out stays as it is."
+      },
+      "PreviewAnswer": {
+        "properties": {
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "header": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Header"
+          },
+          "first_rows": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRowAnswer"
+            },
+            "type": "array",
+            "title": "First Rows"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "unreadable": {
+            "type": "integer",
+            "title": "Unreadable"
+          },
+          "empty_lines": {
+            "type": "integer",
+            "title": "Empty Lines"
+          },
+          "suggested": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Suggested"
+          },
+          "date_formats": {
+            "items": {
+              "$ref": "#/components/schemas/DateFormat"
+            },
+            "type": "array",
+            "title": "Date Formats"
+          },
+          "no_header": {
+            "type": "boolean",
+            "title": "No Header"
+          },
+          "layout_problems": {
+            "items": {
+              "$ref": "#/components/schemas/LayoutProblemAnswer"
+            },
+            "type": "array",
+            "title": "Layout Problems"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem",
+          "header",
+          "first_rows",
+          "rows",
+          "unreadable",
+          "empty_lines",
+          "suggested",
+          "date_formats",
+          "no_header",
+          "layout_problems",
+          "reading"
+        ],
+        "title": "PreviewAnswer",
+        "description": "What a draft makes of a file. Nothing was saved or changed."
+      },
+      "PreviewReading": {
+        "properties": {
+          "totals": {
+            "$ref": "#/components/schemas/TotalsAnswer"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "invalid": {
+            "type": "integer",
+            "title": "Invalid"
+          },
+          "first_transactions": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionAnswer"
+            },
+            "type": "array",
+            "title": "First Transactions"
+          },
+          "invalid_rows": {
+            "items": {
+              "$ref": "#/components/schemas/InvalidRowAnswer"
+            },
+            "type": "array",
+            "title": "Invalid Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "totals",
+          "skipped",
+          "invalid",
+          "first_transactions",
+          "invalid_rows"
+        ],
+        "title": "PreviewReading",
+        "description": "What the draft makes of the rows. Only for a usable layout and a file with an account."
       },
       "RowProblem": {
         "type": "string",
@@ -1482,6 +1814,28 @@
         ],
         "title": "SignedColumn",
         "description": "One column with the sign in the amount."
+      },
+      "SourceRowAnswer": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "values"
+        ],
+        "title": "SourceRowAnswer",
+        "description": "A row as it is in the file, one value for each column of the header."
       },
       "StatusColumn": {
         "properties": {
@@ -1622,6 +1976,8 @@
           "LAYOUT_NAME_TAKEN",
           "LAYOUT_KEY_TAKEN",
           "BUILT_IN_LAYOUT",
+          "LAYOUT_ALREADY_CHOSEN",
+          "LAYOUT_DOES_NOT_FIT",
           "FILES_ARE_OPEN",
           "OLD_REVISION",
           "FILE_TOO_LARGE",

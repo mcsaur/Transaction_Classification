@@ -19,8 +19,7 @@ from transaction_classification.application.layouts import (
     Layouts,
 )
 from transaction_classification.application.profiles import ImportProfile
-from transaction_classification.application.reading import FileProblem, FileRefusedError
-from transaction_classification.application.session import Session
+from transaction_classification.application.session import LayoutDoesNotFitError, Session
 from transaction_classification.application.settings import (
     LayoutKeyTakenError,
     LayoutNameTakenError,
@@ -227,18 +226,16 @@ def test_a_saved_layout_that_breaks_a_newer_rule_is_shown_but_not_used(
 # --- Opening files with them
 
 
-def open_card_file(session: Session) -> str:
-    (file,) = session.open("card.csv", CARD_FILE).files
-    return file.file.profile.key
+def open_card_file(session: Session) -> str | None:
+    file = session.open("card.csv", CARD_FILE).files[-1]
+    return file.file.profile.key if file.file.profile else None
 
 
 def test_a_file_is_recognized_with_a_layout_saved_a_moment_ago(
     local_settings: UserSettings, layouts: Layouts
 ) -> None:
     session = Session(local_settings, CsvReader(), layouts)
-    with pytest.raises(FileRefusedError) as error:
-        open_card_file(session)
-    assert error.value.problem is FileProblem.UNKNOWN_LAYOUT
+    assert open_card_file(session) is None
 
     layouts.add(card())
 
@@ -249,12 +246,30 @@ def test_a_switched_off_layout_is_not_used(local_settings: UserSettings, layouts
     session = Session(local_settings, CsvReader(), layouts)
     layouts.add(card())
     layouts.add(card(key="twin", name="Twin"))
-    with pytest.raises(FileRefusedError):  # two layouts fit, so the program does not choose
-        open_card_file(session)
+    assert open_card_file(session) is None  # two layouts fit, so the program does not choose
+    assert [one.key for one in session.state().files[0].file.choices] == ["example-card", "twin"]
 
     layouts.change("twin", 1, is_active=False)
 
     assert open_card_file(session) == "example-card"
+
+
+def test_a_layout_switched_off_meanwhile_cannot_be_chosen(
+    local_settings: UserSettings, layouts: Layouts
+) -> None:
+    session = Session(local_settings, CsvReader(), layouts)
+    layouts.add(card())
+    layouts.add(card(key="twin", name="Twin"))
+    open_card_file(session)
+    (file,) = session.state().files
+    layouts.change("twin", 1, is_active=False)
+
+    with pytest.raises(LayoutDoesNotFitError):
+        session.change(file.file.id, session.state().revision, profile_key="twin")
+
+    state = session.change(file.file.id, session.state().revision, profile_key="example-card")
+    assert open_card_file(session) == "example-card"
+    assert state.files[0].file.profile == card()
 
 
 def test_an_open_file_keeps_its_version(local_settings: UserSettings, layouts: Layouts) -> None:

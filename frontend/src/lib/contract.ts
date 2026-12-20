@@ -146,6 +146,23 @@ export interface paths {
         patch: operations["change_file"];
         trace?: never;
     };
+    "/session/files/{file_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Layout */
+        post: operations["preview_layout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quit": {
         parameters: {
             query?: never;
@@ -306,7 +323,7 @@ export interface components {
         DateFormat: "YYYY-MM-DD" | "MM/DD/YYYY" | "DD/MM/YYYY" | "DD.MM.YYYY";
         /**
          * FileAnswer
-         * @description An open file. It has no reading until the user chooses its account.
+         * @description An open file. It has no reading until it has a layout and an account.
          */
         FileAnswer: {
             /** Id */
@@ -314,9 +331,11 @@ export interface components {
             /** Name */
             name: string;
             /** Profile Key */
-            profile_key: string;
+            profile_key: string | null;
             /** Profile Name */
-            profile_name: string;
+            profile_name: string | null;
+            /** Layout Choices */
+            layout_choices: components["schemas"]["LayoutChoice"][];
             /** Account Id */
             account_id: string | null;
             /** Also Open For */
@@ -325,12 +344,20 @@ export interface components {
         };
         /**
          * FileChange
-         * @description What to change in an open file.
+         * @description What to change in an open file. Whatever is left out stays as it is.
          */
         FileChange: {
+            /** Profile Key */
+            profile_key?: string | null;
             /** Account Id */
-            account_id: string;
+            account_id?: string | null;
         };
+        /**
+         * FileProblem
+         * @description Why a whole file cannot be read. A code never changes its meaning.
+         * @enum {string}
+         */
+        FileProblem: "file_too_large" | "too_many_rows" | "not_utf8" | "not_a_text_file" | "wrong_encoding" | "empty_file" | "broken_header" | "unknown_layout";
         /**
          * FileReading
          * @description What the program made of a file. Every row is in one of the three counts.
@@ -447,6 +474,61 @@ export interface components {
             is_active?: boolean | null;
         };
         /**
+         * LayoutChoice
+         * @description A layout that fits a file.
+         */
+        LayoutChoice: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * LayoutDraft
+         * @description A layout as far as the user has described it.
+         */
+        LayoutDraft: {
+            /**
+             * Encoding
+             * @default utf-8
+             * @enum {string}
+             */
+            encoding: "utf-8" | "windows-1252";
+            /**
+             * Delimiter
+             * @default ,
+             * @enum {string}
+             */
+            delimiter: "," | ";" | "\t" | "|";
+            /**
+             * Decimal Character
+             * @default .
+             * @enum {string}
+             */
+            decimal_character: "." | ",";
+            /**
+             * Lines Before Header
+             * @default 0
+             */
+            lines_before_header: number;
+            /** Columns */
+            columns?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * LayoutProblemAnswer
+         * @description Why the draft is not a usable layout yet.
+         */
+        LayoutProblemAnswer: {
+            /** Field */
+            field: string;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /**
          * LayoutToAdd
          * @description A new layout of the user.
          */
@@ -470,6 +552,49 @@ export interface components {
         PreferencesChange: {
             theme?: components["schemas"]["Theme"];
             color_mode?: components["schemas"]["ColorMode"];
+        };
+        /**
+         * PreviewAnswer
+         * @description What a draft makes of a file. Nothing was saved or changed.
+         */
+        PreviewAnswer: {
+            problem: components["schemas"]["FileProblem"] | null;
+            /** Header */
+            header: string[];
+            /** First Rows */
+            first_rows: components["schemas"]["SourceRowAnswer"][];
+            /** Rows */
+            rows: number;
+            /** Unreadable */
+            unreadable: number;
+            /** Empty Lines */
+            empty_lines: number;
+            /** Suggested */
+            suggested: {
+                [key: string]: string;
+            };
+            /** Date Formats */
+            date_formats: components["schemas"]["DateFormat"][];
+            /** No Header */
+            no_header: boolean;
+            /** Layout Problems */
+            layout_problems: components["schemas"]["LayoutProblemAnswer"][];
+            reading: components["schemas"]["PreviewReading"] | null;
+        };
+        /**
+         * PreviewReading
+         * @description What the draft makes of the rows. Only for a usable layout and a file with an account.
+         */
+        PreviewReading: {
+            totals: components["schemas"]["TotalsAnswer"];
+            /** Skipped */
+            skipped: number;
+            /** Invalid */
+            invalid: number;
+            /** First Transactions */
+            first_transactions: components["schemas"]["TransactionAnswer"][];
+            /** Invalid Rows */
+            invalid_rows: components["schemas"]["InvalidRowAnswer"][];
         };
         /**
          * RowProblem
@@ -501,6 +626,16 @@ export interface components {
              * @enum {string}
              */
             money_out: "negative" | "positive";
+        };
+        /**
+         * SourceRowAnswer
+         * @description A row as it is in the file, one value for each column of the header.
+         */
+        SourceRowAnswer: {
+            /** Line */
+            line: number;
+            /** Values */
+            values: string[];
         };
         /**
          * StatusColumn
@@ -567,7 +702,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -1052,6 +1187,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewAnswer"];
                 };
             };
             /** @description Any error */

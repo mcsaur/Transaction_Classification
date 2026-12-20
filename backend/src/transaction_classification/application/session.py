@@ -2,12 +2,16 @@
 
 import threading
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from decimal import Decimal
 
-from transaction_classification.application.bank_rows import BankFile, to_transactions
+from transaction_classification.application.bank_rows import (
+    BankFile,
+    Totals,
+    add_up,
+    to_transactions,
+)
 from transaction_classification.application.layouts import Layouts
+from transaction_classification.application.mapping import Draft, Preview, preview
 from transaction_classification.application.profiles import ImportProfile, matching_profiles
 from transaction_classification.application.reading import (
     MAX_ROWS,
@@ -33,30 +37,36 @@ class FilesAreOpenError(Exception):
     """Stopping would discard open files, and the user has not agreed to that."""
 
 
+class LayoutAlreadyChosenError(Exception):
+    """The file has a layout. To read it with another one, it is opened again."""
+
+
+class LayoutDoesNotFitError(Exception):
+    """The header of the file is not the one of this layout, or the layout is switched off."""
+
+
 @dataclass(frozen=True)
 class OpenFile:
-    """A bank file in memory. repr() shows nothing that comes from the file."""
+    """A bank file in memory. repr() shows nothing that comes from the file.
+
+    Without a layout, the file is kept as it is, so that it can be read in another way. Once it
+    has a layout, only what it contains is kept.
+    """
 
     id: str
     name: str = field(repr=False)
-    profile: ImportProfile = field(repr=False)
-    source: SourceFile = field(repr=False)
+    profile: ImportProfile | None = field(repr=False)
+    source: SourceFile | None = field(repr=False)
+    # How many rows count towards the limit of the session. Without a layout, every line.
+    lines: int = 0
+    content_as_sent: bytes | None = field(default=None, repr=False)
+    # Without a layout: the layouts that fit, if several do. The user chooses one.
+    choices: tuple[ImportProfile, ...] = field(default=(), repr=False)
     # Only with an account: its currency is needed to read the amounts.
     account_id: str | None = None
     currency: Currency | None = None
     content: BankFile | None = field(default=None, repr=False)
     keys: tuple[RowKey, ...] = field(default=(), repr=False)
-
-
-@dataclass(frozen=True)
-class Totals:
-    """What some transactions of one account add up to."""
-
-    currency_code: str
-    transactions: int
-    money_in: Decimal = field(repr=False)
-    # Negative, like every amount that leaves the account.
-    money_out: Decimal = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -109,22 +119,30 @@ class Session:
                     for key, row in zip(file.keys, rows, strict=True):
                         known.setdefault(key, row)
                     already_open = len(rows) - (len(known) - before)
-                    totals = _add_up(rows, file.currency)
+                    totals = add_up(rows, file.currency)
                 files.append(FileState(file, totals, already_open, self._other_accounts(file)))
             accounts = {
-                account_id: _add_up(tuple(rows.values()), currency)
+                account_id: add_up(tuple(rows.values()), currency)
                 for (account_id, currency), rows in once.items()
             }
             return SessionState(self._revision, tuple(files), accounts)
 
     def open(self, name: str, content: bytes) -> SessionState:
-        """Open a file as the last one. Raise FileRefusedError if it cannot be used."""
-        profile = self._recognize(content)
-        source = self._reader.read(content, profile.read_options)
+        """Open a file as the last one, with a layout if exactly one fits.
+
+        Raise FileRefusedError if it can never be used.
+        """
+        fitting = self._recognize(content)
+        file_id = str(uuid.uuid4())
+        if len(fitting) == 1:
+            source = self._reader.read(content, fitting[0].read_options)
+            file = OpenFile(file_id, name, fitting[0], source, source.lines)
+        else:
+            # Every line but the first counts, because it is not known which is the header.
+            lines = self._reader.count_lines(content) - 1
+            file = OpenFile(file_id, name, None, None, lines, content, fitting)
         with self._lock:
-            if source.lines + sum(file.source.lines for file in self._files.values()) > MAX_ROWS:
-                raise FileRefusedError(FileProblem.TOO_MANY_ROWS)
-            file = OpenFile(str(uuid.uuid4()), name, profile, source)
+            self._check_limit(file)
             self._files[file.id] = file
             return self._changed()
 
@@ -141,19 +159,48 @@ class Session:
         Raise FileNotOpenError, AccountCannotBeUsedError, or OldRevisionError if revision is not
         the current one.
         """
+        return self.change(file_id, revision, account_id=account_id)
+
+    def change(
+        self,
+        file_id: str,
+        revision: int,
+        *,
+        profile_key: str | None = None,
+        account_id: str | None = None,
+    ) -> SessionState:
+        """Give the file a layout, an account or both, and read its rows. All or nothing.
+
+        Raise FileNotOpenError, LayoutAlreadyChosenError, LayoutDoesNotFitError,
+        AccountCannotBeUsedError, FileRefusedError, or OldRevisionError if revision is not the
+        current one.
+        """
         with self._lock:
             file = self.file(file_id)
             self._check(revision)
-            currency = self._currency_to_use(account_id)
-            content = to_transactions(file.source, file.profile, currency)
-            self._files[file_id] = replace(
-                file,
-                account_id=account_id,
-                currency=currency,
-                content=content,
-                keys=row_keys(content.transactions),
-            )
+            if profile_key is not None:
+                # No limit to check: a file has fewer lines below its header than it had in all.
+                file = self._with_layout(file, profile_key)
+            if account_id is not None:
+                file = replace(
+                    file, account_id=account_id, currency=self._currency_to_use(account_id)
+                )
+            if file.profile and file.source and file.currency:
+                content = to_transactions(file.source, file.profile, file.currency)
+                file = replace(file, content=content, keys=row_keys(content.transactions))
+            self._files[file_id] = file
             return self._changed()
+
+    def preview(self, file_id: str, draft: Draft) -> Preview:
+        """Read a file without a layout as the draft says. Changes nothing.
+
+        Raise FileNotOpenError or LayoutAlreadyChosenError.
+        """
+        with self._lock:
+            file = self.file(file_id)
+        if file.content_as_sent is None:
+            raise LayoutAlreadyChosenError
+        return preview(self._reader, file.content_as_sent, draft, file.currency)
 
     def close(self, file_id: str, revision: int) -> SessionState:
         """Forget one file. Rows that it shares with another file stay open there.
@@ -186,29 +233,51 @@ class Session:
                 raise FilesAreOpenError
             self._check(agreed_revision)
 
-    def _recognize(self, content: bytes) -> ImportProfile:
-        """Return the only profile that fits. Reads the header in every way that a profile names."""
+    def _recognize(self, content: bytes) -> tuple[ImportProfile, ...]:
+        """Return the layouts that fit. Reads the header in every way that a layout names."""
         found: list[ImportProfile] = []
-        problems: list[FileProblem] = []
         # Read anew, so that a layout saved a moment ago is used.
         profiles = self.layouts.to_recognize()
         ways = dict.fromkeys(profile.read_options for profile in profiles)
         for way in ways:
             try:
                 header = self._reader.read_header(content, way)
-            except FileRefusedError as error:
-                problems.append(error.problem)
-                continue
+            except FileRefusedError:
+                continue  # perhaps a layout that is not saved yet can read it
             written_so = tuple(one for one in profiles if one.read_options == way)
             found += matching_profiles(header, written_so)
-        if len(found) == 1:
-            return found[0]
-        if ways and len(problems) == len(ways):  # no way to read it at all
-            raise FileRefusedError(problems[0])
-        raise FileRefusedError(FileProblem.UNKNOWN_LAYOUT)  # M2-03 will ask the user
+        return tuple(found)
+
+    def _with_layout(self, file: OpenFile, key: str) -> OpenFile:
+        """Read the file with this layout. Raise FileRefusedError if that is not possible."""
+        if file.content_as_sent is None:
+            raise LayoutAlreadyChosenError
+        profile = next((one for one in self.layouts.to_recognize() if one.key == key), None)
+        if profile is None:
+            raise LayoutDoesNotFitError
+        try:
+            header = self._reader.read_header(file.content_as_sent, profile.read_options)
+        except FileRefusedError:
+            raise LayoutDoesNotFitError from None
+        if not profile.matches(header):
+            raise LayoutDoesNotFitError
+        source = self._reader.read(file.content_as_sent, profile.read_options)
+        return replace(
+            file,
+            profile=profile,
+            source=source,
+            lines=source.lines,
+            content_as_sent=None,
+            choices=(),
+        )
+
+    def _check_limit(self, file: OpenFile) -> None:
+        others = sum(one.lines for one in self._files.values())
+        if file.lines + others > MAX_ROWS:
+            raise FileRefusedError(FileProblem.TOO_MANY_ROWS)
 
     def _other_accounts(self, file: OpenFile) -> tuple[str, ...]:
-        if file.account_id is None or file.source.lines == 0:
+        if file.account_id is None or file.source is None or file.source.lines == 0:
             return ()
         others = {
             other.account_id: None  # a dict keeps the order
@@ -231,14 +300,3 @@ class Session:
             if account.id == account_id and usable:
                 return Currency(account.currency_code)
         raise AccountCannotBeUsedError
-
-
-def _add_up(transactions: Sequence[BankTransaction], currency: Currency) -> Totals:
-    amounts = [one.amount for one in transactions]
-    zero = Decimal(0).scaleb(-currency.decimals)  # so that "nothing" is written as 0.00
-    return Totals(
-        currency.value,
-        len(amounts),
-        sum((amount for amount in amounts if amount > 0), zero),
-        sum((amount for amount in amounts if amount < 0), zero),
-    )

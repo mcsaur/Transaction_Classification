@@ -1,23 +1,29 @@
 """Opens, shows and closes bank files. Nothing from them is ever written or logged."""
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Any, Self
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Header, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from transaction_classification.api.revisions import revision_in, revision_out
+from transaction_classification.application.bank_rows import Totals
+from transaction_classification.application.mapping import ROWS_SHOWN, Draft, Preview
 from transaction_classification.application.reading import (
     MAX_FILE_BYTES,
+    Delimiter,
+    Encoding,
     FileProblem,
     FileRefusedError,
+    ReadOptions,
     RowProblem,
 )
-from transaction_classification.application.session import FileState, Session, SessionState, Totals
-from transaction_classification.core.values import ValueProblem
+from transaction_classification.application.session import FileState, Session, SessionState
+from transaction_classification.core.transactions import BankTransaction
+from transaction_classification.core.values import DateFormat, DecimalCharacter, ValueProblem
 
 MAX_NAME_LENGTH = 255
 FIRST_TRANSACTIONS = 10
@@ -65,13 +71,23 @@ class FileReading(BaseModel):
     last_date: date | None
 
 
+class LayoutChoice(BaseModel):
+    """A layout that fits a file."""
+
+    key: str
+    name: str
+
+
 class FileAnswer(BaseModel):
-    """An open file. It has no reading until the user chooses its account."""
+    """An open file. It has no reading until it has a layout and an account."""
 
     id: str
     name: str
-    profile_key: str
-    profile_name: str
+    # None until the file has a layout.
+    profile_key: str | None
+    profile_name: str | None
+    # Without a layout: the layouts that fit, if several do. Otherwise none fits yet.
+    layout_choices: list[LayoutChoice]
     account_id: str | None
     # Other accounts for which the same content is open. One of them is probably wrong.
     also_open_for: list[str]
@@ -121,11 +137,76 @@ class FileRows(BaseModel):
 
 
 class FileChange(BaseModel):
-    """What to change in an open file."""
+    """What to change in an open file. Whatever is left out stays as it is."""
 
     model_config = ConfigDict(extra="forbid")
 
-    account_id: Annotated[str, Field(min_length=1, max_length=100)]
+    # Only for a file without a layout. The layout must fit the file.
+    profile_key: Annotated[str | None, Field(min_length=1, max_length=60)] = None
+    account_id: Annotated[str | None, Field(min_length=1, max_length=100)] = None
+
+    @model_validator(mode="after")
+    def _changes_something(self) -> Self:
+        if self.profile_key is None and self.account_id is None:
+            raise ValueError("nothing to change")
+        return self
+
+
+class LayoutDraft(BaseModel):
+    """A layout as far as the user has described it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    encoding: Encoding = "utf-8"
+    delimiter: Delimiter = ","
+    decimal_character: DecimalCharacter = "."
+    lines_before_header: Annotated[int, Field(ge=0, le=50)] = 0
+    # As in a layout (Import Profiles, section 7). They are checked in the answer, not here.
+    columns: dict[str, Any] | None = None
+
+
+class SourceRowAnswer(BaseModel):
+    """A row as it is in the file, one value for each column of the header."""
+
+    line: int
+    values: list[str]
+
+
+class LayoutProblemAnswer(BaseModel):
+    """Why the draft is not a usable layout yet."""
+
+    field: str
+    code: str
+    message: str
+
+
+class PreviewReading(BaseModel):
+    """What the draft makes of the rows. Only for a usable layout and a file with an account."""
+
+    totals: TotalsAnswer
+    skipped: int
+    invalid: int
+    first_transactions: list[TransactionAnswer]
+    invalid_rows: list[InvalidRowAnswer]
+
+
+class PreviewAnswer(BaseModel):
+    """What a draft makes of a file. Nothing was saved or changed."""
+
+    # Why the file cannot be read like this at all. Then everything else is empty.
+    problem: FileProblem | None
+    header: list[str]
+    first_rows: list[SourceRowAnswer]
+    rows: int
+    unreadable: int
+    empty_lines: int
+    # Column names by role.
+    suggested: dict[str, str]
+    # The date formats in which every date is valid. With several, the user chooses.
+    date_formats: list[DateFormat]
+    no_header: bool
+    layout_problems: list[LayoutProblemAnswer]
+    reading: PreviewReading | None
 
 
 def session_routes(session: Session) -> APIRouter:
@@ -155,14 +236,7 @@ def session_routes(session: Session) -> APIRouter:
             return FileRows(first_transactions=[], skipped=[], invalid=[])
         return FileRows(
             first_transactions=[
-                TransactionAnswer(
-                    line=one.line,
-                    date=one.date,
-                    amount=str(one.amount),
-                    currency_code=one.currency_code,
-                    original_text=one.original_text,
-                )
-                for one in content.transactions[:FIRST_TRANSACTIONS]
+                _transaction(one) for one in content.transactions[:FIRST_TRANSACTIONS]
             ],
             skipped=list(content.skipped),
             invalid=[
@@ -175,8 +249,19 @@ def session_routes(session: Session) -> APIRouter:
     def change_file(
         file_id: str, change: FileChange, if_match: Annotated[str, Header()], response: Response
     ) -> SessionAnswer:
-        state = session.set_account(file_id, change.account_id, revision_in(if_match))
+        state = session.change(
+            file_id,
+            revision_in(if_match),
+            profile_key=change.profile_key,
+            account_id=change.account_id,
+        )
         return _answer(state, response)
+
+    @routes.post("/session/files/{file_id}/preview")
+    def preview_layout(file_id: str, draft: LayoutDraft) -> PreviewAnswer:
+        options = ReadOptions(draft.delimiter, draft.encoding, draft.lines_before_header)
+        found = session.preview(file_id, Draft(options, draft.decimal_character, draft.columns))
+        return _preview(found)
 
     @routes.delete("/session/files/{file_id}")
     def close_file(
@@ -232,11 +317,56 @@ def _file(state: FileState) -> FileAnswer:
     return FileAnswer(
         id=file.id,
         name=file.name,
-        profile_key=file.profile.key,
-        profile_name=file.profile.name,
+        profile_key=file.profile and file.profile.key,
+        profile_name=file.profile and file.profile.name,
+        layout_choices=[LayoutChoice(key=one.key, name=one.name) for one in file.choices],
         account_id=file.account_id,
         also_open_for=list(state.also_open_for),
         reading=reading,
+    )
+
+
+def _preview(found: Preview) -> PreviewAnswer:
+    reading = None
+    if found.content is not None and found.totals is not None:
+        content = found.content
+        reading = PreviewReading(
+            totals=_totals(found.totals),
+            skipped=len(content.skipped),
+            invalid=len(content.invalid),
+            first_transactions=[_transaction(one) for one in content.transactions[:ROWS_SHOWN]],
+            invalid_rows=[
+                InvalidRowAnswer(line=one.line, problem=one.problem, column=one.column)
+                for one in content.invalid
+            ],
+        )
+    return PreviewAnswer(
+        problem=found.problem,
+        header=list(found.header),
+        first_rows=[
+            SourceRowAnswer(line=row.line, values=list(row.values)) for row in found.first_rows
+        ],
+        rows=found.rows,
+        unreadable=found.unreadable,
+        empty_lines=found.empty_lines,
+        suggested=found.suggested,
+        date_formats=list(found.date_formats),
+        no_header=found.no_header,
+        layout_problems=[
+            LayoutProblemAnswer(field=one.field, code=one.code, message=one.message)
+            for one in found.layout_problems
+        ],
+        reading=reading,
+    )
+
+
+def _transaction(one: BankTransaction) -> TransactionAnswer:
+    return TransactionAnswer(
+        line=one.line,
+        date=one.date,
+        amount=str(one.amount),
+        currency_code=one.currency_code,
+        original_text=one.original_text,
     )
 
 

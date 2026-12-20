@@ -122,7 +122,7 @@ Ready and Confirmed rows are exported. When a setting changes, all rows except C
 ## 5. From file to file
 
 1. The page sends the file's bytes to the program. They stay in memory; no temporary file is written.
-2. The header is compared with the known profiles. No match opens the mapping screen.
+2. The header is compared with the known profiles. Without exactly one match, the file stays open without a layout until the user gives it one on the mapping screen.
 3. The user confirms the account. Neither Simplii nor USAA names it in the file.
 4. Each row is read and checked. Pending rows are skipped. An amount with more decimals than its currency allows is invalid, never rounded.
 5. Each transaction gets its number (Export Design §3). If two open files contain the same transaction, it is kept once.

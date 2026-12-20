@@ -19,6 +19,8 @@ export class FakeProgram {
   /** Every change that the page sent, in this order. */
   changes: { change: unknown; revision: string | null }[] = [];
   quits: RequestInit[] = [];
+  /** Every change of an open file that the page sent, in this order. */
+  fileChanges: unknown[] = [];
   accounts: Account[] = [];
   session: Session = { revision: 1, files: [], accounts: [] };
   /** What the program reads in every file, once it has an account. */
@@ -111,15 +113,36 @@ export class FakeProgram {
     if (!this.session.files.some((file) => file.id === id))
       return refuse(404, "NOT_FOUND");
     if (!init?.method) return Response.json(this.rows);
-    return this.changeSession(init, (files) => {
-      if (init.method === "DELETE") return files.filter((one) => one.id !== id);
-      const { account_id } = JSON.parse(init.body as string) as {
-        account_id: string;
-      };
-      return files.map((file) =>
-        file.id === id ? { ...file, account_id, reading: this.reading } : file,
+    if (init.method === "DELETE")
+      return this.changeSession(init, (files) =>
+        files.filter((one) => one.id !== id),
       );
-    });
+    const change = JSON.parse(init.body as string) as {
+      account_id?: string;
+      profile_key?: string;
+    };
+    this.fileChanges.push(change);
+    const layout = this.session.files
+      .find((file) => file.id === id)
+      ?.layout_choices.find((one) => one.key === change.profile_key);
+    if (change.profile_key !== undefined && !layout)
+      return refuse(409, "LAYOUT_DOES_NOT_FIT");
+    return this.changeSession(init, (files) =>
+      files.map((file) => {
+        if (file.id !== id) return file;
+        const changed = {
+          ...file,
+          account_id: change.account_id ?? file.account_id,
+          ...(layout && {
+            profile_key: layout.key,
+            profile_name: layout.name,
+            layout_choices: [],
+          }),
+        };
+        const readable = changed.account_id && changed.profile_key;
+        return { ...changed, reading: readable ? this.reading : null };
+      }),
+    );
   }
 
   private changeSession(
@@ -215,9 +238,24 @@ export function newFile(id: string, name: string): OpenFile {
     name,
     profile_key: "example-bank-csv",
     profile_name: "Example Bank",
+    layout_choices: [],
     account_id: null,
     also_open_for: [],
     reading: null,
+  };
+}
+
+/** A file whose layout the program does not know, or that several layouts fit. */
+export function fileWithoutLayout(
+  id: string,
+  name: string,
+  choices: OpenFile["layout_choices"] = [],
+): OpenFile {
+  return {
+    ...newFile(id, name),
+    profile_key: null,
+    profile_name: null,
+    layout_choices: choices,
   };
 }
 

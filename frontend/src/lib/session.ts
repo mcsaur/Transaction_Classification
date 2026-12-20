@@ -9,6 +9,7 @@ import {
 import {
   ApiError,
   chooseAccount,
+  chooseLayout,
   closeFile,
   finishSession,
   getFileRows,
@@ -76,6 +77,12 @@ export function useOpenFiles() {
 export function useChooseAccount(id: string) {
   return useSessionChange((accountId: string, revision) =>
     chooseAccount(id, accountId, revision),
+  );
+}
+
+export function useChooseLayout(id: string) {
+  return useSessionChange((key: string, revision) =>
+    chooseLayout(id, key, revision),
   );
 }
 
@@ -148,6 +155,10 @@ export function whyNothingChanged(error: unknown): string {
       return "The open files were changed in another tab. The page now shows the current state.";
     case "ACCOUNT_CANNOT_BE_USED":
       return "This account is switched off or has no bank files. Choose another one.";
+    case "LAYOUT_DOES_NOT_FIT":
+      return "This layout does not fit the file any more. It may have been switched off.";
+    case "LAYOUT_ALREADY_CHOSEN":
+      return "The file has a layout already. To use another one, close the file and open it again.";
     default:
       return "That did not work. The window of the program shows where the problem is.";
   }

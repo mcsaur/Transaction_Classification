@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 from collections.abc import Iterable
 from itertools import islice
 
@@ -20,9 +21,28 @@ from transaction_classification.application.reading import (
     SourceRow,
 )
 
+# The line ends that Python accepts with newline=None, as read() uses it.
+_LINE_END = re.compile(r"\r\n|\r|\n")
+_BOM = "\xef\xbb\xbf"  # of UTF-8, read as Latin-1
+
 
 class CsvReader:
     """Reads a CSV file. The first line that is not empty is the header."""
+
+    def count_lines(self, content: bytes) -> int:
+        """Return how many lines a file has. Raise FileRefusedError if it can never be read."""
+        if len(content) > MAX_FILE_BYTES:
+            raise FileRefusedError(FileProblem.FILE_TOO_LARGE)
+        if b"\0" in content:  # for example UTF-16, or not a text at all
+            raise FileRefusedError(FileProblem.NOT_A_TEXT_FILE)
+        # Latin-1 reads every byte. Only line ends and blanks are looked at, never the text.
+        text = content.decode("latin-1").removeprefix(_BOM)
+        if not text.strip(" \t\r\n,;|"):
+            raise FileRefusedError(FileProblem.EMPTY_FILE)
+        lines = len(_LINE_END.findall(text)) + (not text.endswith(("\n", "\r")))
+        if lines > MAX_ROWS + 1:
+            raise FileRefusedError(FileProblem.TOO_MANY_ROWS)
+        return lines
 
     def read_header(self, content: bytes, options: ReadOptions) -> tuple[str, ...]:
         """Return the names of the columns. Raise FileRefusedError if there are none."""

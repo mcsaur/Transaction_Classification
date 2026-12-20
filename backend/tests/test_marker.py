@@ -140,10 +140,21 @@ def use_everything(browser: Browser) -> None:
     assert browser.send("PATCH", path, choice, **as_json, **match)[0] == 200
     assert AMOUNT in browser.send("GET", path)[1]
 
+    # Files without a layout stay open, and drafts are tried on them.
+    for content in (f"{TEXT},Other\n{ROW}".encode(), (HEADER + ROW).encode() + b"\xc9"):
+        status, text = open_file(content)
+        assert status == 201
+        assert TEXT not in text
+        path = f"/session/files/{json.loads(text)['files'][-1]['id']}/preview"
+        shown = ""
+        for draft in ({}, {"encoding": "windows-1252", "columns": {}}):
+            status, text = browser.send("POST", path, json.dumps(draft).encode(), **as_json)
+            assert status == 200
+            shown += text
+        assert TEXT in shown  # the program really has the markers
+
     for content, expected in (
-        (f"{TEXT},Other\n{ROW}".encode(), 422),
         (f"{TEXT}\n".encode("utf-16"), 422),
-        ((HEADER + ROW).encode() + b"\xc9", 422),
         (ROW.encode() * (MAX_FILE_BYTES // len(ROW) + 1), 413),
     ):
         status, text = open_file(content)

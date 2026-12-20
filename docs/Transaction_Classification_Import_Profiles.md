@@ -224,7 +224,9 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 
 **The user's own layouts** are saved in the settings file with all their versions (Settings Storage §2). Key and name are unique, also against the layouts that come with the program, and the key never changes. A file is compared with the layouts that come with the program and the user's own that are switched on. An open file keeps the version it was opened with. A saved layout that breaks a rule of a newer program is listed, but not used.
 
-The header is read in each way that a known profile names. Encoding, delimiter and the lines before the header must fit too. If several profiles fit, the program does not choose one; until the mapping screen can ask, the file is refused.
+The header is read in each way that a known profile names. Encoding, delimiter and the lines before the header must fit too. If no profile fits, or several do, the file opens without one, and the program keeps it as it was sent until the user gives it a layout. Then only the rows are kept: another layout means opening the file again. Until then, every line but the first counts towards the limit of the session.
+
+**Trying a layout.** A layout that is not finished can be tried on such a file (API Specification §3). The program suggests roles from common English column names and offers every date format in which all dates are valid. With several, the user chooses (FIN-04). It never guesses the sign of the amounts. If the first line looks like a transaction, the preview says so, and such a layout cannot be saved.
 
 **From row to transaction:**
 

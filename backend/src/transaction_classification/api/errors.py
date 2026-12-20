@@ -25,6 +25,8 @@ from transaction_classification.application.session import (
     AccountCannotBeUsedError,
     FileNotOpenError,
     FilesAreOpenError,
+    LayoutAlreadyChosenError,
+    LayoutDoesNotFitError,
 )
 from transaction_classification.application.settings import (
     AccountNotFoundError,
@@ -56,6 +58,8 @@ class Code(StrEnum):
     LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
     BUILT_IN_LAYOUT = "BUILT_IN_LAYOUT"
+    LAYOUT_ALREADY_CHOSEN = "LAYOUT_ALREADY_CHOSEN"
+    LAYOUT_DOES_NOT_FIT = "LAYOUT_DOES_NOT_FIT"
     FILES_ARE_OPEN = "FILES_ARE_OPEN"
     OLD_REVISION = "OLD_REVISION"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
@@ -130,6 +134,16 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         "A layout that comes with the program cannot be changed, only copied.",
     ),
     KeyChangedError: (422, Code.INVALID_INPUT, "The key of a layout never changes."),
+    LayoutAlreadyChosenError: (
+        409,
+        Code.LAYOUT_ALREADY_CHOSEN,
+        "This file has a layout already. To use another one, open the file again.",
+    ),
+    LayoutDoesNotFitError: (
+        409,
+        Code.LAYOUT_DOES_NOT_FIT,
+        "This layout does not fit the file, or it is switched off.",
+    ),
     FileNotOpenError: (404, Code.NOT_FOUND, "This file is not open."),
     AccountCannotBeUsedError: (
         409,
