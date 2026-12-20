@@ -5,6 +5,11 @@ export type PreferencesChange = components["schemas"]["PreferencesChange"];
 export type Account = components["schemas"]["AccountAnswer"];
 export type NewAccount = components["schemas"]["AccountToAdd"];
 export type AccountChange = components["schemas"]["AccountToChange"];
+export type Session = components["schemas"]["SessionAnswer"];
+export type OpenFile = components["schemas"]["FileAnswer"];
+export type Totals = components["schemas"]["TotalsAnswer"];
+export type FileRows = components["schemas"]["FileRows"];
+export type RowProblem = FileRows["invalid"][number]["problem"];
 type Problem = components["schemas"]["Problem"];
 
 /** The program refuses changes without this header. Other websites cannot send it. */
@@ -21,9 +26,11 @@ export class ApiError extends Error {
   }
 }
 
-/** The addresses in the contract. In /accounts/{account_id}, the last part is any text. */
+/** The addresses in the contract. Where it names an id, the last part is any text. */
 type Address =
-  Exclude<keyof paths, `${string}{${string}`> | `/accounts/${string}`;
+  | Exclude<keyof paths, `${string}{${string}`>
+  | `/accounts/${string}`
+  | `/session/files/${string}`;
 
 /** Sends a request and returns the answer. Throws an ApiError if it did not work. */
 async function ask(path: Address, init?: RequestInit): Promise<Response> {
@@ -81,6 +88,64 @@ export async function changeAccount(
   return (await answer.json()) as Account;
 }
 
+/** Returns the open files and their totals. */
+export async function getSession(): Promise<Session> {
+  return (await (await ask("/session")).json()) as Session;
+}
+
+/** Opens a bank file. The browser sends its bytes; the page never reads the text. */
+export async function openFile(file: File): Promise<Session> {
+  const answer = await ask("/session/files", {
+    method: "POST",
+    headers: {
+      ...CHANGE,
+      "Content-Type": "text/csv",
+      "X-File-Name": encodeURIComponent(file.name.toWellFormed()),
+    },
+    body: file,
+  });
+  return (await answer.json()) as Session;
+}
+
+export async function getFileRows(id: string): Promise<FileRows> {
+  return (await (await ask(filePath(id))).json()) as FileRows;
+}
+
+export async function chooseAccount(
+  id: string,
+  accountId: string,
+  revision: number,
+): Promise<Session> {
+  const change = { account_id: accountId };
+  const answer = await ask(filePath(id), asPatch(change, revision));
+  return (await answer.json()) as Session;
+}
+
+export async function closeFile(
+  id: string,
+  revision: number,
+): Promise<Session> {
+  return (await (
+    await ask(filePath(id), asDelete(revision))
+  ).json()) as Session;
+}
+
+/** Discards all open files. */
+export async function finishSession(revision: number): Promise<Session> {
+  return (await (await ask("/session", asDelete(revision))).json()) as Session;
+}
+
+function filePath(id: string) {
+  return `/session/files/${encodeURIComponent(id)}` as const;
+}
+
+function asDelete(revision: number): RequestInit {
+  return {
+    method: "DELETE",
+    headers: { ...CHANGE, "If-Match": `"${String(revision)}"` },
+  };
+}
+
 function asPatch(change: object, revision: number): RequestInit {
   return {
     method: "PATCH",
@@ -102,11 +167,17 @@ type PostPath = {
  * Sends a change to the program. Returns the status code, or null if nothing answered.
  * Decide by the code, never by the text of the answer.
  */
-export async function sendChange(path: PostPath): Promise<number | null> {
+export async function sendChange(
+  path: PostPath,
+  revision?: number,
+): Promise<number | null> {
   try {
     const answer = await fetch(`/api/v1${path}`, {
       method: "POST",
-      headers: CHANGE,
+      headers:
+        revision === undefined
+          ? CHANGE
+          : { ...CHANGE, "If-Match": `"${String(revision)}"` },
     });
     return answer.status;
   } catch {

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M2-02: the page that opens bank files. M2-02 is done.
+
+- New: the Start page opens one or several files, asks for the account of each, and shows period, totals, the first transactions, and skipped and invalid lines with the reason.
+- New: totals per account, with each transaction counted once.
+- New: a warning if the same content is open for two accounts (FIN-08).
+- Owner decision: Finish and Quit ask first while files are open. Closing one file does not.
+- Owner decision: dates appear as `2026-10-02` and amounts as `-1,234.56 CAD`, whatever the language of the browser.
+
 First part of M2-02: the working session and its API.
 
 - New: bank files can be opened, given an account, listed and closed through the API. They exist only in memory. The page follows in part 2.

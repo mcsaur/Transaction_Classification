@@ -68,6 +68,8 @@ class FileState:
     totals: Totals | None
     # How many of them an earlier open file of the same account contains already.
     already_open: int
+    # Other accounts for which the same content is open. One of them is probably wrong (FIN-08).
+    also_open_for: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -110,7 +112,7 @@ class Session:
                         known.setdefault(key, row)
                     already_open = len(rows) - (len(known) - before)
                     totals = _add_up(rows, file.currency)
-                files.append(FileState(file, totals, already_open))
+                files.append(FileState(file, totals, already_open, self._other_accounts(file)))
             accounts = {
                 account_id: _add_up(tuple(rows.values()), currency)
                 for (account_id, currency), rows in once.items()
@@ -187,6 +189,16 @@ class Session:
             if agreed_revision is None:
                 raise FilesAreOpenError
             self._check(agreed_revision)
+
+    def _other_accounts(self, file: OpenFile) -> tuple[str, ...]:
+        if file.account_id is None or file.source.lines == 0:
+            return ()
+        others = {
+            other.account_id: None  # a dict keeps the order
+            for other in self._files.values()
+            if other.account_id not in (None, file.account_id) and other.source == file.source
+        }
+        return tuple(account_id for account_id in others if account_id)
 
     def _check(self, revision: int) -> None:
         if revision != self._revision:

@@ -97,7 +97,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 
 **State and revision.** Every change answers with the whole new state, as in `GET /session`, and its revision. Changing the account, closing a file and finishing need `If-Match`. Opening a file does not, because it overwrites nothing. The revision never starts again while the program runs.
 
-**Overlapping files.** Rows of one account are compared by date, amount, text and counter, as in the transaction number (Export Design §3). `already_open` says how many transactions of a file an earlier open file contains already.
+**Overlapping files.** Rows of one account are compared by date, amount, text and counter, as in the transaction number (Export Design §3). `already_open` says how many transactions of a file an earlier open file contains already. `also_open_for` names other accounts for which the same content is open, also under another file name; the page shows a warning (FIN-08).
 
 **Account.** Only an account that is in use and has bank files can be chosen; otherwise `ACCOUNT_CANNOT_BE_USED`.
 

@@ -14,8 +14,10 @@ from transaction_classification.application.reading import (
     MAX_FILE_BYTES,
     FileProblem,
     FileRefusedError,
+    RowProblem,
 )
 from transaction_classification.application.session import FileState, Session, SessionState, Totals
+from transaction_classification.core.values import ValueProblem
 
 MAX_NAME_LENGTH = 255
 FIRST_TRANSACTIONS = 10
@@ -70,6 +72,8 @@ class FileAnswer(BaseModel):
     name: str
     profile_key: str
     account_id: str | None
+    # Other accounts for which the same content is open. One of them is probably wrong.
+    also_open_for: list[str]
     reading: FileReading | None
 
 
@@ -102,7 +106,7 @@ class InvalidRowAnswer(BaseModel):
     """A row that cannot be used, and why."""
 
     line: int
-    problem: str
+    problem: RowProblem | ValueProblem
     column: str | None
 
 
@@ -229,6 +233,7 @@ def _file(state: FileState) -> FileAnswer:
         name=file.name,
         profile_key=file.profile.key,
         account_id=file.account_id,
+        also_open_for=list(state.also_open_for),
         reading=reading,
     )
 

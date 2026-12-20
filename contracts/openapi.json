@@ -733,6 +733,13 @@
             ],
             "title": "Account Id"
           },
+          "also_open_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Also Open For"
+          },
           "reading": {
             "anyOf": [
               {
@@ -750,6 +757,7 @@
           "name",
           "profile_key",
           "account_id",
+          "also_open_for",
           "reading"
         ],
         "title": "FileAnswer",
@@ -866,7 +874,14 @@
             "title": "Line"
           },
           "problem": {
-            "type": "string",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowProblem"
+              },
+              {
+                "$ref": "#/components/schemas/ValueProblem"
+              }
+            ],
             "title": "Problem"
           },
           "column": {
@@ -925,6 +940,20 @@
         "type": "object",
         "title": "PreferencesChange",
         "description": "What to change. Whatever is left out stays as it is."
+      },
+      "RowProblem": {
+        "type": "string",
+        "enum": [
+          "broken_quotes",
+          "wrong_number_of_columns",
+          "value_too_long",
+          "no_text",
+          "not_one_amount",
+          "unexpected_sign",
+          "unknown_status"
+        ],
+        "title": "RowProblem",
+        "description": "Why a row cannot be read. A code never changes its meaning."
       },
       "SessionAnswer": {
         "properties": {
@@ -1029,6 +1058,17 @@
         ],
         "title": "TransactionAnswer",
         "description": "A row as the bank wrote it."
+      },
+      "ValueProblem": {
+        "type": "string",
+        "enum": [
+          "not_an_amount",
+          "too_many_decimals",
+          "amount_too_large",
+          "not_a_date"
+        ],
+        "title": "ValueProblem",
+        "description": "Why a text is not a usable value. A code never changes its meaning."
       },
       "Code": {
         "description": "The page decides by these codes, so an existing one never changes its meaning.",

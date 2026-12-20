@@ -50,7 +50,7 @@ Header names are compared after trimming spaces and ignoring case, because Simpl
 
 **Overlapping downloads are normal.** If two open files of one account contain the same transaction, it is kept once. Across months, the budget program skips what it already has, if it can compare numbers (Export Design §5).
 
-**The user picks the account.** Neither bank names the account in the file, and two USAA accounts produce identical layouts and file names. The wrong account gives wrong numbers and wrong entries, so the page shows account name, currency, date range and totals prominently before the export. The same file opened for two accounts gives a warning.
+**The user picks the account.** Neither bank names the account in the file, and two USAA accounts produce identical layouts and file names. The wrong account gives wrong numbers and wrong entries, so the page shows account name, currency, date range and totals prominently before the export. The same file opened for two accounts gives a warning. Files that only overlap give none, because single equal rows, such as a monthly fee, can be real in both accounts.
 
 **Type comes from patterns first, then from the profile's fallback.** See Engine Design §4.1. Each profile sets its own fallback for money out and money in.
 

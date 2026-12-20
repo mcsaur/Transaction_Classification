@@ -60,6 +60,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "name": "Relevé #1.csv",
         "profile_key": "simplii-bank-csv",
         "account_id": None,
+        "also_open_for": [],
         "reading": None,
     }
     path = f"{FILES}/{file['id']}"
