@@ -104,7 +104,7 @@ class Session:
                 totals, already_open = None, 0
                 if file.account_id and file.currency and file.content:
                     rows = file.content.transactions
-                    known = once.setdefault(("x", file.currency), {})
+                    known = once.setdefault((file.account_id, file.currency), {})
                     before = len(known)
                     for key, row in zip(file.keys, rows, strict=True):
                         known.setdefault(key, row)
