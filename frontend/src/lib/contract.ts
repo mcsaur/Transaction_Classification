@@ -577,6 +577,10 @@ export interface components {
             date_formats: components["schemas"]["DateFormat"][];
             /** No Header */
             no_header: boolean;
+            /** Values */
+            values: {
+                [key: string]: string[];
+            };
             /** Layout Problems */
             layout_problems: components["schemas"]["LayoutProblemAnswer"][];
             reading: components["schemas"]["PreviewReading"] | null;

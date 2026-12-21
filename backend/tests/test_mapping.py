@@ -253,3 +253,42 @@ def test_a_header_that_looks_like_a_row_makes_the_draft_unusable() -> None:
     assert [(one.field, one.code) for one in found.layout_problems] == [("", "value_error")]
     assert "transaction" in found.layout_problems[0].message
     assert "PRIVATE" not in found.layout_problems[0].message
+
+
+# --- Values of the status and category columns, to choose from
+
+
+def test_the_different_values_are_offered_in_their_order() -> None:
+    text = (
+        "Date;Text;Category;Status\n"
+        "2026-02-01;A;Food; Posted \n"
+        "2026-02-02;B;;Pending\n"
+        "2026-02-03;C;Food;Posted\n"
+        f"2026-02-04;D;{'X' * 41};Posted\n"
+    )
+
+    found = try_on(text)
+
+    assert found.values == {"status": ("Posted", "Pending"), "bank_category": ("Food",)}
+
+
+def test_the_chosen_columns_are_used_instead_of_the_suggested_ones() -> None:
+    text = "Date;Text;Status;State\n2026-02-01;A;Posted;Done\n"
+    columns = {"status": {"name": "State"}, "bank_category": {"name": "Text"}}
+
+    found = try_on(text, columns=columns)
+
+    assert found.values == {"status": ("Done",), "bank_category": ("A",)}
+
+
+def test_at_most_fifty_values_are_offered() -> None:
+    rows = "".join(f"2026-02-01;T;S{number}\n" for number in range(60))
+
+    found = try_on("Date;Text;Status\n" + rows)
+
+    assert found.values["status"] == tuple(f"S{number}" for number in range(50))
+
+
+def test_without_such_columns_no_values_are_offered() -> None:
+    assert try_on("Date;Text;Status;Status\n1;2;3;4\n").values == {"status": ()}
+    assert try_on(CARD).values == {}

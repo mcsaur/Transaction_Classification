@@ -18,6 +18,23 @@ export function useCurrentPage(): PageName {
   return PAGES.find((page) => page.address === address)?.name ?? "Start";
 }
 
+/** The address of the screen that describes the layout of an open file. */
+export function layoutAddress(fileId: string): string {
+  return `#/files/${encodeURIComponent(fileId)}/layout`;
+}
+
+/** Returns the open file whose layout the screen describes, or null on any other page. */
+export function useLayoutFileId(): string | null {
+  const address = useSyncExternalStore(subscribe, () => window.location.hash);
+  const found = /^#\/files\/([^/]+)\/layout$/.exec(address);
+  if (!found?.[1]) return null;
+  try {
+    return decodeURIComponent(found[1]);
+  } catch {
+    return null; // not written by the page
+  }
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener("hashchange", onChange);
   return () => {

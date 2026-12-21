@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Fourth part of M2-03: the mapping screen. M2-03 is done.
+
+- New: a file that no layout fits opens a screen to describe it: settings, a role for each column, date format, sign, status values and values that mean no category, with the result and totals. Saving stores the layout and reads the file with it.
+- New: the preview also returns the different values of the status and category columns.
+- Owner decision (Import Profiles §8 corrected): the sign is never suggested; the user chooses it. Rows to skip at the end and a later header row are not available yet.
+- Owner decision: invalid rows do not block Save, but above 10% Save asks first and names the most likely cause. An answer to older settings is never shown. Values that mean no category are typed, with the column's values as suggestions.
+- Roadmap: editing a saved layout and a default layout for an account go to M8 (P1); skipping rows at the end is P1, when a bank needs it; exporting and importing a layout file goes to M10.
+
+
 Third part of M2-03: a file with an unknown layout stays open.
 
 - New: a file that no layout fits, or several do, opens without a layout. Only files that are too large, too long, empty or not text are refused. The page says so, and offers the layouts that fit.

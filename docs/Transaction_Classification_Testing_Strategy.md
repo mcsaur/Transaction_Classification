@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences, accounts and session), DB-02, DB-03 (for the first tables and layouts), DB-07, DB-08, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-01 to 03, FIN-05, FIN-06, FIN-08, FIN-20, SEC-04 to SEC-06 (for opening files; review and export follow), API-05 (for the session), FIN-04 (dates and decimal characters are never guessed; every date format that fits is offered), FIN-17 (pending rows are skipped; exporting them once follows in M5) and the rules between the parts of the program**
+**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences, accounts and session), DB-02, DB-03 (for the first tables and layouts), DB-07, DB-08, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-01 to 03, FIN-05, FIN-06, FIN-08, FIN-20, SEC-04 to SEC-06 (for opening files; review and export follow), API-05 (for the session), FIN-04 (dates, decimal characters and signs are never guessed; every date format that fits is offered, and the user chooses), FIN-17 (pending rows are skipped; exporting them once follows in M5) and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 
@@ -65,7 +65,7 @@ Real files may be used only by the owner on their own computer, outside the proj
 | FIN-16 | Order of type detection | As in Engine Design §4.1, shown on the row |
 | FIN-17 | Pending rows, later posted | Skipped first, exported once later |
 | FIN-18 | Bank changes its cleaned name or category | Same transaction number |
-| FIN-20 | Known, unknown and changed headers | Right profile, or the mapping screen |
+| FIN-20 | Known, unknown and changed headers | Right profile, or the mapping screen; a layout saved there recognizes the next file |
 | FIN-21 | Cash withdrawn in USD with rebates, part of it deposited in CAD later | All under payee Cash, nothing counted as income or spending |
 | FIN-22 | Learning from a budget export with equal and missing rows | Matched by count; the rest listed; nothing kept but approved settings |
 | FIN-23 | MMEX CSV | One file per account, right columns, signs and quoting |

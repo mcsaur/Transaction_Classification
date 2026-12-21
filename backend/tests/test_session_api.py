@@ -286,6 +286,11 @@ def test_a_draft_is_tried_and_the_layout_chosen(page: TestClient) -> None:
         {"line": 2, "values": ["01.02.2026", "PRIVATE CAFE", "12,50", ""]}
     ]
     assert (shown["suggested"], shown["reading"], shown["problem"]) == ({}, None, None)
+    assert shown["values"] == {}
+    with_status = page.post(
+        f"{path}/preview", json={**DRAFT, "columns": {"status": {"name": "Text"}}}
+    )
+    assert with_status.json()["values"] == {"status": ["PRIVATE CAFE"]}
 
     account_id = new_account(page)
     state = page.patch(path, json={"account_id": account_id}, headers=at(2)).json()

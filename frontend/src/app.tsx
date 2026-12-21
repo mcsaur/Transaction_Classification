@@ -4,9 +4,14 @@ import { MainMenu } from "@/components/main-menu";
 import { QuitButton } from "@/components/quit-button";
 import { StoppedPage } from "@/components/stopped-page";
 import { useAppearance } from "@/lib/appearance";
-import { useCurrentPage, type PageName } from "@/lib/navigation";
+import {
+  useCurrentPage,
+  useLayoutFileId,
+  type PageName,
+} from "@/lib/navigation";
 import { applyAppearance } from "@/lib/theme";
 import { AccountsPage } from "@/pages/accounts-page";
+import { MappingPage } from "@/pages/mapping-page";
 import { SettingsPage } from "@/pages/settings-page";
 import { StartPage } from "@/pages/start-page";
 
@@ -35,16 +40,18 @@ export function App() {
 
 function OpenPage({ onStopped }: { onStopped: () => void }) {
   const page = useCurrentPage();
+  const layoutOf = useLayoutFileId();
+  const title = layoutOf === null ? page : "Describe a bank layout";
   const heading = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(page);
+  const shown = useRef(title);
 
   useEffect(() => {
-    document.title = `${page} - Transaction Classification`;
-    if (shown.current === page) return;
+    document.title = `${title} - Transaction Classification`;
+    if (shown.current === title) return;
     // Screen readers read the heading of the new page, and Tab continues in its content.
-    shown.current = page;
+    shown.current = title;
     heading.current?.focus();
-  }, [page]);
+  }, [title]);
 
   const Content = CONTENT[page];
   return (
@@ -64,9 +71,9 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
           tabIndex={-1}
           className="text-3xl font-semibold outline-none"
         >
-          {page}
+          {title}
         </h1>
-        <Content />
+        {layoutOf === null ? <Content /> : <MappingPage fileId={layoutOf} />}
       </main>
     </div>
   );

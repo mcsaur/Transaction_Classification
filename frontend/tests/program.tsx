@@ -6,9 +6,12 @@ import { App } from "@/app";
 import type {
   Account,
   FileRows,
+  Layout,
+  LayoutDraft,
   NewAccount,
   OpenFile,
   Preferences,
+  Preview,
   Session,
 } from "@/lib/api";
 import { createQueryClient } from "@/lib/query-client";
@@ -54,6 +57,16 @@ export class FakeProgram {
       );
     return Promise.resolve(new Response(null, { status: 204 }));
   };
+  /** Every draft that the page tried, in this order. */
+  previews: LayoutDraft[] = [];
+  /** What the program makes of a draft. */
+  previewOf: (draft: LayoutDraft) => Preview = (draft) =>
+    examplePreview(draft, this.fileAccount());
+  /** Replaces the normal answer to a preview, for example to answer late. */
+  onPreview: ((draft: LayoutDraft) => Promise<Response>) | null = null;
+  /** The layouts that the page saved. */
+  layouts: Layout[] = [];
+  onSaveLayout: (() => Response | null) | null = null;
   onReadSession = () => Promise.resolve(Response.json(this.session));
   onReadAccounts = () => Promise.resolve(Response.json(this.accounts));
   onRead = () => Promise.resolve(Response.json(this.saved));
@@ -79,14 +92,42 @@ export class FakeProgram {
         return this.openFile(init);
       case "DELETE /api/v1/session":
         return this.changeSession(init, () => []);
+      case "POST /api/v1/import-profiles":
+        return this.saveLayout(init);
       default:
         if (request.startsWith("PATCH /api/v1/accounts/"))
           return this.changeAccount(path.split("/").at(-1), init);
+        if (request.startsWith("POST /api/v1/session/files/"))
+          return this.preview(init);
         if (path.startsWith("/api/v1/session/files/"))
           return this.oneFile(path.split("/").at(-1) ?? "", init);
         throw new Error(`The page must not ask for ${request}`);
     }
   });
+
+  private fileAccount(): string | null {
+    return this.session.files[0]?.account_id ?? null;
+  }
+
+  private preview(init?: RequestInit): Promise<Response> {
+    const draft = JSON.parse(init?.body as string) as LayoutDraft;
+    this.previews.push(draft);
+    return (
+      this.onPreview?.(draft) ??
+      Promise.resolve(Response.json(this.previewOf(draft)))
+    );
+  }
+
+  private saveLayout(init?: RequestInit): Response {
+    const refused =
+      this.refused(new Headers(init?.headers)) ?? this.onSaveLayout?.();
+    if (refused) return refused;
+    const { definition } = JSON.parse(init?.body as string) as {
+      definition: Layout;
+    };
+    this.layouts.push(definition);
+    return Response.json({}, { status: 201 });
+  }
 
   private revision() {
     return `"${String(this.session.revision)}"`;
@@ -122,9 +163,11 @@ export class FakeProgram {
       profile_key?: string;
     };
     this.fileChanges.push(change);
-    const layout = this.session.files
-      .find((file) => file.id === id)
-      ?.layout_choices.find((one) => one.key === change.profile_key);
+    const layout = [
+      ...(this.session.files.find((file) => file.id === id)?.layout_choices ??
+        []),
+      ...this.layouts,
+    ].find((one) => one.key === change.profile_key);
     if (change.profile_key !== undefined && !layout)
       return refuse(409, "LAYOUT_DOES_NOT_FIT");
     return this.changeSession(init, (files) =>
@@ -256,6 +299,96 @@ export function fileWithoutLayout(
     profile_key: null,
     profile_name: null,
     layout_choices: choices,
+  };
+}
+
+/**
+ * What the program makes of an invented file with the columns Date, Details, Amount, Status and
+ * Category. Its dates fit two formats. It cannot be split with another delimiter than a comma.
+ */
+export function examplePreview(
+  draft: LayoutDraft,
+  accountId: string | null,
+): Preview {
+  const nothing: Preview = {
+    problem: null,
+    header: [],
+    first_rows: [],
+    rows: 0,
+    unreadable: 0,
+    empty_lines: 0,
+    suggested: {},
+    date_formats: [],
+    no_header: false,
+    values: {},
+    layout_problems: [],
+    reading: null,
+  };
+  if (draft.delimiter !== ",") return { ...nothing, problem: "broken_header" };
+  const columns = (draft.columns ?? {}) as Record<
+    string,
+    Record<string, unknown> | undefined
+  >;
+  const complete =
+    columns.transaction_date?.format !== undefined &&
+    columns.original_description !== undefined &&
+    columns.amount?.money_out !== undefined;
+  return {
+    ...nothing,
+    header: ["Date", "Details", "Amount", "Status", "Category"],
+    first_rows: [
+      {
+        line: 2,
+        values: ["10/05/2026", "EXAMPLE CAFE", "-3.50", "Posted", "Food"],
+      },
+      {
+        line: 3,
+        values: [
+          "10/06/2026",
+          "EXAMPLE PAY",
+          "2000.00",
+          "Pending",
+          "Uncategorized",
+        ],
+      },
+    ],
+    rows: 2,
+    suggested: {
+      transaction_date: "Date",
+      original_description: "Details",
+      amount: "Amount",
+    },
+    date_formats: ["MM/DD/YYYY", "DD/MM/YYYY"],
+    values: {
+      status: ["Posted", "Pending"],
+      bank_category: ["Food", "Uncategorized"],
+    },
+    layout_problems: complete
+      ? []
+      : [{ field: "columns", code: "value_error", message: "Value error" }],
+    reading:
+      complete && accountId !== null
+        ? {
+            totals: {
+              currency_code: "CAD",
+              transactions: 2,
+              money_in: "2000.00",
+              money_out: "-3.50",
+            },
+            skipped: 0,
+            invalid: 0,
+            first_transactions: [
+              {
+                line: 2,
+                date: "2026-10-05",
+                amount: "-3.50",
+                currency_code: "CAD",
+                original_text: "EXAMPLE CAFE",
+              },
+            ],
+            invalid_rows: [],
+          }
+        : null,
   };
 }
 

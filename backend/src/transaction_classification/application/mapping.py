@@ -32,6 +32,11 @@ from transaction_classification.core.values import (
 )
 
 ROWS_SHOWN = 20
+# Different values of a status or category column that are offered to choose from. A layout
+# can hold at most 10 of them, each with at most 40 characters.
+VALUES_SHOWN = 50
+LONGEST_VALUE = 40
+VALUE_ROLES = ("status", "bank_category")
 
 # Common English names of columns, the most precise first. A suggestion only: the user decides.
 _ROLE_NAMES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -87,6 +92,8 @@ class Preview:
     date_formats: tuple[DateFormat, ...] = ()
     # The first line looks like a transaction, so the file probably has no header.
     no_header: bool = False
+    # The different values of the status and category columns, in the order they first appear.
+    values: dict[str, tuple[str, ...]] = field(default_factory=dict, repr=False)
     layout_problems: tuple[LayoutProblem, ...] = ()
     # Only for a usable layout and a file with an account.
     content: BankFile | None = field(default=None, repr=False)
@@ -124,6 +131,11 @@ def preview(reader: FileReader, content: bytes, draft: Draft, currency: Currency
         suggested=suggested,
         date_formats=_date_formats(source.header, source.rows, date_column),
         no_header=any(looks_like_a_row(name) for name in source.header),
+        values={
+            role: _values(source.header, source.rows, column)
+            for role in VALUE_ROLES
+            if (column := _named(draft.columns, role) or suggested.get(role))
+        },
         layout_problems=layout_problems,
         content=result,
         totals=totals,
@@ -173,14 +185,35 @@ def _named(columns: Mapping[str, object] | None, role: str) -> str | None:
 def _date_formats(
     header: tuple[str, ...], rows: tuple[SourceRow, ...], column: str | None
 ) -> tuple[DateFormat, ...]:
+    position = _position(header, column)
+    if position is None:
+        return ()
+    values = [row.values[position].strip() for row in rows]
+    values = [value for value in values if value]
+    return tuple(one for one in DateFormat if values and all(_is_date(v, one) for v in values))
+
+
+def _values(header: tuple[str, ...], rows: tuple[SourceRow, ...], column: str) -> tuple[str, ...]:
+    """Return the values that a layout could name. Too long ones are left out."""
+    position = _position(header, column)
+    if position is None:
+        return ()
+    found: dict[str, None] = {}  # a dict keeps the order
+    for row in rows:
+        value = row.values[position].strip()
+        if value and len(value) <= LONGEST_VALUE:
+            found[value] = None
+            if len(found) == VALUES_SHOWN:
+                break
+    return tuple(found)
+
+
+def _position(header: tuple[str, ...], column: str | None) -> int | None:
+    """Return where the column is. None if it is missing or its name is not unique."""
     positions = [
         n for n, name in enumerate(header) if column and comparable(name) == comparable(column)
     ]
-    if len(positions) != 1:
-        return ()
-    values = [row.values[positions[0]].strip() for row in rows]
-    values = [value for value in values if value]
-    return tuple(one for one in DateFormat if values and all(_is_date(v, one) for v in values))
+    return positions[0] if len(positions) == 1 else None
 
 
 def _is_date(text: str, date_format: DateFormat) -> bool:

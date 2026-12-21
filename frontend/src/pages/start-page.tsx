@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { OpenFileCard } from "@/components/open-file-card";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { useAccounts } from "@/lib/accounts";
+import { canHaveFiles, useAccounts } from "@/lib/accounts";
 import type { Account, Session } from "@/lib/api";
 import {
   count,
@@ -129,10 +129,6 @@ function OpenFiles({ session, accounts }: OpenFilesProps) {
       <Finish session={session} />
     </>
   );
-}
-
-function canHaveFiles(account: Account): boolean {
-  return account.is_active && account.is_imported;
 }
 
 function nameOf(accounts: Account[], id: string): string {

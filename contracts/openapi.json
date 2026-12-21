@@ -1671,6 +1671,16 @@
             "type": "boolean",
             "title": "No Header"
           },
+          "values": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Values"
+          },
           "layout_problems": {
             "items": {
               "$ref": "#/components/schemas/LayoutProblemAnswer"
@@ -1700,6 +1710,7 @@
           "suggested",
           "date_formats",
           "no_header",
+          "values",
           "layout_problems",
           "reading"
         ],

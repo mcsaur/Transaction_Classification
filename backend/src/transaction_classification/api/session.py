@@ -205,6 +205,8 @@ class PreviewAnswer(BaseModel):
     # The date formats in which every date is valid. With several, the user chooses.
     date_formats: list[DateFormat]
     no_header: bool
+    # The different values of the status and category columns, at most 50, by role.
+    values: dict[str, list[str]]
     layout_problems: list[LayoutProblemAnswer]
     reading: PreviewReading | None
 
@@ -352,6 +354,7 @@ def _preview(found: Preview) -> PreviewAnswer:
         suggested=found.suggested,
         date_formats=list(found.date_formats),
         no_header=found.no_header,
+        values={role: list(values) for role, values in found.values.items()},
         layout_problems=[
             LayoutProblemAnswer(field=one.field, code=one.code, message=one.message)
             for one in found.layout_problems

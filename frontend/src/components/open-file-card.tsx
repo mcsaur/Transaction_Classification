@@ -1,8 +1,9 @@
 import { useId } from "react";
 
 import { Field } from "@/components/field";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import type { Account, FileRows, OpenFile } from "@/lib/api";
+import { layoutAddress } from "@/lib/navigation";
 import {
   count,
   ROW_PROBLEMS,
@@ -63,10 +64,16 @@ export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
         </Button>
       </div>
       {file.profile_key === null && file.layout_choices.length === 0 && (
-        <p className="rounded-md bg-review-background p-3 text-sm text-review">
-          The program does not know the layout of this file yet, so it cannot
-          read the rows. The screen to describe a new layout is not built yet.
-        </p>
+        <div className="flex flex-col items-start gap-3 rounded-md bg-review-background p-3 text-sm text-review">
+          <p>
+            The program does not know the layout of this file yet, so it cannot
+            read the rows. Describe it once, and the next file of this bank is
+            recognized.
+          </p>
+          <LinkButton variant="outline" size="sm" href={layoutAddress(file.id)}>
+            Describe this layout
+          </LinkButton>
+        </div>
       )}
       {file.profile_key === null && file.layout_choices.length > 0 && (
         <Field
@@ -176,7 +183,13 @@ function Reading({
   );
 }
 
-function Fact({ name, children }: { name: string; children: React.ReactNode }) {
+export function Fact({
+  name,
+  children,
+}: {
+  name: string;
+  children: React.ReactNode;
+}) {
   return (
     <>
       <dt className="text-muted-foreground">{name}</dt>
@@ -185,7 +198,7 @@ function Fact({ name, children }: { name: string; children: React.ReactNode }) {
   );
 }
 
-function Rows({
+export function Rows({
   rows,
   transactions,
 }: {

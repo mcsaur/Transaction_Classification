@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 
 interface FieldProps {
   label: string;
-  hint?: string;
+  hint?: string | undefined;
   error: string | undefined;
   /** Draws the input. It must get all of these properties. */
   children: (input: {
