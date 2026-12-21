@@ -251,30 +251,39 @@ A pattern's optional `payee` is used only when no alias of the user's matches; a
 
 ## 8. Mapping screen
 
-The screen that creates profiles. It offers the same choices as the CSV import window in Money Manager Ex, which the owner already knows, with the file's own columns shown instead of an ordered field list.
+The screen that creates profiles. It offers the same choices as the CSV import window in Money Manager Ex, which the owner already knows, with the file's own columns shown instead of an ordered field list. It opens from an open file that no layout fits, at its own address, so that Back returns to the open files.
 
 | Area | What the user does |
 |---|---|
-| File and account | Chooses the bank file and account. If the header matches a saved profile, it loads by itself |
-| Columns | Sees the first rows of the file in a table and picks a role from a list above each column (§2), or "Ignore" |
-| Settings | Date format, delimiter, encoding, decimal character, header row, rows to skip at the start and end |
-| Amounts | One signed column (positive is money in, or positive is money out) or separate out and in columns |
-| Bank extras | Which status values to use or skip; empty category values; what money out and money in count as |
-| Text patterns | Optional list: if the text starts with this, the type is that (§4, §5) |
-| Result preview | The same rows after mapping, updated with every change: date, payee text, amount with currency, type and how it was decided. Problems are marked on the row |
-| Totals | Rows read, skipped and invalid; total money out and in |
-| Save | Names the profile and can make it the default for this account |
+| File and account | The file is already open. The user chooses its account, because without it amounts and totals cannot be shown |
+| Settings | Encoding, delimiter, decimal character and lines before the header. If the file cannot be read like this, the screen says why |
+| Columns | Sees the first 20 rows of the file in a table and picks a role from a list above each column (§2), or "Ignore". A column without a name of its own can only be ignored |
+| Dates and amounts | The date format, from those in which every date is valid. One signed column, with money out negative or positive, or separate out and in columns |
+| Bank extras | Each value of the status column is imported or skipped. The values that mean no category are typed, with the values found in that column as suggestions |
+| Result | The first 20 transactions after mapping and the invalid rows with their reasons. Rows read, skipped and invalid; total money out and in |
+| Save | Names the layout; its key comes from the name and never changes. The layout is saved and the file is read with it |
 
 Rules:
 
-- Suggest roles from header names, and dates and signs from the values, but let the user confirm. If both day and month could fit, ask.
-- Save is possible only when date, text and amount are mapped and the preview has no mapping errors.
-- The result is the profile file of §7. The user can export it, share it and import it. It contains no transactions.
-- Editing a saved profile creates a new version. If the edit changes the original text, date or amount, the page warns that transaction numbers change.
+- Suggest roles from header names, but let the user confirm. Only date formats in which every date is valid are offered; with exactly one it is chosen, with several the user chooses. **The sign is never suggested:** the user says whether money out is negative or positive, and the totals let them check it.
+- The result always belongs to the settings on the screen. While the program reads the file again, the screen says so and shows nothing from older settings. An answer that arrives after a newer request was sent is ignored.
+- Save is possible only when date, text and amount are mapped, the program accepts the layout, the first line does not look like a transaction, and at least one row is read. Invalid rows are allowed, but if more than 10% of the rows are invalid, Save asks first and names the most likely cause, taken from the most frequent problem.
+- If the layout was saved but the file did not get it, for example because another tab changed the open files, a second try does not save it again.
+- The result is the profile file of §7. It contains no transactions.
 
-The same screen layout serves the **output** side: choose which fields to write, their order, names and formats, and preview the file. Profiles for MMEX ship ready to use ([Export Design](Transaction_Classification_Export_Design.md) §2).
+Not on the screen yet:
 
-To add a bank: open its file here, map the columns, compare the totals with the bank's website, add patterns for texts whose type came out wrong, and save. To contribute a profile, write an invented sample file and expected results; real rows are never accepted.
+| What | When |
+|---|---|
+| Type of each row and text patterns (§4, §5) | M2-04 |
+| Editing a saved layout. A change of the original text, date or amount column warns that transaction numbers change, and saves a new version | P1, M8 |
+| Making a layout the default for an account | P1, M8 |
+| Skipping rows at the end of a file, and a header that is not the first line after the skipped lines | P1, when a bank needs it |
+| Exporting and importing a layout as a file, to share it | P1, M10 |
+
+The same screen layout will serve the **output** side: choose which fields to write, their order, names and formats, and preview the file. Profiles for MMEX ship ready to use ([Export Design](Transaction_Classification_Export_Design.md) §2).
+
+To add a bank: open its file, describe it here, compare the totals with the bank's website, and save. To contribute a profile, write an invented sample file and expected results; real rows are never accepted.
 
 ## 9. What a check on real files showed
 

@@ -10,6 +10,10 @@ export type OpenFile = components["schemas"]["FileAnswer"];
 export type Totals = components["schemas"]["TotalsAnswer"];
 export type FileRows = components["schemas"]["FileRows"];
 export type RowProblem = FileRows["invalid"][number]["problem"];
+export type LayoutDraft = components["schemas"]["LayoutDraft"];
+export type Preview = components["schemas"]["PreviewAnswer"];
+export type Layout = components["schemas"]["ImportProfile"];
+export type DateFormat = components["schemas"]["DateFormat"];
 type Problem = components["schemas"]["Problem"];
 
 /** The program refuses changes without this header. Other websites cannot send it. */
@@ -130,6 +134,30 @@ export async function chooseLayout(
   const change = { profile_key: key };
   const answer = await ask(filePath(id), asPatch(change, revision));
   return (await answer.json()) as Session;
+}
+
+/** Tries a layout that is not saved on a file without one. Changes nothing. */
+export async function previewLayout(
+  id: string,
+  draft: LayoutDraft,
+  signal?: AbortSignal,
+): Promise<Preview> {
+  const answer = await ask(`${filePath(id)}/preview`, {
+    method: "POST",
+    headers: { ...CHANGE, ...JSON_BODY },
+    body: JSON.stringify(draft),
+    ...(signal && { signal }),
+  });
+  return (await answer.json()) as Preview;
+}
+
+/** Saves a new layout of the user. */
+export async function addLayout(definition: Layout): Promise<void> {
+  await ask("/import-profiles", {
+    method: "POST",
+    headers: { ...CHANGE, ...JSON_BODY },
+    body: JSON.stringify({ definition }),
+  });
 }
 
 export async function closeFile(

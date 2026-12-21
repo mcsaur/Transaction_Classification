@@ -66,7 +66,13 @@ export function suggestReferenceKey(institution: string, name: string): string {
   return isReferenceKey(key) ? key : "";
 }
 
-function simplify(text: string): string {
+/** Whether files can be opened for the account. */
+export function canHaveFiles(account: Account): boolean {
+  return account.is_active && account.is_imported;
+}
+
+/** Writes a text as a key, for example "Café Bank" as "cafe-bank". */
+export function simplify(text: string): string {
   return text
     .normalize("NFD")
     .replace(/\p{M}/gu, "") // é becomes e

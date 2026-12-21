@@ -36,3 +36,19 @@ export function Button({
     />
   );
 }
+
+/** A link to another page of the program that looks like a button. */
+export function LinkButton({
+  href,
+  variant,
+  size,
+  children,
+}: { href: string; children: React.ReactNode } & VariantProps<
+  typeof buttonVariants
+>) {
+  return (
+    <a href={href} className={cn(buttonVariants({ variant, size }))}>
+      {children}
+    </a>
+  );
+}
