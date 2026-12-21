@@ -6,6 +6,14 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from transaction_classification.application.reading import Delimiter, Encoding, ReadOptions
+from transaction_classification.core.types import (
+    Direction,
+    PatternField,
+    PatternTest,
+    TransactionType,
+    TypeFallback,
+    TypePattern,
+)
 from transaction_classification.core.values import DateFormat, DecimalCharacter
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -20,6 +28,8 @@ Words = Annotated[
     Field(max_length=10),
 ]
 
+# Five or more digits in a row can be an account number, as for the reference key of an account.
+_LONG_NUMBER = re.compile(r"\d(-?\d){4,}")
 # A date such as 12/31/2026, or an amount such as 5.00. Column names do not contain them.
 _FROM_A_ROW = re.compile(r"\d{1,4}([-/.])\d{1,2}\1\d{1,4}|\d[.,]\d{2}(?!\d)")
 
@@ -95,6 +105,34 @@ class Columns(_Strict):
         return [column.name for column in columns if column is not None]
 
 
+class TypePatternEntry(_Strict):
+    """A text pattern of the layout: if a row fits, it has this type (Engine Design 4.1)."""
+
+    field: PatternField
+    op: PatternTest
+    value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    type: TransactionType
+    direction: Direction | None = None
+
+    @model_validator(mode="after")
+    def _is_no_private_text(self) -> Self:
+        # A layout is saved and shared. Words such as "INTEREST" are needed, account numbers not.
+        if looks_like_a_row(self.value) or _LONG_NUMBER.search(self.value):
+            raise ValueError("the value looks like part of a transaction or an account number")
+        return self
+
+    def to_pattern(self) -> TypePattern:
+        """Return the pattern as the core uses it."""
+        return TypePattern(self.field, self.op, self.value, self.type, self.direction)
+
+
+class TypeFallbackEntry(_Strict):
+    """The type when no pattern fits, for each direction. Shown as assumed."""
+
+    money_out: TransactionType = TransactionType.EXPENSE
+    money_in: TransactionType = TransactionType.UNKNOWN
+
+
 class ImportProfile(_Strict):
     """The layout of one kind of bank file."""
 
@@ -110,6 +148,9 @@ class ImportProfile(_Strict):
     lines_before_header: Annotated[int, Field(ge=0, le=50)] = 0
     header: Annotated[tuple[HeaderName, ...], Field(min_length=1)]
     columns: Columns
+    # The first one that fits decides the type.
+    type_patterns: Annotated[tuple[TypePatternEntry, ...], Field(max_length=100)] = ()
+    type_fallback: TypeFallbackEntry = TypeFallbackEntry()
 
     @model_validator(mode="after")
     def _columns_are_clear(self) -> Self:
@@ -123,7 +164,21 @@ class ImportProfile(_Strict):
             raise ValueError("a used column is not in the header")
         if any(header.count(name) > 1 for name in used):
             raise ValueError("another column in the header has the same name as a used one")
+        if self.columns.bank_category is None and any(
+            one.field is PatternField.BANK_CATEGORY for one in self.type_patterns
+        ):
+            raise ValueError("a type pattern looks at the bank's category, but no column has it")
         return self
+
+    @property
+    def patterns(self) -> tuple[TypePattern, ...]:
+        """Return the type patterns as the core uses them, in their order."""
+        return tuple(one.to_pattern() for one in self.type_patterns)
+
+    @property
+    def fallback(self) -> TypeFallback:
+        """Return the fallback as the core uses it."""
+        return TypeFallback(self.type_fallback.money_out, self.type_fallback.money_in)
 
     @property
     def read_options(self) -> ReadOptions:

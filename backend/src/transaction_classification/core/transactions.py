@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
+from transaction_classification.core.types import TypeDecision
+
 
 @dataclass(frozen=True)
 class BankTransaction:
@@ -22,3 +24,5 @@ class BankTransaction:
     # The bank's own ideas. They can change between two downloads.
     bank_payee: str | None = field(default=None, repr=False)
     bank_category: str | None = field(default=None, repr=False)
+    # Never part of the transaction number: it depends on the layout, not on the bank.
+    type_decision: TypeDecision = field(kw_only=True, repr=False)

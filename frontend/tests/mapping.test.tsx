@@ -399,6 +399,8 @@ describe("the mapping screen", () => {
           original_description: { name: "Details" },
           amount: { name: "Amount", money_out: "negative" },
         },
+        type_patterns: [],
+        type_fallback: { money_out: "expense", money_in: "unknown" },
       },
     ]);
     expect(program.fileChanges.at(-1)).toEqual({ profile_key: "example-card" });

@@ -92,7 +92,7 @@ Type patterns, first match wins:
 | `POS REFUND`, `RETAIL PURCHASE RETURN` | `refund` |
 | `CURRENT CREDIT ADJUSTMENT` (a reversed payment) | `refund` |
 | `NSF FEE` | `fee` |
-| `INTERNET BILL PAYMENT` followed by a card network name | `transfer_candidate` (card payment) |
+| `INTERNET BILL PAYMENT MASTERCARD`, `INTERNET BILL PAYMENT VISA` | `transfer_candidate` (card payment). Other bill payments stay spending |
 | `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate`, payee Cash (see §6) |
 | `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named; the user says what it was for ([Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3) |
 | `INTEREST` | `income` |
@@ -155,7 +155,7 @@ Type patterns, first match wins:
 | Bank category | is `Credit Card Payment` | `transfer_candidate` |
 | Bank category | is `Income`, `Interest Income` or `Paycheck`, and money comes in | `income` |
 
-Do not use the bank category `Transfer` as a type pattern: it was seen on ordinary purchases. Fallback: money out is `expense`; money in is `unknown`, because it is usually a merchant refund.
+Do not use the bank category `Transfer` as a type pattern: it was seen on ordinary purchases. Fallback, set by the owner (OD-23): money out is `expense`; money in is `unknown`, because it is usually a merchant refund.
 
 **Payment services hide the store.** A row from a service such as PayPal names the service, not the store, and the bank usually has no category for it. Such a payee is asked about each time, like a person (`ask_each_time`), because one "always" choice would file every purchase under the same category. A default can be filled in and accepted or changed (OD-38). Card rows such as `PAYPAL *EXAMPLE` do name the store and are treated normally.
 
@@ -194,7 +194,12 @@ Profiles are versioned data, not code. The shipped ones live in `packs/import-pr
     "bank_category": {"name": "Category", "empty_values": ["Category Pending", "Uncategorized"]},
     "amount": {"name": "Amount", "money_out": "negative"},
     "status": {"name": "Status", "import": ["Posted"], "skip": ["Pending"]}
-  }
+  },
+  "type_patterns": [
+    {"field": "original_description", "op": "starts_with", "value": "USAA FUNDS TRANSFER", "type": "transfer_candidate"},
+    {"field": "bank_category", "op": "eq", "value": "Paycheck", "type": "income", "direction": "money_in"}
+  ],
+  "type_fallback": {"money_out": "expense", "money_in": "unknown"}
 }
 ```
 
@@ -218,6 +223,8 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 - Either `amount`, or both `money_out` and `money_in`. Every used column is in the header, and no column is used twice. A column that no role uses may have no name or a repeated one, for example after a delimiter at the end of the header.
 - `format` is one of `YYYY-MM-DD`, `MM/DD/YYYY`, `DD/MM/YYYY` and `DD.MM.YYYY`.
 - A status cannot be imported and skipped at once.
+- **Type patterns** (Engine Design §4.1): at most 100, and the first that fits decides. `field` is `original_description` or `bank_category`, the latter only with a category column. `op` is `starts_with` or `eq`; there are no regular expressions or other code. `type` is one of the six types, and the optional `direction` (`money_out`, `money_in`) limits a pattern to one direction. `value` has 1 to 100 characters. A value that looks like a date or an amount, or that has five or more digits in a row, is refused, because it could carry part of a transaction or an account number into a shared layout.
+- `type_fallback` gives the type when no pattern fits, for each direction. Without it, money out is `expense` and money in is `unknown`.
 - **A profile cannot contain a transaction.** A column name that looks like a date or an amount is refused: the file probably has no header, and its first row would be saved. Files without a header are not supported. Status and empty category values are limited to 10 of 40 characters each, because they are copied from rows.
 
 **Recognizing a file.** The header must have the same names in the same order, and nothing extra. Spaces at the ends and case do not matter. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
@@ -234,20 +241,9 @@ The header is read in each way that a known profile names. Encoding, delimiter a
 - A pending row is skipped before anything else is checked. A status in neither list makes the row invalid.
 - A row without original text is invalid, because the text is part of the transaction number.
 - The original text is kept exactly, also with spaces at its ends.
+- **The type.** A zero amount is `unknown`. Otherwise the first pattern that fits decides; if none does, the fallback for the direction, shown as assumed. A pattern compares without spaces at the ends and without differences in case; spaces inside count. A missing bank category fits no pattern. The type is not part of the transaction number, so a new pattern never changes a number.
 
-**Planned fields.** `type_patterns` and `type_fallback` follow in M2-04:
-
-```json
-{
-  "type_patterns": [
-    {"field": "original_description", "op": "starts_with", "value": "USAA FUNDS TRANSFER", "type": "transfer_candidate"},
-    {"field": "bank_category", "op": "eq", "value": "Cash", "type": "transfer_candidate", "payee": "Cash"}
-  ],
-  "type_fallback": {"money_out": "expense", "money_in": "unknown"}
-}
-```
-
-A pattern's optional `payee` is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved. Fixed text positions (§5) follow with the text cleanup.
+**Planned fields.** A pattern's optional `payee` follows with payees (M3-02) and is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved (M4-03). Fixed text positions (§5) follow with the text cleanup.
 
 ## 8. Mapping screen
 

@@ -1,13 +1,13 @@
 {
   "currency_code": "CAD",
   "transactions": [
-    { "line": 2, "date": "2026-10-02", "amount": "-41.23", "text": "POS MERCHANDISE EXAMPLE GROCER" },
-    { "line": 3, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM" },
-    { "line": 4, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM" },
-    { "line": 5, "date": "2026-10-05", "amount": "1111.00", "text": " INTERAC E-TRANSFER RECEIVE Sample Person" },
-    { "line": 6, "date": "2026-10-06", "amount": "22.22", "text": "RETAIL PURCHASE RETURN EXAMPLE HARDWAR" },
-    { "line": 7, "date": "2026-10-07", "amount": "-12.60", "text": " POS PURCHASE EXAMPLE APP 9.00 USD@1.40000000" },
-    { "line": 17, "date": "2026-10-09", "amount": "-3.33", "text": "POS MERCHANDISE EXAMPLE BAKERY" }
+    { "line": 2, "date": "2026-10-02", "amount": "-41.23", "text": "POS MERCHANDISE EXAMPLE GROCER", "type": "expense" },
+    { "line": 3, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM", "type": "expense" },
+    { "line": 4, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM", "type": "expense" },
+    { "line": 5, "date": "2026-10-05", "amount": "1111.00", "text": " INTERAC E-TRANSFER RECEIVE Sample Person", "type": "transfer_candidate" },
+    { "line": 6, "date": "2026-10-06", "amount": "22.22", "text": "RETAIL PURCHASE RETURN EXAMPLE HARDWAR", "type": "refund" },
+    { "line": 7, "date": "2026-10-07", "amount": "-12.60", "text": " POS PURCHASE EXAMPLE APP 9.00 USD@1.40000000", "type": "expense" },
+    { "line": 17, "date": "2026-10-09", "amount": "-3.33", "text": "POS MERCHANDISE EXAMPLE BAKERY", "type": "expense" }
   ],
   "skipped": [],
   "invalid": [

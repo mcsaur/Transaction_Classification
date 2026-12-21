@@ -23,6 +23,13 @@ from transaction_classification.application.reading import (
 )
 from transaction_classification.application.session import FileState, Session, SessionState
 from transaction_classification.core.transactions import BankTransaction
+from transaction_classification.core.types import (
+    Direction,
+    PatternField,
+    PatternTest,
+    TransactionType,
+    TypeSource,
+)
 from transaction_classification.core.values import DateFormat, DecimalCharacter, ValueProblem
 
 MAX_NAME_LENGTH = 255
@@ -109,14 +116,35 @@ class SessionAnswer(BaseModel):
     accounts: list[AccountAnswerTotals]
 
 
+class TypePatternAnswer(BaseModel):
+    """The pattern of the layout that decided the type. It contains no text of the row."""
+
+    field: PatternField
+    op: PatternTest
+    value: str
+    direction: Direction | None
+
+
+class TypeReasonAnswer(BaseModel):
+    """Why a row has its type. The page writes it as a sentence."""
+
+    source: TypeSource
+    # Which way the money moved; none for a zero amount.
+    direction: Direction | None
+    # Only when a pattern decided.
+    pattern: TypePatternAnswer | None
+
+
 class TransactionAnswer(BaseModel):
-    """A row as the bank wrote it."""
+    """A row as the bank wrote it, with its type."""
 
     line: int
     date: date
     amount: str
     currency_code: str
     original_text: str
+    type: TransactionType
+    type_reason: TypeReasonAnswer
 
 
 class InvalidRowAnswer(BaseModel):
@@ -364,12 +392,26 @@ def _preview(found: Preview) -> PreviewAnswer:
 
 
 def _transaction(one: BankTransaction) -> TransactionAnswer:
+    decision = one.type_decision
+    pattern = decision.pattern
     return TransactionAnswer(
         line=one.line,
         date=one.date,
         amount=str(one.amount),
         currency_code=one.currency_code,
         original_text=one.original_text,
+        type=decision.type,
+        type_reason=TypeReasonAnswer(
+            source=decision.source,
+            direction=decision.direction,
+            pattern=pattern
+            and TypePatternAnswer(
+                field=pattern.field,
+                op=pattern.test,
+                value=pattern.value,
+                direction=pattern.direction,
+            ),
+        ),
     )
 
 

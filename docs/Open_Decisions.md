@@ -1,6 +1,6 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-19. Numbers are permanent. Nothing blocks M1 or the transaction numbers.
+Updated 2026-12-21. Numbers are permanent. Nothing blocks M1 or the transaction numbers.
 
 ## 1. Before transaction numbers are coded (M2-05)
 
@@ -13,7 +13,6 @@ Nothing is open. Both banks repeat their texts exactly (OD-31).
 | OD-33 | Looking up an unknown store | M4 for the button, P1 for the rest | Proposed: a button opens a web search for the store name only. Later an offline list of known brands. Nothing is looked up automatically (Engine Design §8.3) |
 | OD-08 | Undo, and what "confirmed" means | M4 | Confirmed rows never change by themselves; undo covers the open session |
 | OD-09 | Order of rules and limits for conditions | M6 | Account before general, then priority; a tie goes to review |
-| OD-23 | Type when nothing else matches | M2 | Simplii: money in is income, money out is spending (owner decision). USAA: money in stays unknown; owner to confirm. In six months of real rows the patterns covered all money in, so this is only a safety net |
 | OD-24 | Wording of "just this one" and "always for this payee" | M4 | As written |
 
 ## 3. Before the first release
@@ -62,6 +61,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31).
 | OD-28 | Money between friends: ask each time; repayments return to the purchase category, the rest is `Transfer:Friends` | Owner, 2026-12-16 |
 | OD-29 | The category list is accepted as a starting point. It can change when there is more data | Owner, 2026-12-16 |
 | OD-30 | Refunds return to the original category | Owner, 2026-12-16 |
+| OD-23 | Type when no pattern fits: money out is spending for both banks. Money in is income for Simplii and stays unknown for USAA. In six months of real rows the patterns covered all USAA money in except checks deposited by phone, which are asked about anyway (OD-37) | Owner, 2026-12-21 |
 
 ## 6. Final design review, 2026-12-16
 

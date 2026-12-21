@@ -13,6 +13,7 @@ from transaction_classification.application.reading import (
 )
 from transaction_classification.application.settings import Currency
 from transaction_classification.core.transactions import BankTransaction
+from transaction_classification.core.types import TypeFallback, TypePattern, decide_type
 from transaction_classification.core.values import (
     ValueProblem,
     WrongValueError,
@@ -53,8 +54,9 @@ def to_transactions(file: SourceFile, profile: ImportProfile, currency: Currency
     transactions: list[BankTransaction] = []
     skipped: list[int] = []
     invalid = list(file.invalid)
+    patterns, fallback = profile.patterns, profile.fallback
     for source in file.rows:
-        row = _Row(source, profile, currency)
+        row = _Row(source, profile, currency, patterns, fallback)
         try:
             # First, because a pending row can be incomplete.
             if row.is_pending():
@@ -75,8 +77,17 @@ class _InvalidError(Exception):
 
 
 class _Row:
-    def __init__(self, source: SourceRow, profile: ImportProfile, currency: Currency) -> None:
+    def __init__(
+        self,
+        source: SourceRow,
+        profile: ImportProfile,
+        currency: Currency,
+        patterns: tuple[TypePattern, ...],
+        fallback: TypeFallback,
+    ) -> None:
         self._source = source
+        self._patterns = patterns
+        self._fallback = fallback
         self._profile = profile
         self._columns = profile.columns
         self._currency = currency
@@ -101,14 +112,19 @@ class _Row:
         category = self._optional(columns.bank_category)
         if columns.bank_category and category in columns.bank_category.empty_values:
             category = None
+        amount = self._amount()
+        original_text = self._source.values[self._profile.position(columns.original_description)]
         return BankTransaction(
             line=self._source.line,
             date=day,
-            amount=self._amount(),
+            amount=amount,
             currency_code=self._currency.value,
-            original_text=self._source.values[self._profile.position(columns.original_description)],
+            original_text=original_text,
             bank_payee=self._optional(columns.bank_payee),
             bank_category=category,
+            type_decision=decide_type(
+                amount, original_text, category, self._patterns, self._fallback
+            ),
         )
 
     def _amount(self) -> Decimal:

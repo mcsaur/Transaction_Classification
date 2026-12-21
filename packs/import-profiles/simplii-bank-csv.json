@@ -9,5 +9,18 @@
     "original_description": { "name": "Transaction Details" },
     "money_out": { "name": "Funds Out" },
     "money_in": { "name": "Funds In" }
-  }
+  },
+  "type_patterns": [
+    { "field": "original_description", "op": "starts_with", "value": "POS REFUND", "type": "refund" },
+    { "field": "original_description", "op": "starts_with", "value": "RETAIL PURCHASE RETURN", "type": "refund" },
+    { "field": "original_description", "op": "starts_with", "value": "CURRENT CREDIT ADJUSTMENT", "type": "refund" },
+    { "field": "original_description", "op": "starts_with", "value": "NSF FEE", "type": "fee" },
+    { "field": "original_description", "op": "starts_with", "value": "INTERNET BILL PAYMENT MASTERCARD", "type": "transfer_candidate" },
+    { "field": "original_description", "op": "starts_with", "value": "INTERNET BILL PAYMENT VISA", "type": "transfer_candidate" },
+    { "field": "original_description", "op": "starts_with", "value": "ABM DEPOSIT", "type": "transfer_candidate" },
+    { "field": "original_description", "op": "starts_with", "value": "ABM WITHDRAWAL", "type": "transfer_candidate" },
+    { "field": "original_description", "op": "starts_with", "value": "INTERAC E-TRANSFER", "type": "transfer_candidate" },
+    { "field": "original_description", "op": "starts_with", "value": "INTEREST", "type": "income" }
+  ],
+  "type_fallback": { "money_out": "expense", "money_in": "income" }
 }

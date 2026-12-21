@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+First part of M2-04: the type of each row.
+
+- New: every transaction has a type (spending, fee, refund, income, possible transfer, unknown) and a reason: a pattern of the layout, the fallback for its direction (shown as assumed), or a zero amount. The page shows both in words, never as a probability.
+- New: layouts can have `type_patterns` and `type_fallback` (Import Profiles §7). The Simplii and USAA layouts have the patterns of Import Profiles §4 and §5. The mapping screen saves the defaults until part 2.
+- Owner decision (OD-23, closed): money in that no pattern fits stays unknown for USAA. Simplii stays as decided: money in is income.
+- Owner decision: Simplii card payments are `INTERNET BILL PAYMENT MASTERCARD` and `INTERNET BILL PAYMENT VISA`; other bill payments stay spending.
+- Owner decision: patterns test "starts with" or "is", without case and spaces at the ends. A value with five or more digits in a row is refused. Payee hints and "ask each time" in patterns follow in M3-02 and M4-03.
+
 Fourth part of M2-03: the mapping screen. M2-03 is done.
 
 - New: a file that no layout fits opens a screen to describe it: settings, a role for each column, date format, sign, status values and values that mean no category, with the result and totals. Saving stores the layout and reads the file with it.

@@ -1,4 +1,7 @@
-"""Bank layouts and the rows read with them: FIN-01, 03 to 05, 17 and 20. All rows are invented."""
+"""Bank layouts and the rows read with them: FIN-01, 03 to 05, 10, 16, 17 and 20.
+
+All rows are invented.
+"""
 
 import json
 from decimal import Decimal
@@ -20,6 +23,8 @@ from transaction_classification.application.bank_rows import (
 from transaction_classification.application.profiles import ImportProfile, matching_profiles
 from transaction_classification.application.reading import ReadOptions, SourceFile
 from transaction_classification.application.settings import Currency
+from transaction_classification.core.same_rows import row_keys
+from transaction_classification.core.types import TypeSource
 from transaction_classification.main import PACKS_FOLDER
 
 FILES = Path(__file__).parents[2] / "fixtures" / "synthetic" / "bank-files"
@@ -108,6 +113,7 @@ def test_a_shipped_profile_reads_its_file(profile: ImportProfile) -> None:
             "text": one.original_text,
             "bank_payee": one.bank_payee,
             "bank_category": one.bank_category,
+            "type": one.type_decision.type,
         }
         for one in result.transactions
     ] == [
@@ -245,6 +251,200 @@ def test_a_transaction_does_not_show_its_content() -> None:
         assert private not in repr(result)
 
 
+# --- FIN-10 and FIN-16: the type of each row
+
+
+def types(key: str, *lines: str) -> list[tuple[str, TypeSource]]:
+    """Read invented rows with a shipped layout and return the type and its source of each."""
+    (profile,) = (one for one in SHIPPED if one.key == key)
+    source = read("\n".join([",".join(profile.header), *lines]))
+    result = to_transactions(source, profile, Currency.CAD)
+    assert not result.invalid
+    return [(one.type_decision.type, one.type_decision.source) for one in result.transactions]
+
+
+PATTERN, FALLBACK = TypeSource.PROFILE_PATTERN, TypeSource.FALLBACK
+
+SIMPLII = {
+    "card payment, Mastercard": (
+        "INTERNET BILL PAYMENT MASTERCARD EXAMPLE",
+        "out",
+        "transfer_candidate",
+        PATTERN,
+    ),
+    "card payment, Visa": (
+        " INTERNET BILL PAYMENT VISA EXAMPLE",
+        "out",
+        "transfer_candidate",
+        PATTERN,
+    ),
+    "other bill payment": ("INTERNET BILL PAYMENT EXAMPLE HYDRO", "out", "expense", FALLBACK),
+    "cash withdrawal": ("ABM WITHDRAWAL EXAMPLE", "out", "transfer_candidate", PATTERN),
+    "cash deposit": ("ABM DEPOSIT EXAMPLE", "in", "transfer_candidate", PATTERN),
+    "money sent to a person": (
+        " INTERAC E-TRANSFER SEND Sample Person",
+        "out",
+        "transfer_candidate",
+        PATTERN,
+    ),
+    "money from a person": (
+        " INTERAC E-TRANSFER RECEIVE Sample Person",
+        "in",
+        "transfer_candidate",
+        PATTERN,
+    ),
+    "refund": ("POS REFUND EXAMPLE SHOP", "in", "refund", PATTERN),
+    "return": ("RETAIL PURCHASE RETURN EXAMPLE SHOP", "in", "refund", PATTERN),
+    "reversed payment": ("CURRENT CREDIT ADJUSTMENT", "in", "refund", PATTERN),
+    "fee": ("NSF FEE", "out", "fee", PATTERN),
+    "interest": ("INTEREST", "in", "income", PATTERN),
+    "purchase": ("POS MERCHANDISE EXAMPLE GROCER", "out", "expense", FALLBACK),
+    "other money in": ("EXAMPLE EMPLOYER PAY", "in", "income", FALLBACK),
+}
+
+
+@pytest.mark.parametrize(("text", "direction", "expected", "source"), SIMPLII.values(), ids=SIMPLII)
+def test_a_simplii_row_gets_its_type(
+    text: str, direction: str, expected: str, source: TypeSource
+) -> None:
+    amounts = "12.34," if direction == "out" else ",12.34"
+
+    assert types("simplii-bank-csv", f"10/02/2026,{text},{amounts}") == [(expected, source)]
+
+
+USAA = {
+    "own transfer": ("USAA FUNDS TRANSFER DB", "Transfer", "-1.00", "transfer_candidate", PATTERN),
+    "rebate of a cash machine fee": (
+        "ATM REBATE",
+        "Atm Fee",
+        "1.00",
+        "transfer_candidate",
+        PATTERN,
+    ),
+    "money sent to a person": (
+        "Zelle to Sample Person",
+        "Uncategorized",
+        "-1.00",
+        "transfer_candidate",
+        PATTERN,
+    ),
+    "money from a person": (
+        "Zelle from Sample Person",
+        "Uncategorized",
+        "1.00",
+        "transfer_candidate",
+        PATTERN,
+    ),
+    "mobile deposit": ("DEPOSIT@MOBILE", "Income", "1.00", "unknown", PATTERN),
+    "cash withdrawal": ("90000001 SAMPLE ST", "Cash", "-1.00", "transfer_candidate", PATTERN),
+    "card payment": (
+        "EXAMPLE CARD PAYMENT",
+        "Credit Card Payment",
+        "-1.00",
+        "transfer_candidate",
+        PATTERN,
+    ),
+    "pay": ("EXAMPLE EMPLOYER", "Paycheck", "1.00", "income", PATTERN),
+    "interest": ("INTEREST PAID", "Interest Income", "1.00", "income", PATTERN),
+    "money out with an income category": (
+        "EXAMPLE EMPLOYER",
+        "Income",
+        "-1.00",
+        "expense",
+        FALLBACK,
+    ),
+    "purchase that the bank calls a transfer": (
+        "EXAMPLE SHOP",
+        "Transfer",
+        "-1.00",
+        "expense",
+        FALLBACK,
+    ),
+    "purchase": ("EXAMPLE PETS #100", "Pet Food & Supplies", "-1.00", "expense", FALLBACK),
+    "merchant refund (OD-23)": (
+        "EXAMPLE PETS #100",
+        "Pet Food & Supplies",
+        "1.00",
+        "unknown",
+        FALLBACK,
+    ),
+    "no category": ("EXAMPLE CASH", "Category Pending", "-1.00", "expense", FALLBACK),
+}
+
+
+@pytest.mark.parametrize(
+    ("text", "category", "amount", "expected", "source"), USAA.values(), ids=USAA
+)
+def test_a_usaa_row_gets_its_type(
+    text: str, category: str, amount: str, expected: str, source: TypeSource
+) -> None:
+    row = f"2026-12-08,Example,{text},{category},{amount},Posted"
+
+    assert types("usaa-bank-csv", row) == [(expected, source)]
+
+
+def test_a_layout_without_patterns_assumes_spending_and_does_not_know_money_in() -> None:
+    result = rows(SIGNED, "01/02/2026,SHOP,-1.00,Done", "01/02/2026,SHOP,1.00,Done")
+
+    assert [(one.type_decision.type, one.type_decision.source) for one in result.transactions] == [
+        ("expense", FALLBACK),
+        ("unknown", FALLBACK),
+    ]
+
+
+def test_the_patterns_of_a_layout_are_used_in_their_order() -> None:
+    profile = {
+        **with_columns(SIGNED, bank_category={"name": "Group"}),
+        "header": ["Day", "Text", "Sum", "State", "Group"],
+        "type_patterns": [
+            pattern("bank_category", "eq", "Moves", "transfer_candidate"),
+            {**pattern(value="SHOP", type="fee"), "direction": "money_out"},
+            pattern(value="SHOP", type="refund"),
+        ],
+        "type_fallback": {"money_out": "unknown", "money_in": "income"},
+    }
+    result = rows(
+        profile,
+        "01/02/2026,SHOP,-1.00,Done,Moves",
+        "01/02/2026,SHOP,-1.00,Done,",
+        "01/02/2026,SHOP,1.00,Done,",
+        "01/02/2026,OTHER,-1.00,Done,",
+        "01/02/2026,OTHER,1.00,Done,",
+        "01/02/2026,SHOP,0.00,Done,Moves",
+    )
+
+    assert [one.type_decision.type for one in result.transactions] == [
+        "transfer_candidate",
+        "fee",
+        "refund",
+        "unknown",
+        "income",
+        "unknown",
+    ]
+
+
+def test_a_value_that_means_no_category_fits_no_pattern() -> None:
+    profile = {
+        **with_columns(SIGNED, bank_category={"name": "Group", "empty_values": ["Moves"]}),
+        "header": ["Day", "Text", "Sum", "State", "Group"],
+        "type_patterns": [pattern("bank_category", "eq", "Moves", "transfer_candidate")],
+    }
+    (one,) = rows(profile, "01/02/2026,SHOP,-1.00,Done,Moves").transactions
+
+    assert (one.bank_category, one.type_decision.type) == (None, "expense")
+
+
+def test_the_type_is_not_part_of_what_identifies_a_row() -> None:
+    """The transaction number must not change when a layout gets a new pattern (Export Design 3)."""
+    plain = rows(SIGNED, "01/02/2026,SHOP REFUND,1.00,Done")
+    with_pattern = rows(
+        {**SIGNED, "type_patterns": [pattern()]}, "01/02/2026,SHOP REFUND,1.00,Done"
+    )
+
+    assert row_keys(plain.transactions) == row_keys(with_pattern.transactions)
+    assert plain.transactions[0].type_decision != with_pattern.transactions[0].type_decision
+
+
 # --- What a profile may contain
 
 
@@ -253,10 +453,19 @@ def with_columns(profile: dict[str, Any], **changes: object) -> dict[str, Any]:
     return {**profile, "columns": {role: one for role, one in columns.items() if one is not None}}
 
 
+def pattern(
+    field: str = "original_description",
+    op: str = "starts_with",
+    value: str = "SHOP REFUND",
+    type: str = "refund",  # noqa: A002 - the name in the profile file
+) -> dict[str, str]:
+    return {"field": field, "op": op, "value": value, "type": type}
+
+
 WRONG = {
     "newer version": ({**SIGNED, "schema_version": 2}, "schema_version"),
     "no version": ({k: v for k, v in SIGNED.items() if k != "schema_version"}, "schema_version"),
-    "unknown field": ({**SIGNED, "type_patterns": []}, "type_patterns"),
+    "unknown field": ({**SIGNED, "payee_patterns": []}, "payee_patterns"),
     "unknown role": (with_columns(SIGNED, value_date={"name": "Day"}), "columns.value_date"),
     "unknown detail": (
         with_columns(SIGNED, original_description={"name": "Text", "layouts": []}),
@@ -316,6 +525,60 @@ WRONG = {
     "nothing to import": (
         with_columns(SIGNED, status={"name": "State", "import": [], "skip": ["Open"]}),
         "columns.status.import",
+    ),
+    "pattern on a missing category": (
+        {**SIGNED, "type_patterns": [pattern("bank_category", "eq", "Cash")]},
+        "no column has it",
+    ),
+    "pattern with an amount": (
+        {**SIGNED, "type_patterns": [pattern(value="PAYMENT 12.50")]},
+        "type_patterns.0",
+    ),
+    "pattern with a date": (
+        {**SIGNED, "type_patterns": [pattern(value="FEE 12/31/2026")]},
+        "type_patterns.0",
+    ),
+    "pattern with an account number": (
+        {**SIGNED, "type_patterns": [pattern(value="TRANSFER TO 12345")]},
+        "type_patterns.0",
+    ),
+    "pattern with a split account number": (
+        {**SIGNED, "type_patterns": [pattern(value="TRANSFER TO 12-345")]},
+        "type_patterns.0",
+    ),
+    "empty pattern": ({**SIGNED, "type_patterns": [pattern(value=" ")]}, "type_patterns.0.value"),
+    "long pattern": (
+        {**SIGNED, "type_patterns": [pattern(value="A" * 101)]},
+        "type_patterns.0.value",
+    ),
+    "pattern with code": (
+        {**SIGNED, "type_patterns": [pattern("original_description", "regex", "^SHOP")]},
+        "type_patterns.0.op",
+    ),
+    "pattern on another field": (
+        {**SIGNED, "type_patterns": [pattern("bank_payee", "eq", "Shop")]},
+        "type_patterns.0.field",
+    ),
+    "unknown type": (
+        {**SIGNED, "type_patterns": [pattern(type="salary")]},
+        "type_patterns.0.type",
+    ),
+    "unknown direction": (
+        {**SIGNED, "type_patterns": [{**pattern(), "direction": "both"}]},
+        "type_patterns.0.direction",
+    ),
+    "unknown pattern detail": (
+        {**SIGNED, "type_patterns": [{**pattern(), "payee": "Cash"}]},
+        "type_patterns.0.payee",
+    ),
+    "too many patterns": ({**SIGNED, "type_patterns": [pattern()] * 101}, "type_patterns"),
+    "unknown fallback": (
+        {**SIGNED, "type_fallback": {"money_out": "spending", "money_in": "unknown"}},
+        "type_fallback.money_out",
+    ),
+    "unknown fallback detail": (
+        {**SIGNED, "type_fallback": {"zero": "unknown"}},
+        "type_fallback.zero",
     ),
 }
 

@@ -384,6 +384,12 @@ export function examplePreview(
                 amount: "-3.50",
                 currency_code: "CAD",
                 original_text: "EXAMPLE CAFE",
+                type: "expense",
+                type_reason: {
+                  source: "fallback",
+                  direction: "money_out",
+                  pattern: null,
+                },
               },
             ],
             invalid_rows: [],
