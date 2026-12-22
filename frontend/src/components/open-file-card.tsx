@@ -4,6 +4,7 @@ import { Field } from "@/components/field";
 import { Button, LinkButton } from "@/components/ui/button";
 import type { Account, FileRows, OpenFile } from "@/lib/api";
 import { layoutAddress } from "@/lib/navigation";
+import { TYPE_NAMES, whyThisType } from "@/lib/transaction-types";
 import {
   count,
   ROW_PROBLEMS,
@@ -247,6 +248,9 @@ export function Rows({
               <th scope="col" className="px-3 font-medium">
                 Text from the bank
               </th>
+              <th scope="col" className="px-3 font-medium">
+                Type
+              </th>
               <th scope="col" className="pl-3 text-right font-medium">
                 Amount
               </th>
@@ -259,6 +263,12 @@ export function Rows({
                   {row.date}
                 </td>
                 <td className="px-3 py-1 break-words">{row.original_text}</td>
+                <td className="px-3 py-1">
+                  <span className="font-medium">{TYPE_NAMES[row.type]}</span>
+                  <span className="block text-muted-foreground">
+                    {whyThisType(row.type, row.type_reason)}
+                  </span>
+                </td>
                 <td className="py-1 pl-3 text-right whitespace-nowrap tabular-nums">
                   {showAmount(row.amount, row.currency_code)}
                 </td>

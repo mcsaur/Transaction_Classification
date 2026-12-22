@@ -98,6 +98,8 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
                 "amount": "-3.50",
                 "currency_code": "CAD",
                 "original_text": " COFFEE",
+                "type": "expense",
+                "type_reason": {"source": "fallback", "direction": "money_out", "pattern": None},
             },
             {
                 "line": 3,
@@ -105,6 +107,8 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
                 "amount": "2000.00",
                 "currency_code": "CAD",
                 "original_text": "PAY",
+                "type": "income",
+                "type_reason": {"source": "fallback", "direction": "money_in", "pattern": None},
             },
         ],
         "skipped": [],
@@ -376,3 +380,54 @@ def test_a_wrong_draft_is_refused(page: TestClient, draft: dict[str, object]) ->
     answer = page.post(f"{path}/preview", json=draft)
 
     assert (answer.status_code, answer.json()["code"]) == (422, "INVALID_INPUT")
+
+
+def test_a_row_shows_which_pattern_decided_its_type(page: TestClient) -> None:
+    """FIN-16: the reason names the pattern of the layout, never more of the row."""
+    account_id = new_account(page)
+    content = (
+        "Date,Transaction Details,Funds Out,Funds In\n"
+        "10/05/2026, INTERAC E-TRANSFER RECEIVE Sample Person,,5.00\n"
+        "10/05/2026,EXAMPLE FREE OFFER,0.00,\n"
+    )
+    state = open_file(page, content).json()
+    path = f"{FILES}/{state['files'][0]['id']}"
+    page.patch(path, json={"account_id": account_id}, headers=at(state["revision"]))
+
+    first, zero = page.get(path).json()["first_transactions"]
+
+    assert (first["type"], first["type_reason"]) == (
+        "transfer_candidate",
+        {
+            "source": "profile_pattern",
+            "direction": "money_in",
+            "pattern": {
+                "field": "original_description",
+                "op": "starts_with",
+                "value": "INTERAC E-TRANSFER",
+                "direction": None,
+            },
+        },
+    )
+    assert (zero["type"], zero["type_reason"]) == (
+        "unknown",
+        {"source": "zero_amount", "direction": None, "pattern": None},
+    )
+
+
+def test_the_reason_names_the_direction_of_a_pattern(page: TestClient) -> None:
+    account_id = new_account(page, currency_code="USD")
+    content = (
+        "Date,Description,Original Description,Category,Amount,Status\n"
+        "2026-12-08,Example,EXAMPLE EMPLOYER,Paycheck,100.00,Posted\n"
+    )
+    state = open_file(page, content).json()
+    path = f"{FILES}/{state['files'][0]['id']}"
+    page.patch(path, json={"account_id": account_id}, headers=at(state["revision"]))
+
+    (row,) = page.get(path).json()["first_transactions"]
+
+    assert (row["type"], row["type_reason"]["pattern"]) == (
+        "income",
+        {"field": "bank_category", "op": "eq", "value": "Paycheck", "direction": "money_in"},
+    )

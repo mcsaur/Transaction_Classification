@@ -1038,6 +1038,15 @@
         "title": "DateFormat",
         "description": "How a bank writes dates. Always chosen by a profile or the user, never guessed."
       },
+      "Direction": {
+        "type": "string",
+        "enum": [
+          "money_out",
+          "money_in"
+        ],
+        "title": "Direction",
+        "description": "Which way the money moved. Money out is negative."
+      },
       "FileAnswer": {
         "properties": {
           "id": {
@@ -1327,6 +1336,22 @@
           },
           "columns": {
             "$ref": "#/components/schemas/Columns"
+          },
+          "type_patterns": {
+            "items": {
+              "$ref": "#/components/schemas/TypePatternEntry"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Type Patterns",
+            "default": []
+          },
+          "type_fallback": {
+            "$ref": "#/components/schemas/TypeFallbackEntry",
+            "default": {
+              "money_out": "expense",
+              "money_in": "unknown"
+            }
           }
         },
         "additionalProperties": false,
@@ -1578,6 +1603,24 @@
         ],
         "title": "LayoutToAdd",
         "description": "A new layout of the user."
+      },
+      "PatternField": {
+        "type": "string",
+        "enum": [
+          "original_description",
+          "bank_category"
+        ],
+        "title": "PatternField",
+        "description": "The text of a row that a pattern looks at."
+      },
+      "PatternTest": {
+        "type": "string",
+        "enum": [
+          "starts_with",
+          "eq"
+        ],
+        "title": "PatternTest",
+        "description": "How a pattern compares. Plain text only: no code and no regular expressions."
       },
       "PreferencesAnswer": {
         "properties": {
@@ -1949,6 +1992,12 @@
           "original_text": {
             "type": "string",
             "title": "Original Text"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "type_reason": {
+            "$ref": "#/components/schemas/TypeReasonAnswer"
           }
         },
         "type": "object",
@@ -1957,10 +2006,158 @@
           "date",
           "amount",
           "currency_code",
-          "original_text"
+          "original_text",
+          "type",
+          "type_reason"
         ],
         "title": "TransactionAnswer",
-        "description": "A row as the bank wrote it."
+        "description": "A row as the bank wrote it, with its type."
+      },
+      "TransactionType": {
+        "type": "string",
+        "enum": [
+          "expense",
+          "fee",
+          "refund",
+          "income",
+          "transfer_candidate",
+          "unknown"
+        ],
+        "title": "TransactionType",
+        "description": "What kind of money movement a row is. A code never changes its meaning."
+      },
+      "TypeFallbackEntry": {
+        "properties": {
+          "money_out": {
+            "$ref": "#/components/schemas/TransactionType",
+            "default": "expense"
+          },
+          "money_in": {
+            "$ref": "#/components/schemas/TransactionType",
+            "default": "unknown"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TypeFallbackEntry",
+        "description": "The type when no pattern fits, for each direction. Shown as assumed."
+      },
+      "TypePatternAnswer": {
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/PatternField"
+          },
+          "op": {
+            "$ref": "#/components/schemas/PatternTest"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Direction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "op",
+          "value",
+          "direction"
+        ],
+        "title": "TypePatternAnswer",
+        "description": "The pattern of the layout that decided the type. It contains no text of the row."
+      },
+      "TypePatternEntry": {
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/PatternField"
+          },
+          "op": {
+            "$ref": "#/components/schemas/PatternTest"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Value"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Direction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "op",
+          "value",
+          "type"
+        ],
+        "title": "TypePatternEntry",
+        "description": "A text pattern of the layout: if a row fits, it has this type (Engine Design 4.1)."
+      },
+      "TypeReasonAnswer": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/TypeSource"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Direction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypePatternAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "direction",
+          "pattern"
+        ],
+        "title": "TypeReasonAnswer",
+        "description": "Why a row has its type. The page writes it as a sentence."
+      },
+      "TypeSource": {
+        "type": "string",
+        "enum": [
+          "profile_pattern",
+          "fallback",
+          "zero_amount"
+        ],
+        "title": "TypeSource",
+        "description": "Which step decided the type. Shown on the row."
       },
       "ValueProblem": {
         "type": "string",

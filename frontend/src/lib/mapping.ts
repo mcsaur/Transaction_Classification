@@ -129,6 +129,9 @@ export function layoutOf(values: MappingValues, header: string[]): Layout {
     lines_before_header: draft.lines_before_header,
     header,
     columns: draft.columns as unknown as Layout["columns"],
+    // Patterns and fallback follow on this screen in the second part of M2-04.
+    type_patterns: [],
+    type_fallback: { money_out: "expense", money_in: "unknown" },
   };
 }
 

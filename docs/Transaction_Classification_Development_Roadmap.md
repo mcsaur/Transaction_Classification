@@ -50,7 +50,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M2-01 | CSV reader and profiles for Simplii and USAA | FIN-01 to 05, 17, 20. **Done,** except the parts of FIN-04 and FIN-17 that need the mapping screen and the export |
 | M2-02 | Working session in memory: open, close, list, finish. With open files, the Quit button asks first | FIN-06, FIN-08; SEC-04 to 06. **Done** |
 | M2-03 | Mapping screen, in four parts: more settings in a layout, saved layouts, unknown files in the session, the screen. **Done** | An unknown file can be mapped once and is recognized the next time |
-| M2-04 | Type from patterns and fallback | CE-04, FIN-10, FIN-16 |
+| M2-04 | Type from patterns and fallback, in two parts: the type of each row with its reason, then patterns and fallback on the mapping screen. **Part 1 done** | CE-04 (the order; rules follow in M6), FIN-10, FIN-16 |
 | M2-05 | Transaction numbers | FIN-07, 18, 29 to 31, 33 and the generated overlap test |
 
 ## 5. M3 — Payees and categories
@@ -70,6 +70,8 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
+
+**Note for M4-01:** before approving [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md), remove the wording left from the stored-history design: workspace rules, stale workers, append-only decisions, locks after export.
 
 ## 7. M5 — Export: first useful version
 
@@ -150,4 +152,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M2-04, type from patterns and fallback. M2-03 is done: a file of an unknown bank can be described once and is recognized the next time.
+1. Part 2 of M2-04: patterns and fallback on the mapping screen. Part 1 is done: every row has a type and a reason, from the patterns of the Simplii and USAA layouts or the fallback.

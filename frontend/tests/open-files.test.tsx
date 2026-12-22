@@ -222,6 +222,17 @@ describe("an open file", () => {
           amount: "-3.50",
           currency_code: "CAD",
           original_text: "<b>EXAMPLE</b> CAFE",
+          type: "refund",
+          type_reason: {
+            source: "profile_pattern",
+            direction: "money_in",
+            pattern: {
+              field: "original_description",
+              op: "starts_with",
+              value: "<b>EXAMPLE</b>",
+              direction: null,
+            },
+          },
         },
       ],
       skipped: [2],
@@ -258,6 +269,14 @@ describe("an open file", () => {
     expect(file.getByText("The first 1 of 1,234 transactions")).toBeVisible();
     // Text from the bank is only text, never HTML.
     expect(file.getByText("<b>EXAMPLE</b> CAFE")).toBeVisible();
+    // The type and why, in words. A pattern is only text too.
+    expect(file.getByRole("columnheader", { name: "Type" })).toBeVisible();
+    expect(file.getByText("Refund")).toBeVisible();
+    expect(
+      file.getByText(
+        'The text starts with "<b>EXAMPLE</b>", so it is a refund.',
+      ),
+    ).toBeVisible();
     expect(
       screen.getByRole("row", {
         name: "Checking 1,234 2,000.00 CAD -1,234,567.89 CAD",

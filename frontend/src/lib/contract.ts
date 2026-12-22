@@ -322,6 +322,12 @@ export interface components {
          */
         DateFormat: "YYYY-MM-DD" | "MM/DD/YYYY" | "DD/MM/YYYY" | "DD.MM.YYYY";
         /**
+         * Direction
+         * @description Which way the money moved. Money out is negative.
+         * @enum {string}
+         */
+        Direction: "money_out" | "money_in";
+        /**
          * FileAnswer
          * @description An open file. It has no reading until it has a layout and an account.
          */
@@ -432,6 +438,18 @@ export interface components {
             /** Header */
             header: string[];
             columns: components["schemas"]["Columns"];
+            /**
+             * Type Patterns
+             * @default []
+             */
+            type_patterns: components["schemas"]["TypePatternEntry"][];
+            /**
+             * @default {
+             *       "money_out": "expense",
+             *       "money_in": "unknown"
+             *     }
+             */
+            type_fallback: components["schemas"]["TypeFallbackEntry"];
         };
         /**
          * InvalidRowAnswer
@@ -535,6 +553,18 @@ export interface components {
         LayoutToAdd: {
             definition: components["schemas"]["ImportProfile"];
         };
+        /**
+         * PatternField
+         * @description The text of a row that a pattern looks at.
+         * @enum {string}
+         */
+        PatternField: "original_description" | "bank_category";
+        /**
+         * PatternTest
+         * @description How a pattern compares. Plain text only: no code and no regular expressions.
+         * @enum {string}
+         */
+        PatternTest: "starts_with" | "eq";
         /**
          * PreferencesAnswer
          * @description The preferences as they are saved now.
@@ -678,7 +708,7 @@ export interface components {
         };
         /**
          * TransactionAnswer
-         * @description A row as the bank wrote it.
+         * @description A row as the bank wrote it, with its type.
          */
         TransactionAnswer: {
             /** Line */
@@ -694,7 +724,63 @@ export interface components {
             currency_code: string;
             /** Original Text */
             original_text: string;
+            type: components["schemas"]["TransactionType"];
+            type_reason: components["schemas"]["TypeReasonAnswer"];
         };
+        /**
+         * TransactionType
+         * @description What kind of money movement a row is. A code never changes its meaning.
+         * @enum {string}
+         */
+        TransactionType: "expense" | "fee" | "refund" | "income" | "transfer_candidate" | "unknown";
+        /**
+         * TypeFallbackEntry
+         * @description The type when no pattern fits, for each direction. Shown as assumed.
+         */
+        TypeFallbackEntry: {
+            /** @default expense */
+            money_out: components["schemas"]["TransactionType"];
+            /** @default unknown */
+            money_in: components["schemas"]["TransactionType"];
+        };
+        /**
+         * TypePatternAnswer
+         * @description The pattern of the layout that decided the type. It contains no text of the row.
+         */
+        TypePatternAnswer: {
+            field: components["schemas"]["PatternField"];
+            op: components["schemas"]["PatternTest"];
+            /** Value */
+            value: string;
+            direction: components["schemas"]["Direction"] | null;
+        };
+        /**
+         * TypePatternEntry
+         * @description A text pattern of the layout: if a row fits, it has this type (Engine Design 4.1).
+         */
+        TypePatternEntry: {
+            field: components["schemas"]["PatternField"];
+            op: components["schemas"]["PatternTest"];
+            /** Value */
+            value: string;
+            type: components["schemas"]["TransactionType"];
+            direction?: components["schemas"]["Direction"] | null;
+        };
+        /**
+         * TypeReasonAnswer
+         * @description Why a row has its type. The page writes it as a sentence.
+         */
+        TypeReasonAnswer: {
+            source: components["schemas"]["TypeSource"];
+            direction: components["schemas"]["Direction"] | null;
+            pattern: components["schemas"]["TypePatternAnswer"] | null;
+        };
+        /**
+         * TypeSource
+         * @description Which step decided the type. Shown on the row.
+         * @enum {string}
+         */
+        TypeSource: "profile_pattern" | "fallback" | "zero_amount";
         /**
          * ValueProblem
          * @description Why a text is not a usable value. A code never changes its meaning.
