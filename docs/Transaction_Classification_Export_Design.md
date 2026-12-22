@@ -70,14 +70,19 @@ Bank downloads overlap, and this program remembers nothing. So every transaction
 | Text | The bank's original text: Unicode NFC, trimmed, single spaces, otherwise unchanged | `POS MERCHANDISE EXAMPLE GROCER` |
 | Counter | 1 for the first row with the same account, date, amount and text in a file, 2 for the second, and so on | `1` |
 
-These six values are written as a JSON list without extra spaces, hashed with SHA-256, shortened to 80 bits and written in Base32:
+These six values are written as a JSON list without extra spaces, in UTF-8. Accents and other letters stay as they are and are never escaped, so `É` is not written as `\u00c9`. The list is hashed with SHA-256, shortened to the first 80 bits and written in Base32:
 
 ```text
 ["TC1","simplii-chequing","2026-10-02","-41.23","POS MERCHANDISE EXAMPLE GROCER",1]
 -> TC1-AHTRXSOBAV4MHFBU      (second identical purchase: TC1-JNJP7LJFGYDKYRAO)
+
+["TC1","simplii-chequing","2026-10-02","-41.23","CAFÉ EXAMPLE",1]
+-> TC1-I4GIHGXVUSU4DW35      (the same if the file writes É as E and an accent)
 ```
 
 **Why the counter works.** Two coffees for the same price on one day are two real purchases: numbers 1 and 2. If the first download ends after the first coffee and the next one contains both, number 1 is already known and number 2 is new.
+
+**Its limit.** A download can end anywhere, but it must start with a whole day. If a later download started between the two coffees, the second one would be counted as number 1, and the budget program would skip a real purchase as already known. So each download should start at least one full day before the last one ended. The program cannot notice this, because it remembers nothing. In both checked pairs of real downloads, the first day of the later one was complete (Simplii 6 of 6 rows, USAA 8 of 8).
 
 **Transfers between own accounts** appear in two bank files but must become one entry. Their number uses both accounts in the direction of the money, the date of the money-out side, the amount without sign and the counter:
 

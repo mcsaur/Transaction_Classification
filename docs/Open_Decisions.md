@@ -1,10 +1,10 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-21. Numbers are permanent. Nothing blocks M1 or the transaction numbers.
+Updated 2026-12-22. Numbers are permanent. Nothing blocks M3.
 
-## 1. Before transaction numbers are coded (M2-05)
+## 1. Before transaction numbers were coded (M2-05, done)
 
-Nothing is open. Both banks repeat their texts exactly (OD-31).
+Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner approved on 2026-12-22 that accents are written as they are (Export Design §3).
 
 ## 2. Soon after
 

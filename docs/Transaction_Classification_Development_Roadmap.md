@@ -51,7 +51,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M2-02 | Working session in memory: open, close, list, finish. With open files, the Quit button asks first | FIN-06, FIN-08; SEC-04 to 06. **Done** |
 | M2-03 | Mapping screen, in four parts: more settings in a layout, saved layouts, unknown files in the session, the screen. **Done** | An unknown file can be mapped once and is recognized the next time |
 | M2-04 | Type from patterns and fallback, in two parts: the type of each row with its reason, then patterns and fallback on the mapping screen. **Done** | CE-04 (the order; rules follow in M6), FIN-10, FIN-16 |
-| M2-05 | Transaction numbers | FIN-07, 18, 29 to 31, 33 and the generated overlap test |
+| M2-05 | Transaction numbers. **Done:** the calculation for rows and transfers, each open transaction with its number, and finding different rows that share one. The export uses them in M5 | FIN-07, 18, 29 to 31, 33 and the generated overlap test, except the warning of FIN-31 (M8) and stopping the export in FIN-33 (M5-02) |
 
 ## 5. M3 — Payees and categories
 
@@ -78,7 +78,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M5-01 | Transfers between own accounts | FIN-21, FIN-24 |
-| M5-02 | Target profiles, export check and choice of dates | TGT-01 to 05; FIN-12, 32, 34; API-07 |
+| M5-02 | Target profiles, export check and choice of dates | TGT-01 to 05; FIN-12, 32, 33 (stopping the export), 34; API-07 |
 | M5-03 | QIF and CSV writers, with the profiles `mmex-qif`, `mmex-csv` and `general-csv` | FIN-23, 25; SEC-07 |
 | M5-04 | Import steps in the page, and a recorded MMEX test of the real output | Testing Strategy §8 |
 
@@ -98,13 +98,13 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 |---|---|---|
 | M7-01 | Installation for Windows, with notes for macOS and Linux | Someone else installs it from the instructions and runs the demo |
 | M7-02 | Full test run, accessibility, speed and offline check | Testing Strategy §11; results published |
-| M7-03 | User guide, demo files, screenshots, release notes | Uses invented data only |
+| M7-03 | User guide, demo files, screenshots, release notes. The guide says to start each download at least one full day before the last one ended (Export Design §3) | Uses invented data only |
 
 ## 10. Later
 
 | Idea | Phase | Requirements |
 |---|---|---|
-| **M8: other programs and formats.** Read OFX, QFX, QBO and QIF; write OFX; leave out what an earlier export contains; a second budget program, fully tested; Excel files; edit the columns, dates and amounts of a saved bank layout, with a warning when transaction numbers change (patterns and fallback: M6-03); a default layout for an account | P1 | FR-021, 044 |
+| **M8: other programs and formats.** Read OFX, QFX, QBO and QIF; write OFX; leave out what an earlier export contains; a second budget program, fully tested; Excel files; edit the columns, dates and amounts of a saved bank layout, with a warning when transaction numbers change (FIN-31; patterns and fallback: M6-03); a default layout for an account | P1 | FR-021, 044 |
 | M9: better suggestions. Past choices from an existing budget, similar spelling, recurring payments, balance per person, offline list of known brands | P1 | FR-016 to 020, 042 |
 | M10: sharing. Bank layouts, target profiles and rules as files to export and import; merchant codes; more languages | P1 | FR-023, 029, 031; NFR-10, 11 |
 | When a bank needs it: skip rows at the end of a bank file | P1 | FR-001 |
@@ -153,4 +153,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M2-05: transaction numbers. M2-04 is done: every row has a type and a reason, and the mapping screen describes the patterns and the fallback of a new layout.
+1. M3-01: text cleanup and identifying texts. M2 is done: bank files are opened and read, unknown files can be described, and every row has a type, a reason and a transaction number.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+M2-05: transaction numbers.
+
+- New: every open transaction of an account has its number, once, also if two files contain it. Different rows with the same number are found; the export will stop because of them (M5-02). Numbers are not shown on the page or in the API yet.
+- Owner decision (Export Design §3 completed): the recipe did not say how accents are written. They stay as they are, in UTF-8, and are never escaped. A fourth test value has an accent. The three earlier values are unchanged.
+- Corrected: the generated overlap test cannot split downloads "at any point". The later one must start with a whole day; otherwise an identical purchase could be skipped as known. Export Design §3 names this limit, and the user guide (M7-03) will say how to avoid it.
+- Owner decision: the warning in FIN-31 moves to M8, because the columns of a saved layout cannot be edited before.
+
 TGT-04 agrees with Export Design §4.
 
 - Owner decision (Export Design §10 corrected): TGT-04 expects the same transactions, amounts and numbers for every target, except for linked transfers. Before, it contradicted §4, where a target that links transfers gets one entry with a `TC1-transfer` number instead of two ordinary entries.

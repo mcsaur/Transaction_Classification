@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences, accounts and session), DB-02, DB-03 (for the first tables and layouts), DB-07, DB-08, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-01 to 03, FIN-05, FIN-06, FIN-08, FIN-10, FIN-16 (the steps of the layout; the choices of the user follow in M4), FIN-20, SEC-04 to SEC-06 (for opening files; review and export follow), API-05 (for the session), FIN-04 (dates, decimal characters and signs are never guessed; every date format that fits is offered, and the user chooses), FIN-17 (pending rows are skipped; exporting them once follows in M5) and the rules between the parts of the program**
+**Draft v0.9.4 | 2026-12-22 | Written so far: API-01, API-03 (for the preferences, accounts and session), DB-02, DB-03 (for the first tables and layouts), DB-07, DB-08, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-01 to 03, FIN-05, FIN-06, FIN-08, FIN-10, FIN-16 (the steps of the layout; the choices of the user follow in M4), FIN-20, SEC-04 to SEC-06 (for opening files; review and export follow), API-05 (for the session), FIN-07, FIN-18, FIN-29, FIN-30 (account name and order of rows; cleanup, payee and category follow in M3 and M4), FIN-31 (the numbers; the warning follows in M8), FIN-33 (the rows are found; stopping the export follows in M5), the generated overlap test (up to the numbers; the written files follow in M5), FIN-04 (dates, decimal characters and signs are never guessed; every date format that fits is offered, and the user chooses), FIN-17 (pending rows are skipped; exporting them once follows in M5) and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 
@@ -73,9 +73,9 @@ Real files may be used only by the owner on their own computer, outside the proj
 | FIN-25 | QIF with two accounts, a transfer, a slash in a category and line breaks in a text | Valid entries, one line per field, totals agree |
 | FIN-27 | A friend repays a purchase, sends help and gets help back | Each is asked about; only the repayment lowers a spending category |
 | FIN-28 | Refund from a known and from a general store | Suggest the original category, or ask; never income |
-| FIN-29 | Number test values in Export Design §3 | Exactly these numbers |
+| FIN-29 | Number test values in Export Design §3, also with an accent written in both ways | Exactly these numbers |
 | FIN-30 | Change cleanup, payee, category, account name or order of rows | Numbers stay the same |
-| FIN-31 | Change the profile's text column or a date | Warning; numbers change |
+| FIN-31 | Change the profile's text column or a date | Numbers change. The warning comes with editing a saved layout (M8) |
 | FIN-32 | Changeover date and rows left out by hand | Not exported, but listed and counted |
 | FIN-33 | Two rows with the same number (forced in the test) | Export stops and names them |
 | FIN-34 | A transfer across the changeover date, and one whose other side was exported last time | Money-out date decides; the second is marked and suggested to be left out |
@@ -83,7 +83,7 @@ Real files may be used only by the owner on their own computer, outside the proj
 
 FIN-09, FIN-11, FIN-13, FIN-14, FIN-15, FIN-19 and FIN-26 were withdrawn with stored imports and exports.
 
-**Generated tests (Hypothesis):** for any list of rows, the sum per account and currency is the same in the file, the session and the output. Splitting a list into two overlapping downloads at any point and exporting both gives exactly the original transactions after skipping known numbers.
+**Generated tests (Hypothesis):** for any list of rows, the sum per account and currency is the same in the file, the session and the output. Splitting a list into two overlapping downloads, of which the first ends at any point and the later one starts with a whole day (Export Design §3), and exporting both gives exactly the original transactions after skipping known numbers.
 
 ## 5. Classification
 
