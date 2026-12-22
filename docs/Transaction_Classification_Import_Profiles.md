@@ -350,6 +350,7 @@ Counts only, from 621 rows in three bank files. No transactions are recorded her
 | Simplii: rows ending with `CHEQUE` | All rows with the four beginnings in §4, and no others |
 | USAA: card rows with a region | 248, all with exactly 40 characters; no other kind of row has 40 |
 | USAA: card rows without a region | 1, with 33 characters |
+| USAA: rows with a code after `BILL` | 9, each with exactly one last word of 12 letters and digits, at least 7 of them digits. The rule in §5 matches these and nothing else in the files of both banks |
 
 **How the files are written, 2026-12-19.** Checked by the owner in three USAA and two Simplii files:
 
