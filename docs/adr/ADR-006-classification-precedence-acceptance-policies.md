@@ -5,7 +5,7 @@
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
 - **Gate:** M4; rule precedence M6
-- **Open decisions:** OD-08, OD-09, OD-23, OD-24 ([register](../Open_Decisions.md))
+- **Open decisions:** OD-08, OD-09, OD-24 ([register](../Open_Decisions.md))
 
 ## Context
 
@@ -42,3 +42,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 - 2026-12-15 (v0.4): Added remembered payee defaults and the transaction type order. Requested by the owner.
 - 2026-12-15 (v0.5): Fallback set per bank profile (Simplii money in is income, by owner decision); bank categories added as suggestions.
 - 2026-12-16 (v0.8): Adjusted: decisions last for the session, so stored decision history, locks after export and stale workers no longer apply. The order of rules, "always" choices and suggestions is unchanged. Payments from and to people are always asked about.
+- 2026-12-21: Type when nothing matches decided (OD-23): Simplii money in is income, USAA money in stays unknown. Owner decision. The rest waits for M4 and M6.

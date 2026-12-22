@@ -71,6 +71,8 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
 
+**Note for M4-01:** before approving [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md), remove the wording left from the stored-history design: workspace rules, stale workers, append-only decisions, locks after export.
+
 ## 7. M5 — Export: first useful version
 
 | Issue | What | Done when |

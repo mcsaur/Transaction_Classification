@@ -9,6 +9,7 @@ First part of M2-04: the type of each row.
 - Owner decision (OD-23, closed): money in that no pattern fits stays unknown for USAA. Simplii stays as decided: money in is income.
 - Owner decision: Simplii card payments are `INTERNET BILL PAYMENT MASTERCARD` and `INTERNET BILL PAYMENT VISA`; other bill payments stay spending.
 - Owner decision: patterns test "starts with" or "is", without case and spaces at the ends. A value with five or more digits in a row is refused. Payee hints and "ask each time" in patterns follow in M3-02 and M4-03.
+- ADR-006 records the decision on OD-23 and stays Proposed. The roadmap notes at M4-01 which old wording to remove before it is approved.
 
 Fourth part of M2-03: the mapping screen. M2-03 is done.
 
