@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+TGT-04 agrees with Export Design §4.
+
+- Owner decision (Export Design §10 corrected): TGT-04 expects the same transactions, amounts and numbers for every target, except for linked transfers. Before, it contradicted §4, where a target that links transfers gets one entry with a `TC1-transfer` number instead of two ordinary entries.
+
 Second part of M2-04: patterns and fallback on the mapping screen. M2-04 is done.
 
 - New: the mapping screen describes how rows get their type: patterns in order, and a type for each direction if none matches. The result shows how many transactions have each type.

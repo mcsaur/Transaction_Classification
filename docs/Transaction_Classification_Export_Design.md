@@ -216,7 +216,7 @@ Contributors can do this without writing code, unless the program needs a new fo
 | TGT-01 | P0 | No budget program is named in the core, services or writers |
 | TGT-02 | P0 | An invented second program with another date format, separator, column order and no linked transfers works with a profile only |
 | TGT-03 | P0 | A profile with unknown fields, code or a missing writer is refused |
-| TGT-04 | P0 | The same session exported to two targets has the same transactions, amounts and numbers |
+| TGT-04 | P0 | The same session exported to two targets has the same transactions, amounts and numbers, except for linked transfers: a target that links them gets one entry with a `TC1-transfer` number, one that does not gets two ordinary entries with their own numbers (§4) |
 | TGT-05 | P0 | The page warns when the target loses categories, transfers or duplicate protection |
 | TGT-06 | P1 | Numbers read from an earlier export leave out exactly those rows |
 | TGT-07 | P1 | OFX: valid file, number in `FITID`, right account and currency |
