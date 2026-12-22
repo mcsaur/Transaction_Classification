@@ -111,6 +111,7 @@ def test_a_shipped_profile_reads_its_file(profile: ImportProfile) -> None:
             "amount": str(one.amount),
             "currency_code": one.currency_code,
             "text": one.original_text,
+            "cleaned": one.cleaned_text,
             "bank_payee": one.bank_payee,
             "bank_category": one.bank_category,
             "type": one.type_decision.type,
@@ -462,6 +463,10 @@ def pattern(
     return {"field": field, "op": op, "value": value, "type": type}
 
 
+def cleaned_up(**cleanup: object) -> dict[str, Any]:
+    return {**SIGNED, "text_cleanup": cleanup}
+
+
 WRONG = {
     "newer version": ({**SIGNED, "schema_version": 2}, "schema_version"),
     "no version": ({k: v for k, v in SIGNED.items() if k != "schema_version"}, "schema_version"),
@@ -579,6 +584,46 @@ WRONG = {
     "unknown fallback detail": (
         {**SIGNED, "type_fallback": {"zero": "unknown"}},
         "type_fallback.zero",
+    ),
+    "unknown cleanup": (cleaned_up(remove_everywhere=["A"]), "text_cleanup.remove_everywhere"),
+    "unknown reference": (cleaned_up(references=["regex"]), "text_cleanup.references.0"),
+    "private word at the start": (
+        cleaned_up(remove_at_start=["PAYMENT 12345"]),
+        "text_cleanup.remove_at_start.0",
+    ),
+    "private word at the end": (
+        cleaned_up(remove_at_end=[{"words": "12/31/2026", "after": ["PAYMENT"]}]),
+        "text_cleanup.remove_at_end.0.words",
+    ),
+    "private beginning": (
+        cleaned_up(remove_at_end=[{"words": "CHECK", "after": ["PAYMENT 12.50"]}]),
+        "text_cleanup.remove_at_end.0.after.0",
+    ),
+    "end without a beginning": (
+        cleaned_up(remove_at_end=[{"words": "CHECK", "after": []}]),
+        "text_cleanup.remove_at_end.0.after",
+    ),
+    "too many words at the start": (
+        cleaned_up(remove_at_start=["A"] * 101),
+        "text_cleanup.remove_at_start",
+    ),
+    "positions for every text": (
+        cleaned_up(fixed_positions=[{"name_length": 25, "capitals_at_end": 2}]),
+        "needs a length or a marker",
+    ),
+    "name as long as the text": (
+        cleaned_up(fixed_positions=[{"name_length": 40, "length": 40}]),
+        "as long as the whole text",
+    ),
+    "marker inside the name": (
+        cleaned_up(fixed_positions=[{"name_length": 16, "marker": {"position": 16, "text": "*"}}]),
+        "inside the name",
+    ),
+    "private marker": (
+        cleaned_up(
+            fixed_positions=[{"name_length": 16, "marker": {"position": 29, "text": "12345"}}]
+        ),
+        "text_cleanup.fixed_positions.0.marker.text",
     ),
 }
 

@@ -12,6 +12,7 @@ from transaction_classification.application.reading import (
     SourceRow,
 )
 from transaction_classification.application.settings import Currency
+from transaction_classification.core.cleanup import TextCleanup, clean_text
 from transaction_classification.core.transactions import BankTransaction
 from transaction_classification.core.types import TypeFallback, TypePattern, decide_type
 from transaction_classification.core.values import (
@@ -54,9 +55,9 @@ def to_transactions(file: SourceFile, profile: ImportProfile, currency: Currency
     transactions: list[BankTransaction] = []
     skipped: list[int] = []
     invalid = list(file.invalid)
-    patterns, fallback = profile.patterns, profile.fallback
+    patterns, fallback, cleanup = profile.patterns, profile.fallback, profile.cleanup
     for source in file.rows:
-        row = _Row(source, profile, currency, patterns, fallback)
+        row = _Row(source, profile, currency, patterns, fallback, cleanup)
         try:
             # First, because a pending row can be incomplete.
             if row.is_pending():
@@ -84,10 +85,12 @@ class _Row:
         currency: Currency,
         patterns: tuple[TypePattern, ...],
         fallback: TypeFallback,
+        cleanup: TextCleanup,
     ) -> None:
         self._source = source
         self._patterns = patterns
         self._fallback = fallback
+        self._cleanup = cleanup
         self._profile = profile
         self._columns = profile.columns
         self._currency = currency
@@ -120,6 +123,7 @@ class _Row:
             amount=amount,
             currency_code=self._currency.value,
             original_text=original_text,
+            cleaned_text=clean_text(original_text, self._cleanup),
             bank_payee=self._optional(columns.bank_payee),
             bank_category=category,
             type_decision=decide_type(

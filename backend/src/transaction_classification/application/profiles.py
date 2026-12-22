@@ -3,9 +3,22 @@
 import re
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from transaction_classification.application.reading import Delimiter, Encoding, ReadOptions
+from transaction_classification.core.cleanup import (
+    EndWords,
+    FixedPositions,
+    Reference,
+    TextCleanup,
+)
 from transaction_classification.core.types import (
     Direction,
     PatternField,
@@ -105,6 +118,13 @@ class Columns(_Strict):
         return [column.name for column in columns if column is not None]
 
 
+def _no_private_text(value: str) -> str:
+    # A layout is saved and shared. The fixed words of a bank are needed, account numbers not.
+    if looks_like_a_row(value) or _LONG_NUMBER.search(value):
+        raise ValueError("the value looks like part of a transaction or an account number")
+    return value
+
+
 class TypePatternEntry(_Strict):
     """A text pattern of the layout: if a row fits, it has this type (Engine Design 4.1)."""
 
@@ -116,9 +136,7 @@ class TypePatternEntry(_Strict):
 
     @model_validator(mode="after")
     def _is_no_private_text(self) -> Self:
-        # A layout is saved and shared. Words such as "INTEREST" are needed, account numbers not.
-        if looks_like_a_row(self.value) or _LONG_NUMBER.search(self.value):
-            raise ValueError("the value looks like part of a transaction or an account number")
+        _no_private_text(self.value)
         return self
 
     def to_pattern(self) -> TypePattern:
@@ -131,6 +149,58 @@ class TypeFallbackEntry(_Strict):
 
     money_out: TransactionType = TransactionType.EXPENSE
     money_in: TransactionType = TransactionType.UNKNOWN
+
+
+BankWords = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    AfterValidator(_no_private_text),
+]
+
+
+class MarkerEntry(_Strict):
+    """A text that always stands at the same place, counted from 1."""
+
+    position: Annotated[int, Field(ge=1, le=2000)]
+    text: BankWords
+
+
+class FixedPositionsEntry(_Strict):
+    """Rows with a fixed place for each part. The name of the payee is the first part."""
+
+    name_length: Annotated[int, Field(ge=1, le=2000)]
+    length: Annotated[int | None, Field(ge=1, le=2000)] = None
+    capitals_at_end: Annotated[int | None, Field(ge=1, le=10)] = None
+    marker: MarkerEntry | None = None
+
+    @model_validator(mode="after")
+    def _says_which_rows(self) -> Self:
+        # Otherwise every text would be cut.
+        if self.length is None and self.marker is None:
+            raise ValueError("needs a length or a marker, to say which rows are written like this")
+        if self.length is not None and self.length <= self.name_length:
+            raise ValueError("the name is as long as the whole text")
+        if self.marker is not None and self.marker.position <= self.name_length:
+            raise ValueError("the marker is inside the name")
+        return self
+
+
+class EndWordsEntry(_Strict):
+    """Words to remove at the end of texts with one of these beginnings."""
+
+    words: BankWords
+    after: Annotated[tuple[BankWords, ...], Field(min_length=1, max_length=100)]
+
+
+class TextCleanupEntry(_Strict):
+    """What the bank adds to the name of a payee (Engine Design 4)."""
+
+    # The first one that fits is used.
+    fixed_positions: Annotated[tuple[FixedPositionsEntry, ...], Field(max_length=10)] = ()
+    # The longest one that fits is removed.
+    remove_at_start: Annotated[tuple[BankWords, ...], Field(max_length=100)] = ()
+    remove_at_end: Annotated[tuple[EndWordsEntry, ...], Field(max_length=100)] = ()
+    references: Annotated[tuple[Reference, ...], Field(max_length=len(Reference))] = ()
 
 
 class ImportProfile(_Strict):
@@ -151,6 +221,7 @@ class ImportProfile(_Strict):
     # The first one that fits decides the type.
     type_patterns: Annotated[tuple[TypePatternEntry, ...], Field(max_length=100)] = ()
     type_fallback: TypeFallbackEntry = TypeFallbackEntry()
+    text_cleanup: TextCleanupEntry = TextCleanupEntry()
 
     @model_validator(mode="after")
     def _columns_are_clear(self) -> Self:
@@ -179,6 +250,26 @@ class ImportProfile(_Strict):
     def fallback(self) -> TypeFallback:
         """Return the fallback as the core uses it."""
         return TypeFallback(self.type_fallback.money_out, self.type_fallback.money_in)
+
+    @property
+    def cleanup(self) -> TextCleanup:
+        """Return the text cleanup as the core uses it."""
+        given = self.text_cleanup
+        return TextCleanup(
+            tuple(
+                FixedPositions(
+                    one.name_length,
+                    one.length,
+                    one.capitals_at_end,
+                    one.marker.text if one.marker else None,
+                    one.marker.position if one.marker else 1,
+                )
+                for one in given.fixed_positions
+            ),
+            given.remove_at_start,
+            tuple(EndWords(one.words, one.after) for one in given.remove_at_end),
+            frozenset(given.references),
+        )
 
     @property
     def read_options(self) -> ReadOptions:

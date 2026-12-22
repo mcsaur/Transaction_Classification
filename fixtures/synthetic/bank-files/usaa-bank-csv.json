@@ -1,12 +1,17 @@
 {
   "currency_code": "USD",
   "transactions": [
-    { "line": 3, "date": "2026-12-11", "amount": "-44.44", "text": "EXAMPLE PETS #100        SAMPLEVILLE  ON", "bank_payee": "Example Pets", "bank_category": "Pet Food & Supplies", "type": "expense" },
-    { "line": 4, "date": "2026-12-10", "amount": "2222.00", "text": "USAA FUNDS TRANSFER CR", "bank_payee": "USAA Transfer", "bank_category": "Transfer", "type": "transfer_candidate" },
-    { "line": 5, "date": "2026-12-09", "amount": "-3.33", "text": "EXAMPLE BAKERY           SAMPLEVILLE  ON", "bank_payee": "Example Bakery", "type": "expense" },
-    { "line": 6, "date": "2026-12-09", "amount": "-5.00", "text": "EXAMPLE KIOSK, \"NORTH\"", "type": "expense" },
-    { "line": 7, "date": "2026-12-08", "amount": "-77.77", "text": "90000001 SAMPLE ST       SAMPLEVILLE  ON", "bank_payee": "Sample St Sampleville", "bank_category": "Cash", "type": "transfer_candidate" },
-    { "line": 8, "date": "2026-12-08", "amount": "1.11", "text": "ATM REBATE", "bank_payee": "ATM Fee Rebate", "bank_category": "Atm Fee", "type": "transfer_candidate" }
+    { "line": 3, "date": "2026-12-11", "amount": "-44.44", "text": "EXAMPLE PETS #100        SAMPLEVILLE  ON", "cleaned": "example pets #100", "bank_payee": "Example Pets", "bank_category": "Pet Food & Supplies", "type": "expense" },
+    { "line": 4, "date": "2026-12-10", "amount": "2222.00", "text": "USAA FUNDS TRANSFER CR", "cleaned": "usaa funds transfer cr", "bank_payee": "USAA Transfer", "bank_category": "Transfer", "type": "transfer_candidate" },
+    { "line": 5, "date": "2026-12-09", "amount": "-3.33", "text": "EXAMPLE BAKERY           SAMPLEVILLE  ON", "cleaned": "example bakery", "bank_payee": "Example Bakery", "type": "expense" },
+    { "line": 6, "date": "2026-12-09", "amount": "-5.00", "text": "EXAMPLE KIOSK, \"NORTH\"", "cleaned": "example kiosk, \"north\"", "type": "expense" },
+    { "line": 7, "date": "2026-12-08", "amount": "-77.77", "text": "90000001 SAMPLE ST       SAMPLEVILLE  ON", "cleaned": "90000001 sample st", "bank_payee": "Sample St Sampleville", "bank_category": "Cash", "type": "transfer_candidate" },
+    { "line": 8, "date": "2026-12-08", "amount": "1.11", "text": "ATM REBATE", "cleaned": "atm rebate", "bank_payee": "ATM Fee Rebate", "bank_category": "Atm Fee", "type": "transfer_candidate" },
+    { "line": 14, "date": "2026-12-07", "amount": "-25.00", "text": "Zelle:  Sample Person", "cleaned": "sample person", "bank_payee": "Sample Person", "bank_category": "Transfer", "type": "transfer_candidate" },
+    { "line": 15, "date": "2026-12-07", "amount": "1000.00", "text": "EXAMPLE EMPLOYER PAYROLL    ***********0000", "cleaned": "example employer", "bank_payee": "Example Employer", "bank_category": "Paycheck", "type": "income" },
+    { "line": 16, "date": "2026-12-07", "amount": "1000.00", "text": "EXAMPLE EMPLOYER PAYROLL    ***********", "cleaned": "example employer", "bank_payee": "Example Employer", "bank_category": "Paycheck", "type": "income" },
+    { "line": 17, "date": "2026-12-07", "amount": "-8.00", "text": "EXAMPLE TOOLS            SAMPLETN", "cleaned": "example tools sampletn", "bank_payee": "Example Tools", "bank_category": "Home Improvement", "type": "expense" },
+    { "line": 18, "date": "2026-12-07", "amount": "-9.00", "text": "EXAMPLE MARKET*2K4AB1CD3 SAMPLEVILLE  ON", "cleaned": "example market", "bank_payee": "Example Market", "bank_category": "Shopping", "type": "expense" }
   ],
   "skipped": [2],
   "invalid": [
@@ -16,5 +21,5 @@
     { "line": 12, "problem": "not_a_date", "column": "Date" },
     { "line": 13, "problem": "wrong_number_of_columns", "column": null }
   ],
-  "lines": 13
+  "lines": 18
 }

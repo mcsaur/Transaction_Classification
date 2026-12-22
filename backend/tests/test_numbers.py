@@ -30,7 +30,9 @@ def bank_row(text: str = GROCER, amount: str = "-41.23") -> BankTransaction:
     """Return the row of the example in Export Design, section 3."""
     exact = Decimal(amount)
     decision = decide_type(exact, text, None, (), TypeFallback())
-    return BankTransaction(2, date(2026, 10, 2), exact, "CAD", text, type_decision=decision)
+    return BankTransaction(
+        2, date(2026, 10, 2), exact, "CAD", text, cleaned_text="", type_decision=decision
+    )
 
 
 def numbers(*transactions: BankTransaction, account: str = "simplii-chequing") -> list[str]:
@@ -83,7 +85,11 @@ def test_direction_and_counter_tell_transfers_apart() -> None:
 
 def test_what_the_bank_can_change_later_is_not_part_of_the_number() -> None:
     changed = dataclasses.replace(
-        bank_row(), line=9, bank_payee="Example Grocer", bank_category="Groceries"
+        bank_row(),
+        line=9,
+        cleaned_text="another cleanup",
+        bank_payee="Example Grocer",
+        bank_category="Groceries",
     )
 
     assert numbers(changed) == numbers(bank_row())
@@ -151,6 +157,16 @@ def test_a_layout_that_reads_text_or_date_differently_changes_the_number(
 
     assert (len(before), len(after)) == (1, 1)
     assert numbers(*before) != numbers(*after)
+
+
+def test_the_cleanup_does_not_change_the_numbers() -> None:
+    line = "01/02/2026,SHOP EXAMPLE,-1.00,Done"
+    layout = {**SIGNED, "text_cleanup": {"remove_at_start": ["SHOP"]}}
+
+    before, after = rows(SIGNED, line).transactions, rows(layout, line).transactions
+
+    assert (before[0].cleaned_text, after[0].cleaned_text) == ("shop example", "example")
+    assert numbers(*before) == numbers(*after)
 
 
 # --- FIN-07: identical purchases and overlapping downloads

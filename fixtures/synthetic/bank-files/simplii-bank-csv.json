@@ -1,13 +1,18 @@
 {
   "currency_code": "CAD",
   "transactions": [
-    { "line": 2, "date": "2026-10-02", "amount": "-41.23", "text": "POS MERCHANDISE EXAMPLE GROCER", "type": "expense" },
-    { "line": 3, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM", "type": "expense" },
-    { "line": 4, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM", "type": "expense" },
-    { "line": 5, "date": "2026-10-05", "amount": "1111.00", "text": " INTERAC E-TRANSFER RECEIVE Sample Person", "type": "transfer_candidate" },
-    { "line": 6, "date": "2026-10-06", "amount": "22.22", "text": "RETAIL PURCHASE RETURN EXAMPLE HARDWAR", "type": "refund" },
-    { "line": 7, "date": "2026-10-07", "amount": "-12.60", "text": " POS PURCHASE EXAMPLE APP 9.00 USD@1.40000000", "type": "expense" },
-    { "line": 17, "date": "2026-10-09", "amount": "-3.33", "text": "POS MERCHANDISE EXAMPLE BAKERY", "type": "expense" }
+    { "line": 2, "date": "2026-10-02", "amount": "-41.23", "text": "POS MERCHANDISE EXAMPLE GROCER", "cleaned": "example grocer", "type": "expense" },
+    { "line": 3, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM", "cleaned": "example stream", "type": "expense" },
+    { "line": 4, "date": "2026-10-02", "amount": "-12.34", "text": " POS PURCHASE EXAMPLE STREAM", "cleaned": "example stream", "type": "expense" },
+    { "line": 5, "date": "2026-10-05", "amount": "1111.00", "text": " INTERAC E-TRANSFER RECEIVE Sample Person", "cleaned": "sample person", "type": "transfer_candidate" },
+    { "line": 6, "date": "2026-10-06", "amount": "22.22", "text": "RETAIL PURCHASE RETURN EXAMPLE HARDWAR", "cleaned": "example hardwar", "type": "refund" },
+    { "line": 7, "date": "2026-10-07", "amount": "-12.60", "text": " POS PURCHASE EXAMPLE APP 9.00 USD@1.40000000", "cleaned": "example app", "type": "expense" },
+    { "line": 17, "date": "2026-10-09", "amount": "-3.33", "text": "POS MERCHANDISE EXAMPLE BAKERY", "cleaned": "example bakery", "type": "expense" },
+    { "line": 18, "date": "2026-10-12", "amount": "-20.00", "text": "MISCELLANEOUS PAYMENTS EXAMPLE GYM CHEQUE", "cleaned": "example gym", "type": "expense" },
+    { "line": 19, "date": "2026-10-12", "amount": "-900.00", "text": " EFT DEBIT EXAMPLE PROPERTY MGMT CHEQUE", "cleaned": "example property mgmt", "type": "expense" },
+    { "line": 20, "date": "2026-10-13", "amount": "-30.00", "text": "POS MERCHANDISE EXAMPLE@ - 0001", "cleaned": "example", "type": "expense" },
+    { "line": 21, "date": "2026-10-13", "amount": "-45.00", "text": "NSF FEE", "cleaned": "nsf fee", "type": "fee" },
+    { "line": 22, "date": "2026-10-14", "amount": "-50.00", "text": " INTERAC E-TRANSFER SEND Sample Person", "cleaned": "sample person", "type": "transfer_candidate" }
   ],
   "skipped": [],
   "invalid": [
@@ -20,5 +25,5 @@
     { "line": 15, "problem": "no_text", "column": "Transaction Details" },
     { "line": 16, "problem": "broken_quotes", "column": null }
   ],
-  "lines": 17
+  "lines": 22
 }

@@ -328,6 +328,16 @@ export interface components {
          */
         Direction: "money_out" | "money_in";
         /**
+         * EndWordsEntry
+         * @description Words to remove at the end of texts with one of these beginnings.
+         */
+        EndWordsEntry: {
+            /** Words */
+            words: string;
+            /** After */
+            after: string[];
+        };
+        /**
          * FileAnswer
          * @description An open file. It has no reading until it has a layout and an account.
          */
@@ -394,6 +404,19 @@ export interface components {
             invalid: components["schemas"]["InvalidRowAnswer"][];
         };
         /**
+         * FixedPositionsEntry
+         * @description Rows with a fixed place for each part. The name of the payee is the first part.
+         */
+        FixedPositionsEntry: {
+            /** Name Length */
+            name_length: number;
+            /** Length */
+            length?: number | null;
+            /** Capitals At End */
+            capitals_at_end?: number | null;
+            marker?: components["schemas"]["MarkerEntry"] | null;
+        };
+        /**
          * ImportProfile
          * @description The layout of one kind of bank file.
          */
@@ -450,6 +473,15 @@ export interface components {
              *     }
              */
             type_fallback: components["schemas"]["TypeFallbackEntry"];
+            /**
+             * @default {
+             *       "fixed_positions": [],
+             *       "remove_at_start": [],
+             *       "remove_at_end": [],
+             *       "references": []
+             *     }
+             */
+            text_cleanup: components["schemas"]["TextCleanupEntry"];
         };
         /**
          * InvalidRowAnswer
@@ -565,6 +597,16 @@ export interface components {
             definition: components["schemas"]["ImportProfile"];
         };
         /**
+         * MarkerEntry
+         * @description A text that always stands at the same place, counted from 1.
+         */
+        MarkerEntry: {
+            /** Position */
+            position: number;
+            /** Text */
+            text: string;
+        };
+        /**
          * PatternField
          * @description The text of a row that a pattern looks at.
          * @enum {string}
@@ -656,6 +698,12 @@ export interface components {
             patterns: components["schemas"]["PatternUseAnswer"][];
         };
         /**
+         * Reference
+         * @description A part of a text that can change every time and says nothing about the payee.
+         * @enum {string}
+         */
+        Reference: "foreign_amount" | "store_number" | "masked_number" | "order_number" | "bill_code";
+        /**
          * RowProblem
          * @description Why a row cannot be read. A code never changes its meaning.
          * @enum {string}
@@ -712,6 +760,32 @@ export interface components {
             skip: string[];
         };
         /**
+         * TextCleanupEntry
+         * @description What the bank adds to the name of a payee (Engine Design 4).
+         */
+        TextCleanupEntry: {
+            /**
+             * Fixed Positions
+             * @default []
+             */
+            fixed_positions: components["schemas"]["FixedPositionsEntry"][];
+            /**
+             * Remove At Start
+             * @default []
+             */
+            remove_at_start: string[];
+            /**
+             * Remove At End
+             * @default []
+             */
+            remove_at_end: components["schemas"]["EndWordsEntry"][];
+            /**
+             * References
+             * @default []
+             */
+            references: components["schemas"]["Reference"][];
+        };
+        /**
          * Theme
          * @description The colors of the page (FR-045).
          * @enum {string}
@@ -749,6 +823,8 @@ export interface components {
             currency_code: string;
             /** Original Text */
             original_text: string;
+            /** Cleaned Text */
+            cleaned_text: string;
             type: components["schemas"]["TransactionType"];
             type_reason: components["schemas"]["TypeReasonAnswer"];
         };

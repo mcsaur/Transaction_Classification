@@ -315,10 +315,13 @@ describe("the mapping screen", () => {
     expect(
       await screen.findByText("-3.50 CAD", { selector: "dd" }),
     ).toBeVisible();
-    // Once in the rows of the file, once in the result.
-    expect(screen.getAllByRole("cell", { name: "EXAMPLE CAFE" })).toHaveLength(
-      2,
-    );
+    // Once in the rows of the file, once in the result with the cleaned text.
+    expect(screen.getByRole("cell", { name: "EXAMPLE CAFE" })).toBeVisible();
+    expect(
+      screen.getByRole("cell", {
+        name: "EXAMPLE CAFE Cleaned up: example cafe",
+      }),
+    ).toBeVisible();
   });
 
   test("never shows an answer to older settings", async () => {
@@ -402,6 +405,12 @@ describe("the mapping screen", () => {
         },
         type_patterns: [],
         type_fallback: { money_out: "expense", money_in: "unknown" },
+        text_cleanup: {
+          fixed_positions: [],
+          remove_at_start: [],
+          remove_at_end: [],
+          references: [],
+        },
       },
     ]);
     expect(program.fileChanges.at(-1)).toEqual({ profile_key: "example-card" });

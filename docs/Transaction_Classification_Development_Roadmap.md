@@ -57,7 +57,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M3-01 | Text cleanup and identifying texts | CE-01, 02, 24 |
+| M3-01 | Text cleanup and identifying texts, in two parts: the cleanup with its settings in the layouts (**done**), then recognizing the payee | CE-01, then CE-02 and CE-24 |
 | M3-02 | Payees, including people, with possible categories | Managed on one page |
 | M3-03 | Categories: starter list, edit, archive, merge | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
 
@@ -104,7 +104,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Idea | Phase | Requirements |
 |---|---|---|
-| **M8: other programs and formats.** Read OFX, QFX, QBO and QIF; write OFX; leave out what an earlier export contains; a second budget program, fully tested; Excel files; edit the columns, dates and amounts of a saved bank layout, with a warning when transaction numbers change (FIN-31; patterns and fallback: M6-03); a default layout for an account | P1 | FR-021, 044 |
+| **M8: other programs and formats.** Read OFX, QFX, QBO and QIF; write OFX; leave out what an earlier export contains; a second budget program, fully tested; Excel files; edit the columns, dates and amounts of a saved bank layout, with a warning when transaction numbers change (FIN-31; patterns and fallback: M6-03); text cleanup on the mapping screen; a default layout for an account | P1 | FR-021, 044 |
 | M9: better suggestions. Past choices from an existing budget, similar spelling, recurring payments, balance per person, offline list of known brands | P1 | FR-016 to 020, 042 |
 | M10: sharing. Bank layouts, target profiles and rules as files to export and import; merchant codes; more languages | P1 | FR-023, 029, 031; NFR-10, 11 |
 | When a bank needs it: skip rows at the end of a bank file | P1 | FR-001 |
@@ -153,4 +153,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M3-01: text cleanup and identifying texts. M2 is done: bank files are opened and read, unknown files can be described, and every row has a type, a reason and a transaction number.
+1. Second part of M3-01: recognizing the payee by identifying texts. The first part is done: every row has a cleaned text, and the layouts say what to remove.

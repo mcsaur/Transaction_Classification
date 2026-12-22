@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+First part of M3-01: text cleanup.
+
+- New: every transaction has a cleaned text, which payees will be recognized by. The page shows it under the text from the bank. The original text and the transaction number do not change.
+- New: layouts can have `text_cleanup` (Import Profiles §7): fixed positions, words at the start and at the end, and kinds of changing references. The Simplii and USAA layouts have the words and positions that the owner counted. Layouts made on the mapping screen get only the general cleanup until M8.
+- Corrected (Engine Design §4, owner decision): fixed positions are split before spaces are joined. Before, the steps contradicted each other.
+- Corrected (Import Profiles §5, owner decision): text after `*` is removed only if it looks like a code. Before, `PAYPAL *EXAMPLE` would have lost its store.
+- Owner decision: if nothing is left after the cleanup, the whole text stays. USAA card rows without a region stay whole.
+
 M2-05: transaction numbers.
 
 - New: every open transaction of an account has its number, once, also if two files contain it. Different rows with the same number are found; the export will stop because of them (M5-02). Numbers are not shown on the page or in the API yet.

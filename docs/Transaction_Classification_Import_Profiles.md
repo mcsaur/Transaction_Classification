@@ -80,9 +80,11 @@ Date, Transaction Details, Funds Out, Funds In
 Details to handle:
 
 - Some descriptions start with a space. Each row ends with a comma when `Funds In` is empty.
-- The text starts with a mechanism such as `POS MERCHANDISE`. Strip it from the matching text and keep it as evidence.
+- The text starts with a mechanism such as `POS MERCHANDISE`. It is removed from the matching text; the original text still shows it. The words are `POS MERCHANDISE`, `POS PURCHASE`, `POS REFUND`, `RETAIL PURCHASE RETURN`, `INTERAC E-TRANSFER RECEIVE`, `INTERAC E-TRANSFER SEND`, `MISCELLANEOUS PAYMENTS`, `INTERNET BILL PAYMENT`, `UTILITY BILL PAYMENT`, `EFT DEBIT`, `EFT CREDIT`, `PERSONAL LOANS`, `INSURANCE`, `NSF FEE`, `CURRENT CREDIT ADJUSTMENT` and `INTEREST`. If nothing follows them, the text stays. `ABM DEPOSIT` and `ABM WITHDRAWAL` stay, because their payee is Cash (§6).
+- Automatic payments end with the word `CHEQUE`, although they are not checks. It is removed only after `MISCELLANEOUS PAYMENTS`, `EFT DEBIT`, `INSURANCE` and `UTILITY BILL PAYMENT`.
+- A store number such as `@ - 4133` at the end is removed. Other numbers stay.
 - After `POS MERCHANDISE`, the merchant name is cut to 15 characters, so `EXAMPLE HARDWARE` arrives as `EXAMPLE HARDWAR`. Aliases for this bank often need to match the start of a name (Engine Design §5.1).
-- Purchases in another currency contain text such as `9.00 USD@1.40000000`. Strip it from the matching text and keep it as evidence. The CAD amount is the transaction amount.
+- Purchases in another currency contain text such as `9.00 USD@1.40000000`. It is removed from the matching text. The CAD amount is the transaction amount.
 - Some subscriptions add a different reference every month. Match the start of the name.
 
 Type patterns, first match wins:
@@ -134,10 +136,11 @@ Details to handle:
 - Import only rows whose `Status` is `Posted`. Skip `Pending`. Any other value is an error the user sees.
 - `Original Description` is the matching text. `Description` is `bank_payee`.
 - Two kinds of rows use fixed positions. Split them before collapsing spaces:
-  - **Card rows**, 40 characters: merchant (25), city (13), region (2). The city position may hold a phone number or website instead, and the region can be missing.
-  - **Bank payments**, up to 43 characters: company (16), a space, purpose (10), a space, reference (15) that starts with `***********`. Only the company names the payee; the purpose is a word such as `PURCHASE` or `PAYROLL`.
+  - **Card rows**: merchant (25), city (13), region (2). The city position may hold a phone number or website instead. They are recognized by exactly 40 characters and two capital letters at the end. A row without a region is shorter and stays whole; the user corrects its payee by hand.
+  - **Bank payments**, recognized by the 11 asterisks at position 29, not by their length of 43 or 39 characters: company (16), a space, purpose (10), a space, reference (15) that starts with `***********`. Only the company names the payee; the purpose is a word such as `PURCHASE` or `PAYROLL`.
   - All other rows are plain text.
-- Remove changing references from the matching text: text after `*` in order numbers, masked numbers such as `***********0000`, and the code after `BILL` in card bills. Keep them as evidence.
+- Changing references are removed from the matching text: order numbers after `*`, masked numbers such as `***********0000`, and the code after `BILL` in card bills. An order number or code is one word at the end with at least five letters and digits, one of them a digit. So the store in `PAYPAL *EXAMPLE` stays. If a code is missed, the start of the name still matches.
+- Payments with Zelle start with `Zelle: `, which is removed, and then name the person.
 - `Category Pending` and `Uncategorized` mean the bank has no category. A posted row can still say `Category Pending`.
 - The bank's categories are useful but sometimes wrong, so they only suggest.
 - Cash withdrawals have no keyword in the text. The bank's `Cash` category is the only signal.
@@ -199,7 +202,15 @@ Profiles are versioned data, not code. The shipped ones live in `packs/import-pr
     {"field": "original_description", "op": "starts_with", "value": "USAA FUNDS TRANSFER", "type": "transfer_candidate"},
     {"field": "bank_category", "op": "eq", "value": "Paycheck", "type": "income", "direction": "money_in"}
   ],
-  "type_fallback": {"money_out": "expense", "money_in": "unknown"}
+  "type_fallback": {"money_out": "expense", "money_in": "unknown"},
+  "text_cleanup": {
+    "fixed_positions": [
+      {"name_length": 25, "length": 40, "capitals_at_end": 2},
+      {"name_length": 16, "marker": {"position": 29, "text": "***********"}}
+    ],
+    "remove_at_start": ["Zelle:"],
+    "references": ["masked_number", "order_number", "bill_code"]
+  }
 }
 ```
 
@@ -225,6 +236,15 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 - A status cannot be imported and skipped at once.
 - **Type patterns** (Engine Design §4.1): at most 100, and the first that fits decides. `field` is `original_description` or `bank_category`, the latter only with a category column. `op` is `starts_with` or `eq`; there are no regular expressions or other code. `type` is one of the six types, and the optional `direction` (`money_out`, `money_in`) limits a pattern to one direction. `value` has 1 to 100 characters. A value that looks like a date or an amount, or that has five or more digits in a row, is refused, because it could carry part of a transaction or an account number into a shared layout.
 - `type_fallback` gives the type when no pattern fits, for each direction. Without it, money out is `expense` and money in is `unknown`.
+- **Text cleanup** (Engine Design §4): `text_cleanup` is optional, and so is each of its fields. It changes only the text that payees are recognized by, never the original text or a transaction number. All words follow the same limits as the `value` of a type pattern.
+
+| Field | Meaning |
+|---|---|
+| `fixed_positions` | Rows in which the name takes the first `name_length` characters. A row is one of these if everything given fits: its whole `length`, the number of `capitals_at_end`, and a `marker` with its `position`, counted from 1. A length or a marker is required. The first that fits is used; at most 10 |
+| `remove_at_start` | Fixed words at the start. The longest that fits is removed; at most 100 |
+| `remove_at_end` | Fixed `words` at the end, only `after` one of the given beginnings, for example `{"words": "CHEQUE", "after": ["EFT DEBIT"]}` |
+| `references` | Which kinds of changing parts are removed: `foreign_amount` (`9.00 USD@1.40000000`), `store_number` (`@ - 4133`), `masked_number` (`***********0000`), `order_number` (`*2K4AB1CD3`), `bill_code` (`BILL 2K4AB1CD3`). There are no text patterns or other code |
+
 - **A profile cannot contain a transaction.** A column name that looks like a date or an amount is refused: the file probably has no header, and its first row would be saved. Files without a header are not supported. Status and empty category values are limited to 10 of 40 characters each, because they are copied from rows.
 
 **Recognizing a file.** The header must have the same names in the same order, and nothing extra. Spaces at the ends and case do not matter. A header that matches no profile opens the mapping screen. A file with a changed header is never read with the old profile silently.
@@ -243,7 +263,7 @@ The header is read in each way that a known profile names. Encoding, delimiter a
 - The original text is kept exactly, also with spaces at its ends.
 - **The type.** A zero amount is `unknown`. Otherwise the first pattern that fits decides; if none does, the fallback for the direction, shown as assumed. A pattern compares without spaces at the ends and without differences in case; spaces inside count. A missing bank category fits no pattern. The type is not one of the values in an ordinary transaction number. It does decide whether two rows can be paired as a transfer between own accounts, and a linked transfer has another number. So a changed pattern can change the number of a row (Export Design §3).
 
-**Planned fields.** A pattern's optional `payee` follows with payees (M3-02) and is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved (M4-03). Fixed text positions (§5) follow with the text cleanup.
+**Planned fields.** A pattern's optional `payee` follows with payees (M3-02) and is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved (M4-03).
 
 ## 8. Mapping screen
 
@@ -277,6 +297,7 @@ Not on the screen yet:
 |---|---|
 | Editing the patterns and the fallback of a saved layout, which saves a new version. A change that can move rows to or from `transfer_candidate` warns that numbers of transfers can change (Export Design §3) | M6-03 |
 | Editing the columns, dates and amounts of a saved layout. A change of the original text, date or amount column warns that transaction numbers change, and saves a new version | P1, M8 |
+| The text cleanup (§7). Until then, a layout made here gets only the general cleanup: lower case and single spaces | P1, M8 |
 | Making a layout the default for an account | P1, M8 |
 | Skipping rows at the end of a file, and a header that is not the first line after the skipped lines | P1, when a bank needs it |
 | Exporting and importing a layout as a file, to share it | P1, M10 |
@@ -320,6 +341,15 @@ Counts only, from 621 rows in three bank files. No transactions are recorded her
 | New rows on a day that the first file already contained | 0 |
 | Days on which the order of the rows changed | 0 of 25 |
 | OFX rows that match a CSV row in date, amount and store | 158 of 158 |
+
+**Fixed words and positions, 2026-12-22.** Counted by the owner, for the text cleanup:
+
+| Question | Result |
+|---|---|
+| Simplii: words before the name | `POS MERCHANDISE` 222, `POS PURCHASE` 61, e-transfers received 29 and sent 13, `MISCELLANEOUS PAYMENTS` 13, `INTERNET BILL PAYMENT` 12, `EFT DEBIT` 8, `PERSONAL LOANS` 7, `INSURANCE` 5, `RETAIL PURCHASE RETURN` 5, `POS REFUND` 3, `EFT CREDIT` 3, `NSF FEE` 3, `CURRENT CREDIT ADJUSTMENT` 3, `UTILITY BILL PAYMENT` 2, `INTEREST` 1 |
+| Simplii: rows ending with `CHEQUE` | All rows with the four beginnings in §4, and no others |
+| USAA: card rows with a region | 248, all with exactly 40 characters; no other kind of row has 40 |
+| USAA: card rows without a region | 1, with 33 characters |
 
 **How the files are written, 2026-12-19.** Checked by the owner in three USAA and two Simplii files:
 
