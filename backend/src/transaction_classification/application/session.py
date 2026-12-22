@@ -21,6 +21,7 @@ from transaction_classification.application.reading import (
     SourceFile,
 )
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
+from transaction_classification.core.numbers import row_number
 from transaction_classification.core.same_rows import RowKey, row_keys
 from transaction_classification.core.transactions import BankTransaction
 
@@ -92,6 +93,16 @@ class SessionState:
     accounts: dict[str, Totals]
 
 
+@dataclass(frozen=True)
+class NumberedRow:
+    """A transaction with its number. repr() shows only where it is, never what it contains."""
+
+    file_id: str
+    account_id: str
+    transaction: BankTransaction
+    number: str = field(repr=False)
+
+
 class Session:
     """The working session of one running program. Several requests can use it at once."""
 
@@ -126,6 +137,27 @@ class Session:
                 for (account_id, currency), rows in once.items()
             }
             return SessionState(self._revision, tuple(files), accounts)
+
+    def numbered_rows(self) -> tuple[NumberedRow, ...]:
+        """Return each transaction once, with its number, in the order of the files.
+
+        Files without an account have no transactions yet.
+        """
+        with self._lock:
+            reference_keys = {one.id: one.reference_key for one in self._settings.accounts()}
+            # By account and content, not by number: two different rows with the same number must
+            # both stay, so that the export notices them.
+            once: dict[tuple[str, RowKey], NumberedRow] = {}
+            for file in self._files.values():
+                if file.account_id is None or file.content is None:
+                    continue
+                for key, row in zip(file.keys, file.content.transactions, strict=True):
+                    if (file.account_id, key) not in once:
+                        number = row_number(reference_keys[file.account_id], key)
+                        once[file.account_id, key] = NumberedRow(
+                            file.id, file.account_id, row, number
+                        )
+            return tuple(once.values())
 
     def open(self, name: str, content: bytes) -> SessionState:
         """Open a file as the last one, with a layout if exactly one fits.

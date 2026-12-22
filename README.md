@@ -102,7 +102,7 @@ There is nothing to use yet. To start the program, look at its first page and ru
 |---|---|---|
 | M0 | Open questions answered, project set up | Done |
 | M1 | Program starts and saves settings | Done |
-| M2 | Open bank files | In progress |
+| M2 | Open bank files | Done |
 | M3 | Payees and categories | Planned |
 | M4 | Review and remembered corrections | Planned |
 | M5 | Export: **first useful version** | Planned |
