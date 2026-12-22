@@ -21,6 +21,8 @@ class BankTransaction:
     currency_code: str = field(repr=False)
     # Exactly as in the file, also with spaces at the ends.
     original_text: str = field(repr=False)
+    # What payees are recognized by. Never part of the transaction number.
+    cleaned_text: str = field(kw_only=True, repr=False)
     # The bank's own ideas. They can change between two downloads.
     bank_payee: str | None = field(default=None, repr=False)
     bank_category: str | None = field(default=None, repr=False)

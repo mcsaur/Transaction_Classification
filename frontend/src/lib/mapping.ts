@@ -158,6 +158,13 @@ export function layoutOf(values: MappingValues, header: string[]): Layout {
     columns: draft.columns as unknown as Layout["columns"],
     type_patterns: patternEntries(triedPatterns(values)),
     type_fallback: values.fallback,
+    // Not on the screen yet (roadmap, M8). Only the general cleanup happens.
+    text_cleanup: {
+      fixed_positions: [],
+      remove_at_start: [],
+      remove_at_end: [],
+      references: [],
+    },
   };
 }
 

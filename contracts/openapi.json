@@ -1047,6 +1047,35 @@
         "title": "Direction",
         "description": "Which way the money moved. Money out is negative."
       },
+      "EndWordsEntry": {
+        "properties": {
+          "words": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Words"
+          },
+          "after": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "After"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "words",
+          "after"
+        ],
+        "title": "EndWordsEntry",
+        "description": "Words to remove at the end of texts with one of these beginnings."
+      },
       "FileAnswer": {
         "properties": {
           "id": {
@@ -1265,6 +1294,59 @@
         "title": "FileRows",
         "description": "The rows of a file that help to check it."
       },
+      "FixedPositionsEntry": {
+        "properties": {
+          "name_length": {
+            "type": "integer",
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Name Length"
+          },
+          "length": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length"
+          },
+          "capitals_at_end": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capitals At End"
+          },
+          "marker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkerEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name_length"
+        ],
+        "title": "FixedPositionsEntry",
+        "description": "Rows with a fixed place for each part. The name of the payee is the first part."
+      },
       "ImportProfile": {
         "properties": {
           "schema_version": {
@@ -1351,6 +1433,15 @@
             "default": {
               "money_out": "expense",
               "money_in": "unknown"
+            }
+          },
+          "text_cleanup": {
+            "$ref": "#/components/schemas/TextCleanupEntry",
+            "default": {
+              "fixed_positions": [],
+              "remove_at_start": [],
+              "remove_at_end": [],
+              "references": []
             }
           }
         },
@@ -1625,6 +1716,30 @@
         "title": "LayoutToAdd",
         "description": "A new layout of the user."
       },
+      "MarkerEntry": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Position"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position",
+          "text"
+        ],
+        "title": "MarkerEntry",
+        "description": "A text that always stands at the same place, counted from 1."
+      },
       "PatternField": {
         "type": "string",
         "enum": [
@@ -1855,6 +1970,18 @@
         "title": "PreviewReading",
         "description": "What the draft makes of the rows. Only for a usable layout and a file with an account."
       },
+      "Reference": {
+        "type": "string",
+        "enum": [
+          "foreign_amount",
+          "store_number",
+          "masked_number",
+          "order_number",
+          "bill_code"
+        ],
+        "title": "Reference",
+        "description": "A part of a text that can change every time and says nothing about the payee."
+      },
       "RowProblem": {
         "type": "string",
         "enum": [
@@ -1987,6 +2114,52 @@
         "title": "StatusColumn",
         "description": "Separates posted from pending rows. Any other value is an error that the user sees."
       },
+      "TextCleanupEntry": {
+        "properties": {
+          "fixed_positions": {
+            "items": {
+              "$ref": "#/components/schemas/FixedPositionsEntry"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Fixed Positions",
+            "default": []
+          },
+          "remove_at_start": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Remove At Start",
+            "default": []
+          },
+          "remove_at_end": {
+            "items": {
+              "$ref": "#/components/schemas/EndWordsEntry"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Remove At End",
+            "default": []
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "References",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TextCleanupEntry",
+        "description": "What the bank adds to the name of a payee (Engine Design 4)."
+      },
       "Theme": {
         "type": "string",
         "enum": [
@@ -2049,6 +2222,10 @@
             "type": "string",
             "title": "Original Text"
           },
+          "cleaned_text": {
+            "type": "string",
+            "title": "Cleaned Text"
+          },
           "type": {
             "$ref": "#/components/schemas/TransactionType"
           },
@@ -2063,6 +2240,7 @@
           "amount",
           "currency_code",
           "original_text",
+          "cleaned_text",
           "type",
           "type_reason"
         ],

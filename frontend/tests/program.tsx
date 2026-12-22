@@ -384,6 +384,7 @@ export function examplePreview(
                 amount: "-3.50",
                 currency_code: "CAD",
                 original_text: "EXAMPLE CAFE",
+                cleaned_text: "example cafe",
                 type: "expense",
                 type_reason: {
                   source: "fallback",

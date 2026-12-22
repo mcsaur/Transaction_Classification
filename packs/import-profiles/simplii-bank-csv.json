@@ -22,5 +22,32 @@
     { "field": "original_description", "op": "starts_with", "value": "INTERAC E-TRANSFER", "type": "transfer_candidate" },
     { "field": "original_description", "op": "starts_with", "value": "INTEREST", "type": "income" }
   ],
-  "type_fallback": { "money_out": "expense", "money_in": "income" }
+  "type_fallback": { "money_out": "expense", "money_in": "income" },
+  "text_cleanup": {
+    "remove_at_start": [
+      "POS MERCHANDISE",
+      "POS PURCHASE",
+      "POS REFUND",
+      "RETAIL PURCHASE RETURN",
+      "INTERAC E-TRANSFER RECEIVE",
+      "INTERAC E-TRANSFER SEND",
+      "MISCELLANEOUS PAYMENTS",
+      "INTERNET BILL PAYMENT",
+      "UTILITY BILL PAYMENT",
+      "EFT DEBIT",
+      "EFT CREDIT",
+      "PERSONAL LOANS",
+      "INSURANCE",
+      "NSF FEE",
+      "CURRENT CREDIT ADJUSTMENT",
+      "INTEREST"
+    ],
+    "remove_at_end": [
+      {
+        "words": "CHEQUE",
+        "after": ["MISCELLANEOUS PAYMENTS", "EFT DEBIT", "INSURANCE", "UTILITY BILL PAYMENT"]
+      }
+    ],
+    "references": ["foreign_amount", "store_number"]
+  }
 }

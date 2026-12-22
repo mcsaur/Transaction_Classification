@@ -1,6 +1,6 @@
 # Transaction Classification — Engine Design
 
-**Draft v0.9.4 | 2026-12-17 | Proposed; tested only with a script on history, see MMEX Integration §6**
+**Draft v0.9.4 | 2026-12-22 | Proposed; tested only with a script on history, see MMEX Integration §6**
 
 ## 1. What the engine does
 
@@ -59,16 +59,23 @@ A step is a pure function: same transaction and settings, same result. It does n
 
 Cleanup works on a copy:
 
-1. Unicode NFKC, lower case, single spaces.
-2. Remove bank prefixes with the profile's fixed patterns, for example `POS MERCHANDISE`. Split fixed-width store, city and region fields before joining spaces.
-3. Remove references that change every time, such as order numbers, masked card numbers and exchange-rate text, where the profile describes them.
-4. Keep meaningful digits: `7-Eleven` and `Studio 54` are names.
+1. Split texts with fixed positions, such as store, city and region, and keep only the name. This comes first, because joining spaces would move the positions.
+2. Unicode NFKC, lower case, single spaces.
+3. Remove the bank's fixed words at the end, only after the beginnings that the profile names. Then remove its fixed words at the start, for example `POS MERCHANDISE`. Only whole words count.
+4. Remove references that change every time, such as order numbers, masked card numbers and exchange-rate text, where the profile names them.
+5. Keep meaningful digits: `7-Eleven` and `Studio 54` are names.
+6. If nothing is left, the whole text stays, after step 2 only.
+
+What to remove is in the bank's profile ([Import Profiles](Transaction_Classification_Import_Profiles.md) §7). Without such settings, only step 2 happens.
 
 | Original | Cleaned |
 |---|---|
 | POS MERCHANDISE MOBIL@ - 4133 | mobil |
 | POS PURCHASE DISNEY PLUS | disney plus |
-| EFT DEBIT EXAMPLE PROPERTY MGMT | example property mgmt |
+| EFT DEBIT EXAMPLE PROPERTY MGMT CHEQUE | example property mgmt |
+| EXAMPLE MARKET*2K4AB1CD3 | example market |
+| PAYPAL *EXAMPLE | paypal *example |
+| NSF FEE | nsf fee |
 
 The cleaned text is only for matching. The transaction number always uses the original text, so better cleanup never changes a number (Export Design §3).
 

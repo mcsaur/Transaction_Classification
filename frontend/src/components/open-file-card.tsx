@@ -262,7 +262,12 @@ export function Rows({
                 <td className="py-1 pr-3 whitespace-nowrap tabular-nums">
                   {row.date}
                 </td>
-                <td className="px-3 py-1 break-words">{row.original_text}</td>
+                <td className="px-3 py-1 break-words">
+                  {row.original_text}{" "}
+                  <span className="block text-muted-foreground">
+                    Cleaned up: {row.cleaned_text}
+                  </span>
+                </td>
                 <td className="px-3 py-1">
                   <span className="font-medium">{TYPE_NAMES[row.type]}</span>
                   <span className="block text-muted-foreground">

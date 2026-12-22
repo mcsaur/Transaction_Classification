@@ -11,3 +11,8 @@ Date,Description,Original Description,Category,Amount,Status
 2026-12-08,"Example Cafe","EXAMPLE CAFE",Restaurants,,Posted
 12/08/2026,"Example Cafe","EXAMPLE CAFE",Restaurants,-1.00,Posted
 2026-12-08,"Example Cafe",EXAMPLE CAFE,Restaurants
+2026-12-07,"Sample Person","Zelle:  Sample Person",Transfer,-25.00,Posted
+2026-12-07,"Example Employer","EXAMPLE EMPLOYER PAYROLL    ***********0000",Paycheck,1000.00,Posted
+2026-12-07,"Example Employer","EXAMPLE EMPLOYER PAYROLL    ***********",Paycheck,1000.00,Posted
+2026-12-07,"Example Tools","EXAMPLE TOOLS            SAMPLETN",Home Improvement,-8.00,Posted
+2026-12-07,"Example Market","EXAMPLE MARKET*2K4AB1CD3 SAMPLEVILLE  ON",Shopping,-9.00,Posted

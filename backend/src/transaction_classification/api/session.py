@@ -143,6 +143,8 @@ class TransactionAnswer(BaseModel):
     amount: str
     currency_code: str
     original_text: str
+    # What payees are recognized by.
+    cleaned_text: str
     type: TransactionType
     type_reason: TypeReasonAnswer
 
@@ -432,6 +434,7 @@ def _transaction(one: BankTransaction) -> TransactionAnswer:
         amount=str(one.amount),
         currency_code=one.currency_code,
         original_text=one.original_text,
+        cleaned_text=one.cleaned_text,
         type=decision.type,
         type_reason=TypeReasonAnswer(
             source=decision.source,

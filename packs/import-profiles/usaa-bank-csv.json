@@ -23,5 +23,13 @@
     { "field": "bank_category", "op": "eq", "value": "Interest Income", "type": "income", "direction": "money_in" },
     { "field": "bank_category", "op": "eq", "value": "Paycheck", "type": "income", "direction": "money_in" }
   ],
-  "type_fallback": { "money_out": "expense", "money_in": "unknown" }
+  "type_fallback": { "money_out": "expense", "money_in": "unknown" },
+  "text_cleanup": {
+    "fixed_positions": [
+      { "name_length": 25, "length": 40, "capitals_at_end": 2 },
+      { "name_length": 16, "marker": { "position": 29, "text": "***********" } }
+    ],
+    "remove_at_start": ["Zelle:"],
+    "references": ["masked_number", "order_number", "bill_code"]
+  }
 }
