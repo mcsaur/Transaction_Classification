@@ -191,6 +191,8 @@ class LayoutDraft(BaseModel):
     lines_before_header: Annotated[int, Field(ge=0, le=50)] = 0
     # As in a layout (Import Profiles, section 7). They are checked in the answer, not here.
     columns: dict[str, Any] | None = None
+    type_patterns: list[dict[str, Any]] = []
+    type_fallback: dict[str, Any] | None = None
 
 
 class SourceRowAnswer(BaseModel):
@@ -208,6 +210,22 @@ class LayoutProblemAnswer(BaseModel):
     message: str
 
 
+class TypeCount(BaseModel):
+    """How many transactions have a type."""
+
+    type: TransactionType
+    transactions: int
+
+
+class PatternUseAnswer(BaseModel):
+    """What a type pattern of the draft does in the file."""
+
+    # Transactions that fit, whichever pattern decides them.
+    fits: int
+    # Those that it decides, because no earlier pattern fits.
+    decides: int
+
+
 class PreviewReading(BaseModel):
     """What the draft makes of the rows. Only for a usable layout and a file with an account."""
 
@@ -216,6 +234,10 @@ class PreviewReading(BaseModel):
     invalid: int
     first_transactions: list[TransactionAnswer]
     invalid_rows: list[InvalidRowAnswer]
+    # Only the types that occur.
+    types: list[TypeCount]
+    # One for each pattern of the draft, in its order.
+    patterns: list[PatternUseAnswer]
 
 
 class PreviewAnswer(BaseModel):
@@ -290,8 +312,14 @@ def session_routes(session: Session) -> APIRouter:
     @routes.post("/session/files/{file_id}/preview")
     def preview_layout(file_id: str, draft: LayoutDraft) -> PreviewAnswer:
         options = ReadOptions(draft.delimiter, draft.encoding, draft.lines_before_header)
-        found = session.preview(file_id, Draft(options, draft.decimal_character, draft.columns))
-        return _preview(found)
+        tried = Draft(
+            options,
+            draft.decimal_character,
+            draft.columns,
+            draft.type_patterns,
+            draft.type_fallback,
+        )
+        return _preview(session.preview(file_id, tried))
 
     @routes.delete("/session/files/{file_id}")
     def close_file(
@@ -368,6 +396,10 @@ def _preview(found: Preview) -> PreviewAnswer:
             invalid_rows=[
                 InvalidRowAnswer(line=one.line, problem=one.problem, column=one.column)
                 for one in content.invalid
+            ],
+            types=[TypeCount(type=one, transactions=times) for one, times in found.types.items()],
+            patterns=[
+                PatternUseAnswer(fits=one.fits, decides=one.decides) for one in found.pattern_uses
             ],
         )
     return PreviewAnswer(

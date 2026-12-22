@@ -1559,6 +1559,27 @@
               }
             ],
             "title": "Columns"
+          },
+          "type_patterns": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Type Patterns",
+            "default": []
+          },
+          "type_fallback": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Fallback"
           }
         },
         "additionalProperties": false,
@@ -1621,6 +1642,25 @@
         ],
         "title": "PatternTest",
         "description": "How a pattern compares. Plain text only: no code and no regular expressions."
+      },
+      "PatternUseAnswer": {
+        "properties": {
+          "fits": {
+            "type": "integer",
+            "title": "Fits"
+          },
+          "decides": {
+            "type": "integer",
+            "title": "Decides"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fits",
+          "decides"
+        ],
+        "title": "PatternUseAnswer",
+        "description": "What a type pattern of the draft does in the file."
       },
       "PreferencesAnswer": {
         "properties": {
@@ -1786,6 +1826,20 @@
             },
             "type": "array",
             "title": "Invalid Rows"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/TypeCount"
+            },
+            "type": "array",
+            "title": "Types"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/PatternUseAnswer"
+            },
+            "type": "array",
+            "title": "Patterns"
           }
         },
         "type": "object",
@@ -1794,7 +1848,9 @@
           "skipped",
           "invalid",
           "first_transactions",
-          "invalid_rows"
+          "invalid_rows",
+          "types",
+          "patterns"
         ],
         "title": "PreviewReading",
         "description": "What the draft makes of the rows. Only for a usable layout and a file with an account."
@@ -2025,6 +2081,24 @@
         ],
         "title": "TransactionType",
         "description": "What kind of money movement a row is. A code never changes its meaning."
+      },
+      "TypeCount": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "transactions": {
+            "type": "integer",
+            "title": "Transactions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "transactions"
+        ],
+        "title": "TypeCount",
+        "description": "How many transactions have a type."
       },
       "TypeFallbackEntry": {
         "properties": {

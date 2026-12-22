@@ -346,6 +346,7 @@ describe("the mapping screen", () => {
             delimiter: ",",
             decimal_character: ".",
             lines_before_header: 0,
+            type_patterns: [],
           },
         ),
       ),

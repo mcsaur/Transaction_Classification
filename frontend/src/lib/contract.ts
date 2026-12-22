@@ -533,6 +533,17 @@ export interface components {
             columns?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Type Patterns
+             * @default []
+             */
+            type_patterns: {
+                [key: string]: unknown;
+            }[];
+            /** Type Fallback */
+            type_fallback?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * LayoutProblemAnswer
@@ -565,6 +576,16 @@ export interface components {
          * @enum {string}
          */
         PatternTest: "starts_with" | "eq";
+        /**
+         * PatternUseAnswer
+         * @description What a type pattern of the draft does in the file.
+         */
+        PatternUseAnswer: {
+            /** Fits */
+            fits: number;
+            /** Decides */
+            decides: number;
+        };
         /**
          * PreferencesAnswer
          * @description The preferences as they are saved now.
@@ -629,6 +650,10 @@ export interface components {
             first_transactions: components["schemas"]["TransactionAnswer"][];
             /** Invalid Rows */
             invalid_rows: components["schemas"]["InvalidRowAnswer"][];
+            /** Types */
+            types: components["schemas"]["TypeCount"][];
+            /** Patterns */
+            patterns: components["schemas"]["PatternUseAnswer"][];
         };
         /**
          * RowProblem
@@ -733,6 +758,15 @@ export interface components {
          * @enum {string}
          */
         TransactionType: "expense" | "fee" | "refund" | "income" | "transfer_candidate" | "unknown";
+        /**
+         * TypeCount
+         * @description How many transactions have a type.
+         */
+        TypeCount: {
+            type: components["schemas"]["TransactionType"];
+            /** Transactions */
+            transactions: number;
+        };
         /**
          * TypeFallbackEntry
          * @description The type when no pattern fits, for each direction. Shown as assumed.

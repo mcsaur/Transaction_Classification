@@ -83,7 +83,7 @@ Use the first step that applies and show which one it was:
 | 3 | `profile_pattern` | The first matching text pattern of the bank's profile |
 | 4 | `fallback` | The profile's setting for money out and money in, marked as assumed |
 
-Steps 1 and 2 follow with payees and the review (M4). A zero amount is `unknown` before any step. A pattern tests whether the original text or the bank's category starts with a value or is it, ignoring spaces at the ends and case, optionally for one direction only ([Import Profiles](Transaction_Classification_Import_Profiles.md) §7). The row shows which step decided, and for a pattern which one.
+Steps 1 and 2 follow with payees and the review (M4). A zero amount is `unknown` before any step. A pattern tests whether the original text or the bank's category starts with a value or is it, ignoring spaces at the ends and case, optionally for one direction only ([Import Profiles](Transaction_Classification_Import_Profiles.md) §7). The row shows which step decided, and for a pattern which one. A change to or from `transfer_candidate` can change the transaction number of a row (Export Design §3).
 
 The checked patterns for Simplii and USAA are in [Import Profiles](Transaction_Classification_Import_Profiles.md). Starting points for a new bank:
 

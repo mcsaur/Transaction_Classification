@@ -393,6 +393,11 @@ export function examplePreview(
               },
             ],
             invalid_rows: [],
+            types: [
+              { type: "expense", transactions: 1 },
+              { type: "unknown", transactions: 1 },
+            ],
+            patterns: draft.type_patterns.map(() => ({ fits: 1, decides: 1 })),
           }
         : null,
   };

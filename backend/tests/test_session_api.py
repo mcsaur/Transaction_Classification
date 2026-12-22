@@ -371,6 +371,9 @@ def test_a_wrong_layout_choice_is_refused(
         {"lines_before_header": 51},
         {"decimal_character": "'"},
         {"columns": []},
+        {"type_patterns": {}},
+        {"type_patterns": ["PRIVATE"]},
+        {"type_fallback": "expense"},
         {"unknown": 1},
     ],
 )
@@ -431,3 +434,42 @@ def test_the_reason_names_the_direction_of_a_pattern(page: TestClient) -> None:
         "income",
         {"field": "bank_category", "op": "eq", "value": "Paycheck", "direction": "money_in"},
     )
+
+
+def test_described_types_are_tried_saved_and_used_for_the_next_file(page: TestClient) -> None:
+    account_id = new_account(page)
+    path = f"{FILES}/{open_file(page, CARD).json()['files'][0]['id']}"
+    page.patch(path, json={"account_id": account_id}, headers=at(2))
+    pattern = {"field": "original_description", "op": "starts_with", "type": "fee"}
+    types: dict[str, object] = {
+        "type_patterns": [
+            {**pattern, "value": "Private Cafe", "direction": None},
+            {**pattern, "value": "PRIVATE"},
+            {**pattern, "value": "OTHER"},
+        ],
+        "type_fallback": {"money_out": "unknown", "money_in": "refund"},
+    }
+
+    reading = page.post(f"{path}/preview", json={**DRAFT, **types}).json()["reading"]
+
+    assert reading["types"] == [{"type": "fee", "transactions": 1}]
+    assert reading["patterns"] == [
+        {"fits": 1, "decides": 1},
+        {"fits": 1, "decides": 0},
+        {"fits": 0, "decides": 0},
+    ]
+    only_fallback = {**DRAFT, "type_fallback": types["type_fallback"]}
+    reading = page.post(f"{path}/preview", json=only_fallback).json()["reading"]
+    assert reading["types"] == [{"type": "unknown", "transactions": 1}]
+
+    saved = page.post("/api/v1/import-profiles", json={"definition": {**LAYOUT, **types}})
+    assert saved.status_code == 201
+    text = "Tag;Text;Betrag;\n03.02.2026;PRIVATE PLACE;1,00;\n04.02.2026;OTHERWISE;-2,00;\n"
+    text += "05.02.2026;ELSE;-3,00;\n"
+    state = open_file(page, text).json()
+    file = state["files"][-1]
+    assert file["profile_key"] == "example-card"
+    path = f"{FILES}/{file['id']}"
+    page.patch(path, json={"account_id": account_id}, headers=at(state["revision"]))
+    rows = page.get(path).json()["first_transactions"]
+    assert [row["type"] for row in rows] == ["fee", "fee", "refund"]

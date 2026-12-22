@@ -1,6 +1,6 @@
 # Transaction Classification — Testing Strategy
 
-**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences, accounts and session), DB-02, DB-03 (for the first tables and layouts), DB-07, DB-08, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-01 to 03, FIN-05, FIN-06, FIN-08, FIN-20, SEC-04 to SEC-06 (for opening files; review and export follow), API-05 (for the session), FIN-04 (dates, decimal characters and signs are never guessed; every date format that fits is offered, and the user chooses), FIN-17 (pending rows are skipped; exporting them once follows in M5) and the rules between the parts of the program**
+**Draft v0.9.4 | 2026-12-17 | Written so far: API-01, API-03 (for the preferences, accounts and session), DB-02, DB-03 (for the first tables and layouts), DB-07, DB-08, SEC-02, SEC-03, SEC-14 (by permissions, not with a second user), API-02 (for the first errors; bank rows follow in M2), API-06, API-08, the port part of SEC-01, UI-01, UI-03, UI-04, FIN-01 to 03, FIN-05, FIN-06, FIN-08, FIN-10, FIN-16 (the steps of the layout; the choices of the user follow in M4), FIN-20, SEC-04 to SEC-06 (for opening files; review and export follow), API-05 (for the session), FIN-04 (dates, decimal characters and signs are never guessed; every date format that fits is offered, and the user chooses), FIN-17 (pending rows are skipped; exporting them once follows in M5) and the rules between the parts of the program**
 
 ## 1. What must never go wrong
 
@@ -79,6 +79,7 @@ Real files may be used only by the owner on their own computer, outside the proj
 | FIN-32 | Changeover date and rows left out by hand | Not exported, but listed and counted |
 | FIN-33 | Two rows with the same number (forced in the test) | Export stops and names them |
 | FIN-34 | A transfer across the changeover date, and one whose other side was exported last time | Money-out date decides; the second is marked and suggested to be left out |
+| FIN-35 | Edit the patterns or the fallback of a saved layout: exported rows move to or from `transfer_candidate`, also only by a new order; other types change | Warning before saving in the first case, because a linked transfer has another number; none in the second, where all numbers stay the same |
 
 FIN-09, FIN-11, FIN-13, FIN-14, FIN-15, FIN-19 and FIN-26 were withdrawn with stored imports and exports.
 
@@ -141,7 +142,7 @@ Measure opening, classifying, one "always" choice and exporting with 100, 1,000 
 | Requirements | Tests |
 |---|---|
 | FR-001–003 | FIN-01 to 05, FIN-20 |
-| FR-004, FR-040 | FIN-06, 07, 18, 29 to 31, 33; generated overlap test; Budget programs by hand |
+| FR-004, FR-040 | FIN-06, 07, 18, 29 to 31, 33, 35; generated overlap test; Budget programs by hand |
 | FR-005, FR-006 | FIN-02, 03, 10, 16, 28; CE-04 |
 | FR-007, FR-008 | CE-01, 02, 24 |
 | FR-009, FR-030 | DB-04, TAX-07, TAX-08 |
