@@ -12,6 +12,15 @@ import {
   type Preview,
   type RowProblem,
 } from "@/lib/api";
+import {
+  FIRST_FALLBACK,
+  patternEntries,
+  patternOfProblem,
+  readyPatterns,
+  whatPatternNeeds,
+  type Fallback,
+  type PatternValues,
+} from "@/lib/type-patterns";
 
 /** What a column can mean (Import Profiles §2), in the order the lists show them. */
 export const ROLES = {
@@ -47,6 +56,9 @@ export interface MappingValues {
   statuses: Record<string, "import" | "skip">;
   /** What the bank writes if it has no category. */
   empty_categories: string[];
+  /** The first one that fits a row decides its type. */
+  patterns: PatternValues[];
+  fallback: Fallback;
   name: string;
 }
 
@@ -60,10 +72,15 @@ export const FIRST_VALUES: MappingValues = {
   money_out: "",
   statuses: {},
   empty_categories: [],
+  patterns: [],
+  fallback: FIRST_FALLBACK,
   name: "",
 };
 
-/** The draft to try. Always built in the same order, so that equal drafts have equal text. */
+/**
+ * The draft to try. Always built in the same order, so that equal drafts have equal text.
+ * Patterns that are not filled in yet are left out, so that the result stays visible.
+ */
 export function draftOf(values: MappingValues): LayoutDraft {
   const { encoding, delimiter, decimal_character, lines_before_header } =
     values;
@@ -74,7 +91,17 @@ export function draftOf(values: MappingValues): LayoutDraft {
     decimal_character,
     lines_before_header,
     columns: Object.keys(columns).length > 0 ? columns : null,
+    type_patterns: patternEntries(triedPatterns(values)),
+    type_fallback: values.fallback,
   };
+}
+
+/** The patterns that the draft contains, in their order. */
+function triedPatterns(values: MappingValues): PatternValues[] {
+  return readyPatterns(
+    values.patterns,
+    values.columns.bank_category !== undefined,
+  );
 }
 
 function columnsOf(values: MappingValues): Record<string, unknown> {
@@ -129,9 +156,8 @@ export function layoutOf(values: MappingValues, header: string[]): Layout {
     lines_before_header: draft.lines_before_header,
     header,
     columns: draft.columns as unknown as Layout["columns"],
-    // Patterns and fallback follow on this screen in the second part of M2-04.
-    type_patterns: [],
-    type_fallback: { money_out: "expense", money_in: "unknown" },
+    type_patterns: patternEntries(triedPatterns(values)),
+    type_fallback: values.fallback,
   };
 }
 
@@ -179,7 +205,25 @@ export function whatIsMissing(
     missing.push(
       `At most ${String(MOST_VALUES)} values can mean "no category".`,
     );
+  values.patterns.forEach((pattern, position) => {
+    const needed = whatPatternNeeds(
+      pattern,
+      columns.bank_category !== undefined,
+    );
+    if (needed !== null)
+      missing.push(`Pattern ${String(position + 1)}: ${needed}`);
+  });
   return missing;
+}
+
+/**
+ * What a problem of the draft is about, in the words of the screen. Only for a draft with nothing
+ * missing: then the patterns sent are those on the screen.
+ */
+export function placeOfProblem(field: string): string {
+  const place = patternOfProblem(field);
+  if (place !== null) return `pattern ${String(place + 1)}`;
+  return field || "the names of the columns";
 }
 
 /** Why the file cannot be read with these settings. */

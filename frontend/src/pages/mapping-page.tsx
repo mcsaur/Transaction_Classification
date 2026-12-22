@@ -3,6 +3,7 @@ import { useForm, useWatch } from "react-hook-form";
 
 import { Field } from "@/components/field";
 import { Fact, Rows } from "@/components/open-file-card";
+import { TypePatterns } from "@/components/type-patterns";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { canHaveFiles, useAccounts } from "@/lib/accounts";
@@ -18,6 +19,7 @@ import {
   likelyCause,
   MOST_VALUES,
   NOT_READABLE,
+  placeOfProblem,
   ROLES,
   same,
   usePreview,
@@ -35,6 +37,7 @@ import {
   useSession,
   whyNothingChanged,
 } from "@/lib/session";
+import { TYPE_NAMES } from "@/lib/transaction-types";
 
 /** The screen that describes the layout of an open file and saves it. */
 export function MappingPage({ fileId }: { fileId: string }) {
@@ -299,6 +302,23 @@ function MappingScreen({ file }: { file: OpenFile }) {
           }}
         />
       )}
+      <Section title="Types">
+        <TypePatterns
+          patterns={values.patterns}
+          fallback={values.fallback}
+          hasCategory={values.columns.bank_category !== undefined}
+          categories={(categoryValues ?? []).filter(
+            (value) => !values.empty_categories.includes(value),
+          )}
+          current={current}
+          onPatterns={(patterns) => {
+            setValue("patterns", patterns);
+          }}
+          onFallback={(fallback) => {
+            setValue("fallback", fallback);
+          }}
+        />
+      </Section>
       <Result
         current={current}
         missing={missing}
@@ -627,7 +647,7 @@ function Result({
           <p className="text-sm font-medium text-error">
             The program does not accept the layout yet. Check:{" "}
             {current.layout_problems
-              .map((problem) => problem.field || "the names of the columns")
+              .map((problem) => placeOfProblem(problem.field))
               .join(", ")}
             .
           </p>
@@ -660,6 +680,14 @@ function Result({
             </Fact>
             <Fact name="Invalid">
               {reading.invalid === 0 ? "None" : count(reading.invalid, "line")}
+            </Fact>
+            <Fact name="Types">
+              {reading.types
+                .map(
+                  ({ type, transactions }) =>
+                    `${TYPE_NAMES[type]} ${transactions.toLocaleString("en")}`,
+                )
+                .join(", ") || "None"}
             </Fact>
           </dl>
           <Rows

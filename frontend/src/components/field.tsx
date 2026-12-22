@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from "react";
 
 interface FieldProps {
+  /** Only needed to find the input later, for example to move the focus to it. */
+  id?: string;
   label: string;
   hint?: string | undefined;
   error: string | undefined;
@@ -14,8 +16,15 @@ interface FieldProps {
 }
 
 /** An input with its label, a hint and what is wrong with the value. */
-export function Field({ label, hint, error, children }: FieldProps) {
-  const id = useId();
+export function Field({
+  id: givenId,
+  label,
+  hint,
+  error,
+  children,
+}: FieldProps) {
+  const ownId = useId();
+  const id = givenId ?? ownId;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M2-04: patterns and fallback on the mapping screen. M2-04 is done.
+
+- New: the mapping screen describes how rows get their type: patterns in order, and a type for each direction if none matches. The result shows how many transactions have each type.
+- New: the preview takes `type_patterns` and `type_fallback`, and returns the number of transactions per type and what each pattern does.
+- Owner decision: a pattern that decides no rows is allowed, and the screen says whether nothing matches it or an earlier pattern was first. Patterns and texts of the bank are never suggested.
+- Owner decision (roadmap): editing the patterns and the fallback of a saved layout is M6-03 (P0). Editing columns, dates and amounts stays in M8.
+- Corrected: Import Profiles §7 said that a new pattern never changes a transaction number. That is wrong for transfers between own accounts, because a linked transfer has a `TC1-transfer` number. Export Design §3 now says so, and FIN-35 will test the warning.
+
 First part of M2-04: the type of each row.
 
 - New: every transaction has a type (spending, fee, refund, income, possible transfer, unknown) and a reason: a pattern of the layout, the fallback for its direction (shown as assumed), or a zero amount. The page shows both in words, never as a probability.

@@ -1,6 +1,6 @@
 # Transaction Classification — Export Design
 
-**Draft v0.9.4 | 2026-12-17 | Works with any budget program (owner decision, ADR-019); Money Manager Ex is the first one supported**
+**Draft v0.9.4 | 2026-12-22 | Works with any budget program (owner decision, ADR-019); Money Manager Ex is the first one supported**
 
 This document describes what every export has in common. What is special about one program is in that program's own document, for now [MMEX Integration](Transaction_Classification_MMEX_Integration.md).
 
@@ -100,6 +100,7 @@ These six values are written as a JSON list without extra spaces, hashed with SH
 - Pending rows are never exported, because their text and amount can still change.
 - The same transaction has a different text in the CSV and OFX files of a bank, so an account stays with one format. A change needs a new changeover date.
 - If a bank layout would read another column as the original text, or the date differently, the numbers change. Such an edit shows a warning.
+- **The type matters for transfers.** It is not a value in either recipe, but only rows that look like own transfers are paired (§4), and a program that links transfers then gets one entry with a `TC1-transfer` number instead of two ordinary numbers. If a row that was already exported moves to or from `transfer_candidate`, it can get another number, and the budget program adds it again. Changing the patterns or the fallback of a saved layout shows a warning in that case (M6-03, FIN-35). Changes between other types never change a number.
 - The scheme is frozen once it has been used for real data. Another scheme needs a new decision and a new changeover date.
 - If two different rows in a session get the same number, the export stops and says so.
 

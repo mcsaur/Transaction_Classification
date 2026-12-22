@@ -1,6 +1,7 @@
 """Tries a layout that the user is still describing on a file. Nothing is saved or changed."""
 
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from pydantic import ValidationError
@@ -24,6 +25,8 @@ from transaction_classification.application.reading import (
     SourceRow,
 )
 from transaction_classification.application.settings import Currency
+from transaction_classification.core.transactions import BankTransaction
+from transaction_classification.core.types import TransactionType, TypePattern
 from transaction_classification.core.values import (
     DateFormat,
     DecimalCharacter,
@@ -63,6 +66,20 @@ class Draft:
     decimal_character: DecimalCharacter = "."
     # As in a profile (Import Profiles, section 7). None while no column has a role.
     columns: Mapping[str, object] | None = None
+    type_patterns: Sequence[Mapping[str, object]] = ()
+    # None: the fallback of a layout that does not name one.
+    type_fallback: Mapping[str, object] | None = None
+
+
+@dataclass(frozen=True)
+class PatternUse:
+    """What a type pattern does in the file. An earlier pattern can decide rows that fit it."""
+
+    # Transactions that fit, whichever pattern decides them. A zero amount never fits, because
+    # its type is unknown before any pattern is tried.
+    fits: int
+    # Those that it decides, because no earlier pattern fits.
+    decides: int
 
 
 @dataclass(frozen=True)
@@ -98,6 +115,10 @@ class Preview:
     # Only for a usable layout and a file with an account.
     content: BankFile | None = field(default=None, repr=False)
     totals: Totals | None = None
+    # How many transactions have each type. Only the types that occur, in their usual order.
+    types: dict[TransactionType, int] = field(default_factory=dict)
+    # One for each pattern of the draft, in its order.
+    pattern_uses: tuple[PatternUse, ...] = ()
 
 
 def preview(reader: FileReader, content: bytes, draft: Draft, currency: Currency | None) -> Preview:
@@ -110,6 +131,8 @@ def preview(reader: FileReader, content: bytes, draft: Draft, currency: Currency
     date_column = _named(draft.columns, "transaction_date") or suggested.get("transaction_date")
     layout_problems: tuple[LayoutProblem, ...] = ()
     result, totals = None, None
+    types: dict[TransactionType, int] = {}
+    pattern_uses: tuple[PatternUse, ...] = ()
     if draft.columns is not None:
         try:
             profile = _profile(source.header, draft)
@@ -122,6 +145,8 @@ def preview(reader: FileReader, content: bytes, draft: Draft, currency: Currency
             if currency is not None:
                 result = to_transactions(source, profile, currency)
                 totals = add_up(result.transactions, currency)
+                types = _count_types(result.transactions)
+                pattern_uses = _count_uses(result.transactions, profile.patterns)
     return Preview(
         header=source.header,
         first_rows=source.rows[:ROWS_SHOWN],
@@ -139,6 +164,8 @@ def preview(reader: FileReader, content: bytes, draft: Draft, currency: Currency
         layout_problems=layout_problems,
         content=result,
         totals=totals,
+        types=types,
+        pattern_uses=pattern_uses,
     )
 
 
@@ -160,6 +187,7 @@ def suggest_roles(header: tuple[str, ...]) -> dict[str, str]:
 
 def _profile(header: tuple[str, ...], draft: Draft) -> ImportProfile:
     options = draft.options
+    fallback = {} if draft.type_fallback is None else {"type_fallback": draft.type_fallback}
     return ImportProfile.model_validate(
         {
             "schema_version": 1,
@@ -172,8 +200,32 @@ def _profile(header: tuple[str, ...], draft: Draft) -> ImportProfile:
             "lines_before_header": options.lines_before_header,
             "header": header,
             "columns": draft.columns,
+            "type_patterns": draft.type_patterns,
+            **fallback,
         }
     )
+
+
+def _count_types(transactions: Sequence[BankTransaction]) -> dict[TransactionType, int]:
+    found = Counter(one.type_decision.type for one in transactions)
+    return {one: found[one] for one in TransactionType if found[one]}
+
+
+def _count_uses(
+    transactions: Sequence[BankTransaction], patterns: tuple[TypePattern, ...]
+) -> tuple[PatternUse, ...]:
+    fits, decides = [0] * len(patterns), [0] * len(patterns)
+    for one in transactions:
+        decision = one.type_decision
+        if decision.direction is None:
+            continue
+        if decision.pattern is not None:
+            # The first of two equal patterns is the one that decided.
+            decides[patterns.index(decision.pattern)] += 1
+        for position, pattern in enumerate(patterns):
+            if pattern.fits(decision.direction, one.original_text, one.bank_category):
+                fits[position] += 1
+    return tuple(PatternUse(*both) for both in zip(fits, decides, strict=True))
 
 
 def _named(columns: Mapping[str, object] | None, role: str) -> str | None:

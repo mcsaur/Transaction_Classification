@@ -1,6 +1,6 @@
 # Transaction Classification — Import Profiles
 
-**Draft v0.9.4 | 2026-12-20 | Simplii and USAA layouts checked against real downloads; both profiles work, type patterns follow**
+**Draft v0.9.4 | 2026-12-22 | Simplii and USAA layouts checked against real downloads; both profiles work, with type patterns**
 
 This document describes each supported bank file and how its rows become transactions in the open session. [Engine Design](Transaction_Classification_Engine_Design.md) covers classification, [Export Design](Transaction_Classification_Export_Design.md) the output.
 
@@ -241,7 +241,7 @@ The header is read in each way that a known profile names. Encoding, delimiter a
 - A pending row is skipped before anything else is checked. A status in neither list makes the row invalid.
 - A row without original text is invalid, because the text is part of the transaction number.
 - The original text is kept exactly, also with spaces at its ends.
-- **The type.** A zero amount is `unknown`. Otherwise the first pattern that fits decides; if none does, the fallback for the direction, shown as assumed. A pattern compares without spaces at the ends and without differences in case; spaces inside count. A missing bank category fits no pattern. The type is not part of the transaction number, so a new pattern never changes a number.
+- **The type.** A zero amount is `unknown`. Otherwise the first pattern that fits decides; if none does, the fallback for the direction, shown as assumed. A pattern compares without spaces at the ends and without differences in case; spaces inside count. A missing bank category fits no pattern. The type is not one of the values in an ordinary transaction number. It does decide whether two rows can be paired as a transfer between own accounts, and a linked transfer has another number. So a changed pattern can change the number of a row (Export Design §3).
 
 **Planned fields.** A pattern's optional `payee` follows with payees (M3-02) and is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved (M4-03). Fixed text positions (§5) follow with the text cleanup.
 
@@ -256,7 +256,8 @@ The screen that creates profiles. It offers the same choices as the CSV import w
 | Columns | Sees the first 20 rows of the file in a table and picks a role from a list above each column (§2), or "Ignore". A column without a name of its own can only be ignored |
 | Dates and amounts | The date format, from those in which every date is valid. One signed column, with money out negative or positive, or separate out and in columns |
 | Bank extras | Each value of the status column is imported or skipped. The values that mean no category are typed, with the values found in that column as suggestions |
-| Result | The first 20 transactions after mapping and the invalid rows with their reasons. Rows read, skipped and invalid; total money out and in |
+| Types | A list of patterns in order: text or category from the bank, starts with or is, the words, the direction, the type. Lines can be added, removed and moved. Below it, the type for money out and money in if no pattern matches. Each pattern says how many rows of the file it decides |
+| Result | The first 20 transactions after mapping, each with its type and reason, and the invalid rows with their reasons. Rows read, skipped and invalid; total money out and in; how many transactions have each type |
 | Save | Names the layout; its key comes from the name and never changes. The layout is saved and the file is read with it |
 
 Rules:
@@ -264,6 +265,9 @@ Rules:
 - Suggest roles from header names, but let the user confirm. Only date formats in which every date is valid are offered; with exactly one it is chosen, with several the user chooses. **The sign is never suggested:** the user says whether money out is negative or positive, and the totals let them check it.
 - The result always belongs to the settings on the screen. While the program reads the file again, the screen says so and shows nothing from older settings. An answer that arrives after a newer request was sent is ignored.
 - Save is possible only when date, text and amount are mapped, the program accepts the layout, the first line does not look like a transaction, and at least one row is read. Invalid rows are allowed, but if more than 10% of the rows are invalid, Save asks first and names the most likely cause, taken from the most frequent problem.
+- **Patterns are never suggested,** and neither are texts of the bank, because they can contain names of people. The screen asks for the bank's fixed words. Only categories found in the file are suggested, without those that mean no category.
+- A pattern that decides no rows is allowed. The screen says whether nothing in the file matches it, or an earlier pattern already decides the rows that match. Skipped, invalid and zero rows do not count.
+- A pattern that is not filled in is left out of the result and locks Save. So does a category pattern after its column was removed: it stays, with an explanation.
 - If the layout was saved but the file did not get it, for example because another tab changed the open files, a second try does not save it again.
 - The result is the profile file of §7. It contains no transactions.
 
@@ -271,8 +275,8 @@ Not on the screen yet:
 
 | What | When |
 |---|---|
-| Type of each row and text patterns (§4, §5) | M2-04 |
-| Editing a saved layout. A change of the original text, date or amount column warns that transaction numbers change, and saves a new version | P1, M8 |
+| Editing the patterns and the fallback of a saved layout, which saves a new version. A change that can move rows to or from `transfer_candidate` warns that numbers of transfers can change (Export Design §3) | M6-03 |
+| Editing the columns, dates and amounts of a saved layout. A change of the original text, date or amount column warns that transaction numbers change, and saves a new version | P1, M8 |
 | Making a layout the default for an account | P1, M8 |
 | Skipping rows at the end of a file, and a header that is not the first line after the skipped lines | P1, when a bank needs it |
 | Exporting and importing a layout as a file, to share it | P1, M10 |

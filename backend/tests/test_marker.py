@@ -147,7 +147,12 @@ def use_everything(browser: Browser) -> None:
         assert TEXT not in text
         path = f"/session/files/{json.loads(text)['files'][-1]['id']}/preview"
         shown = ""
-        for draft in ({}, {"encoding": "windows-1252", "columns": {}}):
+        pattern = {"field": TEXT, "op": "eq", "value": AMOUNT, "type": "fee"}
+        for draft in (
+            {},
+            {"encoding": "windows-1252", "columns": {}},
+            {"encoding": "windows-1252", "columns": {}, "type_patterns": [pattern]},
+        ):
             status, text = browser.send("POST", path, json.dumps(draft).encode(), **as_json)
             assert status == 200
             shown += text

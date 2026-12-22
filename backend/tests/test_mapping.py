@@ -292,3 +292,130 @@ def test_at_most_fifty_values_are_offered() -> None:
 def test_without_such_columns_no_values_are_offered() -> None:
     assert try_on("Date;Text;Status;Status\n1;2;3;4\n").values == {"status": ()}
     assert try_on(CARD).values == {}
+
+
+# --- Types: patterns, fallback and what each pattern does (FIN-16)
+
+TYPED = (
+    "Date;Text;Amount;Category;Status\n"
+    "2026-02-01;REFUND SHOP;5.00;;Posted\n"
+    "2026-02-02;REFUND FEE;1.00;Food;Posted\n"
+    "2026-02-03;INTEREST;0.10;None;Posted\n"
+    "2026-02-04;REFUND LATER;9.00;;Pending\n"  # skipped
+    "2026-02-05;REFUND NOTHING;0.00;;Posted\n"  # unknown before any pattern
+    "2026-02-06;CAFE;-3.00;Food;Posted\n"
+    "2026-02-07;REFUND BAD;x;;Posted\n"  # invalid
+)
+TYPED_COLUMNS: dict[str, Any] = {
+    "transaction_date": {"name": "Date", "format": "YYYY-MM-DD"},
+    "original_description": {"name": "Text"},
+    "amount": {"name": "Amount", "money_out": "negative"},
+    "bank_category": {"name": "Category", "empty_values": ["None"]},
+    "status": {"name": "Status", "import": ["Posted"], "skip": ["Pending"]},
+}
+
+
+def starts(value: str, kind: str, **more: str) -> dict[str, object]:
+    return {
+        "field": "original_description",
+        "op": "starts_with",
+        "value": value,
+        "type": kind,
+        **more,
+    }
+
+
+def try_types(
+    *patterns: dict[str, object],
+    fallback: dict[str, object] | None = None,
+    columns: dict[str, Any] = TYPED_COLUMNS,
+) -> Preview:
+    draft = Draft(SEMICOLONS, ".", columns, patterns, fallback)
+    return preview(CsvReader(), TYPED.encode(), draft, Currency.CAD)
+
+
+def uses(found: Preview) -> list[tuple[int, int]]:
+    assert found.layout_problems == ()
+    return [(one.fits, one.decides) for one in found.pattern_uses]
+
+
+def test_a_draft_without_patterns_uses_the_usual_fallback() -> None:
+    found = try_types()
+
+    assert found.types == {"expense": 1, "unknown": 4}
+    assert found.pattern_uses == ()
+
+
+def test_patterns_and_fallback_of_the_draft_decide_the_types() -> None:
+    found = try_types(
+        starts("refund", "refund"), fallback={"money_out": "fee", "money_in": "income"}
+    )
+
+    assert found.content is not None
+    assert [one.type_decision.type for one in found.content.transactions] == [
+        "refund",
+        "refund",
+        "income",
+        "unknown",
+        "fee",
+    ]
+    assert list(found.types.items()) == [("fee", 1), ("refund", 2), ("income", 1), ("unknown", 1)]
+
+
+def test_a_pattern_that_nothing_matches_fits_no_row() -> None:
+    assert uses(try_types(starts("REFUND", "refund"), starts("REFUNDS", "fee"))) == [(2, 2), (0, 0)]
+
+
+def test_a_pattern_whose_rows_an_earlier_one_decides_still_fits_them() -> None:
+    general, precise = starts("REFUND", "refund"), starts("REFUND FEE", "fee")
+
+    assert uses(try_types(general, precise)) == [(2, 2), (1, 0)]
+    assert uses(try_types(precise, general)) == [(1, 1), (2, 1)]
+    assert uses(try_types(general, general)) == [(2, 2), (2, 0)]
+
+
+def test_a_pattern_counts_only_rows_that_it_could_decide() -> None:
+    """Skipped, invalid and zero rows do not count, nor another direction or no category."""
+    found = try_types(
+        starts("REFUND", "refund", direction="money_out"),
+        {"field": "bank_category", "op": "eq", "value": "None", "type": "fee"},
+        {"field": "bank_category", "op": "eq", "value": "food", "type": "expense"},
+    )
+
+    assert uses(found) == [(0, 0), (0, 0), (2, 2)]
+
+
+@pytest.mark.parametrize(
+    ("patterns", "fallback", "field"),
+    [
+        ([starts("PRIVATE 12345", "fee")], None, "type_patterns.0"),
+        ([starts("OK", "fee"), starts("PRIVATE 3.50", "fee")], None, "type_patterns.1"),
+        ([starts(" ", "fee")], None, "type_patterns.0.value"),
+        ([starts("OK", "PRIVATE")], None, "type_patterns.0.type"),
+        ([{"value": "OK"}], None, "type_patterns.0.type"),
+        ([starts("OK", "fee")] * 101, None, "type_patterns"),
+        ([], {"money_in": "PRIVATE"}, "type_fallback.money_in"),
+    ],
+)
+def test_a_wrong_pattern_or_fallback_is_named_without_its_value(
+    patterns: list[dict[str, object]], fallback: dict[str, object] | None, field: str
+) -> None:
+    found = try_types(*patterns, fallback=fallback)
+
+    assert field in [one.field for one in found.layout_problems]
+    assert not any("PRIVATE" in one.message for one in found.layout_problems)
+    assert (found.content, found.types, found.pattern_uses) == (None, {}, ())
+
+
+def test_a_category_pattern_needs_a_category_column() -> None:
+    columns = {role: one for role, one in TYPED_COLUMNS.items() if role != "bank_category"}
+    pattern: dict[str, object] = {
+        "field": "bank_category",
+        "op": "eq",
+        "value": "Food",
+        "type": "expense",
+    }
+
+    found = try_types(pattern, columns=columns)
+
+    assert [one.field for one in found.layout_problems] == [""]
