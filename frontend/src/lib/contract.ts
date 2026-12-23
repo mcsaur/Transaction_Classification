@@ -59,6 +59,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Categories */
+        get: operations["get_categories"];
+        put?: never;
+        /** Add Category */
+        post: operations["add_category"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Category
+         * @description Remove a category that nothing uses.
+         */
+        delete: operations["delete_category"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Category
+         * @description Archiving a category also archives those below it.
+         */
+        patch: operations["change_category"];
+        trace?: never;
+    };
+    "/starter-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Starter Categories
+         * @description Return the list that comes with the program. Nothing is saved.
+         */
+        get: operations["get_starter_categories"];
+        put?: never;
+        /**
+         * Add Starter Categories
+         * @description Save the starter list. Only if there are no categories yet.
+         */
+        post: operations["add_starter_categories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-profiles": {
         parameters: {
             query?: never;
@@ -471,6 +537,27 @@ export interface components {
             institution: string;
         };
         /**
+         * CategoryAnswer
+         * @description A saved category.
+         */
+        CategoryAnswer: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            kind: components["schemas"]["CategoryKind"];
+            /** Parent Id */
+            parent_id: string | null;
+            /** Template Key */
+            template_key: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Revision */
+            revision: number;
+        };
+        /**
          * CategoryColumn
          * @description The bank's own category.
          */
@@ -482,6 +569,42 @@ export interface components {
              * @default []
              */
             empty_values: string[];
+        };
+        /**
+         * CategoryKind
+         * @description What a category means in a budget, in the order of the page. A code never changes.
+         * @enum {string}
+         */
+        CategoryKind: "expense" | "income" | "transfer" | "neutral";
+        /**
+         * CategoryToAdd
+         * @description A new category. Either a kind, or the parent, which has a kind already.
+         */
+        CategoryToAdd: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            kind?: components["schemas"]["CategoryKind"] | null;
+            /** Parent Id */
+            parent_id?: string | null;
+        };
+        /**
+         * CategoryToChange
+         * @description What to change. Whatever is left out stays as it is. The kind never changes.
+         */
+        CategoryToChange: {
+            /** Name */
+            name?: string;
+            /** Description */
+            description?: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Is Active */
+            is_active?: boolean;
         };
         /**
          * ChangedAccountAnswer
@@ -1154,6 +1277,19 @@ export interface components {
             values: string[];
         };
         /**
+         * StarterCategoryAnswer
+         * @description A category of the starter list, with those below it.
+         */
+        StarterCategoryAnswer: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            kind: components["schemas"]["CategoryKind"];
+            /** Children */
+            children: components["schemas"]["StarterCategoryAnswer"][];
+        };
+        /**
          * StatusColumn
          * @description Separates posted from pending rows. Any other value is an error that the user sees.
          */
@@ -1366,7 +1502,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -1527,6 +1663,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankRenameAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryAnswer"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_category: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_category: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryToChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_starter_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterCategoryAnswer"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_starter_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryAnswer"][];
                 };
             };
             /** @description Any error */

@@ -146,6 +146,17 @@ The payee is the person. Adding up Transfer:Friends for one person shows who is 
 
 In P1, references can link `automobile.gas` with the relevant COICOP motor fuel class and `food.snacks` with one or more appropriate food classes. A mixed basket or broad budget category may map to multiple consumption purposes and cannot be automatically allocated by amount. Transfers, salary and loan principal may be explicitly `not_applicable` to COICOP. Do not claim COICOP-compatible totals without a verified mapping and adequate transaction evidence.
 
+### 6.4 Rules for the user's categories
+
+- Two levels. A category below another one has the same kind.
+- The kind never changes. A category with the wrong kind that nothing uses can be deleted and added again.
+- Main categories can be chosen too, for example `Food`, because existing budgets often use them.
+- A name exists once in the same place, ignoring case. Main categories share one place, whatever their kind. Names have no colon and no square brackets ([Export Design](Transaction_Classification_Export_Design.md) §7.1).
+- A category that is used, or has others below it, can be archived but not deleted. Archiving a main category also archives those below it. Restoring it does not restore them, because some may have been archived before.
+- Merging works within one kind, and only for a category without others below it. It cannot be undone.
+- A description of up to 200 characters tells similar categories apart, for example which loans belong to `Automobile:Loan`. It is not exported.
+- The list is in `packs/starter-categories/personal.json`. A stable key stays with its category, also with another name.
+
 ## 7. Links to other category lists
 
 - The link from a category to MMEX is its name, spelled exactly as there.

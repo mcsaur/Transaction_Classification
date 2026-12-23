@@ -125,6 +125,58 @@ payee_aliases = sa.Table(
     sqlite_strict=True,
 )
 
+# What money was for. A category without a parent is a main one; there are two levels.
+categories = sa.Table(
+    "categories",
+    metadata,
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id"), primary_key=True, nullable=False),
+    sa.Column("id", sa.Text, primary_key=True, nullable=False),
+    sa.Column("template_key", sa.Text),
+    sa.Column("parent_id", sa.Text),
+    sa.Column("name", sa.Text, nullable=False),
+    # As for payees: in lower case and one form of Unicode.
+    sa.Column("name_key", sa.Text, nullable=False),
+    sa.Column("description", sa.Text, nullable=False),
+    sa.Column("kind", sa.Text, nullable=False),
+    sa.Column("is_active", sa.Integer, nullable=False),
+    sa.Column("revision", sa.Integer, nullable=False),
+    sa.UniqueConstraint("user_id", "template_key"),
+    # The link includes the kind, so that the database refuses a parent of another kind.
+    sa.UniqueConstraint("user_id", "id", "kind"),
+    sa.ForeignKeyConstraint(
+        ["user_id", "parent_id", "kind"],
+        ["categories.user_id", "categories.id", "categories.kind"],
+    ),
+    sa.CheckConstraint("template_key <> ''"),
+    sa.CheckConstraint("parent_id <> id"),
+    sa.CheckConstraint("name <> '' AND name = trim(name)"),
+    # The same characters as in core/categories.py.
+    sa.CheckConstraint("instr(name, ':') + instr(name, '[') + instr(name, ']') = 0"),
+    sa.CheckConstraint("name_key <> '' AND name_key = trim(name_key)"),
+    sa.CheckConstraint("description = trim(description)"),
+    sa.CheckConstraint("kind IN ('expense', 'income', 'transfer', 'neutral')"),
+    sa.CheckConstraint("is_active IN (0, 1)"),
+    sa.CheckConstraint("revision >= 1"),
+    # Two indexes, because SQLite treats two NULL values as different: a single one would accept
+    # the same main category twice.
+    sa.Index(
+        "categories_main_name",
+        "user_id",
+        "name_key",
+        unique=True,
+        sqlite_where=sa.text("parent_id IS NULL"),
+    ),
+    sa.Index(
+        "categories_child_name",
+        "user_id",
+        "parent_id",
+        "name_key",
+        unique=True,
+        sqlite_where=sa.text("parent_id IS NOT NULL"),
+    ),
+    sqlite_strict=True,
+)
+
 app_settings = sa.Table(
     "app_settings",
     metadata,

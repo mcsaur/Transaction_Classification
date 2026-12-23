@@ -158,6 +158,26 @@ def test_saved_payees_survive_every_upgrade(tmp_path: Path, version: str) -> Non
     ]
 
 
+@pytest.mark.parametrize(
+    "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0005")
+)
+def test_saved_categories_survive_every_upgrade(tmp_path: Path, version: str) -> None:
+    load(tmp_path / FILE_NAME, version)
+
+    opened = open_settings(tmp_path)
+    categories = opened.for_user(opened.local_user_id).categories()
+
+    assert [
+        (one.name, one.kind, one.template_key, one.is_active, one.revision) for one in categories
+    ] == [
+        ("Éxample Food", "expense", "food", True, 2),
+        ("Snacks", "expense", "food.snacks", False, 2),
+        ("Salary", "income", None, True, 1),
+    ]
+    assert [one.parent_id for one in categories] == [None, categories[0].id, None]
+    assert categories[1].description == "Between meals"
+
+
 @pytest.mark.parametrize("version", sorted(path.stem for path in SAVED.glob("*.sql")))
 def test_an_upgraded_file_protects_the_same_as_a_new_one(tmp_path: Path, version: str) -> None:
     """A migration that replaces a table must create its triggers again."""

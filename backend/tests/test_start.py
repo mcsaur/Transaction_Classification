@@ -112,6 +112,7 @@ def test_the_page_can_stop_the_program_without_a_signal(
     opened: list[str] = []
     statuses: list[int] = []
     signals: list[str] = []
+    starter: list[object] = []
 
     def press_ctrl_c(reason: str) -> None:
         signals.append(reason)
@@ -121,6 +122,7 @@ def test_the_page_can_stop_the_program_without_a_signal(
         try:
             statuses.append(client.get(url, timeout=60).status_code)
             origin = url.partition("/start")[0]
+            starter.extend(client.get(f"{origin}/api/v1/starter-categories").json())
             headers = {"Origin": origin, "X-TC-Request": "1"}
             statuses.append(client.post(f"{origin}/api/v1/quit", headers=headers).status_code)
         except httpx2.HTTPError:
@@ -141,6 +143,7 @@ def test_the_page_can_stop_the_program_without_a_signal(
         visitor.join(timeout=10)
 
     assert signals == []
+    assert starter  # the real program has the list that comes with it
     assert statuses == [200, 204]  # the answer arrived before the program stopped
     assert exit_code == 0
     port = urlsplit(opened[0]).port

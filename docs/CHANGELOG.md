@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+First part of M3-03: saving categories.
+
+- New: categories in two levels are saved, changed, moved, archived and deleted. A category that is still used cannot be deleted. Archiving a main category also archives those below it.
+- New: the starter list is a file in `packs/starter-categories/`, with short descriptions that tell similar categories apart. It is added only when the user asks, and only if there are no categories yet.
+- Owner decision (Taxonomy Design §6.4): the kind of a category never changes, main categories can be chosen too, and a merge works only within one kind.
+- Owner decision (Export Design §7.1): names have no colon and no square brackets. In QIF, a category in square brackets is a transfer to the account with that name, and an import can create that account.
+- Changed in Settings Storage §2: `categories` also has `name_key`, `description` and `revision`. Two indexes instead of one keep the names unique, because SQLite would accept the same main category twice.
+- Roadmap: M5-03 checks that two categories do not become the same one in the file; M4-02 and M6-01 extend the merge; a changed bank name of an account also gives the session a new revision (M4-01).
+
 Fourth part of M3-02: bank names of accounts. M3-02 is done.
 
 - New: the bank of an account suggests the banks of the other accounts.

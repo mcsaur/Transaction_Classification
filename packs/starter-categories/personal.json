@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "categories": [
+    {
+      "key": "food",
+      "name": "Food",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "food.groceries",
+          "name": "Groceries",
+          "description": "Food to prepare at home"
+        },
+        {
+          "key": "food.snacks",
+          "name": "Snacks",
+          "description": "Snacks and drinks between meals"
+        },
+        {
+          "key": "food.restaurants",
+          "name": "Restaurants",
+          "description": "Meals with table service"
+        },
+        {
+          "key": "food.fast_food",
+          "name": "Fast Food",
+          "description": "Meals from the counter or delivered"
+        }
+      ]
+    },
+    {
+      "key": "bills",
+      "name": "Bills",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "bills.rent",
+          "name": "Rent"
+        },
+        {
+          "key": "bills.utilities",
+          "name": "Utilities",
+          "description": "Electricity, water, heating"
+        },
+        {
+          "key": "bills.internet",
+          "name": "Internet"
+        },
+        {
+          "key": "bills.mobile",
+          "name": "Mobile"
+        },
+        {
+          "key": "bills.insurance",
+          "name": "Insurance",
+          "description": "All insurance, also for the car"
+        }
+      ]
+    },
+    {
+      "key": "home",
+      "name": "Home",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "home.improvement",
+          "name": "Improvement",
+          "description": "Repairs and renovation"
+        },
+        {
+          "key": "home.furnishings",
+          "name": "Furnishings",
+          "description": "Furniture and appliances"
+        },
+        {
+          "key": "home.supplies",
+          "name": "Supplies",
+          "description": "Cleaning and other things that are used up"
+        }
+      ]
+    },
+    {
+      "key": "automobile",
+      "name": "Automobile",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "automobile.gas",
+          "name": "Gas",
+          "description": "Fuel for the car, not heating"
+        },
+        {
+          "key": "automobile.tolls",
+          "name": "Tolls"
+        },
+        {
+          "key": "automobile.maintenance",
+          "name": "Maintenance",
+          "description": "Repairs, tires, washing"
+        },
+        {
+          "key": "automobile.loan",
+          "name": "Loan",
+          "description": "Only the car loan"
+        }
+      ]
+    },
+    {
+      "key": "health",
+      "name": "Health",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "health.medical",
+          "name": "Medical"
+        },
+        {
+          "key": "health.pharmacy",
+          "name": "Pharmacy"
+        },
+        {
+          "key": "health.fitness",
+          "name": "Fitness"
+        }
+      ]
+    },
+    {
+      "key": "personal",
+      "name": "Personal",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "personal.clothing",
+          "name": "Clothing"
+        },
+        {
+          "key": "personal.beauty",
+          "name": "Beauty",
+          "description": "Hairdresser, cosmetics"
+        }
+      ]
+    },
+    {
+      "key": "pets",
+      "name": "Pets",
+      "kind": "expense"
+    },
+    {
+      "key": "entertainment",
+      "name": "Entertainment",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "entertainment.subscriptions",
+          "name": "Subscriptions",
+          "description": "Repeated payments for films, music or games"
+        },
+        {
+          "key": "entertainment.activities",
+          "name": "Activities",
+          "description": "Going out, but not on a trip"
+        }
+      ]
+    },
+    {
+      "key": "hobbies",
+      "name": "Hobbies",
+      "kind": "expense"
+    },
+    {
+      "key": "education",
+      "name": "Education",
+      "kind": "expense"
+    },
+    {
+      "key": "travel",
+      "name": "Travel",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "travel.lodging",
+          "name": "Lodging"
+        },
+        {
+          "key": "travel.activities",
+          "name": "Activities",
+          "description": "What you do on a trip"
+        }
+      ]
+    },
+    {
+      "key": "gifts",
+      "name": "Gifts",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "gifts.gifts",
+          "name": "Gifts"
+        },
+        {
+          "key": "gifts.donations",
+          "name": "Donations"
+        }
+      ]
+    },
+    {
+      "key": "shopping",
+      "name": "Shopping",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "shopping.general",
+          "name": "General",
+          "description": "Only for stores that sell everything"
+        }
+      ]
+    },
+    {
+      "key": "taxes",
+      "name": "Taxes",
+      "kind": "expense"
+    },
+    {
+      "key": "banking",
+      "name": "Banking",
+      "kind": "expense",
+      "children": [
+        {
+          "key": "banking.fees",
+          "name": "Fees"
+        },
+        {
+          "key": "banking.loan_payments",
+          "name": "Loan Payments",
+          "description": "All loans except the car loan"
+        }
+      ]
+    },
+    {
+      "key": "income",
+      "name": "Income",
+      "kind": "income",
+      "children": [
+        {
+          "key": "income.salary",
+          "name": "Salary"
+        },
+        {
+          "key": "income.benefits",
+          "name": "Benefits"
+        },
+        {
+          "key": "income.interest",
+          "name": "Interest"
+        },
+        {
+          "key": "income.other",
+          "name": "Other"
+        }
+      ]
+    },
+    {
+      "key": "transfer",
+      "name": "Transfer",
+      "kind": "transfer",
+      "children": [
+        {
+          "key": "transfer.own_accounts",
+          "name": "Own Accounts",
+          "description": "Between your own accounts"
+        },
+        {
+          "key": "transfer.cash",
+          "name": "Cash",
+          "description": "Withdrawing and depositing cash"
+        },
+        {
+          "key": "transfer.credit_card",
+          "name": "Credit Card Payment",
+          "description": "Paying the bill of your card"
+        },
+        {
+          "key": "transfer.friends",
+          "name": "Friends",
+          "description": "Money lent, borrowed or paid back between friends"
+        }
+      ]
+    },
+    {
+      "key": "unallocated",
+      "name": "Unallocated",
+      "kind": "neutral",
+      "children": [
+        {
+          "key": "unallocated.cash",
+          "name": "Cash",
+          "description": "Cash spent, purpose unknown"
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """Puts the parts together that answer the browser."""
 
 import mimetypes
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated
 
@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from transaction_classification.api.access import START_PATH, Access, AccessMiddleware
 from transaction_classification.api.accounts import accounts_routes
+from transaction_classification.api.categories import categories_routes
 from transaction_classification.api.errors import (
     API_PATH,
     PROBLEM_ANSWERS,
@@ -22,6 +23,7 @@ from transaction_classification.api.payees import payees_routes
 from transaction_classification.api.preferences import preferences_routes
 from transaction_classification.api.revisions import revision_in
 from transaction_classification.api.session import session_routes
+from transaction_classification.application.categories import StarterCategory
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
@@ -33,6 +35,7 @@ def create_app(
     settings: Settings,
     session: Session,
     stop_program: Callable[[], None],
+    starter: Sequence[StarterCategory] = (),
 ) -> FastAPI:
     """Return the web application that serves the built page to whoever has access.
 
@@ -54,14 +57,18 @@ def create_app(
     async def new_start_key() -> dict[str, str]:
         return {"start_key": access.new_start_key()}
 
-    app.mount(API_PATH, create_api(settings, session.layouts, session, stop_program))
+    app.mount(API_PATH, create_api(settings, session.layouts, session, stop_program, starter))
     app.include_router(page_routes(page_folder, settings))
     app.mount("/", StaticFiles(directory=page_folder, html=True))
     return app
 
 
 def create_api(
-    settings: Settings, layouts: Layouts, session: Session, stop_program: Callable[[], None]
+    settings: Settings,
+    layouts: Layouts,
+    session: Session,
+    stop_program: Callable[[], None],
+    starter: Sequence[StarterCategory] = (),
 ) -> FastAPI:
     """Return what the page's code talks to. It is separate, because its errors are different."""
     api = FastAPI(
@@ -77,6 +84,7 @@ def create_api(
     )
     answer_errors(api)
     api.include_router(accounts_routes(settings))
+    api.include_router(categories_routes(settings, starter))
     api.include_router(layouts_routes(layouts))
     api.include_router(payees_routes(settings))
     api.include_router(preferences_routes(settings))
