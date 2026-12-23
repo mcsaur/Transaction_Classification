@@ -266,6 +266,7 @@ test("the Payees page shows the texts at their new bank", async () => {
     name: "Example Pets",
     kind: "merchant" as const,
     ask_each_time: false,
+    category_ids: [],
     is_active: true,
     revision: 1,
     aliases: [{ ...text, institution: "example bank" }],

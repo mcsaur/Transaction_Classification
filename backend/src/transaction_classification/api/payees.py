@@ -20,6 +20,7 @@ from transaction_classification.application.settings import Settings
 from transaction_classification.core.payees import TextMatch
 
 MAX_ALIASES = 100  # in one request
+MAX_CATEGORIES = 100
 
 AliasText = Annotated[
     str, Text(strip_whitespace=True, min_length=1, max_length=200, pattern=ONE_LINE)
@@ -27,6 +28,7 @@ AliasText = Annotated[
 # null means all banks. An empty name is refused, because it can be a mistake.
 Bank = Name
 YesOrNo = Annotated[bool, Field(strict=True)]
+CategoryIds = Annotated[list[str], Field(max_length=MAX_CATEGORIES)]
 
 
 class AliasAnswer(BaseModel):
@@ -39,7 +41,7 @@ class AliasAnswer(BaseModel):
 
 
 class PayeeAnswer(BaseModel):
-    """A saved payee with its texts."""
+    """A saved payee with its texts and possible categories."""
 
     id: str
     name: str
@@ -47,6 +49,8 @@ class PayeeAnswer(BaseModel):
     ask_each_time: bool
     is_active: bool
     aliases: list[AliasAnswer]
+    # The possible categories, in the order of /categories.
+    category_ids: list[str]
     revision: int
 
 
@@ -79,6 +83,7 @@ class PayeeToAdd(BaseModel):
     kind: PayeeKind
     ask_each_time: YesOrNo | None = None
     aliases: Annotated[list[AliasToAdd], Field(max_length=MAX_ALIASES)] = []
+    category_ids: CategoryIds = []
 
 
 class PayeeToChange(TypedDict, total=False):
@@ -90,6 +95,8 @@ class PayeeToChange(TypedDict, total=False):
     kind: PayeeKind
     ask_each_time: YesOrNo
     is_active: YesOrNo
+    # Replaces all possible categories.
+    category_ids: CategoryIds
 
 
 class CopiesAnswer(BaseModel):
@@ -117,6 +124,7 @@ def payees_routes(settings: Settings) -> APIRouter:
             kind=payee.kind,
             ask_each_time=payee.ask_each_time,
             aliases=tuple(new_alias(alias) for alias in payee.aliases),
+            category_ids=tuple(payee.category_ids),
         )
         return _answer(settings.add_payee(new), response)
 

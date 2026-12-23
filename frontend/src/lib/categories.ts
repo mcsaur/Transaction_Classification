@@ -13,8 +13,10 @@ import {
   deleteCategory,
   getCategories,
   getStarterCategories,
+  mergeCategory,
   type Category,
   type CategoryChange,
+  type Payee,
 } from "@/lib/api";
 import { explain, whyNotDone } from "@/lib/problems";
 
@@ -67,6 +69,14 @@ export function useDeleteCategory() {
   return useCategoryChange(deleteCategory);
 }
 
+/** Gives everything that uses a category another one, and deletes it. */
+export function useMergeCategory() {
+  return useCategoryChange(
+    ({ category, intoId }: { category: Category; intoId: string }) =>
+      mergeCategory(category, intoId),
+  );
+}
+
 /** Asks for the list again after each change, also a failed one: another tab may be the reason. */
 function useCategoryChange<What, Answer>(
   change: (what: What) => Promise<Answer>,
@@ -74,7 +84,12 @@ function useCategoryChange<What, Answer>(
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
-    onSettled: () => client.invalidateQueries(categories),
+    // Payees have categories, and a merge changes them.
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries(categories),
+        client.invalidateQueries({ queryKey: ["payees"] }),
+      ]),
   });
 }
 
@@ -98,6 +113,17 @@ function archivedLast(some: Category[]): Category[] {
     ...some.filter((one) => one.is_active),
     ...some.filter((one) => !one.is_active),
   ];
+}
+
+/** Writes a category with its place, for example "Food: Snacks". */
+export function pathOf(all: Category[], category: Category): string {
+  const main = all.find((one) => one.id === category.parent_id);
+  return main ? `${main.name}: ${category.name}` : category.name;
+}
+
+/** Counts the payees that have this category. */
+export function countUses(payees: Payee[], { id }: Category): number {
+  return payees.filter((one) => one.category_ids.includes(id)).length;
 }
 
 /** Says what is wrong with a name, or true. The program checks the same. */
@@ -159,8 +185,23 @@ export function whyNotSaved(error: unknown): {
 export function whyNotDeleted(error: unknown): string {
   const what = "The category was not deleted";
   if (error instanceof ApiError && error.code === "CATEGORY_IN_USE")
-    return `${what}, because something uses it. Archive it instead.`;
+    return `${what}, because something uses it. Archive or merge it instead.`;
   return whyNotDone(error, what, "category");
+}
+
+/** Says why a category was not merged. */
+export function whyNotMerged(error: unknown): string {
+  const what = "The category was not merged";
+  switch (error instanceof ApiError && error.code) {
+    case "CANNOT_MERGE":
+    case "ARCHIVED_CATEGORY":
+      return `${what}, because the list was changed in another tab. Choose another category.`;
+    case "OLD_REVISION":
+    case "NOT_FOUND":
+      return `${what}, because it was changed in another tab. Cancel to see the current state.`;
+    default:
+      return whyNotDone(error, what, "category");
+  }
 }
 
 /** Says why the starter list was not added. */

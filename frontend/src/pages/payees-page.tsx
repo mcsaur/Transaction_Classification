@@ -21,6 +21,7 @@ import {
   useRemoveText,
 } from "@/lib/payees";
 import { whyNotDone } from "@/lib/problems";
+import { pathOf, useCategories } from "@/lib/categories";
 import { useSession } from "@/lib/session";
 
 /** What is open. `found` is the name in the open files for which it was opened. */
@@ -46,6 +47,7 @@ interface Lists {
 export function PayeesPage() {
   const { data: currentPayees, isError } = usePayees();
   const { data: accounts = [] } = useAccounts();
+  const { data: categories = [] } = useCategories();
   const { data: session } = useSession();
   const { data: currentNames, isError: noNames } = useNamesWithoutPayee(
     (session?.files.length ?? 0) > 0,
@@ -244,6 +246,9 @@ export function PayeesPage() {
               <li key={payee.id} className="flex flex-col gap-3">
                 <PayeeCard
                   payee={payee}
+                  categories={categories
+                    .filter((one) => payee.category_ids.includes(one.id))
+                    .map((one) => pathOf(categories, one))}
                   banks={banks}
                   isBusy={isBusy}
                   onOpen={openForm}
@@ -307,6 +312,8 @@ export function PayeesPage() {
 
 interface PayeeCardProps {
   payee: Payee;
+  /** The names of its possible categories. */
+  categories: string[];
   banks: Map<string, string>;
   isBusy: boolean;
   onOpen: (form: OpenForm, button: HTMLElement) => void;
@@ -316,6 +323,7 @@ interface PayeeCardProps {
 
 function PayeeCard({
   payee,
+  categories,
   banks,
   isBusy,
   onOpen,
@@ -339,6 +347,11 @@ function PayeeCard({
         <div className="min-w-0 break-words">
           <p className="font-semibold">{payee.name}</p>
           <p className="text-sm text-muted-foreground">{notes.join(" · ")}</p>
+          {categories.length > 0 && (
+            <p className="text-sm">
+              Possible categories: {categories.join(", ")}
+            </p>
+          )}
         </div>
         <span className="flex gap-2">
           <Button

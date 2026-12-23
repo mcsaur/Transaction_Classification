@@ -88,3 +88,15 @@ class CategoryInUseError(Exception):
 
 class CategoriesExistError(Exception):
     """The starter list is only for a user without categories."""
+
+
+class UnknownCategoryError(Exception):
+    """A payee cannot get this category, because it does not exist (any more)."""
+
+
+class ArchivedCategoryError(Exception):
+    """An archived category cannot be chosen again. Whoever has it already keeps it."""
+
+
+class CannotMergeError(Exception):
+    """The categories do not fit: another kind, others below it, the same one, or unknown."""

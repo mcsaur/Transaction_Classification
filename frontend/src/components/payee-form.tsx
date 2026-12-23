@@ -1,5 +1,9 @@
 import { useForm } from "react-hook-form";
 
+import {
+  CategoryChooser,
+  type CategoryValues,
+} from "@/components/category-chooser";
 import { Checkbox } from "@/components/checkbox";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
@@ -26,6 +30,7 @@ import {
   usePayees,
   useSaveText,
   useSwitchOn,
+  whyNoCategory,
   whyNotSaved,
   whyNoText,
 } from "@/lib/payees";
@@ -37,7 +42,7 @@ interface FormProps {
 }
 
 /** The inputs of a payee, and for a new one also those of its first text. */
-interface PayeeValues extends TextValues {
+interface PayeeValues extends TextValues, CategoryValues {
   name: string;
   kind: Payee["kind"];
   ask_each_time: boolean;
@@ -70,6 +75,8 @@ export function PayeeForm({
       kind: payee?.kind ?? (isCash ? "cash" : "merchant"),
       ask_each_time: payee?.ask_each_time ?? false,
       is_active: payee?.is_active ?? true,
+      category_ids: payee?.category_ids ?? [],
+      next_category: "",
     },
   });
   const { register, getValues, setError, setValue } = form;
@@ -82,23 +89,33 @@ export function PayeeForm({
   }
 
   async function save(values: PayeeValues) {
-    const { kind, ask_each_time, is_active } = values;
+    const { kind, ask_each_time, is_active, category_ids } = values;
     const name = values.name.trim();
     const text = values.text.trim() === "" ? null : textOf(values);
     try {
       if (payee) {
-        await change.mutateAsync({ name, kind, ask_each_time, is_active });
+        await change.mutateAsync({
+          name,
+          kind,
+          ask_each_time,
+          is_active,
+          category_ids,
+        });
       } else {
         const aliases = text ? [text] : [];
-        await add({ name, kind, ask_each_time, aliases });
+        await add({ name, kind, ask_each_time, aliases, category_ids });
       }
     } catch (error) {
       const wrongText = text && whyNoText(error, text, all);
+      const wrongCategory = whyNoCategory(error);
       if (error instanceof ApiError && error.code === "PAYEE_NAME_TAKEN") {
         const message = "Another payee has this name already.";
         setError("name", { message }, { shouldFocus: true });
       } else if (wrongText) {
         setError("text", { message: wrongText }, { shouldFocus: true });
+      } else if (wrongCategory) {
+        const message = wrongCategory;
+        setError("next_category", { message }, { shouldFocus: true });
       } else {
         setError("root", { message: whyNotSaved(error, "The payee") });
       }
@@ -157,6 +174,7 @@ export function PayeeForm({
       ) : (
         <TextFields optional {...(found && { found })} />
       )}
+      <CategoryChooser />
     </Form>
   );
 }
@@ -177,6 +195,7 @@ const NOT_SAVED: Payee = {
   ask_each_time: false,
   is_active: true,
   aliases: [],
+  category_ids: [],
   revision: 0,
 };
 

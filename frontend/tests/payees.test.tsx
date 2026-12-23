@@ -25,6 +25,7 @@ const PETS: Payee = {
   kind: "merchant",
   ask_each_time: false,
   is_active: true,
+  category_ids: [],
   aliases: [
     {
       id: "text-1",
@@ -48,6 +49,7 @@ const SAM: Payee = {
   kind: "person",
   ask_each_time: true,
   is_active: false,
+  category_ids: [],
   aliases: [
     { id: "text-3", match: "exact", text: "s sample", institution: "old bank" },
   ],
@@ -213,6 +215,7 @@ describe("a payee", () => {
               institution: "example bank",
             },
           ],
+          category_ids: [],
         },
         revision: null,
       },
@@ -258,6 +261,7 @@ describe("a payee", () => {
           kind: "person",
           ask_each_time: false,
           is_active: false,
+          category_ids: [],
         },
         revision: '"4"',
       },

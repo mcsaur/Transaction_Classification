@@ -20,12 +20,15 @@ from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from transaction_classification.application.categories import (
+    ArchivedCategoryError,
     ArchivedParentError,
+    CannotMergeError,
     CategoriesExistError,
     CategoryInUseError,
     CategoryNameTakenByArchivedError,
     CategoryNameTakenError,
     CategoryNotFoundError,
+    UnknownCategoryError,
     WrongParentError,
 )
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
@@ -80,6 +83,9 @@ class Code(StrEnum):
     ARCHIVED_PARENT = "ARCHIVED_PARENT"
     CATEGORY_IN_USE = "CATEGORY_IN_USE"
     CATEGORIES_EXIST = "CATEGORIES_EXIST"
+    UNKNOWN_CATEGORY = "UNKNOWN_CATEGORY"
+    ARCHIVED_CATEGORY = "ARCHIVED_CATEGORY"
+    CANNOT_MERGE = "CANNOT_MERGE"
     ACCOUNT_CANNOT_BE_USED = "ACCOUNT_CANNOT_BE_USED"
     LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
@@ -188,7 +194,18 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
     CategoryInUseError: (
         409,
         Code.CATEGORY_IN_USE,
-        "The category is still used. Archive it instead.",
+        "The category is still used. Archive or merge it instead.",
+    ),
+    UnknownCategoryError: (409, Code.UNKNOWN_CATEGORY, "This category does not exist any more."),
+    ArchivedCategoryError: (
+        409,
+        Code.ARCHIVED_CATEGORY,
+        "This category is archived. Restore it first.",
+    ),
+    CannotMergeError: (
+        409,
+        Code.CANNOT_MERGE,
+        "Only a category without others below it can be merged, into another one of its kind.",
     ),
     CategoriesExistError: (409, Code.CATEGORIES_EXIST, "There are categories already."),
     LayoutNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),

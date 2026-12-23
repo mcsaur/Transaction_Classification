@@ -353,6 +353,65 @@
         }
       }
     },
+    "/categories/{category_id}/merge": {
+      "post": {
+        "summary": "Merge Category",
+        "description": "Give everything that uses this category the other one, and delete it.",
+        "operationId": "merge_category",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeInto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/starter-categories": {
       "get": {
         "summary": "Get Starter Categories",
@@ -2923,6 +2982,35 @@
         "title": "MarkerEntry",
         "description": "A text that always stands at the same place, counted from 1."
       },
+      "MergeAnswer": {
+        "properties": {
+          "payees": {
+            "type": "integer",
+            "title": "Payees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payees"
+        ],
+        "title": "MergeAnswer",
+        "description": "What a merge did."
+      },
+      "MergeInto": {
+        "properties": {
+          "into_id": {
+            "type": "string",
+            "title": "Into Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "into_id"
+        ],
+        "title": "MergeInto",
+        "description": "The category that stays."
+      },
       "NameAnswer": {
         "properties": {
           "name": {
@@ -3093,6 +3181,13 @@
             "type": "array",
             "title": "Aliases"
           },
+          "category_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Category Ids"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -3106,10 +3201,11 @@
           "ask_each_time",
           "is_active",
           "aliases",
+          "category_ids",
           "revision"
         ],
         "title": "PayeeAnswer",
-        "description": "A saved payee with its texts."
+        "description": "A saved payee with its texts and possible categories."
       },
       "PayeeCandidate": {
         "properties": {
@@ -3217,6 +3313,15 @@
             "maxItems": 100,
             "title": "Aliases",
             "default": []
+          },
+          "category_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Category Ids",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -3247,6 +3352,14 @@
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
+          },
+          "category_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Category Ids"
           }
         },
         "additionalProperties": false,
@@ -4194,6 +4307,9 @@
           "ARCHIVED_PARENT",
           "CATEGORY_IN_USE",
           "CATEGORIES_EXIST",
+          "UNKNOWN_CATEGORY",
+          "ARCHIVED_CATEGORY",
+          "CANNOT_MERGE",
           "ACCOUNT_CANNOT_BE_USED",
           "LAYOUT_NAME_TAKEN",
           "LAYOUT_KEY_TAKEN",

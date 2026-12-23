@@ -177,6 +177,18 @@ categories = sa.Table(
     sqlite_strict=True,
 )
 
+# What a payee can stand for. Only suggestions: nothing here chooses a category.
+payee_categories = sa.Table(
+    "payee_categories",
+    metadata,
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id"), primary_key=True, nullable=False),
+    sa.Column("payee_id", sa.Text, primary_key=True, nullable=False),
+    sa.Column("category_id", sa.Text, primary_key=True, nullable=False),
+    sa.ForeignKeyConstraint(["user_id", "payee_id"], ["payees.user_id", "payees.id"]),
+    sa.ForeignKeyConstraint(["user_id", "category_id"], ["categories.user_id", "categories.id"]),
+    sqlite_strict=True,
+)
+
 app_settings = sa.Table(
     "app_settings",
     metadata,

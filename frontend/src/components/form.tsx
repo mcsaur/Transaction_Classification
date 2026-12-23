@@ -13,6 +13,7 @@ export function Form<Values extends FieldValues>({
   title,
   form,
   first,
+  submit = "Save",
   onSave,
   onCancel,
   children,
@@ -21,7 +22,9 @@ export function Form<Values extends FieldValues>({
   form: UseFormReturn<Values>;
   /** The input that gets the focus when the form opens. */
   first: Path<Values>;
-  onSave: (values: Values) => Promise<void>;
+  /** The name of the button that sends the form. */
+  submit?: string;
+  onSave: (values: Values) => Promise<void> | void;
   onCancel: () => void;
   children: React.ReactNode;
 }) {
@@ -52,7 +55,7 @@ export function Form<Values extends FieldValues>({
         </p>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
-            Save
+            {submit}
           </Button>
           <Button variant="outline" onClick={onCancel}>
             Cancel

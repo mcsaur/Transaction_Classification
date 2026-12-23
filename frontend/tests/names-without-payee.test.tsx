@@ -32,6 +32,7 @@ const PETS: Payee = {
   kind: "merchant",
   ask_each_time: false,
   is_active: true,
+  category_ids: [],
   aliases: [],
   revision: 4,
 };

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Third part of M3-03: possible categories and merging. M3-03 and M3 are done.
+
+- New: a payee can have possible categories, chosen in its form. The review will suggest them (M4); nothing is ever chosen by itself. An archived category stays with the payees that have it, but cannot be chosen again.
+- New: a category can be merged into another one of its kind. The page asks first and says how many payees will change. Payees, their revisions and the deleted category are saved in one transaction, or nothing.
+- New: the Categories page shows how many payees use a category. One that is used offers "Merge" instead of "Delete", because the program refuses to delete it.
+- New in the API: `category_ids` of payees, and `/categories/{id}/merge`. New codes: `UNKNOWN_CATEGORY`, `ARCHIVED_CATEGORY` and `CANNOT_MERGE`.
+- Roadmap: M4-01 also gives the session a new revision after a merge, and after other possible categories of a payee.
+
 Second part of M3-03: the Categories page.
 
 - New: a menu entry "Categories" lists them by kind and in two levels, and adds, changes, moves, archives and deletes them.

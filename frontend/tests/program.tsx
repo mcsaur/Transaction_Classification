@@ -172,6 +172,8 @@ export class FakeProgram {
           this.banksTried.push(institution);
           return this.refused(new Headers(init?.headers)) ?? this.onTryBank();
         }
+        if (path.endsWith("/merge"))
+          return this.mergeCategory(path.split("/").at(-2), init);
         if (path.startsWith("/api/v1/categories/"))
           return this.changeCategory(path.split("/").at(-1), init);
         if (path.startsWith("/api/v1/payees/"))
@@ -356,6 +358,7 @@ export class FakeProgram {
       ...(change as Payee),
       id,
       aliases: (change.aliases ?? []).map((text) => savedText(text, id)),
+      category_ids: change.category_ids ?? [],
       is_active: true,
       revision: 1,
     };
@@ -431,6 +434,41 @@ export class FakeProgram {
       })),
     );
     return Response.json(this.categories, { status: 201 });
+  }
+
+  /** Gives the payees another category and deletes the old one. */
+  private async mergeCategory(
+    id: string | undefined,
+    init?: RequestInit,
+  ): Promise<Response> {
+    const { change, revision, refused } = this.receive<{ into_id: string }>(
+      init,
+    );
+    if (refused) return refused;
+    const old = this.categories.find((one) => one.id === id);
+    if (!old) return refuse(404, "NOT_FOUND");
+    if (revision !== `"${String(old.revision)}"`)
+      return refuse(412, "OLD_REVISION");
+    const concerned = this.payees.filter((one) =>
+      one.category_ids.includes(old.id),
+    );
+    this.payees = this.payees.map((one) =>
+      concerned.includes(one)
+        ? {
+            ...one,
+            revision: one.revision + 1,
+            category_ids: [
+              ...new Set(
+                one.category_ids.map((other) =>
+                  other === id ? (change.into_id ?? "") : other,
+                ),
+              ),
+            ],
+          }
+        : one,
+    );
+    this.categories = this.categories.filter((one) => one !== old);
+    return Response.json({ payees: concerned.length });
   }
 
   /** Changes or deletes a category. Archiving also archives those below it. */
