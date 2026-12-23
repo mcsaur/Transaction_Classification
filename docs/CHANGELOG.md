@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Third part of M3-02, first half: the Payees page.
+
+- New: a page lists the payees with their texts, with a search. It adds and changes payees, and adds, changes and removes texts.
+- New: before a text is saved, the page shows which open rows fit it, which rows it would take from other payees, and how many files are not counted.
+- Owner decision (Engine Design §5.1): "the whole name" is selected at first. If other names without a payee start the same way, for example with another branch number, the page says how many and offers the shared start. It never switches by itself. In the API, this is `shared_start` in the answer of `/session/try-text`.
+- Owner decision: the bank of a text is chosen from the banks of the accounts. Nothing is selected at first. If no account has a bank name, the page explains that only "All banks" is possible.
+- Owner decisions for the second half are in the roadmap: adding a name from the files to an existing payee, and trying again to delete copies that are in use.
+
 Second part of M3-02: the payee of each open row.
 
 - New: every open row has its payee, or a reason why it has none. The page shows it under the text of the first rows.

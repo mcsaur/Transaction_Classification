@@ -335,6 +335,14 @@ class TakenRows(BaseModel):
     rows: int
 
 
+class SharedStartAnswer(BaseModel):
+    """A start that the tried name shares with other names, for example without a branch number."""
+
+    text: str
+    # Other names in the open files that no payee has and that start with it.
+    other_names: int
+
+
 class TrialAnswer(BaseModel):
     """What a text would do to the open rows. Nothing was saved or changed."""
 
@@ -345,6 +353,8 @@ class TrialAnswer(BaseModel):
     names: list[NameAnswer]
     names_not_shown: int
     takes_from: list[TakenRows]
+    # Only for a whole name, and only if other names share its start.
+    shared_start: SharedStartAnswer | None
     files_not_counted: int
 
 
@@ -445,6 +455,10 @@ def session_routes(session: Session) -> APIRouter:
                 TakenRows(payee_id=one.payee_id, payee_name=one.name, rows=one.rows)
                 for one in trial.takes_from
             ],
+            shared_start=trial.shared_start
+            and SharedStartAnswer(
+                text=trial.shared_start.text, other_names=trial.shared_start.other_names
+            ),
             files_not_counted=trial.files_not_counted,
         )
 

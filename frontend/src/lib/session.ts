@@ -32,8 +32,7 @@ export function useFileRows({ id, account_id }: OpenFile) {
   return useQuery({
     queryKey: ["file-rows", id, account_id],
     queryFn: () => getFileRows(id),
-    staleTime: "static", // rows can only change with the account
-    gcTime: 0,
+    gcTime: 0, // so the payees are right again after a change on the page for payees
   });
 }
 

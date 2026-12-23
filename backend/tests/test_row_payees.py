@@ -210,6 +210,7 @@ def test_trying_a_text_shows_what_it_would_change_and_saves_nothing(page: TestCl
         "names": [{"name": "example pets shop", "rows": 2}, {"name": "example pets", "rows": 1}],
         "names_not_shown": 0,
         "takes_from": [{"payee_id": pets["id"], "payee_name": "Pets", "rows": 1}],
+        "shared_start": None,
         "files_not_counted": 1,
     }
     after = (page.get(PAYEES).json(), page.get("/api/v1/session").json(), shown(page, path))
@@ -231,6 +232,39 @@ def test_a_text_that_fits_no_row_says_so(page: TestClient) -> None:
     for body in (text("nothing"), text("example", "exact"), text("example", bank="Another Bank")):
         trial = tried(page, body)
         assert (trial["fits"], trial["decides"], trial["names"]) == (0, 0, [])
+
+
+def test_a_whole_name_says_if_others_start_the_same_way(page: TestClient) -> None:
+    here = add_account(page)
+    there = add_account(page, "two", "Another Bank")
+    rows = ["EXAMPLE STORE #12", "EXAMPLE STORE #34", "EXAMPLE STORE #34", "EXAMPLE STORE 5 TOWN"]
+    open_rows(page, [*rows, "EXAMPLE STOREHOUSE", "OTHER 123"], here)
+    open_rows(page, ["EXAMPLE STORE #78"], there)
+
+    def shared(name: str, **more: str) -> tuple[str, int] | None:
+        found = tried(page, {**text(name, "exact", bank=more.pop("bank", None)), **more})
+        start = found["shared_start"]
+        return start and (start["text"], start["other_names"])
+
+    # The number is what a start would really match: also the last name, which goes on as a word.
+    assert shared("Example Store #12") == ("example store", 4)
+    assert shared("Example Store #12", bank=BANK) == ("example store", 3)
+    assert shared("Example Store") == ("example store", 5)
+    assert shared("other 12") == ("other", 1)  # 123 is another number, not a longer 12
+    assert shared("other 123") is None
+    assert tried(page, text("example store 5"))["shared_start"] is None
+
+    # Names that have a payee do not count, except by the text that would be replaced.
+    town = add_payee(page, "Town", text("example store 5", "prefix"))
+    assert shared("example store #12") == ("example store", 3)
+    replaced = {"payee_id": town["id"], "alias_id": town["aliases"][0]["id"]}
+    assert shared("example store #12", **replaced) == ("example store", 4)
+
+
+def test_cash_rows_do_not_share_the_start_of_a_name(page: TestClient) -> None:
+    open_rows(page, ["ABM WITHDRAWAL SAMPLE 12", "ABM WITHDRAWAL SAMPLE 34"], add_account(page))
+
+    assert tried(page, text("abm withdrawal sample 12", "exact"))["shared_start"] is None
 
 
 def test_a_text_takes_cash_rows_from_the_cash_payee(page: TestClient) -> None:

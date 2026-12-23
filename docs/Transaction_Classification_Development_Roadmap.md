@@ -58,7 +58,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M3-01 | Text cleanup and identifying texts, in two parts: the cleanup with its settings in the layouts, then recognizing the payee. **Done;** used for open rows from M3-02 on | CE-01, CE-02, CE-24 |
-| M3-02 | Payees, including people, and their identifying texts, in four parts: 1. saving them (**done**), 2. the payee of each open row and trying a text (**done**), 3. the page, 4. bank names of accounts. See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
+| M3-02 | Payees, including people, and their identifying texts, in four parts: 1. saving them (**done**), 2. the payee of each open row and trying a text (**done**), 3. the page, in two halves: managing payees and texts (**done**), then names from the open files, cash and deleting, 4. bank names of accounts. See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
 | M3-03 | Categories: starter list, edit, archive, merge; then the possible categories of a payee | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
 
 **Notes for M3-02 (owner decisions, 2026-12-22):**
@@ -72,6 +72,10 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - A text is for all banks only if the user chooses that. An empty bank name is refused.
 - If a new text conflicts with a payee that is switched off, the page says that it is switched off.
 - Cash rows find their payee by the kind `cash`, not by its name (Engine Design §5.1).
+- A new text is for the whole name unless the user chooses the start. If other names without a payee start the same way, the page says how many and offers that start. It never switches by itself. Checked by the owner, counts only: 18 stores have several names, usually because of a branch number; they are 82 of 539 card rows.
+- The bank of a text is chosen from the banks of the accounts. If no account has a bank name, the page explains that only "All banks" is possible, and links to the accounts.
+- For a name from the open files, the page offers "New payee" and next to it "Add to an existing payee", with a search. Two banks often write the same store differently, and it should not become two payees.
+- If copies of the settings cannot be deleted, the payee is still deleted. The page names the copies that are left, says to close the program that uses them, and offers to try again, although the payee is already gone.
 - The merchant type of a payee waits for the rules (M6-01).
 
 ## 6. M4 — Review and remember
@@ -166,4 +170,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M3-02, part 3: the page for payees. Parts 1 and 2 are done: payees and their texts can be saved, every open row has its payee or a reason why not, and a text can be tried without saving it.
+1. M3-02, part 3, second half: names from the open files without a payee, the payee for cash, and deleting a payee. The Payees page itself is done: it manages payees and their texts, and tries a text before saving it.

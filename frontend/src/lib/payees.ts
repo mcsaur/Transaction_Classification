@@ -1,0 +1,216 @@
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
+import {
+  addPayee,
+  addText,
+  ApiError,
+  changePayee,
+  changeText,
+  getPayees,
+  removeText,
+  tryText,
+  type Account,
+  type NewText,
+  type Payee,
+  type PayeeChange,
+  type PayeeText,
+  type TextToTry,
+} from "@/lib/api";
+import { explain } from "@/lib/problems";
+
+/** The program refuses a shorter start, because it would fit too many names. */
+export const SHORTEST_START = 5;
+
+/** Waits this long after the last key before it tries a text. */
+const TYPING_PAUSE_MS = 300;
+
+/** What a payee can be. A new kind without a name does not compile. */
+export const KIND_NAMES: Record<Payee["kind"], string> = {
+  merchant: "Store or other company",
+  person: "Person",
+  payment_service: "Payment service",
+  own_account: "Own account",
+  cash: "Cash",
+  other: "Other, for example a bank or an employer",
+};
+
+/** Whether a new payee of this kind is asked about each time, unless the user decides. */
+export function asksEachTime(kind: Payee["kind"]): boolean {
+  return kind === "person" || kind === "payment_service";
+}
+
+const payees = queryOptions({ queryKey: ["payees"], queryFn: getPayees });
+
+/** Returns all payees, sorted by name. */
+export function usePayees() {
+  return useQuery(payees);
+}
+
+export function useAddPayee() {
+  return usePayeeChange(addPayee);
+}
+
+/** Changes a payee, based on the state in which the user saw it. */
+export function useChangePayee(payee: Payee) {
+  return usePayeeChange((change: PayeeChange) => changePayee(payee, change));
+}
+
+/** Adds a text, or replaces the one that is given. */
+export function useSaveText(payee: Payee, replaced?: PayeeText) {
+  return usePayeeChange((text: NewText) =>
+    replaced ? changeText(payee, replaced.id, text) : addText(payee, text),
+  );
+}
+
+export function useRemoveText() {
+  return usePayeeChange(({ payee, text }: { payee: Payee; text: PayeeText }) =>
+    removeText(payee, text.id),
+  );
+}
+
+/** Asks for the list again after each change, also a failed one: another tab may be the reason. */
+function usePayeeChange<What>(change: (what: What) => Promise<Payee>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSettled: () => client.invalidateQueries(payees),
+  });
+}
+
+/**
+ * Says what a text would do to the open rows, shortly after the last key. Without a text, or
+ * while the answer is not there yet, `trial` is undefined: an older answer is never shown.
+ */
+export function useTrial(text: TextToTry | null) {
+  const wanted = JSON.stringify(text);
+  const [sent, setSent] = useState("null");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSent(wanted);
+    }, TYPING_PAUSE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [wanted]);
+  const isCurrent = text !== null && sent === wanted;
+  const { data, isError } = useQuery({
+    queryKey: ["try-text", sent],
+    queryFn: ({ signal }) => tryText(JSON.parse(sent) as TextToTry, signal),
+    enabled: isCurrent,
+    gcTime: 0,
+  });
+  return {
+    trial: isCurrent ? data : undefined,
+    isError: isCurrent && isError,
+  };
+}
+
+/** Writes a text as the program compares it: without case and extra spaces. */
+export function simpleText(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Returns the banks of the accounts by their simplified name, each in the spelling of the first
+ * account that has it.
+ */
+export function banksOf(accounts: Account[]): Map<string, string> {
+  const banks = new Map<string, string>();
+  for (const { institution } of accounts) {
+    const simple = simpleText(institution);
+    if (simple !== "" && !banks.has(simple)) banks.set(simple, institution);
+  }
+  return banks;
+}
+
+/** Writes a saved text, for example 'Starts with "example store" · Example Bank'. */
+export function describeText(
+  { match, text, institution }: PayeeText,
+  banks: Map<string, string>,
+): string {
+  const bank =
+    institution === null
+      ? "All banks"
+      : (banks.get(simpleText(institution)) ?? institution);
+  return `${match === "prefix" ? "Starts with" : "Is"} "${text}" · ${bank}`;
+}
+
+/** Returns the payees whose name or texts contain the words, whatever the case and accents. */
+export function searchPayees(all: Payee[], words: string): Payee[] {
+  const wanted = withoutAccents(words);
+  return all.filter((payee) =>
+    [payee.name, ...payee.aliases.map((one) => one.text)].some((text) =>
+      withoutAccents(text).includes(wanted),
+    ),
+  );
+}
+
+function withoutAccents(text: string): string {
+  return simpleText(text).normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+/** Says what is wrong with a text that the program refused, or null if it was something else. */
+export function whyNoText(
+  error: unknown,
+  tried: NewText,
+  all: Payee[],
+): string | null {
+  const owner = all.find((payee) =>
+    payee.aliases.some(
+      (one) =>
+        one.match === tried.match &&
+        one.text === simpleText(tried.text) &&
+        simpleText(one.institution ?? "") ===
+          simpleText(tried.institution ?? ""),
+    ),
+  )?.name;
+  switch (error instanceof ApiError && error.code) {
+    case "TEXT_TAKEN":
+      return `${owner ?? "A payee"} has this text already.`;
+    case "TEXT_TAKEN_BY_SWITCHED_OFF":
+      return `${owner ?? "Another payee"} has this text already, but is switched off. Switch it on, or remove the text there.`;
+    case "TEXT_TOO_SHORT":
+      return TOO_SHORT;
+    default:
+      return null;
+  }
+}
+
+export const TOO_SHORT = `The start of a name needs at least ${String(SHORTEST_START)} characters.`;
+
+/** Says why a payee or a text was not saved. */
+export function whyNotSaved(error: unknown, what: string): string {
+  if (error instanceof ApiError && error.code === "NOT_FOUND")
+    return `${what} was not saved, because it was deleted in another tab.`;
+  return explain(
+    error as Error,
+    what,
+    "the payee was changed in another tab. The list shows the current state. Cancel and try again.",
+  );
+}
+
+/** Says why a text was not removed. */
+export function whyNotRemoved(error: unknown): string {
+  switch (error instanceof ApiError && error.code) {
+    case "NO_ANSWER":
+      return "The text was not removed, because the program does not answer. It may have stopped.";
+    case "START_AGAIN":
+      return "The text was not removed. Start the program again to open a new page.";
+    case "OLD_REVISION":
+    case "NOT_FOUND":
+      return "The text was not removed, because the payee was changed in another tab. The list shows the current state.";
+    default:
+      return "The text was not removed. The window of the program shows where the problem is.";
+  }
+}

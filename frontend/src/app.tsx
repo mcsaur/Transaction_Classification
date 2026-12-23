@@ -12,12 +12,14 @@ import {
 import { applyAppearance } from "@/lib/theme";
 import { AccountsPage } from "@/pages/accounts-page";
 import { MappingPage } from "@/pages/mapping-page";
+import { PayeesPage } from "@/pages/payees-page";
 import { SettingsPage } from "@/pages/settings-page";
 import { StartPage } from "@/pages/start-page";
 
 const CONTENT: Record<PageName, () => React.ReactNode> = {
   Start: StartPage,
   Accounts: AccountsPage,
+  Payees: PayeesPage,
   Settings: SettingsPage,
 };
 

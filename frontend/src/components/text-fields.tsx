@@ -1,0 +1,242 @@
+import { useFormContext, useWatch } from "react-hook-form";
+
+import { Field } from "@/components/field";
+import { Button } from "@/components/ui/button";
+import { useAccounts } from "@/lib/accounts";
+import type { NewText, PayeeText, Trial } from "@/lib/api";
+import {
+  banksOf,
+  SHORTEST_START,
+  simpleText,
+  TOO_SHORT,
+  useTrial,
+} from "@/lib/payees";
+import { count } from "@/lib/session";
+
+/** What the inputs contain. The bank is "all", a simplified name after "bank:", or not chosen. */
+export interface TextValues {
+  match: NewText["match"];
+  text: string;
+  bank: string;
+}
+
+export const NO_TEXT: TextValues = { match: "exact", text: "", bank: "" };
+
+export function valuesOf({ match, text, institution }: PayeeText): TextValues {
+  const bank = institution === null ? "all" : `bank:${simpleText(institution)}`;
+  return { match, text, bank };
+}
+
+/** Returns the text as the program expects it. The bank must be chosen. */
+export function textOf({ match, text, bank }: TextValues): NewText {
+  return {
+    match,
+    text: text.trim(),
+    institution: bank === "all" ? null : bank.slice("bank:".length),
+  };
+}
+
+interface TextFieldsProps {
+  /** Whether the text can stay empty. Then no bank is needed either. */
+  optional?: boolean;
+  payeeId?: string;
+  /** The saved text that this one replaces. */
+  replaced?: PayeeText;
+}
+
+/**
+ * The inputs for an identifying text, inside a form whose values contain TextValues. They show
+ * what the text would do to the open rows before it is saved.
+ */
+export function TextFields({
+  optional = false,
+  payeeId,
+  replaced,
+}: TextFieldsProps) {
+  const {
+    register,
+    control,
+    getValues,
+    setValue,
+    setFocus,
+    formState: { errors, isSubmitted },
+  } = useFormContext<TextValues>();
+  const [match, text, bank] = useWatch({
+    control,
+    name: ["match", "text", "bank"],
+  });
+  const { data: accounts } = useAccounts();
+  const banks = banksOf(accounts ?? []);
+  // The bank of a saved text stays possible if no account uses it any more.
+  const saved = simpleText(replaced?.institution ?? "");
+  if (saved !== "" && !banks.has(saved)) banks.set(saved, saved);
+
+  const isUsable = whyNotUsable(match, text) === null;
+  const { trial, isError } = useTrial(
+    isUsable && bank !== ""
+      ? {
+          ...textOf({ match, text, bank }),
+          ...(payeeId !== undefined && { payee_id: payeeId }),
+          ...(replaced && { alias_id: replaced.id }),
+        }
+      : null,
+  );
+
+  return (
+    <>
+      <Field
+        label={optional ? "Text (optional)" : "Text"}
+        hint='The name in your bank files, as the Start page shows it after "Cleaned up". Capitals and extra spaces do not matter.'
+        error={errors.text?.message}
+      >
+        {(input) => (
+          <input
+            {...input}
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={200}
+            {...register("text", {
+              validate: (value) =>
+                (optional && value.trim() === "") ||
+                (whyNotUsable(getValues("match"), value) ?? true),
+              deps: ["bank"],
+            })}
+          />
+        )}
+      </Field>
+      <Field
+        label="Compare"
+        hint="The start is useful if the bank adds changing numbers or cuts names short."
+        error={undefined}
+      >
+        {(input) => (
+          <select {...input} {...register("match", { deps: ["text"] })}>
+            <option value="exact">The whole name</option>
+            <option value="prefix">The start of the name</option>
+          </select>
+        )}
+      </Field>
+      <Field
+        label="Bank"
+        hint="Banks write the same store differently, so a text is usually for one bank."
+        error={errors.bank?.message}
+      >
+        {(input) => (
+          <select
+            {...input}
+            {...register("bank", {
+              validate: (value) =>
+                value !== "" ||
+                (optional && getValues("text").trim() === "") ||
+                "Choose the bank, or all banks.",
+            })}
+          >
+            <option value="">Choose</option>
+            <option value="all">All banks</option>
+            {[...banks].map(([simple, name]) => (
+              <option key={simple} value={`bank:${simple}`}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {accounts && banks.size === 0 && (
+        <p className="text-sm">
+          None of your accounts has a bank name, so only &quot;All banks&quot;
+          is possible.{" "}
+          <a href="#/accounts" className="font-medium text-primary underline">
+            Go to your accounts
+          </a>{" "}
+          to add one.
+        </p>
+      )}
+      <div role="status" className="flex flex-col items-start gap-2 text-sm">
+        {isUsable && bank === "" && (
+          <p>Choose the bank to see which open rows fit.</p>
+        )}
+        {isError && (
+          <p>The open rows cannot be checked. You can still save the text.</p>
+        )}
+        {trial && <TrialResult trial={trial} />}
+        {trial?.shared_start && (
+          <>
+            <p className="max-w-full break-words">
+              {count(trial.shared_start.other_names, "other name")} without a
+              payee {trial.shared_start.other_names === 1 ? "starts" : "start"}{" "}
+              with &quot;{trial.shared_start.text}&quot;.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const options = { shouldValidate: isSubmitted };
+                setValue("match", "prefix", options);
+                setValue("text", trial.shared_start?.text ?? text, options);
+                setFocus("text"); // this button disappears
+              }}
+            >
+              Use this start for all of them
+            </Button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Says why a text cannot be saved, or null if it can. */
+function whyNotUsable(match: NewText["match"], text: string): string | null {
+  const simple = simpleText(text);
+  if (simple === "") return "Enter a text.";
+  // Characters as the program counts them, not halves of rare ones.
+  if (match === "prefix" && Array.from(simple).length < SHORTEST_START)
+    return TOO_SHORT;
+  return null;
+}
+
+function TrialResult({ trial }: { trial: Trial }) {
+  const { fits, decides, names, names_not_shown, takes_from } = trial;
+  return (
+    <>
+      {fits === 0 ? (
+        <p>This text fits no open row.</p>
+      ) : (
+        <>
+          <p>
+            {count(fits, "open row")} {fits === 1 ? "fits" : "fit"}.
+            {decides < fits &&
+              ` ${decides === 0 ? "None" : decides.toLocaleString("en")} of them would get this payee by this text, because another text fits the others as well or better.`}
+          </p>
+          <ul
+            aria-label="Names that fit"
+            className="max-h-48 max-w-full overflow-y-auto pl-5 break-words"
+          >
+            {names.map((one) => (
+              <li key={one.name} className="list-disc">
+                {one.name} ({count(one.rows, "row")})
+              </li>
+            ))}
+            {names_not_shown > 0 && (
+              <li className="list-disc">
+                and {count(names_not_shown, "more name")}
+              </li>
+            )}
+          </ul>
+        </>
+      )}
+      {takes_from.map((one) => (
+        <p key={one.payee_id} className="max-w-full font-medium break-words">
+          It takes {count(one.rows, "row")} from {one.payee_name}.
+        </p>
+      ))}
+      {trial.files_not_counted > 0 && (
+        <p>
+          {count(trial.files_not_counted, "open file")} not counted, because the
+          account or the bank layout is missing.
+        </p>
+      )}
+    </>
+  );
+}
