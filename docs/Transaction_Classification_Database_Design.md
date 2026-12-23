@@ -48,7 +48,7 @@ erDiagram
 | `target_profiles` | id, key, version, program, definition, is_builtin | Same rules as import profiles (Export Design §2) |
 | `categories` | id, template_key?, parent_id?, name, kind, is_active | Name unique under its parent, ignoring case. Two levels. Kind is expense, income, transfer or neutral and matches the parent |
 | `payees` | id, name, kind, merchant_type?, ask_each_time, is_active | Name unique, ignoring case. Kind is merchant, person, payment_service, own_account, cash or other. `ask_each_time` starts as true for a person and a payment service |
-| `payee_aliases` | id, payee_id, institution?, match, text | Match is `exact` or `prefix`. Unique institution, match and text. A prefix has at least five characters |
+| `payee_aliases` | id, payee_id, institution?, match, text | Match is `exact` or `prefix`. Institution, match and text are unique together, also if the institution is empty. SQLite treats two `NULL` values as different, so this needs a unique index that covers the empty case, for example on `ifnull(institution, '')`; a plain `UNIQUE` is not enough. A prefix has at least five characters |
 | `payee_categories` | payee_id, category_id | Possible categories of a payee; used as suggestions |
 | `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee", or the default that is only filled in if the payee has `ask_each_time`. One enabled choice per payee, direction and account |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |

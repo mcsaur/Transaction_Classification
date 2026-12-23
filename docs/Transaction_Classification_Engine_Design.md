@@ -129,9 +129,12 @@ So a transfer never becomes spending by itself. A refund goes to the category of
 
 Each payee has texts that identify it. A text matches the whole cleaned name (`exact`) or its start (`prefix`), for one bank or for all.
 
-- A text for this bank beats a general one. An exact match beats a prefix. A longer prefix beats a shorter one.
-- If two payees still fit equally well, the row goes to review.
-- A prefix needs at least five characters, and the page shows what else it would match before it is saved.
+- Three steps decide, in this order: a text for this bank beats one for all banks, then an exact match beats a prefix, then a longer prefix beats a shorter one. So a prefix for this bank beats an exact text for all banks.
+- If two payees still fit equally well, the row goes to review. This happens only if both have the same text for the same bank. The program refuses to save that (M3-02); the check stays as a second safeguard, for example for imported settings.
+- "This bank" is the bank name of the account, compared without case and extra spaces. An account without a bank name uses only the texts for all banks. Two accounts at one bank need the same name.
+- A text is simplified like the cleaned text (§4, step 2), but not cleaned: the fixed words of a bank stay in it. With `POS MERCHANDISE` in it, it would match nothing.
+- A prefix needs at least five characters, counted after simplifying, and the page shows what else it would match before it is saved. It can end inside a word, because banks cut names short. So `mobil` also matches `mobility shop`.
+- If the cleanup of a layout later removes more words, a saved text that contains them no longer matches. The row then goes to review; it never gets a wrong payee because of this. When cleanup can be edited (M8), the page warns about such texts.
 - The same store usually needs one text per bank, because banks write it differently.
 - If no text matches, a profile pattern can name the payee, for example Cash for every cash machine. The user's own texts come first.
 - If nothing matches, show the bank's cleaned name, if there is one, as a suggestion for a new payee. Never create payees silently.

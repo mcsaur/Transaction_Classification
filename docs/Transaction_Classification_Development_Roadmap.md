@@ -57,9 +57,16 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M3-01 | Text cleanup and identifying texts, in two parts: the cleanup with its settings in the layouts (**done**), then recognizing the payee | CE-01, then CE-02 and CE-24 |
-| M3-02 | Payees, including people, with possible categories | Managed on one page |
+| M3-01 | Text cleanup and identifying texts, in two parts: the cleanup with its settings in the layouts, then recognizing the payee. **Done;** used for open rows from M3-02 on | CE-01, CE-02, CE-24 |
+| M3-02 | Payees, including people, with possible categories, and their identifying texts. See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
 | M3-03 | Categories: starter list, edit, archive, merge | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
+
+**Notes for M3-02 (owner decisions, 2026-12-22):**
+
+- The same text for the same bank cannot be saved for two payees, also not a text for all banks (Settings Storage §2).
+- When the user enters the bank of an account, the page suggests the bank names already in use.
+- When the user renames the bank of an account and that bank has saved texts, the page says how many texts would stop matching and offers to rename them too.
+- When the user adds a text from a row, the cleaned name is filled in. If a typed text matches no open row, the page says so before saving.
 
 ## 6. M4 — Review and remember
 
@@ -104,7 +111,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Idea | Phase | Requirements |
 |---|---|---|
-| **M8: other programs and formats.** Read OFX, QFX, QBO and QIF; write OFX; leave out what an earlier export contains; a second budget program, fully tested; Excel files; edit the columns, dates and amounts of a saved bank layout, with a warning when transaction numbers change (FIN-31; patterns and fallback: M6-03); text cleanup on the mapping screen; a default layout for an account | P1 | FR-021, 044 |
+| **M8: other programs and formats.** Read OFX, QFX, QBO and QIF; write OFX; leave out what an earlier export contains; a second budget program, fully tested; Excel files; edit the columns, dates and amounts of a saved bank layout, with a warning when transaction numbers change (FIN-31; patterns and fallback: M6-03); text cleanup on the mapping screen, with a warning about saved texts that would no longer match; a default layout for an account | P1 | FR-021, 044 |
 | M9: better suggestions. Past choices from an existing budget, similar spelling, recurring payments, balance per person, offline list of known brands | P1 | FR-016 to 020, 042 |
 | M10: sharing. Bank layouts, target profiles and rules as files to export and import; merchant codes; more languages | P1 | FR-023, 029, 031; NFR-10, 11 |
 | When a bank needs it: skip rows at the end of a bank file | P1 | FR-001 |
@@ -153,4 +160,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. Second part of M3-01: recognizing the payee by identifying texts. The first part is done: every row has a cleaned text, and the layouts say what to remove.
+1. M3-02: payees and their identifying texts. M3-01 is done: every row has a cleaned text, and the program can find the payee for it once payees are saved.

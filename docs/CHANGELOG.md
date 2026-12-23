@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M3-01: recognizing the payee. M3-01 is done.
+
+- New: the program finds the payee of a cleaned text by identifying texts. The answer is one payee, a conflict between several, or none, with the text that decided. Nothing uses it yet, because payees are saved from M3-02 on.
+- Owner decision (Engine Design §5.1): the order is bank, then exact before prefix, then length. "This bank" is the bank name of the account, without case and extra spaces. Texts are simplified, not cleaned.
+- Corrected (Settings Storage §2): a plain `UNIQUE` in SQLite would accept the same text for all banks twice.
+- Owner decisions for M3-02 are in the roadmap: suggest bank names, offer to rename the bank of saved texts, fill in the cleaned name, and say when a typed text matches no open row.
+- Checked by the owner (Import Profiles §9): the rule for codes after `BILL` matches all 9 rows and nothing else.
+
 First part of M3-01: text cleanup.
 
 - New: every transaction has a cleaned text, which payees will be recognized by. The page shows it under the text from the bank. The original text and the transaction number do not change.
