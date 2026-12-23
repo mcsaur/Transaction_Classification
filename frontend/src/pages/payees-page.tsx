@@ -1,41 +1,65 @@
 import { useRef, useState } from "react";
 
+import { DeletePayee } from "@/components/delete-payee";
 import { Field } from "@/components/field";
+import { NamesWithoutPayee } from "@/components/names-without-payee";
 import { PayeeForm, TextForm } from "@/components/payee-form";
+import { SettingsCopies } from "@/components/settings-copies";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
-import type { Payee, PayeeText } from "@/lib/api";
+import type { NameWithoutPayee, Payee, PayeeText } from "@/lib/api";
 import {
   banksOf,
   describeText,
   KIND_NAMES,
   searchPayees,
+  useCopies,
+  useDeleteCopies,
+  useDeletePayee,
+  useNamesWithoutPayee,
   usePayees,
   useRemoveText,
-  whyNotRemoved,
+  whyNotDone,
 } from "@/lib/payees";
+import { useSession } from "@/lib/session";
 
-/** The form that is open. Without a payee, it is for a new one. */
+/** What is open. `found` is the name in the open files for which it was opened. */
 type OpenForm =
-  | { what: "payee"; payee?: Payee }
-  | { what: "text"; payee: Payee; text?: PayeeText };
+  | { what: "new"; found?: NameWithoutPayee; isCash?: boolean }
+  | { what: "payee"; payee: Payee }
+  | { what: "text"; payee: Payee; text?: PayeeText; found?: NameWithoutPayee }
+  | { what: "search"; found: NameWithoutPayee };
 
-/** Lists the payees with their texts, and adds and changes both. One form is open at a time. */
+/**
+ * Lists the payees with their texts, and the names that need one. Adds, changes and deletes them.
+ * One form is open at a time.
+ */
 export function PayeesPage() {
   const { data: payees, isError } = usePayees();
   const { data: accounts = [] } = useAccounts();
+  const { data: session } = useSession();
+  const { data: names, isError: noNames } = useNamesWithoutPayee(
+    (session?.files.length ?? 0) > 0,
+  );
+  const { data: copies } = useCopies();
   const remove = useRemoveText();
+  const removePayee = useDeletePayee();
+  const removeCopies = useDeleteCopies();
+  const [deleting, setDeleting] = useState<Payee | null>(null);
   const [open, setOpen] = useState<OpenForm | null>(null);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const opener = useRef<HTMLElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const banks = banksOf(accounts);
-  const isBusy = open !== null || remove.isPending;
+  const isBusy = open !== null || remove.isPending || removePayee.isPending;
+  const openPayee = open && "payee" in open ? open.payee : null;
 
   function openForm(what: OpenForm, button: HTMLElement) {
     opener.current = button;
     setMessage("");
     remove.reset();
+    removePayee.reset();
     setOpen(what);
   }
 
@@ -48,8 +72,10 @@ export function PayeesPage() {
     onCancel: close,
     onSaved: (saved: string) => {
       // A new payee must not be hidden by the search.
-      if (open?.what === "payee" && !open.payee) setSearch("");
+      if (open?.what === "new") setSearch("");
       close();
+      // The name that was added is not in the list any more, and its button is gone.
+      if (open && "found" in open) addButton.current?.focus();
       setMessage(saved);
     },
   };
@@ -68,10 +94,36 @@ export function PayeesPage() {
     );
   }
 
+  async function deletePayee(payee: Payee, withCopies: boolean) {
+    setDeleting(null);
+    setMessage("");
+    remove.reset();
+    try {
+      await removePayee.mutateAsync(payee);
+    } catch {
+      return; // The page says why. The copies stay.
+    }
+    setMessage(`${payee.name} was deleted.`);
+    addButton.current?.focus();
+    if (!withCopies) return;
+    try {
+      const left = await removeCopies.mutateAsync();
+      setMessage(
+        left.names.length === 0
+          ? `${payee.name} and the copies of your settings were deleted.`
+          : `${payee.name} was deleted, but not all copies of your settings. The end of this page says what to do.`,
+      );
+    } catch {
+      setMessage(
+        `${payee.name} was deleted, but not the copies of your settings. The end of this page says why.`,
+      );
+    }
+  }
+
   const found = new Set(searchPayees(payees ?? [], search).map(({ id }) => id));
   // The payee whose form is open stays, so that a search never discards what was typed.
   const shown = (payees ?? []).filter(
-    ({ id }) => found.has(id) || id === open?.payee?.id,
+    ({ id }) => found.has(id) || id === openPayee?.id,
   );
   const inOrder = [
     ...shown.filter((payee) => payee.is_active),
@@ -86,10 +138,11 @@ export function PayeesPage() {
       </p>
       <div className="flex flex-wrap items-center gap-4">
         <Button
+          ref={addButton}
           disabled={isBusy}
           focusableWhenDisabled
           onClick={(event) => {
-            openForm({ what: "payee" }, event.currentTarget);
+            openForm({ what: "new" }, event.currentTarget);
           }}
         >
           Add payee
@@ -98,12 +151,48 @@ export function PayeesPage() {
           {message}
         </p>
       </div>
-      {remove.error && (
+      {(remove.error ?? removePayee.error) && (
         <p role="alert" className="text-sm font-medium text-error">
-          {whyNotRemoved(remove.error)}
+          {remove.error
+            ? whyNotDone(remove.error, "The text was not removed")
+            : whyNotDone(removePayee.error, "The payee was not deleted")}
         </p>
       )}
-      {open?.what === "payee" && !open.payee && <PayeeForm {...form} />}
+      {open?.what === "new" && (
+        <PayeeForm
+          {...(open.found && { found: open.found })}
+          {...(open.isCash && { isCash: true })}
+          {...form}
+        />
+      )}
+      {!names && noNames && (
+        <p role="alert">The names in the open files cannot be shown.</p>
+      )}
+      {names && payees && (
+        <NamesWithoutPayee
+          names={names}
+          payees={payees}
+          isBusy={isBusy}
+          searchedFor={open?.what === "search" ? open.found : null}
+          onNew={(name, button) => {
+            openForm({ what: "new", found: name }, button);
+          }}
+          onNewCash={(button) => {
+            openForm({ what: "new", isCash: true }, button);
+          }}
+          onSearch={(name, button) => {
+            openForm({ what: "search", found: name }, button);
+          }}
+          onChosen={(payee, name) => {
+            // Cancel goes back to the button of the name.
+            setOpen({ what: "text", payee, found: name });
+          }}
+          onCancel={close}
+        />
+      )}
+      {names && payees && payees.length > 0 && (
+        <h2 className="text-xl font-semibold">Your payees</h2>
+      )}
       {!payees && isError && (
         <p role="alert">
           The payees cannot be shown. The program may have stopped.
@@ -138,17 +227,24 @@ export function PayeesPage() {
                   banks={banks}
                   isBusy={isBusy}
                   onOpen={openForm}
+                  onDelete={() => {
+                    setDeleting(payee);
+                  }}
                   onRemove={(text) => {
                     removeText(payee, text);
                   }}
                 />
-                {open?.what === "payee" && open.payee?.id === payee.id && (
+                {open?.what === "payee" && open.payee.id === payee.id && (
                   <PayeeForm payee={open.payee} {...form} />
                 )}
                 {open?.what === "text" && open.payee.id === payee.id && (
                   <TextForm
                     payee={open.payee}
                     {...(open.text && { text: open.text })}
+                    {...(open.found && { found: open.found })}
+                    onSwitchedOn={(changed) => {
+                      setOpen({ ...open, payee: changed });
+                    }}
                     {...form}
                   />
                 )}
@@ -156,6 +252,28 @@ export function PayeesPage() {
             ))}
           </ul>
         </>
+      )}
+      {copies && copies.names.length > 0 && (
+        <SettingsCopies
+          names={copies.names}
+          removal={removeCopies}
+          onDeleted={() => {
+            setMessage("The copies of your settings were deleted.");
+            addButton.current?.focus();
+          }}
+        />
+      )}
+      {deleting && (
+        <DeletePayee
+          payee={deleting}
+          copies={copies?.names}
+          onConfirm={(withCopies) => {
+            void deletePayee(deleting, withCopies);
+          }}
+          onCancel={() => {
+            setDeleting(null);
+          }}
+        />
       )}
     </>
   );
@@ -166,10 +284,18 @@ interface PayeeCardProps {
   banks: Map<string, string>;
   isBusy: boolean;
   onOpen: (form: OpenForm, button: HTMLElement) => void;
+  onDelete: () => void;
   onRemove: (text: PayeeText) => void;
 }
 
-function PayeeCard({ payee, banks, isBusy, onOpen, onRemove }: PayeeCardProps) {
+function PayeeCard({
+  payee,
+  banks,
+  isBusy,
+  onOpen,
+  onDelete,
+  onRemove,
+}: PayeeCardProps) {
   const notes = [
     KIND_NAMES[payee.kind],
     payee.ask_each_time && "Ask each time",
@@ -188,15 +314,24 @@ function PayeeCard({ payee, banks, isBusy, onOpen, onRemove }: PayeeCardProps) {
           <p className="font-semibold">{payee.name}</p>
           <p className="text-sm text-muted-foreground">{notes.join(" · ")}</p>
         </div>
-        <Button
-          {...button}
-          aria-label={`Change ${payee.name}`}
-          onClick={(event) => {
-            onOpen({ what: "payee", payee }, event.currentTarget);
-          }}
-        >
-          Change
-        </Button>
+        <span className="flex gap-2">
+          <Button
+            {...button}
+            aria-label={`Change ${payee.name}`}
+            onClick={(event) => {
+              onOpen({ what: "payee", payee }, event.currentTarget);
+            }}
+          >
+            Change
+          </Button>
+          <Button
+            {...button}
+            aria-label={`Delete ${payee.name}`}
+            onClick={onDelete}
+          >
+            Delete
+          </Button>
+        </span>
       </div>
       {payee.aliases.length > 0 && (
         <ul

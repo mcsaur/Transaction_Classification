@@ -792,12 +792,28 @@ export interface components {
             rows: number;
         };
         /**
+         * NameWithoutPayeeAnswer
+         * @description A name that the user could add as a payee, or to one.
+         */
+        NameWithoutPayeeAnswer: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
+            /** Institutions */
+            institutions: (string | null)[];
+            /** Bank Payee */
+            bank_payee: string | null;
+            /** Possible Transfers */
+            possible_transfers: number;
+        };
+        /**
          * NamesAnswer
          * @description The names in the open files that no payee has, the most frequent first.
          */
         NamesAnswer: {
             /** Names */
-            names: components["schemas"]["NameAnswer"][];
+            names: components["schemas"]["NameWithoutPayeeAnswer"][];
             /** Names Not Shown */
             names_not_shown: number;
             /** Reasons */

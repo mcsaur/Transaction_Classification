@@ -3,7 +3,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
-import type { NewText, PayeeText, Trial } from "@/lib/api";
+import type { NameWithoutPayee, NewText, PayeeText, Trial } from "@/lib/api";
 import {
   banksOf,
   SHORTEST_START,
@@ -27,6 +27,23 @@ export function valuesOf({ match, text, institution }: PayeeText): TextValues {
   return { match, text, bank };
 }
 
+/** Longer texts cannot be saved. */
+const LONGEST_TEXT = 200;
+
+/**
+ * Fills in a name from the open files. The bank is chosen only if there is no doubt: never "all
+ * banks", also if the only account has no bank name.
+ */
+export function valuesOfName(found: NameWithoutPayee): TextValues {
+  const [bank, ...others] = found.institutions;
+  const isTooLong = Array.from(found.name).length > LONGEST_TEXT;
+  return {
+    match: isTooLong ? "prefix" : "exact",
+    text: Array.from(found.name).slice(0, LONGEST_TEXT).join(""),
+    bank: bank && others.length === 0 ? `bank:${simpleText(bank)}` : "",
+  };
+}
+
 /** Returns the text as the program expects it. The bank must be chosen. */
 export function textOf({ match, text, bank }: TextValues): NewText {
   return {
@@ -42,6 +59,8 @@ interface TextFieldsProps {
   payeeId?: string;
   /** The saved text that this one replaces. */
   replaced?: PayeeText;
+  /** The name in the open files that the text is for. */
+  found?: NameWithoutPayee;
 }
 
 /**
@@ -52,6 +71,7 @@ export function TextFields({
   optional = false,
   payeeId,
   replaced,
+  found,
 }: TextFieldsProps) {
   const {
     register,
@@ -67,9 +87,11 @@ export function TextFields({
   });
   const { data: accounts } = useAccounts();
   const banks = banksOf(accounts ?? []);
-  // The bank of a saved text stays possible if no account uses it any more.
-  const saved = simpleText(replaced?.institution ?? "");
-  if (saved !== "" && !banks.has(saved)) banks.set(saved, saved);
+  // The bank that is filled in is always possible, also if no account uses it any more.
+  for (const bank of [replaced?.institution, ...(found?.institutions ?? [])]) {
+    const simple = simpleText(bank ?? "");
+    if (simple !== "" && !banks.has(simple)) banks.set(simple, bank ?? "");
+  }
 
   const isUsable = whyNotUsable(match, text) === null;
   const { trial, isError } = useTrial(
@@ -95,7 +117,7 @@ export function TextFields({
             type="text"
             autoComplete="off"
             spellCheck={false}
-            maxLength={200}
+            maxLength={LONGEST_TEXT}
             {...register("text", {
               validate: (value) =>
                 (optional && value.trim() === "") ||
@@ -142,6 +164,15 @@ export function TextFields({
           </select>
         )}
       </Field>
+      {found && valuesOfName(found).bank === "" && (
+        <p className="text-sm break-words">
+          This name comes from{" "}
+          {found.institutions
+            .map((one) => one ?? "an account without a bank name")
+            .join(", ")}
+          .
+        </p>
+      )}
       {accounts && banks.size === 0 && (
         <p className="text-sm">
           None of your accounts has a bank name, so only &quot;All banks&quot;

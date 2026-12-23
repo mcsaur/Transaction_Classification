@@ -22,6 +22,9 @@ export type PayeeChange = components["schemas"]["PayeeToChange"];
 export type NewText = components["schemas"]["AliasToAdd"];
 export type TextToTry = components["schemas"]["TextToTry"];
 export type Trial = components["schemas"]["TrialAnswer"];
+export type Names = components["schemas"]["NamesAnswer"];
+export type NameWithoutPayee = Names["names"][number];
+export type Copies = components["schemas"]["CopiesAnswer"];
 type Problem = components["schemas"]["Problem"];
 
 /** The program refuses changes without this header. Other websites cannot send it. */
@@ -119,6 +122,22 @@ export async function changePayee(
   return (await answer.json()) as Payee;
 }
 
+/** Deletes a payee and its texts. */
+export async function deletePayee({ id, revision }: Payee): Promise<void> {
+  await ask(payeePath(id), asDelete(revision));
+}
+
+/** Returns the copies of the settings from before upgrades. */
+export async function getCopies(): Promise<Copies> {
+  return (await (await ask("/settings-copies")).json()) as Copies;
+}
+
+/** Deletes all of them. Returns those that are still there, because a program is using them. */
+export async function deleteCopies(): Promise<Copies> {
+  const init = { method: "DELETE", headers: CHANGE };
+  return (await (await ask("/settings-copies", init)).json()) as Copies;
+}
+
 /** Texts belong to their payee: each change needs its revision and gives it a new one. */
 export async function addText(
   { id, revision }: Payee,
@@ -140,6 +159,11 @@ export async function changeText(
 export async function removeText(payee: Payee, textId: string): Promise<Payee> {
   const init = asDelete(payee.revision);
   return (await (await ask(textPath(payee, textId), init)).json()) as Payee;
+}
+
+/** Returns the names in the open files that no payee has, the most frequent first. */
+export async function getNamesWithoutPayee(): Promise<Names> {
+  return (await (await ask("/session/names-without-payee")).json()) as Names;
 }
 
 /** Says what a text would do to the open rows. Saves and changes nothing. */

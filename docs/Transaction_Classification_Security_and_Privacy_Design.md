@@ -96,7 +96,7 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 - Not placed in a synchronized folder. The documentation explains the choice to the user.
 - Copies made before an upgrade stay in the same folder; the last three are kept.
 - **Deleting a payee really removes its name and texts from the settings file.** SQLite normally leaves deleted values readable in the free space of the file, so `secure_delete` is switched on for every connection. A test searches the bytes of the file.
-- The copies made before upgrades can still contain a deleted name. The question before deleting says so and offers to delete those copies too, as a separate choice that is not selected at first. Deleting a payee alone never deletes them.
+- The copies made before upgrades can still contain a deleted name. The question before deleting says so and offers to delete those copies too, as a separate choice that is not selected at first. Deleting a payee alone never deletes them. The payee is deleted first; if that fails, the copies stay. While there are copies, the Payees page lists them in a section of its own, where they can be deleted after a question. Both questions say that there is no way back to the settings from before an upgrade afterwards. If another program is using a copy, the page names it, says to close that program, and offers to try again, also after a reload.
 - What the program cannot promise: while it saves, SQLite keeps the old values in a journal file next to the settings and deletes it afterwards. Like any deleted file, it can stay on the disk until its place is used again. Backups that the user made are not touched either.
 - "Delete all settings" removes the file and these copies after a clear question.
 

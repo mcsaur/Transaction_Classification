@@ -12,6 +12,10 @@ import {
   ApiError,
   changePayee,
   changeText,
+  deleteCopies,
+  deletePayee,
+  getCopies,
+  getNamesWithoutPayee,
   getPayees,
   removeText,
   tryText,
@@ -47,6 +51,33 @@ export function asksEachTime(kind: Payee["kind"]): boolean {
 
 const payees = queryOptions({ queryKey: ["payees"], queryFn: getPayees });
 
+const names = queryOptions({
+  queryKey: ["names-without-payee"],
+  queryFn: getNamesWithoutPayee,
+  gcTime: 0, // they come from the bank files
+});
+
+/** Returns the names in the open files that no payee has. Without open files, it does not ask. */
+export function useNamesWithoutPayee(hasFiles: boolean) {
+  return useQuery({ ...names, enabled: hasFiles });
+}
+
+const copies = queryOptions({ queryKey: ["copies"], queryFn: getCopies });
+
+/** Returns the copies of the settings from before upgrades. */
+export function useCopies() {
+  return useQuery(copies);
+}
+
+/** Deletes all copies. The result names those that are left. */
+export function useDeleteCopies() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: deleteCopies,
+    onSettled: () => client.invalidateQueries(copies),
+  });
+}
+
 /** Returns all payees, sorted by name. */
 export function usePayees() {
   return useQuery(payees);
@@ -68,6 +99,17 @@ export function useSaveText(payee: Payee, replaced?: PayeeText) {
   );
 }
 
+/** Uses the texts of a payee again. Returns the payee with its new revision. */
+export function useSwitchOn() {
+  return usePayeeChange((payee: Payee) =>
+    changePayee(payee, { is_active: true }),
+  );
+}
+
+export function useDeletePayee() {
+  return usePayeeChange(deletePayee);
+}
+
 export function useRemoveText() {
   return usePayeeChange(({ payee, text }: { payee: Payee; text: PayeeText }) =>
     removeText(payee, text.id),
@@ -75,11 +117,16 @@ export function useRemoveText() {
 }
 
 /** Asks for the list again after each change, also a failed one: another tab may be the reason. */
-function usePayeeChange<What>(change: (what: What) => Promise<Payee>) {
+function usePayeeChange<What, Answer>(change: (what: What) => Promise<Answer>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
-    onSettled: () => client.invalidateQueries(payees),
+    onSettled: () =>
+      Promise.all(
+        [payees, names, { queryKey: ["try-text"] }].map((one) =>
+          client.invalidateQueries(one),
+        ),
+      ),
   });
 }
 
@@ -200,17 +247,17 @@ export function whyNotSaved(error: unknown, what: string): string {
   );
 }
 
-/** Says why a text was not removed. */
-export function whyNotRemoved(error: unknown): string {
+/** Says why something was not deleted or switched on, for example "The text was not removed". */
+export function whyNotDone(error: unknown, what: string): string {
   switch (error instanceof ApiError && error.code) {
     case "NO_ANSWER":
-      return "The text was not removed, because the program does not answer. It may have stopped.";
+      return `${what}, because the program does not answer. It may have stopped.`;
     case "START_AGAIN":
-      return "The text was not removed. Start the program again to open a new page.";
+      return `${what}. Start the program again to open a new page.`;
     case "OLD_REVISION":
     case "NOT_FOUND":
-      return "The text was not removed, because the payee was changed in another tab. The list shows the current state.";
+      return `${what}, because the payee was changed in another tab. The list shows the current state.`;
     default:
-      return "The text was not removed. The window of the program shows where the problem is.";
+      return `${what}. The window of the program shows where the problem is.`;
   }
 }

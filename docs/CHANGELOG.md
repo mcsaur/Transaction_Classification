@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Third part of M3-02, second half: names from the open files, cash, and deleting a payee.
+
+- New: the Payees page lists the names in the open files that no payee has. Each can become a new payee, with name, text and bank filled in, or be added to an existing payee, which is found with a search. Nothing is saved before the user saves it.
+- New: if cash rows have no payee, the page offers a payee for cash, or to switch on one that is switched off. If several are in use, it names them.
+- New: a payee can be deleted. The question says that copies from before upgrades can still contain the name, and offers to delete them as a separate choice.
+- Owner decision (Security §7): copies have their own section while there are any, so that deleting copies that are in use can be tried again, also after a reload. The question says that there is no way back to the settings from before an upgrade afterwards.
+- Owner decision (Export Design §4): transfers need no payee only if both accounts are in the program. The page says so, and adds the condition of the same currency, because other pairs are not linked before P1.
+- New in the API: names without a payee come with their banks, the bank's own name for the payee, and how many of their rows could be transfers.
+
 Third part of M3-02, first half: the Payees page.
 
 - New: a page lists the payees with their texts, with a search. It adds and changes payees, and adds, changes and removes texts.

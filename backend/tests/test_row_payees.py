@@ -164,6 +164,74 @@ def test_names_are_counted_once_and_sorted(page: TestClient) -> None:
     ]
 
 
+def test_a_name_comes_with_its_banks_and_possible_transfers(page: TestClient) -> None:
+    accounts = [
+        add_account(page, "one", "Example Bank"),
+        add_account(page, "two", " example  BANK"),
+        add_account(page, "three", "Another Bank"),
+        add_account(page, "four", ""),
+    ]
+    for account in accounts:
+        open_rows(page, ["EXAMPLE STORE"], account)
+    open_rows(page, ["INTERAC E-TRANSFER SEND Sam Sample", "SAM SAMPLE"], accounts[0])
+
+    store, sam = page.get(NAMES).json()["names"]
+
+    assert store == {
+        "name": "example store",
+        "rows": 4,
+        "institutions": [None, "Another Bank", "Example Bank"],
+        "bank_payee": None,
+        "possible_transfers": 0,
+    }
+    assert (sam["rows"], sam["institutions"], sam["possible_transfers"]) == (2, ["Example Bank"], 1)
+
+
+def open_described(page: TestClient, rows: Sequence[tuple[str, str, str]], account: str) -> None:
+    """Open a file with a text, the bank's own name and its category for each row."""
+    header = "Date,Description,Original Description,Category,Amount,Status"
+    lines = [
+        f'2026-10-02,"{own}","{name}",{category},-{number}.50,Posted'
+        for number, (name, own, category) in enumerate(rows, 1)
+    ]
+    state = page.post(
+        FILES, content="\n".join((header, *lines)), headers={"X-File-Name": "b.csv"}
+    ).json()
+    path = f"{FILES}/{state['files'][-1]['id']}"
+    match = {"If-Match": f'"{state["revision"]}"'}
+    assert page.patch(path, json={"account_id": account}, headers=match).status_code == 200
+
+
+def test_the_name_that_a_bank_gives_most_often_is_suggested(page: TestClient) -> None:
+    given = {
+        "EXAMPLE A": ["A rare one", "The usual", "The  usual"],
+        "EXAMPLE B": ["Second", "First", ""],
+        "EXAMPLE C": ["", " "],
+    }
+    rows = [(name, own, "Food") for name, names in given.items() for own in names]
+    open_described(page, rows, add_account(page))
+
+    names = {one["name"]: one["bank_payee"] for one in page.get(NAMES).json()["names"]}
+
+    assert names == {"example a": "The usual", "example b": "First", "example c": None}
+
+
+def test_cash_rows_with_the_same_text_do_not_describe_a_name(page: TestClient) -> None:
+    open_described(page, [("EXAMPLE PLACE", "Machine", "Cash")], add_account(page))
+    there = add_account(page, "two", "Another Bank")
+    open_described(page, [("EXAMPLE PLACE", "Store", "Food")], there)
+
+    assert page.get(NAMES).json()["names"] == [
+        {
+            "name": "example place",
+            "rows": 1,
+            "institutions": ["Another Bank"],
+            "bank_payee": "Store",
+            "possible_transfers": 0,
+        }
+    ]
+
+
 def test_without_open_files_there_are_no_names(page: TestClient) -> None:
     assert page.get(NAMES).json() == {
         "names": [],
