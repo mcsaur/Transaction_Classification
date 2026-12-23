@@ -16,6 +16,7 @@ from transaction_classification.application.categories import (
     NewCategory,
     StarterCategory,
 )
+from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
 from transaction_classification.core.categories import CategoryKind, has_forbidden_character
 
@@ -98,7 +99,9 @@ class MergeInto(BaseModel):
     into_id: str
 
 
-def categories_routes(settings: Settings, starter: Sequence[StarterCategory]) -> APIRouter:
+def categories_routes(
+    settings: Settings, session: Session, starter: Sequence[StarterCategory]
+) -> APIRouter:
     """Return the addresses for the categories of one user."""
     routes = APIRouter()
 
@@ -124,13 +127,13 @@ def categories_routes(settings: Settings, starter: Sequence[StarterCategory]) ->
 
     @routes.delete("/categories/{category_id}", status_code=204)
     def delete_category(category_id: str, if_match: Revision) -> None:
-        """Remove a category that nothing uses."""
-        settings.delete_category(category_id, revision_in(if_match))
+        """Remove a category that nothing uses, also no confirmed row."""
+        session.delete_category(category_id, revision_in(if_match))
 
     @routes.post("/categories/{category_id}/merge")
     def merge_category(category_id: str, target: MergeInto, if_match: Revision) -> MergeAnswer:
         """Give everything that uses this category the other one, and delete it."""
-        changed = settings.merge_category(category_id, revision_in(if_match), target.into_id)
+        changed = session.merge_category(category_id, revision_in(if_match), target.into_id)
         return MergeAnswer(payees=changed)
 
     @routes.get("/starter-categories")

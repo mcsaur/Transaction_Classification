@@ -107,9 +107,15 @@ stateDiagram-v2
     NeedsReview --> LeftOut
     Confirmed --> LeftOut
     LeftOut --> NeedsReview: put back
+    NeedsReview --> MarkedUnknown: user does not know
+    Confirmed --> MarkedUnknown
+    MarkedUnknown --> Confirmed
+    MarkedUnknown --> LeftOut
 ```
 
-Ready and Confirmed rows are exported. When a setting changes, all rows except Confirmed and LeftOut are classified again at once; with a few thousand rows this takes moments and needs no background job.
+Ready and Confirmed rows are exported. When a setting changes, all rows except Confirmed, LeftOut and MarkedUnknown are classified again at once; with a few thousand rows this takes moments and needs no background job.
+
+**Decisions** belong to the account and the transaction. They last while an open file contains the row. Undo takes back up to 100 steps; it never brings back a payee or category that was deleted.
 
 **Changing the mapping of an open file** reads it again. Decisions stay with rows whose transaction number is unchanged; the page says how many could not be kept.
 

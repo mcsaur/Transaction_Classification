@@ -1,20 +1,29 @@
 """The addresses for reviewing the open rows (API Specification, section 3)."""
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Self
 
-from fastapi import APIRouter, Response
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Header, Response
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from transaction_classification.api.revisions import revision_out
+from transaction_classification.api.accounts import Name
+from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.api.session import (
     TransactionAnswer,
     payee_answer,
     transaction_answer,
 )
-from transaction_classification.application.review import Review, ReviewRow, RowFilter
+from transaction_classification.application.decisions import Action, Correction
+from transaction_classification.application.reading import MAX_ROWS
+from transaction_classification.application.review import (
+    ReturnReason,
+    Review,
+    ReviewRow,
+    RowFilter,
+)
 from transaction_classification.application.session import Session
-from transaction_classification.core.review import CategoryReason, RowState
+from transaction_classification.core.categories import CategoryKind
+from transaction_classification.core.review import CategoryReason, RowState, type_with_category
 from transaction_classification.core.types import TransactionType
 
 MOST_ROWS = 200
@@ -62,6 +71,21 @@ class RowCategoryAnswer(BaseModel):
     candidates: list[CategoryCandidate]
 
 
+class DecidedPayee(BaseModel):
+    """The payee of a confirmed row. Without an ID, the name is only for this row."""
+
+    id: str | None
+    name: str
+
+
+class DecisionAnswer(BaseModel):
+    """What the user confirmed. It is shown instead of what the program found."""
+
+    type: TransactionType
+    payee: DecidedPayee
+    category: CategoryCandidate
+
+
 class RowAnswer(TransactionAnswer):
     """An open row with everything that the program found out about it."""
 
@@ -76,6 +100,14 @@ class RowAnswer(TransactionAnswer):
     category: RowCategoryAnswer
     # Never confirmed together with others unless the user selected it.
     asks_each_time: bool
+    # Only for a confirmed row.
+    decision: DecisionAnswer | None
+    # Whether payee, type and category are known, so that the user only has to agree.
+    can_be_confirmed: bool
+    # The type that the row gets with a category of each kind. null: such a category is refused.
+    type_with_category: dict[CategoryKind, TransactionType | None]
+    # Why undoing did not bring back the decision that the row had.
+    returned_because: ReturnReason | None
 
 
 class StateCount(BaseModel):
@@ -95,6 +127,60 @@ class RowsAnswer(BaseModel):
     found: int
     # All open rows, whatever the filter says.
     states: list[StateCount]
+    # How many steps can be taken back.
+    undo_steps: int
+
+
+class PayeeChoice(BaseModel):
+    """A saved payee, or a name that is only for these rows and is not saved."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Id | None = None
+    name: Name | None = None
+
+    @model_validator(mode="after")
+    def _one_of_them(self) -> Self:
+        if (self.id is None) is (self.name is None):
+            message = "needs an ID or a name"
+            raise ValueError(message)
+        return self
+
+
+class RowsToDecide(BaseModel):
+    """What the user decided about one or more rows. Whatever is left out stays as shown."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    row_ids: Annotated[list[Id], Field(min_length=1, max_length=MAX_ROWS)]
+    action: Action
+    # Only for "correct".
+    payee: PayeeChoice | None = None
+    type: TransactionType | None = None
+    category_id: Id | None = None
+
+    @model_validator(mode="after")
+    def _values_only_to_correct(self) -> Self:
+        has_values = any((self.payee, self.type, self.category_id))
+        if has_values is not (self.action is Action.CORRECT):
+            message = "only a correction has values, and it needs at least one"
+            raise ValueError(message)
+        return self
+
+
+class ChangedRows(BaseModel):
+    """What a decision did."""
+
+    revision: int
+    rows: int
+    undo_steps: int
+
+
+class UndoneRows(ChangedRows):
+    """What undoing did."""
+
+    # Rows that went back to review, because their payee or category was deleted.
+    returned: int
 
 
 def review_routes(session: Session) -> APIRouter:
@@ -114,6 +200,30 @@ def review_routes(session: Session) -> APIRouter:
             rows=[_row(review, one) for one in found[wanted.offset : wanted.offset + wanted.limit]],
             found=len(found),
             states=[StateCount(state=one, rows=states[one]) for one in RowState if one in states],
+            undo_steps=session.undo_steps,
+        )
+
+    @routes.post("/session/decisions")
+    def decide_rows(
+        wanted: RowsToDecide, if_match: Annotated[str, Header()], response: Response
+    ) -> ChangedRows:
+        """Decide about all of these rows as one step, or about none."""
+        payee = wanted.payee or PayeeChoice.model_construct()
+        correction = Correction(payee.id, payee.name, wanted.type, wanted.category_id)
+        done = session.decide(wanted.row_ids, wanted.action, correction, revision_in(if_match))
+        response.headers["ETag"] = revision_out(done.revision)
+        return ChangedRows(revision=done.revision, rows=done.rows, undo_steps=done.undo_steps)
+
+    @routes.post("/session/undo")
+    def undo_decision(if_match: Annotated[str, Header()], response: Response) -> UndoneRows:
+        """Take back the latest step."""
+        done = session.undo(revision_in(if_match))
+        response.headers["ETag"] = revision_out(done.revision)
+        return UndoneRows(
+            revision=done.revision,
+            rows=done.rows,
+            undo_steps=done.undo_steps,
+            returned=done.returned,
         )
 
     return routes
@@ -134,6 +244,25 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
             candidates=[_category(review, one) for one in row.category.candidates],
         ),
         asks_each_time=row.asks_each_time,
+        decision=_decision(review, row) if row.state is RowState.CONFIRMED else None,
+        can_be_confirmed=review.can_be_confirmed(row),
+        type_with_category={
+            kind: type_with_category(
+                transaction.type_decision.type, kind, transaction.type_decision.direction
+            )
+            for kind in CategoryKind
+        },
+        returned_because=row.decision and row.decision.returned_because,
+    )
+
+
+def _decision(review: Review, row: ReviewRow) -> DecisionAnswer:
+    # A saved payee is shown with its name of today.
+    name = row.payee_name or review.payees.names[row.payee_id or ""]
+    return DecisionAnswer(
+        type=row.type,
+        payee=DecidedPayee(id=row.payee_id, name=name),
+        category=_category(review, row.category_id or ""),
     )
 
 

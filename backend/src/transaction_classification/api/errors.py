@@ -31,6 +31,14 @@ from transaction_classification.application.categories import (
     UnknownCategoryError,
     WrongParentError,
 )
+from transaction_classification.application.decisions import (
+    CategoryDoesNotSuitError,
+    ConfirmedRowsUseItError,
+    NothingToUndoError,
+    RowCannotBeDecidedError,
+    RowNotCompleteError,
+    RowNotFoundError,
+)
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
 from transaction_classification.application.payees import (
     AliasTakenBySwitchedOffError,
@@ -86,6 +94,11 @@ class Code(StrEnum):
     UNKNOWN_CATEGORY = "UNKNOWN_CATEGORY"
     ARCHIVED_CATEGORY = "ARCHIVED_CATEGORY"
     CANNOT_MERGE = "CANNOT_MERGE"
+    ROW_NOT_COMPLETE = "ROW_NOT_COMPLETE"
+    ROW_CANNOT_BE_DECIDED = "ROW_CANNOT_BE_DECIDED"
+    CATEGORY_DOES_NOT_SUIT = "CATEGORY_DOES_NOT_SUIT"
+    NOTHING_TO_UNDO = "NOTHING_TO_UNDO"
+    CONFIRMED_ROWS_USE_IT = "CONFIRMED_ROWS_USE_IT"
     ACCOUNT_CANNOT_BE_USED = "ACCOUNT_CANNOT_BE_USED"
     LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
@@ -208,6 +221,28 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         "Only a category without others below it can be merged, into another one of its kind.",
     ),
     CategoriesExistError: (409, Code.CATEGORIES_EXIST, "There are categories already."),
+    RowNotFoundError: (404, Code.NOT_FOUND, "This row is not open."),
+    RowNotCompleteError: (
+        409,
+        Code.ROW_NOT_COMPLETE,
+        "A row needs a payee, a known type and a category. Nothing was changed.",
+    ),
+    RowCannotBeDecidedError: (
+        409,
+        Code.ROW_CANNOT_BE_DECIDED,
+        "This is not possible for a row that is left out or older than the changeover date.",
+    ),
+    CategoryDoesNotSuitError: (
+        409,
+        Code.CATEGORY_DOES_NOT_SUIT,
+        "This category does not suit the type of the row. Nothing was changed.",
+    ),
+    NothingToUndoError: (409, Code.NOTHING_TO_UNDO, "There is nothing to take back."),
+    ConfirmedRowsUseItError: (
+        409,
+        Code.CONFIRMED_ROWS_USE_IT,
+        "A confirmed row still uses it. Change that row first, or finish the review.",
+    ),
     LayoutNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
     LayoutNameTakenError: (409, Code.LAYOUT_NAME_TAKEN, "Another layout has this name already."),
     LayoutKeyTakenError: (409, Code.LAYOUT_KEY_TAKEN, "Another layout has this key already."),

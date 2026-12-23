@@ -101,6 +101,8 @@ class FileAnswer(BaseModel):
     account_id: str | None
     # Other accounts for which the same content is open. One of them is probably wrong.
     also_open_for: list[str]
+    # How many decisions are lost if this file is closed or gets another account.
+    own_decisions: int
     reading: FileReading | None
 
 
@@ -537,6 +539,7 @@ def _file(state: FileState) -> FileAnswer:
         layout_choices=[LayoutChoice(key=one.key, name=one.name) for one in file.choices],
         account_id=file.account_id,
         also_open_for=list(state.also_open_for),
+        own_decisions=state.own_decisions,
         reading=reading,
     )
 

@@ -314,7 +314,7 @@
       },
       "delete": {
         "summary": "Delete Category",
-        "description": "Remove a category that nothing uses.",
+        "description": "Remove a category that nothing uses, also no confirmed row.",
         "operationId": "delete_category",
         "parameters": [
           {
@@ -1489,6 +1489,96 @@
         }
       }
     },
+    "/session/decisions": {
+      "post": {
+        "summary": "Decide Rows",
+        "description": "Decide about all of these rows as one step, or about none.",
+        "operationId": "decide_rows",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RowsToDecide"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedRows"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/undo": {
+      "post": {
+        "summary": "Undo Decision",
+        "description": "Take back the latest step.",
+        "operationId": "undo_decision",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoneRows"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quit": {
       "post": {
         "summary": "Quit Program",
@@ -1712,6 +1802,18 @@
         "type": "object",
         "title": "AccountToChange",
         "description": "What to change. Whatever is left out stays as it is."
+      },
+      "Action": {
+        "type": "string",
+        "enum": [
+          "confirm",
+          "correct",
+          "unknown",
+          "leave_out",
+          "put_back"
+        ],
+        "title": "Action",
+        "description": "What the user does with rows. A code never changes its meaning."
       },
       "AliasAnswer": {
         "properties": {
@@ -2165,6 +2267,30 @@
         "title": "ChangedAccountAnswer",
         "description": "An account after a change."
       },
+      "ChangedRows": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "undo_steps": {
+            "type": "integer",
+            "title": "Undo Steps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "rows",
+          "undo_steps"
+        ],
+        "title": "ChangedRows",
+        "description": "What a decision did."
+      },
       "ColorMode": {
         "type": "string",
         "enum": [
@@ -2330,6 +2456,53 @@
         "title": "DateFormat",
         "description": "How a bank writes dates. Always chosen by a profile or the user, never guessed."
       },
+      "DecidedPayee": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DecidedPayee",
+        "description": "The payee of a confirmed row. Without an ID, the name is only for this row."
+      },
+      "DecisionAnswer": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "payee": {
+            "$ref": "#/components/schemas/DecidedPayee"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryCandidate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "payee",
+          "category"
+        ],
+        "title": "DecisionAnswer",
+        "description": "What the user confirmed. It is shown instead of what the program found."
+      },
       "Direction": {
         "type": "string",
         "enum": [
@@ -2425,6 +2598,10 @@
             "type": "array",
             "title": "Also Open For"
           },
+          "own_decisions": {
+            "type": "integer",
+            "title": "Own Decisions"
+          },
           "reading": {
             "anyOf": [
               {
@@ -2445,6 +2622,7 @@
           "layout_choices",
           "account_id",
           "also_open_for",
+          "own_decisions",
           "reading"
         ],
         "title": "FileAnswer",
@@ -3309,6 +3487,41 @@
         "title": "PayeeCandidate",
         "description": "A payee that fits a row."
       },
+      "PayeeChoice": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PayeeChoice",
+        "description": "A saved payee, or a name that is only for these rows and is not saved."
+      },
       "PayeeKind": {
         "type": "string",
         "enum": [
@@ -3673,6 +3886,15 @@
         "title": "Reference",
         "description": "A part of a text that can change every time and says nothing about the payee."
       },
+      "ReturnReason": {
+        "type": "string",
+        "enum": [
+          "payee_deleted",
+          "category_deleted"
+        ],
+        "title": "ReturnReason",
+        "description": "Why undoing did not bring back a decision. A code never changes its meaning."
+      },
       "RowAnswer": {
         "properties": {
           "line": {
@@ -3759,6 +3981,47 @@
           "asks_each_time": {
             "type": "boolean",
             "title": "Asks Each Time"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecisionAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_be_confirmed": {
+            "type": "boolean",
+            "title": "Can Be Confirmed"
+          },
+          "type_with_category": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TransactionType"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CategoryKind"
+            },
+            "type": "object",
+            "title": "Type With Category"
+          },
+          "returned_because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReturnReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -3779,7 +4042,11 @@
           "bank_category",
           "state",
           "category",
-          "asks_each_time"
+          "asks_each_time",
+          "decision",
+          "can_be_confirmed",
+          "type_with_category",
+          "returned_because"
         ],
         "title": "RowAnswer",
         "description": "An open row with everything that the program found out about it."
@@ -3855,7 +4122,10 @@
         "type": "string",
         "enum": [
           "needs_review",
-          "before_changeover"
+          "before_changeover",
+          "confirmed",
+          "marked_unknown",
+          "left_out"
         ],
         "title": "RowState",
         "description": "What happens to a row next. A code never changes its meaning."
@@ -3883,6 +4153,10 @@
             },
             "type": "array",
             "title": "States"
+          },
+          "undo_steps": {
+            "type": "integer",
+            "title": "Undo Steps"
           }
         },
         "type": "object",
@@ -3890,10 +4164,70 @@
           "revision",
           "rows",
           "found",
-          "states"
+          "states",
+          "undo_steps"
         ],
         "title": "RowsAnswer",
         "description": "A part of the rows that were found, by date."
+      },
+      "RowsToDecide": {
+        "properties": {
+          "row_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 50000,
+            "minItems": 1,
+            "title": "Row Ids"
+          },
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "row_ids",
+          "action"
+        ],
+        "title": "RowsToDecide",
+        "description": "What the user decided about one or more rows. Whatever is left out stays as shown."
       },
       "RowsToFind": {
         "properties": {
@@ -4705,6 +5039,35 @@
         "title": "TypeSource",
         "description": "Which step decided the type. Shown on the row."
       },
+      "UndoneRows": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "undo_steps": {
+            "type": "integer",
+            "title": "Undo Steps"
+          },
+          "returned": {
+            "type": "integer",
+            "title": "Returned"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "rows",
+          "undo_steps",
+          "returned"
+        ],
+        "title": "UndoneRows",
+        "description": "What undoing did."
+      },
       "ValueProblem": {
         "type": "string",
         "enum": [
@@ -4739,6 +5102,11 @@
           "UNKNOWN_CATEGORY",
           "ARCHIVED_CATEGORY",
           "CANNOT_MERGE",
+          "ROW_NOT_COMPLETE",
+          "ROW_CANNOT_BE_DECIDED",
+          "CATEGORY_DOES_NOT_SUIT",
+          "NOTHING_TO_UNDO",
+          "CONFIRMED_ROWS_USE_IT",
           "ACCOUNT_CANNOT_BE_USED",
           "LAYOUT_NAME_TAKEN",
           "LAYOUT_KEY_TAKEN",

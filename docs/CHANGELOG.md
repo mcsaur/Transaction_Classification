@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Second part of M4-01: decisions and undo.
+
+- New in the API: `POST /session/decisions` confirms, corrects, leaves out, puts back or marks rows, all or none. `POST /session/undo` takes back up to 100 steps.
+- Choosing a category sets the type of a possible transfer or an unknown type. The other types are strict, also for the user, so a refund never becomes income (Engine Design §4.1 changed).
+- A name typed in a correction is only for these rows and is not saved.
+- A payee or category that a confirmed row uses cannot be deleted. After a merge, confirmed rows and older undo steps use the category that stays. Undoing never brings back something deleted: the row goes back to review and says why.
+- New state "marked as unknown" (System Architecture §4).
+- Roadmap: what the page does after a `412` and after changes in the same tab (part 3).
+
 First part of M4-01: the rows of the review.
 
 - New in the API: `POST /session/rows` finds open rows with a filter. Each has a state, a suggested category if exactly one possible category suits its type, and a reason. No row is ready by itself yet.

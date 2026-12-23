@@ -112,7 +112,7 @@ The checked patterns for Simplii and USAA are in [Import Profiles](Transaction_C
 
 A zero amount is always `unknown`. An assumed expense takes part in rules like any other expense.
 
-Automatic steps may only use these kinds of category. A person may choose any category, and an "always" choice repeats what the person chose:
+These kinds of category suit a type. This holds for automatic steps and for the user, who can choose another type first:
 
 | Type | Kinds |
 |---|---|
@@ -122,6 +122,17 @@ Automatic steps may only use these kinds of category. A person may choose any ca
 | `income` | income |
 | `transfer_candidate` | transfer, neutral |
 | `unknown` | none |
+
+**Choosing a category can set the type,** but only for a possible transfer and an unknown type. The page shows the new type before the user confirms:
+
+| Chosen category | Money in | Money out |
+|---|---|---|
+| expense | `refund` | `expense` |
+| income | `income` | refused |
+| transfer | `transfer_candidate` | `transfer_candidate` |
+| neutral | stays; an unknown type is chosen by the user | the same |
+
+So the repayment of a friend goes to the category of the purchase (OD-28). All other types stay as they are. If the user chose the type, it stays with another category too.
 
 So a transfer never becomes spending by itself. A refund goes to the category of the original purchase. If that is unknown, suggest the payee's usual category and ask. Whether a loan payment is interest or repayment cannot be seen in the text and is not guessed.
 
@@ -235,7 +246,8 @@ Once the user has chosen "always", the answer is saved with the payee, and nobod
 
 | Situation | State of the row |
 |---|---|
-| User confirmed or corrected | Confirmed; never changed automatically |
+| User confirmed or corrected | Confirmed; never changed automatically, except after a merge that the user started |
+| User marked it as unknown, or left it out | Marked as unknown, or left out; never changed automatically |
 | Automatic rule | Ready |
 | "Always" choice | Ready |
 | Rule with `suggest`, hint or bank category | Needs review, with a suggestion |

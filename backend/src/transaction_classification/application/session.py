@@ -3,6 +3,7 @@
 import threading
 import uuid
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
 from transaction_classification.application.bank_rows import (
@@ -10,6 +11,15 @@ from transaction_classification.application.bank_rows import (
     Totals,
     add_up,
     to_transactions,
+)
+from transaction_classification.application.decisions import (
+    Action,
+    ConfirmedRowsUseItError,
+    Correction,
+    Decisions,
+    Place,
+    RowNotFoundError,
+    decide,
 )
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
@@ -22,7 +32,7 @@ from transaction_classification.application.reading import (
     FileRefusedError,
     SourceFile,
 )
-from transaction_classification.application.review import OpenRow, Review, review
+from transaction_classification.application.review import OpenRow, Review, ReviewRow, review
 from transaction_classification.application.row_payees import (
     NamesWithoutPayee,
     PayeesInUse,
@@ -92,6 +102,8 @@ class FileState:
     already_open: int
     # Other accounts for which the same content is open. One of them is probably wrong (FIN-08).
     also_open_for: tuple[str, ...]
+    # Of rows that no other open file contains. Closing the file or another account loses them.
+    own_decisions: int
 
 
 @dataclass(frozen=True)
@@ -102,6 +114,17 @@ class SessionState:
     files: tuple[FileState, ...]
     # By account, with each transaction once.
     accounts: dict[str, Totals]
+
+
+@dataclass(frozen=True)
+class Done:
+    """What a decision or undoing did."""
+
+    revision: int
+    rows: int
+    undo_steps: int
+    # Rows that went back to review, because their payee or category was deleted.
+    returned: int = 0
 
 
 @dataclass(frozen=True)
@@ -127,7 +150,8 @@ class Session:
         # The changes of the settings are added, see _current().
         self._revision = 1
         # What the page calls each open row. Kept as long as an open file contains the row.
-        self._row_ids: dict[tuple[str, RowKey], str] = {}
+        self._row_ids: dict[Place, str] = {}
+        self._decisions = Decisions()
         # Until something changes, because the page asks for one part after another.
         self._review: Review | None = None
         self._lock = threading.RLock()
@@ -136,6 +160,7 @@ class Session:
         """Return what is open."""
         with self._lock:
             files = []
+            own = self._own_decisions()
             once: dict[tuple[str, Currency], dict[RowKey, BankTransaction]] = {}
             for file in self._files.values():
                 totals, already_open = None, 0
@@ -147,7 +172,9 @@ class Session:
                         known.setdefault(key, row)
                     already_open = len(rows) - (len(known) - before)
                     totals = add_up(rows, file.currency)
-                files.append(FileState(file, totals, already_open, self._other_accounts(file)))
+                files.append(
+                    FileState(file, totals, already_open, self._other_accounts(file), own[file.id])
+                )
             accounts = {
                 account_id: add_up(tuple(rows.values()), currency)
                 for (account_id, currency), rows in once.items()
@@ -179,7 +206,7 @@ class Session:
             revision = self._current()
             if self._review is None or self._review.revision != revision:
                 rows = [
-                    OpenRow(self._row_ids[place], file_id, place[0], row)
+                    OpenRow(self._row_ids[place], file_id, place[0], row, self._decisions.of(place))
                     for place, (file_id, row) in self._rows_once().items()
                 ]
                 self._review = review(
@@ -190,6 +217,77 @@ class Session:
                     self._settings.categories(),
                 )
             return self._review
+
+    @property
+    def undo_steps(self) -> int:
+        """Return how many steps can be taken back."""
+        with self._lock:
+            return self._decisions.steps
+
+    def decide(
+        self, row_ids: Sequence[str], action: Action, correction: Correction, revision: int
+    ) -> Done:
+        """Decide about rows as one step: all of them or none.
+
+        Raise RowNotFoundError, OldRevisionError, or the errors of decisions.decide().
+        """
+        with self._lock:
+            self._check(revision)
+            review = self.review()
+            rows: dict[str, ReviewRow] = {one.id: one for one in review.rows}
+            places = {row_id: place for place, row_id in self._row_ids.items()}
+            if not rows.keys() >= set(row_ids):
+                raise RowNotFoundError
+            new = {places[one]: decide(review, rows[one], action, correction) for one in row_ids}
+            self._check(revision)  # the settings can have changed since then
+            changed = self._decisions.add(new)
+            if changed:
+                self._decided()
+            return Done(self._current(), changed, self._decisions.steps)
+
+    def undo(self, revision: int) -> Done:
+        """Take back the latest step. Raise NothingToUndoError or OldRevisionError."""
+        with self._lock:
+            self._check(revision)
+            places = self._decisions.undo()
+            self._decided()
+            decisions = [self._decisions.of(place) for place in places]
+            returned = sum(bool(one and one.returned_because) for one in decisions)
+            return Done(self._current(), len(places), self._decisions.steps, returned)
+
+    # Decisions name payees and categories, so these changes of the settings go through the session.
+
+    def merge_category(self, category_id: str, revision: int, into_id: str) -> int:
+        """Merge a category, also in the decisions. As Settings.merge_category."""
+        with self._lock:
+            changed = self._settings.merge_category(category_id, revision, into_id)
+            self._decisions.merge(category_id, into_id)
+            self._review = None
+            return changed
+
+    def delete_category(self, category_id: str, revision: int) -> None:
+        """Delete a category that no confirmed row has. As Settings.delete_category.
+
+        Raise ConfirmedRowsUseItError.
+        """
+        with self._lock:
+            if self._decisions.uses(category_id=category_id):
+                raise ConfirmedRowsUseItError
+            self._settings.delete_category(category_id, revision)
+            self._decisions.forget_category(category_id)
+            self._review = None
+
+    def delete_payee(self, payee_id: str, revision: int) -> None:
+        """Delete a payee that no confirmed row has. As Settings.delete_payee.
+
+        Raise ConfirmedRowsUseItError.
+        """
+        with self._lock:
+            if self._decisions.uses(payee_id=payee_id):
+                raise ConfirmedRowsUseItError
+            self._settings.delete_payee(payee_id, revision)
+            self._decisions.forget_payee(payee_id)
+            self._review = None
 
     def payees_in_use(self) -> PayeesInUse:
         """Return what decides the payee of a row now.
@@ -237,9 +335,9 @@ class Session:
             ]
             return rows, sum(file.content is None for file in self._files.values())
 
-    def _rows_once(self) -> dict[tuple[str, RowKey], tuple[str, BankTransaction]]:
+    def _rows_once(self) -> dict[Place, tuple[str, BankTransaction]]:
         """Return the file and the transaction by account and content, in the order of the files."""
-        once: dict[tuple[str, RowKey], tuple[str, BankTransaction]] = {}
+        once: dict[Place, tuple[str, BankTransaction]] = {}
         for file in self._files.values():
             if file.account_id is None or file.content is None:
                 continue
@@ -410,6 +508,19 @@ class Session:
         if revision != self._current():
             raise OldRevisionError
 
+    def _decided(self) -> None:
+        self._revision += 1
+        self._review = None
+
+    def _own_decisions(self) -> Counter[str]:
+        """Count for each file the decided rows that only this file contains."""
+        files_with: dict[Place, set[str]] = {}
+        for file in self._files.values():
+            for key in file.keys if file.account_id else ():
+                if self._decisions.is_decided(place := (file.account_id or "", key)):
+                    files_with.setdefault(place, set()).add(file.id)
+        return Counter(next(iter(files)) for files in files_with.values() if len(files) == 1)
+
     def _current(self) -> int:
         """Return the revision. It also grows with changes of the settings that concern rows."""
         return self._revision + self._settings.row_changes()
@@ -418,9 +529,9 @@ class Session:
         self._revision += 1
         self._review = None
         # Forgets the rows that are not open any more.
-        self._row_ids = {
-            place: self._row_ids.get(place) or str(uuid.uuid4()) for place in self._rows_once()
-        }
+        rows = self._rows_once()
+        self._row_ids = {place: self._row_ids.get(place) or str(uuid.uuid4()) for place in rows}
+        self._decisions.keep_only(rows)
         return self.state()
 
     def _currency_to_use(self, account_id: str) -> Currency:
