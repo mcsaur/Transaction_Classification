@@ -23,7 +23,6 @@ from transaction_classification.application.categories import (
     CategoriesExistError,
     Category,
     CategoryInUseError,
-    CategoryKind,
     CategoryNameTakenByArchivedError,
     CategoryNameTakenError,
     CategoryNotFoundError,
@@ -32,6 +31,7 @@ from transaction_classification.application.categories import (
     WrongParentError,
 )
 from transaction_classification.application.settings import OldRevisionError
+from transaction_classification.core.categories import CategoryKind
 from transaction_classification.main import PACKS_FOLDER
 
 EXPENSE, INCOME = CategoryKind.EXPENSE, CategoryKind.INCOME

@@ -1,17 +1,9 @@
 """The categories that the program remembers for a user (Taxonomy Design)."""
 
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import TypedDict
 
-
-class CategoryKind(StrEnum):
-    """What a category means in a budget, in the order of the page. A code never changes."""
-
-    EXPENSE = "expense"
-    INCOME = "income"
-    TRANSFER = "transfer"
-    NEUTRAL = "neutral"
+from transaction_classification.core.categories import CategoryKind
 
 
 @dataclass(frozen=True)

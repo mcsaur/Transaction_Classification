@@ -125,6 +125,15 @@ def use_everything(browser: Browser) -> None:
                     "POST", "/session/try-text", json.dumps(attempt).encode(), **as_json
                 )
                 assert status == 200
+            status, shown = browser.send(
+                "POST", "/session/rows", json.dumps({"text": TEXT}).encode(), **as_json
+            )
+            assert status == 200
+            assert AMOUNT in shown
+            unknown = json.dumps({"text": TEXT, "state": TEXT}).encode()
+            status, shown = browser.send("POST", "/session/rows", unknown, **as_json)
+            assert status == 422
+            assert TEXT not in shown
             wrong = {**tried, "institution": " ", "other": TEXT}
             status, shown = browser.send(
                 "POST", "/session/try-text", json.dumps(wrong).encode(), **as_json

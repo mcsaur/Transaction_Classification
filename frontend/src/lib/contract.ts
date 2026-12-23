@@ -401,6 +401,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Rows
+         * @description Return the open rows that the filter describes. Changes nothing.
+         */
+        post: operations["find_rows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quit": {
         parameters: {
             query?: never;
@@ -578,6 +598,18 @@ export interface components {
             revision: number;
         };
         /**
+         * CategoryCandidate
+         * @description A category that suits a row.
+         */
+        CategoryCandidate: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Parent Name */
+            parent_name: string | null;
+        };
+        /**
          * CategoryColumn
          * @description The bank's own category.
          */
@@ -596,6 +628,12 @@ export interface components {
          * @enum {string}
          */
         CategoryKind: "expense" | "income" | "transfer" | "neutral";
+        /**
+         * CategoryReason
+         * @description Why a row has a suggested category, or why it has none. A code never changes its meaning.
+         * @enum {string}
+         */
+        CategoryReason: "one_possible" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
         /**
          * CategoryToAdd
          * @description A new category. Either a kind, or the parent, which has a kind already.
@@ -1261,6 +1299,53 @@ export interface components {
          */
         Reference: "foreign_amount" | "store_number" | "masked_number" | "order_number" | "bill_code";
         /**
+         * RowAnswer
+         * @description An open row with everything that the program found out about it.
+         */
+        RowAnswer: {
+            /** Line */
+            line: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Currency Code */
+            currency_code: string;
+            /** Original Text */
+            original_text: string;
+            /** Cleaned Text */
+            cleaned_text: string;
+            type: components["schemas"]["TransactionType"];
+            type_reason: components["schemas"]["TypeReasonAnswer"];
+            payee: components["schemas"]["RowPayeeAnswer"] | null;
+            /** Id */
+            id: string;
+            /** File Id */
+            file_id: string;
+            /** Account Id */
+            account_id: string;
+            /** Bank Payee */
+            bank_payee: string | null;
+            /** Bank Category */
+            bank_category: string | null;
+            state: components["schemas"]["RowState"];
+            category: components["schemas"]["RowCategoryAnswer"];
+            /** Asks Each Time */
+            asks_each_time: boolean;
+        };
+        /**
+         * RowCategoryAnswer
+         * @description The category that a row could have and why. A single candidate is the suggestion.
+         */
+        RowCategoryAnswer: {
+            reason: components["schemas"]["CategoryReason"];
+            /** Candidates */
+            candidates: components["schemas"]["CategoryCandidate"][];
+        };
+        /**
          * RowPayeeAnswer
          * @description The payee of a row and why. The page writes the reason as a sentence.
          */
@@ -1276,6 +1361,62 @@ export interface components {
          * @enum {string}
          */
         RowProblem: "broken_quotes" | "wrong_number_of_columns" | "value_too_long" | "no_text" | "not_one_amount" | "unexpected_sign" | "unknown_status";
+        /**
+         * RowState
+         * @description What happens to a row next. A code never changes its meaning.
+         * @enum {string}
+         */
+        RowState: "needs_review" | "before_changeover";
+        /**
+         * RowsAnswer
+         * @description A part of the rows that were found, by date.
+         */
+        RowsAnswer: {
+            /** Revision */
+            revision: number;
+            /** Rows */
+            rows: components["schemas"]["RowAnswer"][];
+            /** Found */
+            found: number;
+            /** States */
+            states: components["schemas"]["StateCount"][];
+        };
+        /**
+         * RowsToFind
+         * @description Which rows to send. Everything that is left out does not matter.
+         */
+        RowsToFind: {
+            state?: components["schemas"]["RowState"] | null;
+            /** Account Id */
+            account_id?: string | null;
+            /** First Date */
+            first_date?: string | null;
+            /** Last Date */
+            last_date?: string | null;
+            type?: components["schemas"]["TransactionType"] | null;
+            /** Has Payee */
+            has_payee?: boolean | null;
+            /** Has Category */
+            has_category?: boolean | null;
+            /** Payee Id */
+            payee_id?: string | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Bank Category */
+            bank_category?: string | null;
+            /** Text */
+            text?: string | null;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
+             * Limit
+             * @default 100
+             */
+            limit: number;
+        };
         /**
          * SessionAnswer
          * @description Everything that is open. Every change answers with the new state.
@@ -1333,6 +1474,15 @@ export interface components {
             kind: components["schemas"]["CategoryKind"];
             /** Children */
             children: components["schemas"]["StarterCategoryAnswer"][];
+        };
+        /**
+         * StateCount
+         * @description How many open rows are in a state.
+         */
+        StateCount: {
+            state: components["schemas"]["RowState"];
+            /** Rows */
+            rows: number;
         };
         /**
          * StatusColumn
@@ -2686,6 +2836,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrialAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    find_rows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RowsToFind"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RowsAnswer"];
                 };
             };
             /** @description Any error */

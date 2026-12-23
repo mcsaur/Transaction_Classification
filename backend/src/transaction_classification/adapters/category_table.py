@@ -19,7 +19,6 @@ from transaction_classification.application.categories import (
     Category,
     CategoryChange,
     CategoryInUseError,
-    CategoryKind,
     CategoryNameTakenByArchivedError,
     CategoryNameTakenError,
     CategoryNotFoundError,
@@ -29,6 +28,7 @@ from transaction_classification.application.categories import (
     WrongParentError,
 )
 from transaction_classification.application.settings import OldRevisionError
+from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.cleanup import simple_text
 
 _KINDS = list(CategoryKind)

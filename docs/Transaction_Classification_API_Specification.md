@@ -85,7 +85,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 
 | Method and path | Purpose |
 |---|---|
-| `GET /session` | Revision, open files with counts and totals, and totals per account with each transaction once. Counts per state follow in M4 |
+| `GET /session` | Revision, open files with counts and totals, and totals per account with each transaction once. Counts per state are in the answer of `/session/rows` |
 | `DELETE /session` | Finish: discard everything |
 | `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`, percent-encoded, because file names can contain accents. The file has no amounts yet, because its currency comes from the account. A file that no layout fits, or several do, opens without a layout: `profile_key` is `null`, and `layout_choices` lists the layouts that fit. Only files that are too large, too long, empty or not text are refused |
 | `GET /session/files/{file_id}` | The first ten transactions, each with the original and the cleaned text, its type and why (`type_reason`: the step, the direction and the pattern of the layout, never more of the row), its payee and why (`payee`, see below), the lines skipped, and the invalid rows with line, reason and column |
@@ -94,8 +94,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 | `DELETE /session/files/{file_id}` | Close one file and drop its rows |
 | `GET /session/names-without-payee` | The cleaned names that no payee has, the first 200. Each with its number of rows, the banks of its accounts (`null` for an account without a bank name), the name that the bank itself gives most often (`bank_payee`), and how many of its rows could be transfers (`possible_transfers`, the type `transfer_candidate`). Also how many open rows have a payee or not, by reason |
 | `POST /session/try-text` | What an identifying text would do to the open rows: how many fit, how many it would decide, their names (the first 50), and how many rows it would take from which payee. For a whole name, `shared_start` is a start that other names without a payee have too, with their number (Engine Design §5.1), otherwise `null`. The body is a text as in §4.2, for a new payee or with `payee_id`; `alias_id` is the text that it would replace. Saves and changes nothing |
-| `GET /session/rows` | Filter by state, account, date, type, payee, category, bank category or text |
-| `GET /session/rows/{row_id}` | Original text, cleaned text, type, payee, category, each with method and reason, and other candidates |
+| `POST /session/rows` | The open rows by date, each once, with original and cleaned text, type, payee and category, each with its reason and candidates. The filter is in the body, because it can contain a name (see below). Changes nothing |
 | `POST /session/decisions` | Decide one or more rows (§3.1) |
 | `POST /session/undo` | Take back the latest change of this session |
 | `GET /session/transfers` | Paired, proposed and waiting transfers |
@@ -105,7 +104,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 
 Opening a file with more than 20 MiB, or a session with more than 50,000 rows, is refused with `413` (OD-20).
 
-**State and revision.** Every change answers with the whole new state, as in `GET /session`, and its revision. Changing the account, closing a file and finishing need `If-Match`. Opening a file does not, because it overwrites nothing. The revision never starts again while the program runs.
+**State and revision.** Every change answers with the whole new state, as in `GET /session`, and its revision. Changing the account, closing a file and finishing need `If-Match`. The revision also grows with each saved change of an account, payee or category, because it can concern open rows. A new account cannot, so it does not count. Opening a file does not, because it overwrites nothing. The revision never starts again while the program runs.
 
 **Overlapping files.** Rows of one account are compared by date, amount, text and counter, as in the transaction number (Export Design §3). `already_open` says how many transactions of a file an earlier open file contains already. `also_open_for` names other accounts for which the same content is open, also under another file name; the page shows a warning (FIN-08).
 
@@ -120,6 +119,23 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 | `no_match` | No text fits |
 | `several_texts` | Several payees have the same text |
 | `no_cash_payee`, `several_cash_payees` | Cash, but there is no payee of that kind, or more than one |
+
+**Rows of the review.** Everything in the filter is optional: `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the suggested one), `bank_category`, and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time.
+
+| `state` | Meaning |
+|---|---|
+| `needs_review` | The user decides |
+| `before_changeover` | Older than the changeover date of the account; never exported |
+
+The other states follow with the decisions (M4-01, part 2). The category has one of these reasons:
+
+| `reason` | Meaning |
+|---|---|
+| `one_possible` | One possible category of the payee suits the type. It is suggested |
+| `several_possible` | Several do. `candidates` lists them, and the user chooses |
+| `no_payee`, `type_unknown` | The payee or the type is not known |
+| `none_chosen` | The payee has no possible categories |
+| `none_suitable` | They are archived or do not suit the type (Engine Design §4.1) |
 
 **Counting names.** Each transaction counts once, also if several open files contain it. Lists have the most frequent name first, then by name, and `names_not_shown` says how many are missing. `files_not_counted` says how many open files have no account or no layout yet, so that their rows are not counted.
 
@@ -196,7 +212,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
-After a change that can affect open rows, the session gets a new revision. This follows for payees and their texts in M4-01, because nothing depends on it before the review.
+After a change that can affect open rows, the session gets a new revision. See "State and revision" in §3.
 
 ### 4.1 Accounts
 

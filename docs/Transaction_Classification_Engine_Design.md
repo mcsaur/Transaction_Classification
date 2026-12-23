@@ -53,6 +53,8 @@ class Step(Protocol):
     def evaluate(self, tx: Transaction, settings: Settings) -> Result: ...
 ```
 
+The code so far: `core/review.py` suggests from the possible categories. The other steps follow with their issues.
+
 A step is a pure function: same transaction and settings, same result. It does not read files, save anything or call the network. The session service runs the steps and keeps the results in memory. When a setting changes, all rows that the user has not confirmed or left out are evaluated again.
 
 ## 4. Cleanup and type (P0)
@@ -214,7 +216,7 @@ For stores that sell everything, the page says that one category may not fit.
 
 ### 8.2 Suggestions
 
-1. The payee's possible categories. One is suggested; several are shown as a choice.
+1. The payee's possible categories that are in use and suit the type (§4.1). One is suggested; several are shown as a choice.
 2. The bank's category, if the user mapped it to one of their own. Good for confirming many rows at once, but never automatic, because banks are sometimes wrong.
 
 ### 8.3 Looking up a store

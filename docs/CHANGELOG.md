@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+First part of M4-01: the rows of the review.
+
+- New in the API: `POST /session/rows` finds open rows with a filter. Each has a state, a suggested category if exactly one possible category suits its type, and a reason. No row is ready by itself yet.
+- Changed: a saved change of an account, payee or category gives the session a new revision. A change based on the old state is refused with `412`.
+- API Specification: the filter is in the body instead of the address, because it can contain a name. `GET /session/rows/{row_id}` is removed, because the list has everything already.
+- Owner decision OD-08: a confirmed row never changes by itself, except after a merge that the user started; undo covers the open session.
+- ADR-006: text written anew without the wording for stored decisions. It stays Proposed.
+- Roadmap: M4-01 has five parts, with the owner's decisions for them.
+
 Third part of M3-03: possible categories and merging. M3-03 and M3 are done.
 
 - New: a payee can have possible categories, chosen in its form. The review will suggest them (M4); nothing is ever chosen by itself. An archived category stays with the payees that have it, but cannot be chosen again.

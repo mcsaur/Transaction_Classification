@@ -63,6 +63,9 @@ class Accounts:
     def layouts(self) -> list[object]:
         return []
 
+    def row_changes(self) -> int:
+        return 0
+
 
 def new_session() -> Session:
     settings: Settings = Accounts()  # type: ignore[assignment]

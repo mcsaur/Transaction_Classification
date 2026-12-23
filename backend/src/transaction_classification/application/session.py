@@ -22,6 +22,7 @@ from transaction_classification.application.reading import (
     FileRefusedError,
     SourceFile,
 )
+from transaction_classification.application.review import OpenRow, Review, review
 from transaction_classification.application.row_payees import (
     NamesWithoutPayee,
     PayeesInUse,
@@ -123,7 +124,12 @@ class Session:
         self.layouts = layouts
         self._files: dict[str, OpenFile] = {}
         # Grows with every change and never starts again, also not after finish().
+        # The changes of the settings are added, see _current().
         self._revision = 1
+        # What the page calls each open row. Kept as long as an open file contains the row.
+        self._row_ids: dict[tuple[str, RowKey], str] = {}
+        # Until something changes, because the page asks for one part after another.
+        self._review: Review | None = None
         self._lock = threading.RLock()
 
     def state(self) -> SessionState:
@@ -146,7 +152,7 @@ class Session:
                 account_id: add_up(tuple(rows.values()), currency)
                 for (account_id, currency), rows in once.items()
             }
-            return SessionState(self._revision, tuple(files), accounts)
+            return SessionState(self._current(), tuple(files), accounts)
 
     def numbered_rows(self) -> tuple[NumberedRow, ...]:
         """Return each transaction once, with its number, in the order of the files.
@@ -161,6 +167,29 @@ class Session:
                 NumberedRow(file_id, account_id, row, row_number(reference_keys[account_id], key))
                 for (account_id, key), (file_id, row) in self._rows_once().items()
             )
+
+    def review(self) -> Review:
+        """Return every open row once, with what the program found out about it now.
+
+        Files without an account have no rows yet.
+        """
+        with self._lock:
+            # Before the settings are read. If they change in between, the next revision is newer
+            # than this answer, and a decision based on it is refused.
+            revision = self._current()
+            if self._review is None or self._review.revision != revision:
+                rows = [
+                    OpenRow(self._row_ids[place], file_id, place[0], row)
+                    for place, (file_id, row) in self._rows_once().items()
+                ]
+                self._review = review(
+                    revision,
+                    rows,
+                    self._settings.payees(),
+                    self._settings.accounts(),
+                    self._settings.categories(),
+                )
+            return self._review
 
     def payees_in_use(self) -> PayeesInUse:
         """Return what decides the payee of a row now.
@@ -378,11 +407,20 @@ class Session:
         return tuple(account_id for account_id in others if account_id)
 
     def _check(self, revision: int) -> None:
-        if revision != self._revision:
+        if revision != self._current():
             raise OldRevisionError
+
+    def _current(self) -> int:
+        """Return the revision. It also grows with changes of the settings that concern rows."""
+        return self._revision + self._settings.row_changes()
 
     def _changed(self) -> SessionState:
         self._revision += 1
+        self._review = None
+        # Forgets the rows that are not open any more.
+        self._row_ids = {
+            place: self._row_ids.get(place) or str(uuid.uuid4()) for place in self._rows_once()
+        }
         return self.state()
 
     def _currency_to_use(self, account_id: str) -> Currency:
