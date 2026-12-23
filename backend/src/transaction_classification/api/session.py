@@ -300,6 +300,17 @@ class NameAnswer(BaseModel):
     rows: int
 
 
+class NameWithoutPayeeAnswer(NameAnswer):
+    """A name that the user could add as a payee, or to one."""
+
+    # The banks of the accounts with these rows. null: an account without a bank name.
+    institutions: list[str | None]
+    # The name that the bank itself gives, if there is one. A suggestion for a new payee.
+    bank_payee: str | None
+    # Rows that need no payee if they are paired as a transfer between own accounts.
+    possible_transfers: int
+
+
 class ReasonCount(BaseModel):
     """How many open rows have a payee, or none, for this reason."""
 
@@ -310,7 +321,7 @@ class ReasonCount(BaseModel):
 class NamesAnswer(BaseModel):
     """The names in the open files that no payee has, the most frequent first."""
 
-    names: list[NameAnswer]
+    names: list[NameWithoutPayeeAnswer]
     names_not_shown: int
     # Of all open rows. Only the reasons that occur.
     reasons: list[ReasonCount]
@@ -431,7 +442,16 @@ def session_routes(session: Session) -> APIRouter:
     def get_names_without_payee() -> NamesAnswer:
         found = session.names_without_payee()
         return NamesAnswer(
-            names=_names(found.names),
+            names=[
+                NameWithoutPayeeAnswer(
+                    name=one.name,
+                    rows=one.rows,
+                    institutions=list(one.institutions),
+                    bank_payee=one.bank_payee,
+                    possible_transfers=one.possible_transfers,
+                )
+                for one in found.names
+            ],
             names_not_shown=found.names_not_shown,
             reasons=[
                 ReasonCount(reason=one, rows=found.reasons[one])

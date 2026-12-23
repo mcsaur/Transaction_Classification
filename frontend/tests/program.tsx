@@ -6,6 +6,7 @@ import { App } from "@/app";
 import type {
   Account,
   FileRows,
+  Names,
   Layout,
   LayoutDraft,
   NewAccount,
@@ -31,6 +32,19 @@ export class FakeProgram {
   fileChanges: unknown[] = [];
   accounts: Account[] = [];
   payees: Payee[] = [];
+  /** The names in the open files. Those that a payee has are left out, as in the program. */
+  names: Names = {
+    names: [],
+    names_not_shown: 0,
+    reasons: [],
+    files_not_counted: 0,
+  };
+  /** The copies of the settings, and those of them that another program is using. */
+  copies: string[] = [];
+  copiesInUse: string[] = [];
+  copyRemovals = 0;
+  /** Replaces the normal answer to deleting the copies. */
+  onDeleteCopies: (() => Promise<Response>) | null = null;
   /** Every text that the page tried, in this order. */
   tried: TextToTry[] = [];
   /** What the program says about a tried text. */
@@ -99,6 +113,21 @@ export class FakeProgram {
         return this.onReadPayees();
       case "POST /api/v1/payees":
         return this.addPayee(init);
+      case "GET /api/v1/settings-copies":
+        return Response.json({ names: this.copies });
+      case "DELETE /api/v1/settings-copies": {
+        const refused = this.refused(new Headers(init?.headers));
+        if (refused) return refused;
+        this.copyRemovals += 1;
+        if (this.onDeleteCopies) return this.onDeleteCopies();
+        this.copies = this.copiesInUse;
+        return Response.json({ names: this.copies });
+      }
+      case "GET /api/v1/session/names-without-payee":
+        return Response.json({
+          ...this.names,
+          names: this.names.names.filter(({ name }) => !this.hasPayee(name)),
+        });
       case "POST /api/v1/session/try-text": {
         const text = JSON.parse(init?.body as string) as TextToTry;
         this.tried.push(text);
@@ -277,6 +306,16 @@ export class FakeProgram {
     return Response.json(account);
   }
 
+  private hasPayee(name: string): boolean {
+    return this.payees.some(
+      (payee) =>
+        payee.is_active &&
+        payee.aliases.some(({ match, text }) =>
+          match === "prefix" ? name.startsWith(text) : name === text,
+        ),
+    );
+  }
+
   private async addPayee(init?: RequestInit): Promise<Response> {
     const { change, refused } = this.receive<NewPayee>(init);
     if (refused) return refused;
@@ -303,6 +342,10 @@ export class FakeProgram {
     if (!old) return refuse(404, "NOT_FOUND");
     if (revision !== `"${String(old.revision)}"`)
       return refuse(412, "OLD_REVISION");
+    if (init?.method === "DELETE" && textId === undefined) {
+      this.payees = this.payees.filter((one) => one !== old);
+      return new Response(null, { status: 204 });
+    }
     const payee = { ...old, revision: old.revision + 1 };
     if (init?.method === "POST")
       payee.aliases = [

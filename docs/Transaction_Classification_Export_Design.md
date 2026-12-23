@@ -134,6 +134,8 @@ Two cases at the edges:
 - **Waiting in the first days of a file.** The other side was probably exported last time. The page marks such rows and suggests leaving them out.
 - **Around the changeover date.** The date of the money-out side decides. If it is before the changeover date, the transfer is already in the budget program and neither side is exported.
 
+**Which transfers need a payee.** A paired transfer needs none: it names the other account instead. This takes both accounts in this program, also one that exists only in the budget program, and the same currency. Everything else is written as an ordinary row and needs a payee: payments to a card or account that is not in this program, transfers between currencies (until P1), cash, and payments to people. So the Payees page keeps possible transfers in its list and says when they need none.
+
 Cash moved between accounts does not match one to one ([Import Profiles](Transaction_Classification_Import_Profiles.md) §6). It stays as ordinary rows.
 
 ## 5. Avoiding duplicates

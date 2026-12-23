@@ -139,7 +139,7 @@ Each payee has texts that identify it. A text matches the whole cleaned name (`e
 - The same store usually needs one text per bank, because banks write it differently.
 - If no text matches, a profile pattern can say that the payee is cash, for example for every cash machine. The user's own texts come first. The payee is found by its kind `cash`, never by its name, so renaming it or using another language changes nothing. One active payee of that kind: use it. None: suggest creating one. More than one: the row goes to review. Nothing is created silently.
 - The texts of a payee that is switched off match no rows.
-- If nothing matches, show the bank's cleaned name, if there is one, as a suggestion for a new payee. Never create payees silently.
+- If nothing matches, show the bank's cleaned name, if there is one, as a suggestion for a new payee. If the bank gives several, the most frequent one counts, then the first by alphabet. Never create payees silently.
 
 ### 5.2 By similar spelling (P1)
 

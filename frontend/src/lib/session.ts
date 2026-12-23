@@ -189,6 +189,10 @@ export function showAmount(amount: string, currency: string): string {
 }
 
 /** Writes a number of things, for example "1 file" or "1,200 files". */
-export function count(number: number, thing: string): string {
-  return `${number.toLocaleString("en")} ${thing}${number === 1 ? "" : "s"}`;
+export function count(
+  number: number,
+  thing: string,
+  things = `${thing}s`,
+): string {
+  return `${number.toLocaleString("en")} ${number === 1 ? thing : things}`;
 }

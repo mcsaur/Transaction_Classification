@@ -2348,11 +2348,62 @@
         "title": "NameAnswer",
         "description": "A cleaned text and how many open rows have it, each transaction once."
       },
+      "NameWithoutPayeeAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "institutions": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Institutions"
+          },
+          "bank_payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Payee"
+          },
+          "possible_transfers": {
+            "type": "integer",
+            "title": "Possible Transfers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "rows",
+          "institutions",
+          "bank_payee",
+          "possible_transfers"
+        ],
+        "title": "NameWithoutPayeeAnswer",
+        "description": "A name that the user could add as a payee, or to one."
+      },
       "NamesAnswer": {
         "properties": {
           "names": {
             "items": {
-              "$ref": "#/components/schemas/NameAnswer"
+              "$ref": "#/components/schemas/NameWithoutPayeeAnswer"
             },
             "type": "array",
             "title": "Names"

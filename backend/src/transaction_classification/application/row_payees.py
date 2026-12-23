@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from transaction_classification.application.payees import NewAlias, Payee, PayeeKind
 from transaction_classification.application.settings import Account
+from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.payees import (
     IdentifyingText,
     PayeeFinder,
@@ -17,6 +18,7 @@ from transaction_classification.core.payees import (
     possible_starts,
 )
 from transaction_classification.core.transactions import BankTransaction
+from transaction_classification.core.types import TransactionType
 
 NAMES_WITHOUT_PAYEE_SHOWN = 200
 MATCHED_NAMES_SHOWN = 50
@@ -49,10 +51,22 @@ class NameCount:
 
 
 @dataclass(frozen=True)
+class NameWithoutPayee(NameCount):
+    """A name that the user could add, with what helps to do it."""
+
+    # Of the accounts with these rows, in the spelling of one of them. None: without a bank name.
+    institutions: tuple[str | None, ...] = field(repr=False)
+    # The name that the bank itself gives most often, as a suggestion.
+    bank_payee: str | None = field(repr=False)
+    # Rows that need no payee if they are paired as a transfer between own accounts.
+    possible_transfers: int
+
+
+@dataclass(frozen=True)
 class NamesWithoutPayee:
     """The cleaned texts that no text of the user fits."""
 
-    names: tuple[NameCount, ...]
+    names: tuple[NameWithoutPayee, ...]
     names_not_shown: int
     # All open rows by why they have a payee or not. So cash and conflicts are not left out.
     reasons: Mapping[PayeeReason, int]
@@ -118,19 +132,48 @@ class PayeesInUse:
 
 
 def names_without_payee(
-    groups: Mapping[RowGroup, int], payees: PayeesInUse, files_not_counted: int
+    rows: Sequence[tuple[RowGroup, BankTransaction]],
+    payees: PayeesInUse,
+    accounts: Sequence[Account],
+    files_not_counted: int,
 ) -> NamesWithoutPayee:
     """Return the names that the user could add as payees."""
     names: Counter[str] = Counter()
     reasons: Counter[PayeeReason] = Counter()
-    for group, rows in groups.items():
+    for group, count in Counter(group for group, _ in rows).items():
         reason = payees.of(group).reason
-        reasons[reason] += rows
+        reasons[reason] += count
         # A cash row names a machine or a place. It needs a payee of the kind cash instead.
         if reason is PayeeReason.NO_MATCH:
-            names[group.cleaned_text] += rows
+            names[group.cleaned_text] += count
     shown, not_shown = _most_frequent(names, NAMES_WITHOUT_PAYEE_SHOWN)
-    return NamesWithoutPayee(shown, not_shown, reasons, files_not_counted)
+    # A name can be cash in one bank and not in another. Only the others count.
+    rows_of: dict[str, list[tuple[str, BankTransaction]]] = {one.name: [] for one in shown}
+    for group, row in rows:
+        if group.cleaned_text in rows_of and payees.of(group).reason is PayeeReason.NO_MATCH:
+            rows_of[group.cleaned_text].append((group.account_id, row))
+    banks = _banks(accounts)
+    described = tuple(_describe(one, rows_of[one.name], banks) for one in shown)
+    return NamesWithoutPayee(described, not_shown, reasons, files_not_counted)
+
+
+def _describe(
+    one: NameCount, rows: Sequence[tuple[str, BankTransaction]], banks: Mapping[str, str]
+) -> NameWithoutPayee:
+    spelling: dict[str, str | None] = {}
+    for bank in sorted({banks[account_id] for account_id, _ in rows}):
+        spelling.setdefault(simple_text(bank), bank if simple_text(bank) else None)
+    own_names = Counter(" ".join((row.bank_payee or "").split()) for _, row in rows)
+    del own_names[""]
+    return NameWithoutPayee(
+        name=one.name,
+        rows=one.rows,
+        institutions=tuple(spelling[simple] for simple in sorted(spelling)),
+        bank_payee=min(own_names, key=lambda name: (-own_names[name], name), default=None),
+        possible_transfers=sum(
+            row.type_decision.type is TransactionType.TRANSFER_CANDIDATE for _, row in rows
+        ),
+    )
 
 
 def try_text(
