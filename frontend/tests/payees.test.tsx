@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
@@ -439,6 +439,61 @@ describe("a text", () => {
         .getAllByRole("option")
         .map((one) => one.textContent),
     ).toEqual(["Choose", "All banks"]);
+  });
+});
+
+describe("another tab", () => {
+  /** The page asks again when the user comes back to it. */
+  async function comeBack() {
+    const before = program.fetch.mock.calls.length;
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => {
+      expect(program.fetch.mock.calls.length).toBeGreaterThan(before);
+    });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+  }
+
+  test.each([
+    ["Change Example Pets", "Name"],
+    ["Add text to Example Pets", "Text"],
+    [START, "Text"],
+  ])("deletes the payee of an open form: %s", async (name, input) => {
+    await openForm(name);
+    await userEvent.clear(field(input));
+    await userEvent.type(field(input), "Example Animals");
+    program.payees = [SAM];
+    await comeBack();
+    expect(field(input)).toHaveValue("Example Animals");
+    if (input === "Text")
+      await userEvent.selectOptions(field("Bank"), "Example Bank");
+    await press("Save");
+
+    expect(await screen.findByText(/deleted in another tab/)).toBeVisible();
+    expect(field(input)).toHaveValue("Example Animals");
+    await press("Cancel");
+
+    // Its button is gone, and the page can still be used.
+    expect(payeeNames()).toEqual(["Sam Sample"]);
+    expect(button("Add payee")).toHaveFocus();
+    expect(button("Change Sam Sample")).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  test("changes the payee of an open form", async () => {
+    await openForm("Change Example Pets");
+    program.payees = [{ ...PETS, name: "Example Animals", revision: 5 }, SAM];
+    await press("Save");
+
+    expect(
+      await screen.findByText(/Cancel to see the current state/),
+    ).toBeVisible();
+    await press("Cancel");
+    expect(payeeNames()).toEqual(["Example Animals", "Sam Sample"]);
+    expect(button("Change Example Animals")).toHaveFocus();
   });
 });
 

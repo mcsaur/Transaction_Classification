@@ -2,7 +2,8 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { whyNotDone, type useDeleteCopies } from "@/lib/payees";
+import type { useDeleteCopies } from "@/lib/payees";
+import { whyNotDone } from "@/lib/problems";
 import { count } from "@/lib/session";
 
 /** What is lost with the copies. The same words wherever the user is asked. */

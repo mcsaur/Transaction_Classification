@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { DeletePayee } from "@/components/delete-payee";
 import { Field } from "@/components/field";
@@ -7,7 +7,7 @@ import { PayeeForm, TextForm } from "@/components/payee-form";
 import { SettingsCopies } from "@/components/settings-copies";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
-import type { NameWithoutPayee, Payee, PayeeText } from "@/lib/api";
+import type { Names, NameWithoutPayee, Payee, PayeeText } from "@/lib/api";
 import {
   banksOf,
   describeText,
@@ -19,8 +19,8 @@ import {
   useNamesWithoutPayee,
   usePayees,
   useRemoveText,
-  whyNotDone,
 } from "@/lib/payees";
+import { whyNotDone } from "@/lib/problems";
 import { useSession } from "@/lib/session";
 
 /** What is open. `found` is the name in the open files for which it was opened. */
@@ -31,14 +31,23 @@ type OpenForm =
   | { what: "search"; found: NameWithoutPayee };
 
 /**
+ * The lists as they were when the form was opened. They stand still behind it: if another tab
+ * deletes the payee, the form stays with what was typed, and can say so.
+ */
+interface Lists {
+  payees: Payee[] | undefined;
+  names: Names | undefined;
+}
+
+/**
  * Lists the payees with their texts, and the names that need one. Adds, changes and deletes them.
  * One form is open at a time.
  */
 export function PayeesPage() {
-  const { data: payees, isError } = usePayees();
+  const { data: currentPayees, isError } = usePayees();
   const { data: accounts = [] } = useAccounts();
   const { data: session } = useSession();
-  const { data: names, isError: noNames } = useNamesWithoutPayee(
+  const { data: currentNames, isError: noNames } = useNamesWithoutPayee(
     (session?.files.length ?? 0) > 0,
   );
   const { data: copies } = useCopies();
@@ -47,25 +56,38 @@ export function PayeesPage() {
   const removeCopies = useDeleteCopies();
   const [deleting, setDeleting] = useState<Payee | null>(null);
   const [open, setOpen] = useState<OpenForm | null>(null);
+  const [lists, setLists] = useState<Lists | null>(null);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const opener = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const { payees, names } = lists ?? {
+    payees: currentPayees,
+    names: currentNames,
+  };
   const banks = banksOf(accounts);
   const isBusy = open !== null || remove.isPending || removePayee.isPending;
   const openPayee = open && "payee" in open ? open.payee : null;
+
+  useEffect(() => {
+    if (open !== null || opener.current === null) return;
+    // The lists are current again. Do not leave keyboard users at the top if the button is gone.
+    (opener.current.isConnected ? opener : addButton).current?.focus();
+    opener.current = null;
+  }, [open]);
 
   function openForm(what: OpenForm, button: HTMLElement) {
     opener.current = button;
     setMessage("");
     remove.reset();
     removePayee.reset();
+    setLists({ payees: currentPayees, names: currentNames });
     setOpen(what);
   }
 
   function close() {
     setOpen(null);
-    opener.current?.focus();
+    setLists(null);
   }
 
   const form = {
@@ -74,8 +96,6 @@ export function PayeesPage() {
       // A new payee must not be hidden by the search.
       if (open?.what === "new") setSearch("");
       close();
-      // The name that was added is not in the list any more, and its button is gone.
-      if (open && "found" in open) addButton.current?.focus();
       setMessage(saved);
     },
   };
@@ -244,6 +264,12 @@ export function PayeesPage() {
                     {...(open.found && { found: open.found })}
                     onSwitchedOn={(changed) => {
                       setOpen({ ...open, payee: changed });
+                      setLists({
+                        names,
+                        payees: payees.map((one) =>
+                          one.id === changed.id ? changed : one,
+                        ),
+                      });
                     }}
                     {...form}
                   />

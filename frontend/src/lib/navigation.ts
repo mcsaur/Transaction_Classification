@@ -5,6 +5,7 @@ export const PAGES = [
   { name: "Start", address: "#/" },
   { name: "Accounts", address: "#/accounts" },
   { name: "Payees", address: "#/payees" },
+  { name: "Categories", address: "#/categories" },
   { name: "Settings", address: "#/settings" },
 ] as const;
 

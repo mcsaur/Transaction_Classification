@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import type { Names, NameWithoutPayee, Payee } from "@/lib/api";
-import { searchPayees, useSwitchOn, whyNotDone } from "@/lib/payees";
+import { searchPayees, useSwitchOn } from "@/lib/payees";
+import { whyNotDone } from "@/lib/problems";
 import { count } from "@/lib/session";
 
 /** So many names are shown at first. Otherwise the payees would be far down the page. */

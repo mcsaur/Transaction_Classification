@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+Second part of M3-03: the Categories page.
+
+- New: a menu entry "Categories" lists them by kind and in two levels, and adds, changes, moves, archives and deletes them.
+- New: without categories, the page offers the starter list and shows it before anything is saved.
+- New: archiving a main category asks first and says how many categories below it are archived too. Using it again says that they stay archived.
+- New: after another name or place, the page reminds the user to change the budget program too (Taxonomy Design §6.4).
+- The list is long, so the message about the last change stays at the top of the window until the next one.
+- The list stands still while a form is open. If another tab moves or deletes the category, the form stays and says so.
+- Fixed on the Payees page: if another tab deleted the payee of an open form, the form and what was typed disappeared, and all buttons stayed locked until a reload. The same happened to the payee search for a name in the open files. Both now stay open.
+
 First part of M3-03: saving categories.
 
 - New: categories in two levels are saved, changed, moved, archived and deleted. A category that is still used cannot be deleted. Archiving a main category also archives those below it.

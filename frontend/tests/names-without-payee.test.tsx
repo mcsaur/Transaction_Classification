@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
@@ -319,6 +319,48 @@ describe("adding a name to an existing payee", () => {
     await press("Switch on Example Pets");
     expect(await screen.findByText(/payee was not switched on/)).toBeVisible();
   });
+});
+
+test("another tab can give the name a payee during the search", async () => {
+  openPage(program, "#/payees");
+  await press(ADD);
+  program.names.names = [];
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+
+  expect(field("Find a payee")).toBeVisible();
+  await press("Cancel");
+  expect(screen.getByText("There are no names without a payee.")).toBeVisible();
+  expect(button("Add payee")).toHaveFocus();
+  expect(button("Add payee")).not.toHaveAttribute("aria-disabled", "true");
+});
+
+test("a payee that was switched on in the form is shown like that", async () => {
+  program.payees = [{ ...PETS, is_active: false }];
+  openPage(program, "#/payees");
+  await press(ADD);
+  await press("Example Pets (switched off)");
+  expect(screen.getByText(/Switched off$/)).toBeVisible();
+  await press("Switch on Example Pets");
+
+  await waitFor(() => {
+    expect(screen.queryByText(/Switched off$/)).toBeNull();
+  });
+});
+
+test("another tab can change the payee before it is switched on", async () => {
+  program.payees = [{ ...PETS, is_active: false }];
+  openPage(program, "#/payees");
+  await press(ADD);
+  await press("Example Pets (switched off)");
+  program.payees = [{ ...PETS, is_active: false, revision: 9 }];
+  await press("Switch on Example Pets");
+
+  expect(
+    await screen.findByText(/not switched on.*Cancel to see the current state/),
+  ).toBeVisible();
 });
 
 describe("cash", () => {
