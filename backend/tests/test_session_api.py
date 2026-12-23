@@ -63,6 +63,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "layout_choices": [],
         "account_id": None,
         "also_open_for": [],
+        "own_decisions": 0,
         "reading": None,
     }
     path = f"{FILES}/{file['id']}"

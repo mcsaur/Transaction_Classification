@@ -16,6 +16,7 @@ from transaction_classification.application.payees import (
     PayeeChange,
     PayeeKind,
 )
+from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
 from transaction_classification.core.payees import TextMatch
 
@@ -108,7 +109,7 @@ class CopiesAnswer(BaseModel):
 type Revision = Annotated[str, Header()]
 
 
-def payees_routes(settings: Settings) -> APIRouter:
+def payees_routes(settings: Settings, session: Session) -> APIRouter:
     """Return the addresses for the payees of one user."""
     routes = APIRouter()
 
@@ -138,7 +139,7 @@ def payees_routes(settings: Settings) -> APIRouter:
     @routes.delete("/payees/{payee_id}", status_code=204)
     def delete_payee(payee_id: str, if_match: Revision) -> None:
         """Remove the payee and its texts. Copies from before upgrades can still contain them."""
-        settings.delete_payee(payee_id, revision_in(if_match))
+        session.delete_payee(payee_id, revision_in(if_match))
 
     # The revision of a payee also counts the changes of its texts.
     @routes.post("/payees/{payee_id}/aliases", status_code=201)

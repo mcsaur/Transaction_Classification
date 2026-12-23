@@ -4,6 +4,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from enum import StrEnum
 
 from transaction_classification.application.categories import Category
 from transaction_classification.application.payees import Payee
@@ -16,9 +17,33 @@ from transaction_classification.core.review import (
     RowCategory,
     RowState,
     suggest_category,
+    suits,
 )
 from transaction_classification.core.transactions import BankTransaction
 from transaction_classification.core.types import TransactionType
+
+
+class ReturnReason(StrEnum):
+    """Why undoing did not bring back a decision. A code never changes its meaning."""
+
+    PAYEE_DELETED = "payee_deleted"
+    CATEGORY_DELETED = "category_deleted"
+
+
+@dataclass(frozen=True)
+class Decision:
+    """What the user decided about a row. It lasts only as long as the row is open."""
+
+    state: RowState
+    # Only for a confirmed row, which has all of them. The payee has an ID or only a name.
+    type: TransactionType | None = None
+    payee_id: str | None = None
+    payee_name: str | None = field(default=None, repr=False)
+    category_id: str | None = None
+    # Whether the user chose the type. Otherwise it follows from another category again.
+    type_is_chosen: bool = False
+    # Only for a row that went back to review.
+    returned_because: ReturnReason | None = None
 
 
 @dataclass(frozen=True)
@@ -30,6 +55,7 @@ class OpenRow:
     file_id: str
     account_id: str
     transaction: BankTransaction
+    decision: Decision | None
 
 
 @dataclass(frozen=True)
@@ -41,6 +67,36 @@ class ReviewRow(OpenRow):
     category: RowCategory
     # Never confirmed together with others unless the user selected it.
     asks_each_time: bool
+
+    @property
+    def _confirmed(self) -> Decision | None:
+        return self.decision if self.state is RowState.CONFIRMED else None
+
+    @property
+    def type(self) -> TransactionType:
+        """Return the type that the user confirmed, otherwise what the program found."""
+        found = self.transaction.type_decision.type
+        return (self._confirmed and self._confirmed.type) or found
+
+    @property
+    def payee_id(self) -> str | None:
+        """Return the confirmed payee, otherwise what the program found."""
+        return self._confirmed.payee_id if self._confirmed else self.payee.payee_id
+
+    @property
+    def payee_name(self) -> str | None:
+        """Return the name of a payee that is only for this row."""
+        return self._confirmed.payee_name if self._confirmed else None
+
+    @property
+    def category_id(self) -> str | None:
+        """Return the confirmed category, otherwise the suggested one."""
+        return self._confirmed.category_id if self._confirmed else self.category.category_id
+
+    @property
+    def has_payee(self) -> bool:
+        """Say whether the payee is known, perhaps only by its name."""
+        return self.payee_id is not None or self.payee_name is not None
 
 
 @dataclass(frozen=True)
@@ -77,6 +133,16 @@ class Review:
         """Count the rows by state."""
         return Counter(one.state for one in self.rows)
 
+    def can_be_confirmed(self, row: ReviewRow) -> bool:
+        """Say whether the row waits for the user and everything about it is known."""
+        category = self.categories.get(row.category_id or "")
+        return (
+            row.state in (RowState.NEEDS_REVIEW, RowState.MARKED_UNKNOWN)
+            and row.has_payee
+            and category is not None
+            and suits(row.type, category.kind, row.transaction.type_decision.direction)
+        )
+
     def find(self, wanted: RowFilter) -> list[ReviewRow]:
         """Return the rows that the filter describes, in the same order."""
         text = simple_text(wanted.text or "")
@@ -88,11 +154,11 @@ class Review:
             and wanted.account_id in (None, one.account_id)
             and (wanted.first_date is None or wanted.first_date <= one.transaction.date)
             and (wanted.last_date is None or one.transaction.date <= wanted.last_date)
-            and wanted.type in (None, one.transaction.type_decision.type)
-            and wanted.has_payee in (None, one.payee.payee_id is not None)
-            and wanted.has_category in (None, one.category.category_id is not None)
-            and wanted.payee_id in (None, one.payee.payee_id)
-            and wanted.category_id in (None, one.category.category_id)
+            and wanted.type in (None, one.type)
+            and wanted.has_payee in (None, one.has_payee)
+            and wanted.has_category in (None, one.category_id is not None)
+            and wanted.payee_id in (None, one.payee_id)
+            and wanted.category_id in (None, one.category_id)
             and bank_category in ("", simple_text(one.transaction.bank_category or ""))
             and (not text or self._contains(one, text))
         ]
@@ -103,7 +169,8 @@ class Review:
             transaction.original_text,
             transaction.cleaned_text,
             transaction.bank_payee,
-            self.payees.names.get(row.payee.payee_id or ""),
+            self.payees.names.get(row.payee_id or ""),
+            row.payee_name,
         )
         return any(text in simple_text(one) for one in texts if one)
 
@@ -145,9 +212,8 @@ def review(
                 row.file_id,
                 row.account_id,
                 transaction,
-                state=RowState.BEFORE_CHANGEOVER
-                if start is not None and transaction.date < start
-                else RowState.NEEDS_REVIEW,
+                row.decision,
+                state=_state(row, start),
                 payee=payee,
                 category=suggest_category(
                     transaction.type_decision.type,
@@ -159,3 +225,12 @@ def review(
     # Rows of one day stay in the order of the files.
     found.sort(key=lambda one: one.transaction.date)
     return Review(revision, tuple(found), in_use, category_of)
+
+
+def _state(row: OpenRow, changeover: date | None) -> RowState:
+    """Return what the user decided. Another changeover date does not change that."""
+    if row.decision and row.decision.state is not RowState.NEEDS_REVIEW:
+        return row.decision.state
+    if changeover is not None and row.transaction.date < changeover:
+        return RowState.BEFORE_CHANGEOVER
+    return RowState.NEEDS_REVIEW

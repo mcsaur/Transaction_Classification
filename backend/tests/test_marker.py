@@ -96,6 +96,10 @@ def use_everything(browser: Browser) -> None:
     as_json = {"Content_Type": "application/json"}
     status, text = browser.send("POST", "/accounts", json.dumps(account).encode(), **as_json)
     assert status == 201
+    food = json.dumps({"name": "Food", "kind": "expense"}).encode()
+    status, answer = browser.send("POST", "/categories", food, **as_json)
+    assert status == 201
+    category_id = json.loads(answer)["id"]
     choice = json.dumps({"account_id": json.loads(text)["id"]}).encode()
 
     def open_file(content: bytes) -> tuple[int, str]:
@@ -130,6 +134,26 @@ def use_everything(browser: Browser) -> None:
             )
             assert status == 200
             assert AMOUNT in shown
+            # A decision with a name that is only for this row, and undoing it.
+            found = json.loads(shown)
+            decision = {
+                "row_ids": [found["rows"][0]["id"]],
+                "action": "correct",
+                "payee": {"name": PAYEE},
+                "type": "expense",
+                "category_id": category_id,
+            }
+            for address, step in (("decisions", decision), ("undo", None), ("decisions", decision)):
+                match = {"If_Match": f'"{found["revision"]}"'}
+                status, shown = browser.send(
+                    "POST", f"/session/{address}", json.dumps(step).encode(), **as_json, **match
+                )
+                assert status == 200
+                found = json.loads(shown)
+            taken = json.dumps({**decision, "payee": {"name": TEXT, "id": TEXT}}).encode()
+            status, shown = browser.send("POST", "/session/decisions", taken, **as_json, **match)
+            assert status == 422
+            assert TEXT not in shown
             unknown = json.dumps({"text": TEXT, "state": TEXT}).encode()
             status, shown = browser.send("POST", "/session/rows", unknown, **as_json)
             assert status == 422

@@ -69,6 +69,7 @@ Codes so far. An existing code never changes its meaning.
 | `PAYEE_NAME_TAKEN`, `TEXT_TAKEN`, `TEXT_TAKEN_BY_SWITCHED_OFF` | 409 |
 | `CATEGORY_NAME_TAKEN`, `CATEGORY_NAME_TAKEN_BY_ARCHIVED`, `WRONG_PARENT`, `ARCHIVED_PARENT`, `CATEGORY_IN_USE`, `CATEGORIES_EXIST` | 409 |
 | `UNKNOWN_CATEGORY`, `ARCHIVED_CATEGORY`, `CANNOT_MERGE` | 409 |
+| `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT` | 409 |
 | `FILES_ARE_OPEN` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
@@ -96,7 +97,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 | `POST /session/try-text` | What an identifying text would do to the open rows: how many fit, how many it would decide, their names (the first 50), and how many rows it would take from which payee. For a whole name, `shared_start` is a start that other names without a payee have too, with their number (Engine Design §5.1), otherwise `null`. The body is a text as in §4.2, for a new payee or with `payee_id`; `alias_id` is the text that it would replace. Saves and changes nothing |
 | `POST /session/rows` | The open rows by date, each once, with original and cleaned text, type, payee and category, each with its reason and candidates. The filter is in the body, because it can contain a name (see below). Changes nothing |
 | `POST /session/decisions` | Decide one or more rows (§3.1) |
-| `POST /session/undo` | Take back the latest change of this session |
+| `POST /session/undo` | Take back the latest decision of this session |
 | `GET /session/transfers` | Paired, proposed and waiting transfers |
 | `POST /session/transfers/{id}/decision` | Confirm or reject a proposal, name the other account, or write it as an ordinary row |
 | `POST /session/export-preview` | Counts, totals per account, warnings and what blocks the export |
@@ -106,7 +107,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 
 **State and revision.** Every change answers with the whole new state, as in `GET /session`, and its revision. Changing the account, closing a file and finishing need `If-Match`. The revision also grows with each saved change of an account, payee or category, because it can concern open rows. A new account cannot, so it does not count. Opening a file does not, because it overwrites nothing. The revision never starts again while the program runs.
 
-**Overlapping files.** Rows of one account are compared by date, amount, text and counter, as in the transaction number (Export Design §3). `already_open` says how many transactions of a file an earlier open file contains already. `also_open_for` names other accounts for which the same content is open, also under another file name; the page shows a warning (FIN-08).
+**Overlapping files.** Rows of one account are compared by date, amount, text and counter, as in the transaction number (Export Design §3). `already_open` says how many transactions of a file an earlier open file contains already. `also_open_for` names other accounts for which the same content is open, also under another file name; the page shows a warning (FIN-08). `own_decisions` says how many decisions are lost if the file is closed or gets another account.
 
 **Account.** Only an account that is in use and has bank files can be chosen; otherwise `ACCOUNT_CANNOT_BE_USED`.
 
@@ -126,8 +127,9 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 |---|---|
 | `needs_review` | The user decides |
 | `before_changeover` | Older than the changeover date of the account; never exported |
+| `confirmed`, `marked_unknown`, `left_out` | The user decided (§3.1) |
 
-The other states follow with the decisions (M4-01, part 2). The category has one of these reasons:
+The category has one of these reasons:
 
 | `reason` | Meaning |
 |---|---|
@@ -146,27 +148,33 @@ The other states follow with the decisions (M4-01, part 2). The category has one
   "row_ids": ["5d0c…"],
   "action": "correct",
   "payee": {"name": "Example Pets"},
-  "transaction_type": "expense",
-  "category_id": "b7a1…",
-  "remember": {
-    "scope": "always",
-    "alias": {"match": "prefix", "text": "example pets", "institution": null},
-    "account_id": null
-  }
+  "type": "expense",
+  "category_id": "b7a1…"
 }
 ```
 
 | Action | Effect |
 |---|---|
 | `confirm` | Accept the shown payee, type and category |
-| `correct` | Set them. `payee` is an existing `id` or a new `name` |
+| `correct` | Set at least one of them and confirm. The others stay as shown. `payee` is an existing `id` or a `name` that is only for these rows and never saved |
 | `unknown` | Leave undecided on purpose; blocks the export unless unresolved rows are allowed |
 | `leave_out` | Do not export |
-| `put_back` | Undo `leave_out` |
+| `put_back` | Undo `leave_out`. The row goes back to review |
 
-`remember` is optional; without it the decision is for these rows only. With `always`, payee, identifying text and choice are saved together, the other open rows are classified again, and the answer says how many became ready. If the text would also match other payees, the request gets `409` with a list, so that the user can choose a longer text.
+`POST /session/decisions` and `POST /session/undo` need `If-Match` with the revision of the session. All rows are decided as one step, or none. The answer has the new `revision`, the number of `rows` that changed and the `undo_steps` that are left. After undoing, `returned` counts the rows that went back to review because their payee or category was deleted; `returned_because` of the row says which.
 
-For a payment from or to a person, `correct` can carry `purpose`: `repays_purchase`, `between_friends`, `own_share` or `gift` (Taxonomy Design §6.3).
+| Code | When |
+|---|---|
+| `ROW_NOT_COMPLETE` | Payee, type or category is missing |
+| `CATEGORY_DOES_NOT_SUIT` | The category does not suit the type (Engine Design §4.1) |
+| `ROW_CANNOT_BE_DECIDED` | The row is before the changeover date, or is left out and was not put back, or the other way round |
+| `PAYEE_NAME_TAKEN` | A saved payee has the name. It is chosen by its `id` |
+| `NOTHING_TO_UNDO` | No step is left |
+| `CONFIRMED_ROWS_USE_IT` | When deleting a payee or category that a confirmed row has |
+
+**In each row,** `decision` has what the user confirmed, next to what the program finds now. `can_be_confirmed` says whether only an agreement is missing. `type_with_category` gives the type that each kind of category leads to, or `null` if it is refused, so that the page can show it before.
+
+**Later.** With `remember` (M4-02), payee, identifying text and choice are saved together, the other open rows are classified again, and the answer says how many became ready. If the text would also match other payees, the request gets `409` with a list, so that the user can choose a longer text. For a payment from or to a person, `correct` can carry `purpose` (M4-03): `repays_purchase`, `between_friends`, `own_share` or `gift` (Taxonomy Design §6.3).
 
 ### 3.2 Export
 

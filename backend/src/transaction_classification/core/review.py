@@ -1,4 +1,4 @@
-"""Decides which category an open row could have, and why (Engine Design, sections 4.1 and 8.2).
+"""Which category an open row could have, and what choosing one means (Engine Design, 4.1, 8.2).
 
 Nothing here makes a row ready: a possible category is only suggested. Rules and "always" choices
 follow (M4-02, M6).
@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from transaction_classification.core.categories import CategoryKind
-from transaction_classification.core.types import TransactionType
+from transaction_classification.core.types import Direction, TransactionType
 
-# The only kinds that the program may suggest for a type. So a transfer never becomes spending by
-# itself, and a refund never becomes income. A person can choose more.
-KINDS_TO_SUGGEST = {
+# The kinds that suit a type, for suggestions and for the choice of the user. So a transfer never
+# becomes spending by itself, and a refund never becomes income.
+SUITABLE_KINDS = {
     TransactionType.EXPENSE: frozenset({CategoryKind.EXPENSE, CategoryKind.NEUTRAL}),
     TransactionType.FEE: frozenset({CategoryKind.EXPENSE}),
     TransactionType.REFUND: frozenset({CategoryKind.EXPENSE}),
@@ -29,6 +29,10 @@ class RowState(StrEnum):
     NEEDS_REVIEW = "needs_review"
     # Older than the changeover date of its account: shown, but never exported.
     BEFORE_CHANGEOVER = "before_changeover"
+    # The user decided these. Nothing automatic changes them.
+    CONFIRMED = "confirmed"
+    MARKED_UNKNOWN = "marked_unknown"
+    LEFT_OUT = "left_out"
 
 
 class CategoryReason(StrEnum):
@@ -78,7 +82,7 @@ def suggest_category(
         return RowCategory(CategoryReason.TYPE_UNKNOWN)
     if not possible:
         return RowCategory(CategoryReason.NONE_CHOSEN)
-    kinds = KINDS_TO_SUGGEST[row_type]
+    kinds = SUITABLE_KINDS[row_type]
     suitable = tuple(one.id for one in possible if one.is_active and one.kind in kinds)
     if not suitable:
         return RowCategory(CategoryReason.NONE_SUITABLE)
@@ -86,3 +90,38 @@ def suggest_category(
     return RowCategory(
         CategoryReason.ONE_POSSIBLE if one else CategoryReason.SEVERAL_POSSIBLE, suitable
     )
+
+
+def type_with_category(
+    row_type: TransactionType, kind: CategoryKind, direction: Direction | None
+) -> TransactionType | None:
+    """Return the type of a row once it has a category of this kind. None: it does not suit.
+
+    Only a possible transfer and an unknown type follow the category. So the repayment of a friend
+    becomes a refund if the user chooses the category of the purchase. All others stay as they are.
+    """
+    if row_type in (TransactionType.TRANSFER_CANDIDATE, TransactionType.UNKNOWN):
+        row_type = _type_that_follows(row_type, kind, direction)
+        if row_type is TransactionType.UNKNOWN:
+            return row_type  # the user has to choose it
+    return row_type if suits(row_type, kind, direction) else None
+
+
+def suits(row_type: TransactionType, kind: CategoryKind, direction: Direction | None) -> bool:
+    """Say whether a row of this type can have a category of this kind."""
+    if row_type is TransactionType.INCOME and direction is Direction.MONEY_OUT:
+        return False
+    return kind in SUITABLE_KINDS[row_type]
+
+
+def _type_that_follows(
+    row_type: TransactionType, kind: CategoryKind, direction: Direction | None
+) -> TransactionType:
+    if kind is CategoryKind.TRANSFER:
+        return TransactionType.TRANSFER_CANDIDATE
+    if kind is CategoryKind.NEUTRAL or direction is None:
+        return row_type
+    if kind is CategoryKind.INCOME:
+        return TransactionType.INCOME
+    money_in = direction is Direction.MONEY_IN
+    return TransactionType.REFUND if money_in else TransactionType.EXPENSE

@@ -89,7 +89,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Category
-         * @description Remove a category that nothing uses.
+         * @description Remove a category that nothing uses, also no confirmed row.
          */
         delete: operations["delete_category"];
         options?: never;
@@ -421,6 +421,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Rows
+         * @description Decide about all of these rows as one step, or about none.
+         */
+        post: operations["decide_rows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Decision
+         * @description Take back the latest step.
+         */
+        post: operations["undo_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quit": {
         parameters: {
             query?: never;
@@ -519,6 +559,12 @@ export interface components {
             /** Take Texts */
             take_texts?: boolean;
         };
+        /**
+         * Action
+         * @description What the user does with rows. A code never changes its meaning.
+         * @enum {string}
+         */
+        Action: "confirm" | "correct" | "unknown" | "leave_out" | "put_back";
         /**
          * AliasAnswer
          * @description A saved identifying text, in lower case and with single spaces.
@@ -690,6 +736,18 @@ export interface components {
             texts?: components["schemas"]["BankRenameAnswer"] | null;
         };
         /**
+         * ChangedRows
+         * @description What a decision did.
+         */
+        ChangedRows: {
+            /** Revision */
+            revision: number;
+            /** Rows */
+            rows: number;
+            /** Undo Steps */
+            undo_steps: number;
+        };
+        /**
          * ColorMode
          * @description Light, dark or the same as the computer.
          * @enum {string}
@@ -747,6 +805,25 @@ export interface components {
          */
         DateFormat: "YYYY-MM-DD" | "MM/DD/YYYY" | "DD/MM/YYYY" | "DD.MM.YYYY";
         /**
+         * DecidedPayee
+         * @description The payee of a confirmed row. Without an ID, the name is only for this row.
+         */
+        DecidedPayee: {
+            /** Id */
+            id: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * DecisionAnswer
+         * @description What the user confirmed. It is shown instead of what the program found.
+         */
+        DecisionAnswer: {
+            type: components["schemas"]["TransactionType"];
+            payee: components["schemas"]["DecidedPayee"];
+            category: components["schemas"]["CategoryCandidate"];
+        };
+        /**
          * Direction
          * @description Which way the money moved. Money out is negative.
          * @enum {string}
@@ -781,6 +858,8 @@ export interface components {
             account_id: string | null;
             /** Also Open For */
             also_open_for: string[];
+            /** Own Decisions */
+            own_decisions: number;
             reading: components["schemas"]["FileReading"] | null;
         };
         /**
@@ -1156,6 +1235,16 @@ export interface components {
             name: string;
         };
         /**
+         * PayeeChoice
+         * @description A saved payee, or a name that is only for these rows and is not saved.
+         */
+        PayeeChoice: {
+            /** Id */
+            id?: string | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
          * PayeeKind
          * @description What a payee is. A bank or an employer is OTHER. A code never changes its meaning.
          * @enum {string}
@@ -1299,6 +1388,12 @@ export interface components {
          */
         Reference: "foreign_amount" | "store_number" | "masked_number" | "order_number" | "bill_code";
         /**
+         * ReturnReason
+         * @description Why undoing did not bring back a decision. A code never changes its meaning.
+         * @enum {string}
+         */
+        ReturnReason: "payee_deleted" | "category_deleted";
+        /**
          * RowAnswer
          * @description An open row with everything that the program found out about it.
          */
@@ -1335,6 +1430,14 @@ export interface components {
             category: components["schemas"]["RowCategoryAnswer"];
             /** Asks Each Time */
             asks_each_time: boolean;
+            decision: components["schemas"]["DecisionAnswer"] | null;
+            /** Can Be Confirmed */
+            can_be_confirmed: boolean;
+            /** Type With Category */
+            type_with_category: {
+                [key: string]: components["schemas"]["TransactionType"] | null;
+            };
+            returned_because: components["schemas"]["ReturnReason"] | null;
         };
         /**
          * RowCategoryAnswer
@@ -1366,7 +1469,7 @@ export interface components {
          * @description What happens to a row next. A code never changes its meaning.
          * @enum {string}
          */
-        RowState: "needs_review" | "before_changeover";
+        RowState: "needs_review" | "before_changeover" | "confirmed" | "marked_unknown" | "left_out";
         /**
          * RowsAnswer
          * @description A part of the rows that were found, by date.
@@ -1380,6 +1483,21 @@ export interface components {
             found: number;
             /** States */
             states: components["schemas"]["StateCount"][];
+            /** Undo Steps */
+            undo_steps: number;
+        };
+        /**
+         * RowsToDecide
+         * @description What the user decided about one or more rows. Whatever is left out stays as shown.
+         */
+        RowsToDecide: {
+            /** Row Ids */
+            row_ids: string[];
+            action: components["schemas"]["Action"];
+            payee?: components["schemas"]["PayeeChoice"] | null;
+            type?: components["schemas"]["TransactionType"] | null;
+            /** Category Id */
+            category_id?: string | null;
         };
         /**
          * RowsToFind
@@ -1687,6 +1805,20 @@ export interface components {
          */
         TypeSource: "profile_pattern" | "fallback" | "zero_amount";
         /**
+         * UndoneRows
+         * @description What undoing did.
+         */
+        UndoneRows: {
+            /** Revision */
+            revision: number;
+            /** Rows */
+            rows: number;
+            /** Undo Steps */
+            undo_steps: number;
+            /** Returned */
+            returned: number;
+        };
+        /**
          * ValueProblem
          * @description Why a text is not a usable value. A code never changes its meaning.
          * @enum {string}
@@ -1697,7 +1829,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -2869,6 +3001,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RowsAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_rows: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RowsToDecide"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedRows"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_decision: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoneRows"];
                 };
             };
             /** @description Any error */

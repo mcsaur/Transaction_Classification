@@ -558,6 +558,7 @@ export function newFile(id: string, name: string): OpenFile {
     layout_choices: [],
     account_id: null,
     also_open_for: [],
+    own_decisions: 0,
     reading: null,
   };
 }
