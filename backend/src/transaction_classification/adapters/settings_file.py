@@ -23,6 +23,7 @@ from transaction_classification.adapters.tables import (
     payees,
     users,
 )
+from transaction_classification.application.bank_names import BankRename, plan_rename
 from transaction_classification.application.payees import (
     Alias,
     AliasChange,
@@ -98,13 +99,16 @@ class UserSettings:
 
     def accounts(self) -> list[Account]:
         """Return all accounts, sorted by name."""
+        with self._engine.begin() as connection:
+            return self._accounts(connection)
+
+    def _accounts(self, connection: sa.Connection) -> list[Account]:
         query = (
             sa.select(accounts)
             .where(accounts.c.user_id == self._user_id)
             .order_by(sa.func.lower(accounts.c.name), accounts.c.name)
         )
-        with self._engine.begin() as connection:
-            return [_account(row) for row in connection.execute(query)]
+        return [_account(row) for row in connection.execute(query)]
 
     def add_account(self, new: NewAccount) -> Account:
         """Save a new account. Raise NameTakenError or ReferenceKeyTakenError."""
@@ -134,6 +138,83 @@ class UserSettings:
         Raise AccountNotFoundError, NameTakenError, or OldRevisionError if revision is not the
         current one.
         """
+        with _explained(), self._engine.begin() as connection:
+            return self._change_account(connection, account_id, revision, change)
+
+    def try_bank(self, account_id: str, institution: str) -> BankRename:
+        """Say what another bank name of an account means for the texts. Saves nothing.
+
+        Raise AccountNotFoundError.
+        """
+        with self._engine.begin() as connection:
+            return self._plan_rename(connection, account_id, institution)
+
+    def change_account_with_texts(
+        self, account_id: str, revision: int, change: AccountChange
+    ) -> tuple[Account, BankRename]:
+        """Save the change, and take the texts of the old bank along: all or nothing.
+
+        A text that another payee has at the new bank stays where it is. That is no error. Raise
+        the same errors as change_account.
+        """
+        # One transaction for everything. Any error takes all of it back, also the bank name.
+        with _explained(), self._engine.begin() as connection:
+            # Planned here and not when the user was asked: another tab can have changed the texts.
+            before = self._account(connection, account_id)
+            rename = self._plan_rename(
+                connection, account_id, change.get("institution", before.institution)
+            )
+            saved = self._change_account(connection, account_id, revision, change)
+            self._take_texts(connection, rename)
+            return saved, rename
+
+    def _account(self, connection: sa.Connection, account_id: str) -> Account:
+        for account in self._accounts(connection):
+            if account.id == account_id:
+                return account
+        raise AccountNotFoundError
+
+    def _plan_rename(
+        self, connection: sa.Connection, account_id: str, institution: str
+    ) -> BankRename:
+        account = self._account(connection, account_id)
+        return plan_rename(
+            account, institution, self._accounts(connection), self._payees(connection)
+        )
+
+    def _take_texts(self, connection: sa.Connection, rename: BankRename) -> None:
+        """Copy or move the texts, and count the change in their payees."""
+        aliases = payee_aliases.c
+        if rename.is_copied:
+            changed = {payee_id for payee_id, _ in rename.taken}
+            for payee_id, alias in rename.taken:
+                self._add_alias(
+                    connection, payee_id, NewAlias(alias.match, alias.text, rename.new_bank)
+                )
+        else:
+            changed = {payee_id for payee_id, _ in (*rename.taken, *rename.doubles)}
+            for payee_id, alias in rename.doubles:
+                self._remove_alias(connection, payee_id, alias.id)
+            for payee_id, alias in rename.taken:
+                connection.execute(
+                    sa.update(payee_aliases)
+                    .where(
+                        aliases.user_id == self._user_id,
+                        aliases.payee_id == payee_id,
+                        aliases.id == alias.id,
+                    )
+                    .values(institution=rename.new_bank)
+                )
+        # So that a form that is open in another tab cannot overwrite this.
+        connection.execute(
+            sa.update(payees)
+            .where(payees.c.user_id == self._user_id, payees.c.id.in_(changed))
+            .values(revision=payees.c.revision + 1)
+        )
+
+    def _change_account(
+        self, connection: sa.Connection, account_id: str, revision: int, change: AccountChange
+    ) -> Account:
         values: dict[str, object] = {"revision": revision + 1, **change}
         if "changeover_date" in change:
             changeover = change["changeover_date"]
@@ -146,12 +227,11 @@ class UserSettings:
             .values(values)
             .returning(accounts)
         )
-        with _explained(), self._engine.begin() as connection:
-            if saved := connection.execute(query).one_or_none():
-                return _account(saved)
-            if connection.execute(sa.select(accounts.c.id).where(this_one)).first():
-                raise OldRevisionError
-            raise AccountNotFoundError
+        if saved := connection.execute(query).one_or_none():
+            return _account(saved)
+        if connection.execute(sa.select(accounts.c.id).where(this_one)).first():
+            raise OldRevisionError
+        raise AccountNotFoundError
 
     def layouts(self) -> list[SavedLayout]:
         """Return the newest version of every layout of the user, sorted by name."""

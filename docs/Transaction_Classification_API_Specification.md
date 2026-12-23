@@ -180,6 +180,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | Path | Methods | Notes |
 |---|---|---|
 | `/accounts`, `/accounts/{id}` | GET, POST, PATCH | Rules in §4.1. An account is switched off, never deleted |
+| `/accounts/{id}/try-bank` | POST | Says what another bank name means for the texts of the old bank. Saves nothing (§4.1) |
 | `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program |
 | `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
 | `/categories` | GET, POST, PATCH | `POST /categories/{id}/merge` moves everything to another category |
@@ -207,6 +208,17 @@ After a change that can affect open rows, the session gets a new revision. This 
 | `is_active` | `false` if the account is switched off. Only when changing |
 
 The page suggests a reference key from the bank and the name, and checks the same rules before it sends anything.
+
+**Another bank name.** Texts belong to a bank name, so those of the old bank no longer fit the account. `POST /accounts/{id}/try-bank` with `institution` says what would happen to them:
+
+| Field | Meaning |
+|---|---|
+| `taken` | How many texts are at the new bank if they are taken along, also those that the same payee has there already |
+| `is_copied` | `true` if they also stay at the old bank, because another account uses it, also one that is switched off |
+| `left` | Texts that stay at the old bank, because another payee has them at the new one. Each with both payees |
+| `unused` | How many texts the account loses because the new name is empty. They cannot be taken along |
+
+All of it is empty if the old name was empty or only case and spaces change. `take_texts: true` in the `PATCH` takes the texts along. The program looks at the texts again at that moment, saves everything or nothing (Database Design §3), and returns under `texts` what it did. A text in `left` is not an error; the rest is saved.
 
 ### 4.2 Payees
 

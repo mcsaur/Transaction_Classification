@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Fourth part of M3-02: bank names of accounts. M3-02 is done.
+
+- New: the bank of an account suggests the banks of the other accounts.
+- New: if another bank name would leave saved texts behind, the page asks before saving. The texts are moved, or copied if another account still uses the old name. A text that another payee has at the new bank stays and is named.
+- New: if the bank is cleared, the page warns that its texts are no longer used for the account.
+- Owner decision (Database Design §3): the account, its texts and the revisions of the payees are saved in one transaction. An error takes all of it back. A text that stays because of a conflict is not an error.
+- New in the API: `/accounts/{id}/try-bank`, and `take_texts` when changing an account.
+
 Third part of M3-02, second half: names from the open files, cash, and deleting a payee.
 
 - New: the Payees page lists the names in the open files that no payee has. Each can become a new payee, with name, text and bank filled in, or be added to an existing payee, which is found with a search. Nothing is saved before the user saves it.

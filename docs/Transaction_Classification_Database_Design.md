@@ -69,6 +69,7 @@ IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one plac
 - A rule's account, payee and category are stored by ID and checked when the rule is saved.
 - `secure_delete` is switched on for every connection, so that deleted and replaced values are overwritten in the file (Security §7). The default depends on how SQLite was built.
 - A payee can be switched off, or deleted together with its texts.
+- If an account gets another bank name and takes its texts along, the account, the texts and the new revisions of their payees are saved in one transaction: all or nothing. A text that another payee has at the new bank stays where it is; that is not an error.
 - One program instance uses the file at a time.
 - A new file gets its name only when it is complete, so a start that was cut off leaves no half file.
 - If the file cannot be used, the program does not start. Starting with empty settings would look as if everything were lost.

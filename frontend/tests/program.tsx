@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { App } from "@/app";
 import type {
   Account,
+  BankRename,
   FileRows,
   Names,
   Layout,
@@ -50,6 +51,11 @@ export class FakeProgram {
   /** What the program says about a tried text. */
   onTry: (text: TextToTry) => Promise<Response> = () =>
     Promise.resolve(Response.json(NO_ROWS));
+  /** Every bank name that the page tried, and what it means for the texts. */
+  banksTried: string[] = [];
+  onTryBank: () => Promise<Response> = () =>
+    Promise.resolve(Response.json(this.rename));
+  rename: BankRename = NO_TEXTS;
   session: Session = { revision: 1, files: [], accounts: [] };
   /** What the program reads in every file, once it has an account. */
   reading: NonNullable<OpenFile["reading"]> = {
@@ -147,6 +153,11 @@ export class FakeProgram {
       default:
         if (request.startsWith("PATCH /api/v1/accounts/"))
           return this.changeAccount(path.split("/").at(-1), init);
+        if (path.endsWith("/try-bank")) {
+          const { institution } = JSON.parse(init?.body as string) as Account;
+          this.banksTried.push(institution);
+          return this.refused(new Headers(init?.headers)) ?? this.onTryBank();
+        }
         if (path.startsWith("/api/v1/payees/"))
           return this.changePayee(path.split("/").slice(4), init);
         if (request.startsWith("POST /api/v1/session/files/"))
@@ -295,15 +306,20 @@ export class FakeProgram {
     id: string | undefined,
     init?: RequestInit,
   ): Promise<Response> {
-    const { change, revision, refused } = this.receive<Account>(init);
+    const { change, revision, refused } = this.receive<
+      Account & { take_texts: boolean }
+    >(init);
     if (refused) return refused;
     const old = this.accounts.find((account) => account.id === id);
     if (!old) return refuse(404, "NOT_FOUND");
     if (revision !== `"${String(old.revision)}"`)
       return refuse(412, "OLD_REVISION");
-    const account = { ...old, ...change, revision: old.revision + 1 };
+    const { take_texts, ...values } = change;
+    const account = { ...old, ...values, revision: old.revision + 1 };
     this.accounts = this.accounts.map((one) => (one === old ? account : one));
-    return Response.json(account);
+    return Response.json(
+      take_texts ? { ...account, texts: this.rename } : account,
+    );
   }
 
   private hasPayee(name: string): boolean {
@@ -384,6 +400,14 @@ export class FakeProgram {
       : refuse(403, "NOT_FROM_THE_PAGE");
   }
 }
+
+/** Another bank name that means nothing for the texts. */
+export const NO_TEXTS: BankRename = {
+  taken: 0,
+  is_copied: false,
+  left: [],
+  unused: 0,
+};
 
 /** A text that fits nothing in the open files. */
 export const NO_ROWS: Trial = {

@@ -1,21 +1,26 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Checkbox } from "@/components/checkbox";
 import { Field } from "@/components/field";
+import { concernsTexts, RenameBank } from "@/components/rename-bank";
 import { Button } from "@/components/ui/button";
 import {
   isReferenceKey,
   suggestReferenceKey,
+  useAccounts,
   useAddAccount,
   useChangeAccount,
 } from "@/lib/accounts";
 import {
   ApiError,
+  tryBank,
   type Account,
   type AccountChange,
+  type BankRename,
   type NewAccount,
 } from "@/lib/api";
+import { banksOf, simpleText } from "@/lib/payees";
 import { explain } from "@/lib/problems";
 
 // A currency that the program does not know does not compile here.
@@ -37,8 +42,15 @@ interface Values {
   is_active: boolean;
 }
 
+/** What the page says after saving. */
+export interface SavedAccount {
+  name: string;
+  /** What happened to the texts, if they should be taken along to another bank. */
+  moved?: { oldBank: string; newBank: string; texts: BankRename };
+}
+
 interface FormProps {
-  onSaved: (name: string) => void;
+  onSaved: (saved: SavedAccount) => void;
   onCancel: () => void;
 }
 
@@ -57,6 +69,7 @@ export function NewAccountForm(props: FormProps) {
           changeover_date: values.changeover_date || null,
           is_imported: !values.only_in_budget,
         });
+        return { name: values.name };
       }}
     />
   );
@@ -68,29 +81,73 @@ export function ChangeAccountForm({
   ...props
 }: FormProps & { account: Account }) {
   const { mutateAsync: save } = useChangeAccount(account);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const oldBank = account.institution;
+
+  /** Returns whether the texts are taken along, or null if the user cancelled. */
+  async function askAboutTexts(newBank: string): Promise<boolean | null> {
+    if (oldBank === "" || simpleText(newBank) === simpleText(oldBank))
+      return false;
+    const rename = await tryBank(account.id, newBank);
+    if (!concernsTexts(rename)) return false;
+    const answer = await new Promise<boolean | null>((onAnswer) => {
+      setQuestion({ newBank, rename, onAnswer });
+    });
+    setQuestion(null);
+    return answer;
+  }
+
   return (
-    <AccountForm
-      {...props}
-      title={`Change ${account.name}`}
-      account={account}
-      onSave={async (values) => {
-        const change: AccountChange = {
-          name: values.name,
-          institution: values.institution,
-          changeover_date: values.changeover_date || null,
-          is_imported: !values.only_in_budget,
-          is_active: values.is_active,
-        };
-        await save(change);
-      }}
-    />
+    <>
+      <AccountForm
+        {...props}
+        title={`Change ${account.name}`}
+        account={account}
+        onSave={async (values) => {
+          const newBank = values.institution.trim();
+          const takesTexts = await askAboutTexts(newBank);
+          if (takesTexts === null) return null;
+          const change: AccountChange = {
+            name: values.name,
+            institution: values.institution,
+            changeover_date: values.changeover_date || null,
+            is_imported: !values.only_in_budget,
+            is_active: values.is_active,
+            ...(takesTexts && { take_texts: true }),
+          };
+          const { texts } = await save(change);
+          return {
+            name: values.name,
+            ...(texts && { moved: { oldBank, newBank, texts } }),
+          };
+        }}
+      />
+      {question && (
+        <RenameBank
+          oldBank={oldBank}
+          newBank={question.newBank}
+          rename={question.rename}
+          onConfirm={question.onAnswer}
+          onCancel={() => {
+            question.onAnswer(null);
+          }}
+        />
+      )}
+    </>
   );
+}
+
+interface Question {
+  newBank: string;
+  rename: BankRename;
+  onAnswer: (takesTexts: boolean | null) => void;
 }
 
 interface AccountFormProps extends FormProps {
   title: string;
   account?: Account;
-  onSave: (values: Values) => Promise<void>;
+  /** Returns null if the user changed their mind. Then the form stays as it is. */
+  onSave: (values: Values) => Promise<SavedAccount | null>;
 }
 
 function AccountForm({
@@ -102,6 +159,11 @@ function AccountForm({
 }: AccountFormProps) {
   const titleId = useId();
   const form = useRef<HTMLFormElement>(null);
+  const banksId = useId();
+  const { data: accounts } = useAccounts();
+  const banks = banksOf(
+    (accounts ?? []).filter((other) => other.id !== account?.id),
+  );
   const {
     register,
     handleSubmit,
@@ -136,9 +198,9 @@ function AccountForm({
   }
 
   async function save(values: Values) {
-    const name = values.name.trim();
+    let saved;
     try {
-      await onSave({ ...values, name });
+      saved = await onSave({ ...values, name: values.name.trim() });
     } catch (error) {
       const code = error instanceof ApiError && error.code;
       if (code === "NAME_TAKEN") {
@@ -158,7 +220,7 @@ function AccountForm({
       }
       return;
     }
-    onSaved(name);
+    if (saved) onSaved(saved);
   }
 
   return (
@@ -194,13 +256,21 @@ function AccountForm({
         error={errors.institution?.message}
       >
         {(input) => (
-          <input
-            {...input}
-            type="text"
-            autoComplete="off"
-            maxLength={80}
-            {...register("institution", { onChange: suggest })}
-          />
+          <>
+            <input
+              {...input}
+              type="text"
+              autoComplete="off"
+              maxLength={80}
+              list={banksId}
+              {...register("institution", { onChange: suggest })}
+            />
+            <datalist id={banksId}>
+              {[...banks.values()].map((bank) => (
+                <option key={bank} value={bank} />
+              ))}
+            </datalist>
+          </>
         )}
       </Field>
       {account ? (

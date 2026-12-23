@@ -118,7 +118,57 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountAnswer"
+                  "$ref": "#/components/schemas/ChangedAccountAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{account_id}/try-bank": {
+      "post": {
+        "summary": "Try Bank",
+        "description": "Say what another bank name means for the texts of the old bank. Saves nothing.",
+        "operationId": "try_bank",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankToTry"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankRenameAnswer"
                 }
               }
             }
@@ -1323,6 +1373,10 @@
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
+          },
+          "take_texts": {
+            "type": "boolean",
+            "title": "Take Texts"
           }
         },
         "additionalProperties": false,
@@ -1434,6 +1488,55 @@
         "title": "AliasToChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "BankRenameAnswer": {
+        "properties": {
+          "taken": {
+            "type": "integer",
+            "title": "Taken"
+          },
+          "is_copied": {
+            "type": "boolean",
+            "title": "Is Copied"
+          },
+          "left": {
+            "items": {
+              "$ref": "#/components/schemas/LeftTextAnswer"
+            },
+            "type": "array",
+            "title": "Left"
+          },
+          "unused": {
+            "type": "integer",
+            "title": "Unused"
+          }
+        },
+        "type": "object",
+        "required": [
+          "taken",
+          "is_copied",
+          "left",
+          "unused"
+        ],
+        "title": "BankRenameAnswer",
+        "description": "What another bank name means for the texts of the old bank. All zero: nothing."
+      },
+      "BankToTry": {
+        "properties": {
+          "institution": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Institution"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "institution"
+        ],
+        "title": "BankToTry",
+        "description": "A bank name that is not saved."
+      },
       "CategoryColumn": {
         "properties": {
           "name": {
@@ -1461,6 +1564,78 @@
         ],
         "title": "CategoryColumn",
         "description": "The bank's own category."
+      },
+      "ChangedAccountAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "reference_key": {
+            "type": "string",
+            "title": "Reference Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "changeover_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changeover Date"
+          },
+          "is_imported": {
+            "type": "boolean",
+            "title": "Is Imported"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "texts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankRenameAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reference_key",
+          "name",
+          "institution",
+          "currency_code",
+          "changeover_date",
+          "is_imported",
+          "is_active",
+          "revision"
+        ],
+        "title": "ChangedAccountAnswer",
+        "description": "An account after a change."
       },
       "ColorMode": {
         "type": "string",
@@ -2304,6 +2479,39 @@
         ],
         "title": "LayoutToAdd",
         "description": "A new layout of the user."
+      },
+      "LeftTextAnswer": {
+        "properties": {
+          "payee_name": {
+            "type": "string",
+            "title": "Payee Name"
+          },
+          "match": {
+            "$ref": "#/components/schemas/TextMatch"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "owner_name": {
+            "type": "string",
+            "title": "Owner Name"
+          },
+          "owner_is_active": {
+            "type": "boolean",
+            "title": "Owner Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payee_name",
+          "match",
+          "text",
+          "owner_name",
+          "owner_is_active"
+        ],
+        "title": "LeftTextAnswer",
+        "description": "A text that stays at the old bank, because another payee has it at the new one."
       },
       "MarkerEntry": {
         "properties": {
