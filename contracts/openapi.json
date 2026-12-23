@@ -2908,6 +2908,25 @@
         "title": "SessionAnswer",
         "description": "Everything that is open. Every change answers with the new state."
       },
+      "SharedStartAnswer": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "other_names": {
+            "type": "integer",
+            "title": "Other Names"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "other_names"
+        ],
+        "title": "SharedStartAnswer",
+        "description": "A start that the tried name shares with other names, for example without a branch number."
+      },
       "SignedColumn": {
         "properties": {
           "name": {
@@ -3277,6 +3296,16 @@
             "type": "array",
             "title": "Takes From"
           },
+          "shared_start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharedStartAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "files_not_counted": {
             "type": "integer",
             "title": "Files Not Counted"
@@ -3289,6 +3318,7 @@
           "names",
           "names_not_shown",
           "takes_from",
+          "shared_start",
           "files_not_counted"
         ],
         "title": "TrialAnswer",

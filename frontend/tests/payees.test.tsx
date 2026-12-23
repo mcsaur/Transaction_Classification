@@ -1,0 +1,597 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, test } from "vitest";
+
+import type { Account, Payee, TextToTry, Trial } from "@/lib/api";
+import { banksOf, searchPayees } from "@/lib/payees";
+
+import { FakeProgram, newFile, NO_ROWS, openPage, refuse } from "./program";
+
+const CHECKING: Account = {
+  id: "id-1",
+  reference_key: "example-bank-checking",
+  name: "Checking",
+  institution: "Example Bank",
+  currency_code: "CAD",
+  changeover_date: null,
+  is_imported: true,
+  is_active: true,
+  revision: 1,
+};
+
+const PETS: Payee = {
+  id: "pets",
+  name: "Example Pets",
+  kind: "merchant",
+  ask_each_time: false,
+  is_active: true,
+  aliases: [
+    {
+      id: "text-1",
+      match: "prefix",
+      text: "example pets",
+      institution: "example bank",
+    },
+    {
+      id: "text-2",
+      match: "exact",
+      text: "pets online",
+      institution: null,
+    },
+  ],
+  revision: 4,
+};
+
+const SAM: Payee = {
+  id: "sam",
+  name: "Sam Sample",
+  kind: "person",
+  ask_each_time: true,
+  is_active: false,
+  aliases: [
+    { id: "text-3", match: "exact", text: "s sample", institution: "old bank" },
+  ],
+  revision: 2,
+};
+
+const START = 'Change text: Starts with "example pets" · Example Bank';
+
+let program: FakeProgram;
+
+beforeEach(() => {
+  program = new FakeProgram();
+  program.accounts = [CHECKING];
+  program.payees = [PETS, SAM];
+});
+
+function button(name: string) {
+  return screen.getByRole("button", { name });
+}
+
+function field(name: string) {
+  return screen.getByLabelText(name);
+}
+
+async function press(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+}
+
+async function openForm(name: string) {
+  openPage(program, "#/payees");
+  // The banks come with the accounts.
+  await screen.findByText(/· Example Bank$/);
+  await press(name);
+}
+
+async function enterText(text: string, bank = "Example Bank") {
+  await userEvent.type(field("Text"), text);
+  await userEvent.selectOptions(field("Bank"), bank);
+}
+
+function answer(trial: Partial<Trial>) {
+  program.onTry = () =>
+    Promise.resolve(Response.json({ ...NO_ROWS, ...trial }));
+}
+
+function payeeNames() {
+  const list = screen.getByRole("list", { name: "Payees" });
+  return within(list)
+    .getAllByRole("button", { name: /^Add text to/ })
+    .map((one) => one.getAttribute("aria-label")?.slice("Add text to ".length));
+}
+
+describe("the list", () => {
+  test("shows payees with their texts, and those that are switched off last", async () => {
+    program.payees = [{ ...SAM, name: "A Sample" }, PETS];
+    openPage(program, "#/payees");
+
+    expect(await screen.findByText("Example Pets")).toBeVisible();
+    expect(payeeNames()).toEqual(["Example Pets", "A Sample"]);
+    expect(screen.getByText("Store or other company")).toBeVisible();
+    expect(
+      screen.getByText("Person · Ask each time · Switched off"),
+    ).toBeVisible();
+    expect(screen.getByText('Is "pets online" · All banks')).toBeVisible();
+  });
+
+  test("writes a bank as an account does, or as it is saved if none has it", async () => {
+    openPage(program, "#/payees");
+
+    expect(
+      await screen.findByText('Starts with "example pets" · Example Bank'),
+    ).toBeVisible();
+    expect(screen.getByText('Is "s sample" · old bank')).toBeVisible();
+  });
+
+  test("shows names only as text", async () => {
+    program.payees = [{ ...PETS, name: "<img src=x>" }];
+    openPage(program, "#/payees");
+
+    expect(await screen.findByText("<img src=x>")).toBeVisible();
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  test("says if there are no payees, or if they cannot be shown", async () => {
+    program.payees = [];
+    const { unmount } = openPage(program, "#/payees");
+    expect(await screen.findByText("No payees yet.")).toBeVisible();
+    unmount();
+
+    program.onReadPayees = () => Promise.reject(new TypeError("Failed"));
+    openPage(program, "#/payees");
+    expect(await screen.findByText(/cannot be shown/)).toBeVisible();
+    expect(screen.queryByText("No payees yet.")).toBeNull();
+  });
+
+  test("finds names and texts", async () => {
+    openPage(program, "#/payees");
+    await userEvent.type(await screen.findByLabelText("Search"), "ONLINE");
+
+    expect(payeeNames()).toEqual(["Example Pets"]);
+    expect(screen.getByText("1 of 2 payees found.")).toBeVisible();
+  });
+
+  test("a search does not discard what is typed in a form", async () => {
+    await openForm("Add text to Example Pets");
+    await enterText("something");
+    await userEvent.type(field("Search"), "sam");
+
+    expect(payeeNames()).toEqual(["Example Pets", "Sam Sample"]);
+    expect(field("Text")).toHaveValue("something");
+  });
+
+  test("the search ignores case and accents", () => {
+    const cafe = { ...PETS, name: "Café  Example" };
+    expect(searchPayees([cafe, SAM], " cafe example ")).toEqual([cafe]);
+    expect(searchPayees([cafe, SAM], "")).toEqual([cafe, SAM]);
+  });
+
+  test("two spellings of a bank are one bank", () => {
+    const other = { ...CHECKING, institution: " EXAMPLE  bank" };
+    const cash = { ...CHECKING, institution: "" };
+    expect([...banksOf([cash, CHECKING, other])]).toEqual([
+      ["example bank", "Example Bank"],
+    ]);
+  });
+});
+
+describe("a payee", () => {
+  test("is added with its first text, with the keyboard only", async () => {
+    program.payees = [];
+    openPage(program, "#/payees");
+    await screen.findByText("No payees yet.");
+    button("Add payee").focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(field("Name")).toHaveFocus();
+    await userEvent.keyboard(" Example Toys ");
+    await userEvent.tab();
+    expect(field("Kind")).toHaveFocus();
+    await userEvent.tab();
+    expect(field("Ask each time")).toHaveFocus();
+    await userEvent.tab();
+    await userEvent.keyboard("EXAMPLE TOYS 12");
+    await userEvent.tab();
+    expect(field("Compare")).toHaveValue("exact");
+    await userEvent.tab();
+    expect(field("Bank")).toHaveValue("");
+    await userEvent.selectOptions(field("Bank"), "Example Bank");
+    field("Name").focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(await screen.findByText("Example Toys was saved.")).toBeVisible();
+    expect(program.changes).toEqual([
+      {
+        change: {
+          name: "Example Toys",
+          kind: "merchant",
+          ask_each_time: false,
+          aliases: [
+            {
+              match: "exact",
+              text: "EXAMPLE TOYS 12",
+              institution: "example bank",
+            },
+          ],
+        },
+        revision: null,
+      },
+    ]);
+    expect(button("Add payee")).toHaveFocus();
+  });
+
+  test("can be added without a text, also while a search hides it", async () => {
+    await openForm("Add payee");
+    await userEvent.type(field("Search"), "sam");
+    await userEvent.type(field("Name"), "Example Toys");
+    await userEvent.click(button("Save"));
+
+    await screen.findByText("Example Toys was saved.");
+    expect(program.changes[0]?.change).toMatchObject({ aliases: [] });
+    expect(payeeNames()).toContain("Example Toys");
+  });
+
+  test("of some kinds is asked about each time, until the user decides", async () => {
+    await openForm("Add payee");
+    await userEvent.selectOptions(field("Kind"), "Person");
+    expect(field("Ask each time")).toBeChecked();
+    await userEvent.selectOptions(field("Kind"), "Cash");
+    expect(field("Ask each time")).not.toBeChecked();
+
+    await userEvent.click(field("Ask each time"));
+    await userEvent.selectOptions(field("Kind"), "Store or other company");
+    expect(field("Ask each time")).toBeChecked();
+  });
+
+  test("is changed and switched off, based on what the user saw", async () => {
+    await openForm("Change Example Pets");
+    await userEvent.selectOptions(field("Kind"), "Person");
+    expect(field("Ask each time")).not.toBeChecked();
+    await userEvent.click(field("In use"));
+    await userEvent.click(button("Save"));
+
+    await screen.findByText("Example Pets was saved.");
+    expect(program.changes).toEqual([
+      {
+        change: {
+          name: "Example Pets",
+          kind: "person",
+          ask_each_time: false,
+          is_active: false,
+        },
+        revision: '"4"',
+      },
+    ]);
+    expect(button("Change Example Pets")).toHaveFocus();
+  });
+
+  test("needs a name, and one that no other payee has", async () => {
+    await openForm("Add payee");
+    await userEvent.click(button("Save"));
+    expect(await screen.findByText("Enter a name.")).toBeVisible();
+    expect(program.changes).toEqual([]);
+
+    program.onChange = () => Promise.resolve(refuse(409, "PAYEE_NAME_TAKEN"));
+    await userEvent.type(field("Name"), "example pets");
+    await userEvent.click(button("Save"));
+    expect(
+      await screen.findByText("Another payee has this name already."),
+    ).toBeVisible();
+    expect(field("Name")).toHaveFocus();
+  });
+
+  test.each([
+    ["OLD_REVISION", 412, /changed in another tab/],
+    ["NOT_FOUND", 404, /deleted in another tab/],
+    ["UNEXPECTED_ERROR", 500, /window of the program/],
+  ])("is not saved after %s, and the form stays", async (code, status, why) => {
+    await openForm("Change Example Pets");
+    program.onChange = () => Promise.resolve(refuse(status, code));
+    await userEvent.click(button("Save"));
+
+    expect(await screen.findByText(why)).toBeVisible();
+    expect(field("Name")).toHaveValue("Example Pets");
+  });
+});
+
+describe("a text", () => {
+  test("is added to a payee", async () => {
+    await openForm("Add text to Example Pets");
+    expect(field("Text")).toHaveFocus();
+    await enterText("PETS 12", "All banks");
+    await userEvent.click(button("Save"));
+
+    await screen.findByText("The text of Example Pets was saved.");
+    expect(program.changes).toEqual([
+      {
+        change: { match: "exact", text: "PETS 12", institution: null },
+        revision: '"4"',
+      },
+    ]);
+    expect(button("Add text to Example Pets")).toHaveFocus();
+  });
+
+  test("is changed, and tried as a replacement", async () => {
+    await openForm(START);
+    expect(field("Text")).toHaveValue("example pets");
+    expect(field("Compare")).toHaveValue("prefix");
+    expect(field("Bank")).toHaveDisplayValue("Example Bank");
+
+    await waitFor(() => {
+      expect(program.tried).toEqual([
+        {
+          match: "prefix",
+          text: "example pets",
+          institution: "example bank",
+          payee_id: "pets",
+          alias_id: "text-1",
+        },
+      ]);
+    });
+    await userEvent.type(field("Text"), " shop");
+    await userEvent.click(button("Save"));
+    await screen.findByText("The text of Example Pets was saved.");
+    expect(program.payees[0]?.aliases[0]?.text).toBe("example pets shop");
+  });
+
+  test("keeps a bank that no account has any more", async () => {
+    await openForm('Change text: Is "s sample" · old bank');
+    expect(field("Bank")).toHaveDisplayValue("old bank");
+    await userEvent.click(button("Save"));
+
+    await screen.findByText("The text of Sam Sample was saved.");
+    expect(program.changes[0]?.change).toMatchObject({
+      institution: "old bank",
+    });
+  });
+
+  test("is removed without a question, and the focus stays with its payee", async () => {
+    openPage(program, "#/payees");
+    await press('Remove text: Is "pets online" · All banks');
+
+    await screen.findByText("The text of Example Pets was removed.");
+    expect(program.changes).toEqual([{ change: null, revision: '"4"' }]);
+    expect(screen.queryByText(/pets online/)).toBeNull();
+    expect(button("Add text to Example Pets")).toHaveFocus();
+  });
+
+  test("that was not removed is still shown, with the reason", async () => {
+    program.onChange = () => Promise.resolve(refuse(412, "OLD_REVISION"));
+    openPage(program, "#/payees");
+    await press('Remove text: Is "pets online" · All banks');
+
+    expect(await screen.findByText(/text was not removed/)).toBeVisible();
+    expect(screen.getByText(/pets online/)).toBeVisible();
+  });
+
+  test("needs a bank, and never gets all banks by itself", async () => {
+    await openForm("Add text to Example Pets");
+    await userEvent.type(field("Text"), "pets 12");
+    await userEvent.click(button("Save"));
+
+    expect(
+      await screen.findByText("Choose the bank, or all banks."),
+    ).toBeVisible();
+    expect(program.changes).toEqual([]);
+  });
+
+  test("of a new payee needs a bank too", async () => {
+    await openForm("Add payee");
+    await userEvent.type(field("Name"), "Example Toys");
+    await userEvent.type(field("Text (optional)"), "toys");
+    await userEvent.click(button("Save"));
+
+    expect(
+      await screen.findByText("Choose the bank, or all banks."),
+    ).toBeVisible();
+    expect(program.changes).toEqual([]);
+  });
+
+  test("needs five characters if it is a start", async () => {
+    await openForm("Add text to Example Pets");
+    await userEvent.selectOptions(field("Compare"), "The start of the name");
+    await enterText(" pe  t ");
+    await userEvent.click(button("Save"));
+
+    expect(await screen.findByText(/at least 5 characters/)).toBeVisible();
+    expect(program.changes).toEqual([]);
+    expect(program.tried).toEqual([]);
+
+    await userEvent.selectOptions(field("Compare"), "The whole name");
+    await userEvent.click(button("Save"));
+    await screen.findByText("The text of Example Pets was saved.");
+  });
+
+  test.each([
+    ["TEXT_TAKEN", "Sam Sample has this text already."],
+    [
+      "TEXT_TAKEN_BY_SWITCHED_OFF",
+      "Sam Sample has this text already, but is switched off. Switch it on, or remove the text there.",
+    ],
+  ])("that another payee has names it (%s)", async (code, why) => {
+    program.accounts = [
+      { ...CHECKING },
+      { ...CHECKING, institution: "Old Bank" },
+    ];
+    await openForm("Add text to Example Pets");
+    await enterText("S  Sample", "Old Bank");
+    program.onChange = () => Promise.resolve(refuse(409, code));
+    await userEvent.click(button("Save"));
+
+    expect(await screen.findByText(why)).toBeVisible();
+    expect(field("Text")).toHaveFocus();
+  });
+
+  test("can only be for all banks if no account has a bank", async () => {
+    program.accounts = [{ ...CHECKING, institution: "" }];
+    program.payees = [{ ...PETS, aliases: [] }];
+    openPage(program, "#/payees");
+    await press("Add text to Example Pets");
+
+    expect(
+      await screen.findByText(/None of your accounts has a bank name/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Go to your accounts" }),
+    ).toHaveAttribute("href", "#/accounts");
+    expect(
+      within(field("Bank"))
+        .getAllByRole("option")
+        .map((one) => one.textContent),
+    ).toEqual(["Choose", "All banks"]);
+  });
+});
+
+describe("trying a text", () => {
+  test("shows what it would do, and saves nothing", async () => {
+    answer({
+      fits: 3,
+      decides: 2,
+      names: [
+        { name: "pets 12", rows: 2 },
+        { name: "pets 13", rows: 1 },
+      ],
+      names_not_shown: 4,
+      takes_from: [{ payee_id: "sam", payee_name: "Sam Sample", rows: 1 }],
+      files_not_counted: 1,
+    });
+    await openForm("Add text to Example Pets");
+    await enterText("pets 1");
+
+    expect(
+      await screen.findByText(/3 open rows fit\. 2 of them/),
+    ).toBeVisible();
+    const names = screen.getByRole("list", { name: "Names that fit" });
+    expect(names).toHaveTextContent("pets 12 (2 rows)");
+    expect(names).toHaveTextContent("and 4 more names");
+    expect(screen.getByText("It takes 1 row from Sam Sample.")).toBeVisible();
+    expect(screen.getByText(/1 open file not counted/)).toBeVisible();
+    expect(program.changes).toEqual([]);
+  });
+
+  test("says before saving if no row fits", async () => {
+    await openForm("Add text to Example Pets");
+    await enterText("nothing");
+    expect(
+      await screen.findByText("This text fits no open row."),
+    ).toBeVisible();
+  });
+
+  test("waits for a bank", async () => {
+    await openForm("Add text to Example Pets");
+    await userEvent.type(field("Text"), "pets");
+    expect(screen.getByText(/Choose the bank to see/)).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(program.tried).toEqual([]);
+  });
+
+  test("a late answer never replaces a newer one", async () => {
+    const late: (() => void)[] = [];
+    program.onTry = ({ text }: TextToTry) =>
+      new Promise((resolve) => {
+        const send = () => {
+          const names = [{ name: `fits ${text}`, rows: 1 }];
+          resolve(Response.json({ ...NO_ROWS, fits: 1, decides: 1, names }));
+        };
+        if (text === "one") late.push(send);
+        else send();
+      });
+    await openForm("Add text to Example Pets");
+    await enterText("one");
+    await waitFor(() => {
+      expect(late).toHaveLength(1);
+    });
+    await userEvent.type(field("Text"), " two");
+    expect(await screen.findByText(/fits one two/)).toBeVisible();
+    late[0]?.();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.getByText(/fits one two/)).toBeVisible();
+    expect(screen.queryByText("fits one (1 row)")).toBeNull();
+  });
+
+  test("an old result disappears while the next text is typed", async () => {
+    await openForm("Add text to Example Pets");
+    await enterText("nothing");
+    await screen.findByText("This text fits no open row.");
+    await userEvent.type(field("Text"), "x");
+    expect(screen.queryByText("This text fits no open row.")).toBeNull();
+  });
+
+  test("offers a shared start, but never switches by itself", async () => {
+    program.onTry = ({ match }: TextToTry) =>
+      Promise.resolve(
+        Response.json({
+          ...NO_ROWS,
+          shared_start:
+            match === "exact"
+              ? { text: "example store", other_names: 3 }
+              : null,
+        }),
+      );
+    await openForm("Add text to Example Pets");
+    await enterText("EXAMPLE STORE 12");
+
+    expect(
+      await screen.findByText(
+        '3 other names without a payee start with "example store".',
+      ),
+    ).toBeVisible();
+    expect(field("Compare")).toHaveValue("exact");
+
+    await userEvent.click(button("Use this start for all of them"));
+    expect(field("Compare")).toHaveValue("prefix");
+    expect(field("Text")).toHaveValue("example store");
+    expect(field("Text")).toHaveFocus();
+    await waitFor(() => {
+      expect(program.tried.at(-1)).toMatchObject({
+        match: "prefix",
+        text: "example store",
+      });
+    });
+    expect(program.changes).toEqual([]);
+  });
+
+  test("a problem does not stop the user from saving", async () => {
+    program.onTry = () => Promise.resolve(refuse(500, "UNEXPECTED_ERROR"));
+    await openForm("Add text to Example Pets");
+    await enterText("pets 12");
+    expect(await screen.findByText(/cannot be checked/)).toBeVisible();
+    await userEvent.click(button("Save"));
+    expect(
+      await screen.findByText("The text of Example Pets was saved."),
+    ).toBeVisible();
+  });
+});
+
+test("open rows are asked for again after a payee was changed", async () => {
+  program.session = {
+    revision: 1,
+    files: [
+      {
+        ...newFile("file-1", "a.csv"),
+        account_id: "id-1",
+        reading: program.reading,
+      },
+    ],
+    accounts: [],
+  };
+  const reads = () =>
+    program.fetch.mock.calls.filter(
+      ([path]) => path === "/api/v1/session/files/file-1",
+    ).length;
+  openPage(program);
+  await waitFor(() => {
+    expect(reads()).toBe(1);
+  });
+
+  await userEvent.click(screen.getByRole("link", { name: "Payees" }));
+  await press("Change Example Pets");
+  await userEvent.click(button("Save"));
+  await screen.findByText("Example Pets was saved.");
+  await userEvent.click(screen.getByRole("link", { name: "Start" }));
+
+  await waitFor(() => {
+    expect(reads()).toBe(2);
+  });
+});

@@ -15,6 +15,13 @@ export type LayoutDraft = components["schemas"]["LayoutDraft"];
 export type Preview = components["schemas"]["PreviewAnswer"];
 export type Layout = components["schemas"]["ImportProfile"];
 export type DateFormat = components["schemas"]["DateFormat"];
+export type Payee = components["schemas"]["PayeeAnswer"];
+export type PayeeText = Payee["aliases"][number];
+export type NewPayee = components["schemas"]["PayeeToAdd"];
+export type PayeeChange = components["schemas"]["PayeeToChange"];
+export type NewText = components["schemas"]["AliasToAdd"];
+export type TextToTry = components["schemas"]["TextToTry"];
+export type Trial = components["schemas"]["TrialAnswer"];
 type Problem = components["schemas"]["Problem"];
 
 /** The program refuses changes without this header. Other websites cannot send it. */
@@ -35,6 +42,7 @@ export class ApiError extends Error {
 type Address =
   | Exclude<keyof paths, `${string}{${string}`>
   | `/accounts/${string}`
+  | `/payees/${string}`
   | `/session/files/${string}`;
 
 /** Sends a request and returns the answer. Throws an ApiError if it did not work. */
@@ -91,6 +99,56 @@ export async function changeAccount(
   const path = `/accounts/${encodeURIComponent(id)}` as const;
   const answer = await ask(path, asPatch(change, revision));
   return (await answer.json()) as Account;
+}
+
+/** Returns all payees with their texts, sorted by name. */
+export async function getPayees(): Promise<Payee[]> {
+  return (await (await ask("/payees")).json()) as Payee[];
+}
+
+export async function addPayee(payee: NewPayee): Promise<Payee> {
+  return (await (await ask("/payees", asPost(payee))).json()) as Payee;
+}
+
+/** Changes only what is in the change. The revision says which state it is based on. */
+export async function changePayee(
+  { id, revision }: Payee,
+  change: PayeeChange,
+): Promise<Payee> {
+  const answer = await ask(payeePath(id), asPatch(change, revision));
+  return (await answer.json()) as Payee;
+}
+
+/** Texts belong to their payee: each change needs its revision and gives it a new one. */
+export async function addText(
+  { id, revision }: Payee,
+  text: NewText,
+): Promise<Payee> {
+  const answer = await ask(`${payeePath(id)}/aliases`, asPost(text, revision));
+  return (await answer.json()) as Payee;
+}
+
+export async function changeText(
+  payee: Payee,
+  textId: string,
+  text: NewText,
+): Promise<Payee> {
+  const init = asPatch(text, payee.revision);
+  return (await (await ask(textPath(payee, textId), init)).json()) as Payee;
+}
+
+export async function removeText(payee: Payee, textId: string): Promise<Payee> {
+  const init = asDelete(payee.revision);
+  return (await (await ask(textPath(payee, textId), init)).json()) as Payee;
+}
+
+/** Says what a text would do to the open rows. Saves and changes nothing. */
+export async function tryText(
+  text: TextToTry,
+  signal: AbortSignal,
+): Promise<Trial> {
+  const answer = await ask("/session/try-text", { ...asPost(text), signal });
+  return (await answer.json()) as Trial;
 }
 
 /** Returns the open files and their totals. */
@@ -177,6 +235,26 @@ export async function finishSession(revision: number): Promise<Session> {
 
 function filePath(id: string) {
   return `/session/files/${encodeURIComponent(id)}` as const;
+}
+
+function payeePath(id: string) {
+  return `/payees/${encodeURIComponent(id)}` as const;
+}
+
+function textPath(payee: Payee, textId: string) {
+  return `${payeePath(payee.id)}/aliases/${encodeURIComponent(textId)}` as const;
+}
+
+function asPost(content: object, revision?: number): RequestInit {
+  return {
+    method: "POST",
+    headers: {
+      ...CHANGE,
+      ...JSON_BODY,
+      ...(revision !== undefined && { "If-Match": `"${String(revision)}"` }),
+    },
+    body: JSON.stringify(content),
+  };
 }
 
 function asDelete(revision: number): RequestInit {

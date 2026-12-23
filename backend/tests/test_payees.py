@@ -18,7 +18,9 @@ from transaction_classification.core.payees import (
     TextMatch,
     TextProblem,
     WrongIdentifyingTextError,
+    continues,
     payee_of_row,
+    possible_starts,
 )
 from transaction_classification.main import PACKS_FOLDER
 
@@ -284,3 +286,41 @@ def test_cash_does_not_settle_a_conflict_between_two_texts() -> None:
 )
 def test_a_text_fits_a_row(match: TextMatch, text: str, bank: str | None, fits: bool) -> None:
     assert IdentifyingText("store", match, text, bank).fits("example pets", BANK) is fits
+
+
+# --- Names that differ only in a number
+
+
+@pytest.mark.parametrize(
+    ("name", "starts"),
+    [
+        ("EXAMPLE  Store", ("example store",)),
+        ("example store #1234", ("example store #1234", "example store")),
+        ("examplestore1234", ("examplestore1234", "examplestore")),
+        ("store 24 no. 7 town", ("store 24 no. 7 town", "store 24 no", "store")),
+        ("12 example 3", ("12 example 3", "12 example")),
+        ("abc 123", ("abc 123",)),
+        ("abc", ()),
+        ("", ()),
+    ],
+)
+def test_a_name_could_share_what_comes_before_a_number(name: str, starts: tuple[str, ...]) -> None:
+    assert possible_starts(name) == starts
+
+
+@pytest.mark.parametrize(
+    ("name", "start", "expected"),
+    [
+        ("example store 12", "example store", True),
+        ("examplestore12", "examplestore", True),
+        ("example storehouse", "example store", False),
+        ("example store 123", "example store 12", False),
+        ("example store", "example store", False),
+        ("another store", "example store", False),
+        ("example", "", False),
+    ],
+)
+def test_a_start_is_continued_only_after_a_whole_word_or_number(
+    name: str, start: str, expected: bool
+) -> None:
+    assert continues(name, start) is expected

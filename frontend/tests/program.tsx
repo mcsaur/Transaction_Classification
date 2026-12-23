@@ -9,10 +9,15 @@ import type {
   Layout,
   LayoutDraft,
   NewAccount,
+  NewPayee,
+  NewText,
   OpenFile,
+  Payee,
   Preferences,
   Preview,
   Session,
+  TextToTry,
+  Trial,
 } from "@/lib/api";
 import { createQueryClient } from "@/lib/query-client";
 
@@ -25,6 +30,12 @@ export class FakeProgram {
   /** Every change of an open file that the page sent, in this order. */
   fileChanges: unknown[] = [];
   accounts: Account[] = [];
+  payees: Payee[] = [];
+  /** Every text that the page tried, in this order. */
+  tried: TextToTry[] = [];
+  /** What the program says about a tried text. */
+  onTry: (text: TextToTry) => Promise<Response> = () =>
+    Promise.resolve(Response.json(NO_ROWS));
   session: Session = { revision: 1, files: [], accounts: [] };
   /** What the program reads in every file, once it has an account. */
   reading: NonNullable<OpenFile["reading"]> = {
@@ -69,6 +80,7 @@ export class FakeProgram {
   onSaveLayout: (() => Response | null) | null = null;
   onReadSession = () => Promise.resolve(Response.json(this.session));
   onReadAccounts = () => Promise.resolve(Response.json(this.accounts));
+  onReadPayees = () => Promise.resolve(Response.json(this.payees));
   onRead = () => Promise.resolve(Response.json(this.saved));
 
   fetch = vi.fn<typeof fetch>(async (input, init) => {
@@ -83,6 +95,15 @@ export class FakeProgram {
         return this.onReadAccounts();
       case "POST /api/v1/accounts":
         return this.addAccount(init);
+      case "GET /api/v1/payees":
+        return this.onReadPayees();
+      case "POST /api/v1/payees":
+        return this.addPayee(init);
+      case "POST /api/v1/session/try-text": {
+        const text = JSON.parse(init?.body as string) as TextToTry;
+        this.tried.push(text);
+        return this.refused(new Headers(init?.headers)) ?? this.onTry(text);
+      }
       case "POST /api/v1/quit":
         this.quits.push(init ?? {});
         return this.onQuit(init ?? {});
@@ -97,6 +118,8 @@ export class FakeProgram {
       default:
         if (request.startsWith("PATCH /api/v1/accounts/"))
           return this.changeAccount(path.split("/").at(-1), init);
+        if (path.startsWith("/api/v1/payees/"))
+          return this.changePayee(path.split("/").slice(4), init);
         if (request.startsWith("POST /api/v1/session/files/"))
           return this.preview(init);
         if (path.startsWith("/api/v1/session/files/"))
@@ -254,9 +277,53 @@ export class FakeProgram {
     return Response.json(account);
   }
 
+  private async addPayee(init?: RequestInit): Promise<Response> {
+    const { change, refused } = this.receive<NewPayee>(init);
+    if (refused) return refused;
+    const id = `payee-${String(this.payees.length + 1)}`;
+    const payee = {
+      ...(change as Payee),
+      id,
+      aliases: (change.aliases ?? []).map((text) => savedText(text, id)),
+      is_active: true,
+      revision: 1,
+    };
+    this.payees = [...this.payees, payee];
+    return Response.json(payee, { status: 201 });
+  }
+
+  /** Changes a payee, or adds, changes or removes one of its texts. */
+  private async changePayee(
+    [id, , textId]: string[],
+    init?: RequestInit,
+  ): Promise<Response> {
+    const { change, revision, refused } = this.receive<Payee & NewText>(init);
+    if (refused) return refused;
+    const old = this.payees.find((payee) => payee.id === id);
+    if (!old) return refuse(404, "NOT_FOUND");
+    if (revision !== `"${String(old.revision)}"`)
+      return refuse(412, "OLD_REVISION");
+    const payee = { ...old, revision: old.revision + 1 };
+    if (init?.method === "POST")
+      payee.aliases = [
+        ...old.aliases,
+        savedText(change as NewText, `text-${String(payee.revision)}`),
+      ];
+    else if (textId === undefined) Object.assign(payee, change);
+    else if (init?.method === "DELETE")
+      payee.aliases = old.aliases.filter((text) => text.id !== textId);
+    else
+      payee.aliases = old.aliases.map((text) =>
+        text.id === textId ? savedText({ ...text, ...change }, textId) : text,
+      );
+    this.payees = this.payees.map((one) => (one === old ? payee : one));
+    return Response.json(payee);
+  }
+
   private receive<Content>(init?: RequestInit) {
     const headers = new Headers(init?.headers);
-    const change = JSON.parse(init?.body as string) as Partial<Content>;
+    const body = (init?.body ?? "null") as string;
+    const change = JSON.parse(body) as Partial<Content>;
     const revision = headers.get("If-Match");
     this.changes.push({ change, revision });
     return { change, revision, refused: this.refusal(headers) };
@@ -273,6 +340,26 @@ export class FakeProgram {
       ? null
       : refuse(403, "NOT_FROM_THE_PAGE");
   }
+}
+
+/** A text that fits nothing in the open files. */
+export const NO_ROWS: Trial = {
+  fits: 0,
+  decides: 0,
+  names: [],
+  names_not_shown: 0,
+  takes_from: [],
+  shared_start: null,
+  files_not_counted: 0,
+};
+
+function savedText({ match, text, institution }: NewText, id: string) {
+  return {
+    id,
+    match,
+    text: text.toLowerCase(),
+    institution: institution?.toLowerCase() ?? null,
+  };
 }
 
 export function newFile(id: string, name: string): OpenFile {

@@ -1,7 +1,7 @@
 """The payees of the open rows, and what a new identifying text would change."""
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from transaction_classification.application.payees import NewAlias, Payee, PayeeKind
@@ -11,7 +11,10 @@ from transaction_classification.core.payees import (
     PayeeFinder,
     PayeeReason,
     RowPayee,
+    TextMatch,
+    continues,
     payee_of_row,
+    possible_starts,
 )
 from transaction_classification.core.transactions import BankTransaction
 
@@ -67,6 +70,15 @@ class TakenRows:
 
 
 @dataclass(frozen=True)
+class SharedStart:
+    """A start that a whole name shares with other names, so probably with the same store."""
+
+    text: str = field(repr=False)
+    # Other names of open rows without a payee that start with it.
+    other_names: int
+
+
+@dataclass(frozen=True)
 class TextTrial:
     """What an identifying text would do to the open rows."""
 
@@ -79,6 +91,8 @@ class TextTrial:
     names_not_shown: int
     # Rows that would leave another payee, most first.
     takes_from: tuple[TakenRows, ...]
+    # Only for a whole name. The user can use the start instead.
+    shared_start: SharedStart | None
     files_not_counted: int
 
 
@@ -153,7 +167,44 @@ def try_text(
     shown, not_shown = _most_frequent(names, MATCHED_NAMES_SHOWN)
     taken = [TakenRows(one, now.names[one], rows) for one, rows in takes_from.items()]
     taken.sort(key=lambda one: (-one.rows, one.name))
-    return TextTrial(names.total(), decides, shown, not_shown, tuple(taken), files_not_counted)
+    left = {
+        (group.cleaned_text, banks[group.account_id])
+        for group in groups
+        # As in the list of names without a payee: cash needs a payee of its kind instead.
+        if not group.is_cash
+    }
+    return TextTrial(
+        fits=names.total(),
+        decides=decides,
+        names=shown,
+        names_not_shown=not_shown,
+        takes_from=tuple(taken),
+        shared_start=_shared_start(text, left, finder),
+        files_not_counted=files_not_counted,
+    )
+
+
+def _shared_start(
+    text: IdentifyingText, others: Iterable[tuple[str, str]], finder: PayeeFinder
+) -> SharedStart | None:
+    """Return the longest start that other names without a payee continue.
+
+    The finder knows the text already, so the name itself has a payee.
+    """
+    starts = possible_starts(text.text) if text.match is TextMatch.EXACT else ()
+    if not starts:
+        return None
+    # Every longer start is part of this one, so most names are left out quickly.
+    widest = IdentifyingText(text.payee_id, TextMatch.PREFIX, starts[-1], text.bank)
+    names = {
+        name
+        for name, bank in others
+        if widest.fits(name, bank) and not finder.find(name, bank).texts
+    }
+    for start in starts:
+        if any(continues(name, start) for name in names):
+            return SharedStart(start, sum(name.startswith(start) for name in names))
+    return None
 
 
 def _most_frequent(names: Counter[str], limit: int) -> tuple[tuple[NameCount, ...], int]:

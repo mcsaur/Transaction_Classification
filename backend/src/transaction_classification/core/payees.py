@@ -1,5 +1,6 @@
 """Recognizes the payee of a transaction by identifying texts (Engine Design, section 5.1)."""
 
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -8,6 +9,8 @@ from transaction_classification.core.cleanup import simple_text
 
 # A shorter start would match too many names. As a whole name, a shorter text is fine.
 SHORTEST_PREFIX = 5
+# A number with the signs before it, for example the branch in "example store #1234".
+_NUMBER = re.compile(r"[\W_]*\d+")
 
 
 class TextProblem(StrEnum):
@@ -69,6 +72,28 @@ class IdentifyingText:
         if self.match is TextMatch.PREFIX:
             return cleaned_text.startswith(self.text)
         return cleaned_text == self.text
+
+
+def possible_starts(name: str) -> tuple[str, ...]:
+    """Return the starts that this name could share with other names, the longest first.
+
+    They are the name itself and what comes before each number in it, because the names of one
+    store often differ only in the number of the branch.
+    """
+    simple = simple_text(name)
+    starts = [simple, *(simple[: one.start()] for one in reversed([*_NUMBER.finditer(simple)]))]
+    return tuple(one for one in starts if len(one) >= SHORTEST_PREFIX)
+
+
+def continues(name: str, start: str) -> bool:
+    """Say whether the name goes on after this start without cutting a word or a number.
+
+    Both are simplified. So "store 123" does not continue "store 12", but "store12" does "store".
+    """
+    if not start or not name.startswith(start) or name == start:
+        return False
+    before, after = start[-1], name[len(start)]
+    return not (before.isalpha() and after.isalpha()) and not (before.isdigit() and after.isdigit())
 
 
 class PayeeOutcome(StrEnum):

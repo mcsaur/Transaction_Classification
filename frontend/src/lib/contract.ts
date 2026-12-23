@@ -1021,6 +1021,16 @@ export interface components {
             accounts: components["schemas"]["AccountAnswerTotals"][];
         };
         /**
+         * SharedStartAnswer
+         * @description A start that the tried name shares with other names, for example without a branch number.
+         */
+        SharedStartAnswer: {
+            /** Text */
+            text: string;
+            /** Other Names */
+            other_names: number;
+        };
+        /**
          * SignedColumn
          * @description One column with the sign in the amount.
          */
@@ -1182,6 +1192,7 @@ export interface components {
             names_not_shown: number;
             /** Takes From */
             takes_from: components["schemas"]["TakenRows"][];
+            shared_start: components["schemas"]["SharedStartAnswer"] | null;
             /** Files Not Counted */
             files_not_counted: number;
         };
