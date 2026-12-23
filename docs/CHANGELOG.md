@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+Third part of M4-01: the page for the review.
+
+- New page "Review": the open rows with state, amount, type, payee, category and the reason for each. Filters, and the number of rows in each state.
+- Confirm, leave out, mark as unknown and put back, for one or several rows, and undo. After a decision, the keyboard focus moves on to the next row.
+- "Select all" leaves out payees that are asked about each time. Only rows that are shown can be selected.
+- If something else changed in the meantime, the page shows the new state, keeps the selection and asks to decide again. It never repeats a decision by itself.
+- Confirmed rows before the changeover date are listed separately and say that they won't be exported. New in the API: `is_before_changeover` and `confirmed_before_changeover`.
+- Closing a file or changing its account asks first if decisions are lost. Deleting a payee or category that a confirmed row has says why it is refused.
+- New development tool: axe-core 4.14 (MPL-2.0), only for tests. It is not part of the program.
+- Roadmap: three points for the form in part 4.
+
 Second part of M4-01: decisions and undo.
 
 - New in the API: `POST /session/decisions` confirms, corrects, leaves out, puts back or marks rows, all or none. `POST /session/undo` takes back up to 100 steps.

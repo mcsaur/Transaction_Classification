@@ -357,6 +357,23 @@ def test_rows_before_the_changeover_date_are_not_decided(page: TestClient, food:
     for action in ("confirm", "leave_out", "unknown", "put_back"):
         assert refused(page, rows[1:2], action) == "ROW_CANNOT_BE_DECIDED"
 
+    # The page counts the first one separately.
+    answer = find(page)
+    assert [one["is_before_changeover"] for one in answer["rows"]] == [True] * 3
+    assert answer["confirmed_before_changeover"] == 1
+    assert find(page, is_before_changeover=False)["found"] == 0
+    assert find(page, is_before_changeover=True, state="confirmed")["found"] == 1
+
+
+def test_only_confirmed_rows_before_the_changeover_date_are_counted(
+    page: TestClient, food: str
+) -> None:
+    rows = find(page)["rows"]
+    assert find(page)["confirmed_before_changeover"] == 0
+    decide(page, rows[:1], "confirm")
+    assert find(page)["confirmed_before_changeover"] == 0  # the account has no such date
+    assert find(page, is_before_changeover=False, state="confirmed")["found"] == 1
+
 
 # --- What the user decided stays
 

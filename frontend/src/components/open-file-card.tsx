@@ -1,7 +1,8 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { Field } from "@/components/field";
 import { Button, LinkButton } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Account, FileRows, OpenFile } from "@/lib/api";
 import { layoutAddress } from "@/lib/navigation";
 import { describePayee } from "@/lib/row-payees";
@@ -22,19 +23,41 @@ const LINES_SHOWN = 100;
 
 interface OpenFileCardProps {
   file: OpenFile;
+  /** The state of the open files that is shown. */
+  revision: number;
   /** The accounts to choose from. */
   accounts: Account[];
   nameOf: (accountId: string) => string;
 }
 
 /** An open file: its account, and what the program has read. */
-export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
+export function OpenFileCard({
+  file,
+  revision,
+  accounts,
+  nameOf,
+}: OpenFileCardProps) {
   const title = useId();
   const choose = useChooseAccount(file.id);
   const chooseLayout = useChooseLayout(file.id);
   const close = useCloseFile(file.id);
   const error = choose.error ?? chooseLayout.error ?? close.error;
-  const chosen = choose.isPending ? choose.variables : file.account_id;
+  const chosen = choose.isPending
+    ? choose.variables.accountId
+    : file.account_id;
+  // What the user is asked to agree to, because decisions are lost. Only this state.
+  const [asked, setAsked] = useState<{
+    accountId: string | null;
+    revision: number;
+    decisions: number;
+  } | null>(null);
+
+  function askOr(accountId: string | null, change: () => void) {
+    choose.reset();
+    close.reset();
+    if (file.own_decisions === 0) change();
+    else setAsked({ accountId, revision, decisions: file.own_decisions });
+  }
 
   return (
     <li
@@ -59,7 +82,9 @@ export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
           disabled={close.isPending}
           focusableWhenDisabled
           onClick={() => {
-            close.mutate(undefined);
+            askOr(null, () => {
+              close.mutate(undefined);
+            });
           }}
         >
           Close
@@ -113,7 +138,10 @@ export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
             {...input}
             value={chosen ?? ""}
             onChange={(event) => {
-              choose.mutate(event.target.value);
+              const accountId = event.target.value;
+              askOr(accountId, () => {
+                choose.mutate({ accountId });
+              });
             }}
           >
             {!chosen && <option value="">Choose</option>}
@@ -141,6 +169,31 @@ export function OpenFileCard({ file, accounts, nameOf }: OpenFileCardProps) {
         </p>
       )}
       {file.reading && <Reading file={file} reading={file.reading} />}
+      <ConfirmDialog
+        open={asked !== null}
+        title={`Discard ${count(asked?.decisions ?? 0, "decision")}?`}
+        confirm={
+          asked?.accountId === null ? "Discard and close" : "Discard and change"
+        }
+        onConfirm={() => {
+          if (asked?.accountId === null) close.mutate(asked.revision);
+          else if (asked)
+            choose.mutate({
+              accountId: asked.accountId,
+              agreed: asked.revision,
+            });
+          setAsked(null);
+        }}
+        onCancel={() => {
+          setAsked(null);
+        }}
+      >
+        You decided about rows that are only in this file.{" "}
+        {asked?.accountId === null
+          ? "Closing it discards these decisions."
+          : "With another account, they are other transactions, so these decisions are discarded."}{" "}
+        This cannot be undone.
+      </ConfirmDialog>
     </li>
   );
 }

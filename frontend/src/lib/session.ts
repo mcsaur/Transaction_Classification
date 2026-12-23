@@ -42,6 +42,11 @@ export function useReloadSession() {
   return () => client.query({ ...session, staleTime: 0 });
 }
 
+/** Forgets the open files after decisions, so that the start page never uses an old revision. */
+export function forgetSession(client: QueryClient) {
+  client.removeQueries(session);
+}
+
 /** Changes run one after another, so that each is based on the state after the one before. */
 const ONE_AT_A_TIME = { scope: { id: "session" } };
 
@@ -74,8 +79,9 @@ export function useOpenFiles() {
 }
 
 export function useChooseAccount(id: string) {
-  return useSessionChange((accountId: string, revision) =>
-    chooseAccount(id, accountId, revision),
+  return useSessionChange(
+    ({ accountId, agreed }: { accountId: string; agreed?: number }, revision) =>
+      chooseAccount(id, accountId, agreed ?? revision),
   );
 }
 
@@ -85,8 +91,11 @@ export function useChooseLayout(id: string) {
   );
 }
 
+/** Closes a file. If decisions are lost, only in the state that the user agreed to. */
 export function useCloseFile(id: string) {
-  return useSessionChange((_: undefined, revision) => closeFile(id, revision));
+  return useSessionChange((agreed: number | undefined, revision) =>
+    closeFile(id, agreed ?? revision),
+  );
 }
 
 /** Discards everything, but only in the state that the user agreed to discard. */

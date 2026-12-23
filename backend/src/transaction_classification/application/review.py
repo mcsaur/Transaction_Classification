@@ -67,6 +67,8 @@ class ReviewRow(OpenRow):
     category: RowCategory
     # Never confirmed together with others unless the user selected it.
     asks_each_time: bool
+    # Never exported, even if the user confirmed it before the date was set.
+    is_before_changeover: bool
 
     @property
     def _confirmed(self) -> Decision | None:
@@ -114,6 +116,7 @@ class RowFilter:
     has_category: bool | None = None
     payee_id: str | None = None
     category_id: str | None = None
+    is_before_changeover: bool | None = None
     # As the bank writes it. Capitals and extra spaces do not matter.
     bank_category: str | None = field(default=None, repr=False)
     # Part of a text from the bank or of the name of the payee.
@@ -132,6 +135,12 @@ class Review:
     def states(self) -> Counter[RowState]:
         """Count the rows by state."""
         return Counter(one.state for one in self.rows)
+
+    def confirmed_before_changeover(self) -> int:
+        """Count the confirmed rows that are not exported because of their date."""
+        return sum(
+            one.is_before_changeover and one.state is RowState.CONFIRMED for one in self.rows
+        )
 
     def can_be_confirmed(self, row: ReviewRow) -> bool:
         """Say whether the row waits for the user and everything about it is known."""
@@ -159,6 +168,7 @@ class Review:
             and wanted.has_category in (None, one.category_id is not None)
             and wanted.payee_id in (None, one.payee_id)
             and wanted.category_id in (None, one.category_id)
+            and wanted.is_before_changeover in (None, one.is_before_changeover)
             and bank_category in ("", simple_text(one.transaction.bank_category or ""))
             and (not text or self._contains(one, text))
         ]
@@ -206,6 +216,7 @@ def review(
             payee_of[group] = in_use.of(group)
         payee = payee_of[group]
         start = changeover[row.account_id]
+        is_before = start is not None and transaction.date < start
         found.append(
             ReviewRow(
                 row.id,
@@ -213,13 +224,14 @@ def review(
                 row.account_id,
                 transaction,
                 row.decision,
-                state=_state(row, start),
+                state=_state(row, is_before_changeover=is_before),
                 payee=payee,
                 category=suggest_category(
                     transaction.type_decision.type,
                     None if payee.payee_id is None else possible[payee.payee_id],
                 ),
                 asks_each_time=payee.payee_id in asks,
+                is_before_changeover=is_before,
             )
         )
     # Rows of one day stay in the order of the files.
@@ -227,10 +239,8 @@ def review(
     return Review(revision, tuple(found), in_use, category_of)
 
 
-def _state(row: OpenRow, changeover: date | None) -> RowState:
+def _state(row: OpenRow, *, is_before_changeover: bool) -> RowState:
     """Return what the user decided. Another changeover date does not change that."""
     if row.decision and row.decision.state is not RowState.NEEDS_REVIEW:
         return row.decision.state
-    if changeover is not None and row.transaction.date < changeover:
-        return RowState.BEFORE_CHANGEOVER
-    return RowState.NEEDS_REVIEW
+    return RowState.BEFORE_CHANGEOVER if is_before_changeover else RowState.NEEDS_REVIEW

@@ -1430,6 +1430,8 @@ export interface components {
             category: components["schemas"]["RowCategoryAnswer"];
             /** Asks Each Time */
             asks_each_time: boolean;
+            /** Is Before Changeover */
+            is_before_changeover: boolean;
             decision: components["schemas"]["DecisionAnswer"] | null;
             /** Can Be Confirmed */
             can_be_confirmed: boolean;
@@ -1483,6 +1485,8 @@ export interface components {
             found: number;
             /** States */
             states: components["schemas"]["StateCount"][];
+            /** Confirmed Before Changeover */
+            confirmed_before_changeover: number;
             /** Undo Steps */
             undo_steps: number;
         };
@@ -1520,6 +1524,8 @@ export interface components {
             payee_id?: string | null;
             /** Category Id */
             category_id?: string | null;
+            /** Is Before Changeover */
+            is_before_changeover?: boolean | null;
             /** Bank Category */
             bank_category?: string | null;
             /** Text */

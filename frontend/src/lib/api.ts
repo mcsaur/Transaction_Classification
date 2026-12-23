@@ -33,6 +33,12 @@ export type NewCategory = components["schemas"]["CategoryToAdd"];
 export type CategoryChange = components["schemas"]["CategoryToChange"];
 export type Merge = components["schemas"]["MergeAnswer"];
 export type StarterCategory = components["schemas"]["StarterCategoryAnswer"];
+export type RowsToFind = Partial<components["schemas"]["RowsToFind"]>;
+export type FoundRows = components["schemas"]["RowsAnswer"];
+export type ReviewRow = components["schemas"]["RowAnswer"];
+export type Decision = components["schemas"]["RowsToDecide"];
+export type Decided = components["schemas"]["ChangedRows"];
+export type Undone = components["schemas"]["UndoneRows"];
 type Problem = components["schemas"]["Problem"];
 
 /** The program refuses changes without this header. Other websites cannot send it. */
@@ -241,6 +247,33 @@ export async function tryText(
 ): Promise<Trial> {
   const answer = await ask("/session/try-text", { ...asPost(text), signal });
   return (await answer.json()) as Trial;
+}
+
+/** Returns a part of the open rows. The filter is in the body, because it can contain a name. */
+export async function findRows(
+  wanted: RowsToFind,
+  signal: AbortSignal,
+): Promise<FoundRows> {
+  const answer = await ask("/session/rows", { ...asPost(wanted), signal });
+  return (await answer.json()) as FoundRows;
+}
+
+/** Decides about all of these rows, or about none. */
+export async function decideRows(
+  decision: Decision,
+  revision: number,
+): Promise<Decided> {
+  const answer = await ask("/session/decisions", asPost(decision, revision));
+  return (await answer.json()) as Decided;
+}
+
+/** Takes back the latest decision. */
+export async function undoDecision(revision: number): Promise<Undone> {
+  const answer = await ask("/session/undo", {
+    method: "POST",
+    headers: { ...CHANGE, "If-Match": `"${String(revision)}"` },
+  });
+  return (await answer.json()) as Undone;
 }
 
 /** Returns the open files and their totals. */

@@ -7,6 +7,7 @@ import type {
   Account,
   BankRename,
   Category,
+  Decision,
   FileRows,
   Names,
   Layout,
@@ -19,6 +20,8 @@ import type {
   Payee,
   Preferences,
   Preview,
+  ReviewRow,
+  RowsToFind,
   Session,
   StarterCategory,
   TextToTry,
@@ -77,6 +80,13 @@ export class FakeProgram {
     last_date: "2026-10-05",
   };
   rows: FileRows = { first_transactions: [], skipped: [], invalid: [] };
+  /** The open rows of the review, and how they were before each decision. */
+  review: ReviewRow[] = [];
+  steps: ReviewRow[][] = [];
+  /** Every filter and decision that the page sent, in this order. */
+  searches: RowsToFind[] = [];
+  decisions: { decision: Decision; revision: string | null }[] = [];
+  onReadRows: (() => Promise<Response>) | null = null;
   /** The headers and bodies of the opened files. */
   uploads: { name: string | null; type: string | null; body: unknown }[] = [];
   /** Replaces the normal answer to opening a file. */
@@ -158,6 +168,12 @@ export class FakeProgram {
         return this.onQuit(init ?? {});
       case "GET /api/v1/session":
         return this.onReadSession();
+      case "POST /api/v1/session/rows":
+        return this.findRows(init);
+      case "POST /api/v1/session/decisions":
+        return this.decide(init);
+      case "POST /api/v1/session/undo":
+        return this.undo(init);
       case "POST /api/v1/session/files":
         return this.openFile(init);
       case "DELETE /api/v1/session":
@@ -208,6 +224,87 @@ export class FakeProgram {
     };
     this.layouts.push(definition);
     return Response.json({}, { status: 201 });
+  }
+
+  private findRows(init?: RequestInit): Promise<Response> {
+    const wanted = JSON.parse(init?.body as string) as RowsToFind;
+    this.searches.push(wanted);
+    const { offset = 0, limit = 100 } = wanted;
+    const found = this.review.filter(
+      (row) =>
+        [undefined, row.state].includes(wanted.state ?? undefined) &&
+        [undefined, row.is_before_changeover].includes(
+          wanted.is_before_changeover ?? undefined,
+        ) &&
+        row.original_text.includes(wanted.text ?? ""),
+    );
+    const states = new Map<ReviewRow["state"], number>();
+    for (const { state } of this.review)
+      states.set(state, (states.get(state) ?? 0) + 1);
+    return (
+      this.onReadRows?.() ??
+      Promise.resolve(
+        Response.json({
+          revision: this.session.revision,
+          rows: found.slice(offset, offset + limit),
+          found: found.length,
+          states: [...states].map(([state, rows]) => ({ state, rows })),
+          confirmed_before_changeover: this.review.filter(
+            (row) => row.is_before_changeover && row.state === "confirmed",
+          ).length,
+          undo_steps: this.steps.length,
+        }),
+      )
+    );
+  }
+
+  private decide(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const decision = JSON.parse(init?.body as string) as Decision;
+    const revision = headers.get("If-Match");
+    this.decisions.push({ decision, revision });
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    if (revision !== this.revision()) return refuse(412, "OLD_REVISION");
+    this.steps.push(this.review);
+    const state = {
+      confirm: "confirmed",
+      correct: "confirmed",
+      unknown: "marked_unknown",
+      leave_out: "left_out",
+      put_back: "needs_review",
+    } as const;
+    this.review = this.review.map((row) =>
+      decision.row_ids.includes(row.id)
+        ? { ...row, state: state[decision.action], can_be_confirmed: false }
+        : row,
+    );
+    return this.decided(decision.row_ids.length);
+  }
+
+  private undo(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    if (headers.get("If-Match") !== this.revision())
+      return refuse(412, "OLD_REVISION");
+    this.review = this.steps.pop() ?? this.review;
+    return this.decided(1, { returned: 0 });
+  }
+
+  private decided(rows: number, more = {}): Response {
+    this.somethingChanged();
+    return Response.json({
+      revision: this.session.revision,
+      rows,
+      undo_steps: this.steps.length,
+      ...more,
+    });
+  }
+
+  /** What a decision and a changed setting do, also in another tab. */
+  somethingChanged() {
+    this.session = { ...this.session, revision: this.session.revision + 1 };
   }
 
   private revision() {
@@ -363,6 +460,7 @@ export class FakeProgram {
       revision: 1,
     };
     this.payees = [...this.payees, payee];
+    this.somethingChanged();
     return Response.json(payee, { status: 201 });
   }
 
@@ -680,6 +778,59 @@ export function examplePreview(
   };
 }
 
+/** An invented row with a suggestion, so that the user only has to agree. */
+export function reviewRow(
+  id: string,
+  other: Partial<ReviewRow> = {},
+): ReviewRow {
+  return {
+    line: 2,
+    date: "2026-10-02",
+    amount: "-3.50",
+    currency_code: "CAD",
+    original_text: `EXAMPLE STORE ${id}`,
+    cleaned_text: "example store",
+    type: "expense",
+    type_reason: { source: "fallback", direction: "money_out", pattern: null },
+    payee: {
+      reason: "text",
+      candidates: [{ id: "payee-1", name: "Example Store" }],
+      text: { match: "prefix", text: "example", institution: null },
+    },
+    id,
+    file_id: "file-1",
+    account_id: "id-1",
+    bank_payee: null,
+    bank_category: null,
+    state: "needs_review",
+    category: {
+      reason: "one_possible",
+      candidates: [{ id: "food", name: "Snacks", parent_name: "Food" }],
+    },
+    asks_each_time: false,
+    is_before_changeover: false,
+    decision: null,
+    can_be_confirmed: true,
+    type_with_category: {
+      expense: "expense",
+      income: null,
+      transfer: null,
+      neutral: "expense",
+    },
+    returned_because: null,
+    ...other,
+  };
+}
+
+/** A row that lacks a payee, so it cannot be confirmed yet. */
+export function incompleteRow(id: string): ReviewRow {
+  return reviewRow(id, {
+    payee: { reason: "no_match", candidates: [], text: null },
+    category: { reason: "no_payee", candidates: [] },
+    can_be_confirmed: false,
+  });
+}
+
 export function refuse(status: number, code: string): Response {
   return Response.json({ status, code }, { status });
 }
@@ -688,6 +839,7 @@ export function refuse(status: number, code: string): Response {
 export function openPage(program: FakeProgram, address = "#/") {
   vi.stubGlobal("fetch", program.fetch);
   window.location.hash = address;
+  document.documentElement.lang = "en";
   document.documentElement.dataset.theme = program.saved.theme;
   document.documentElement.dataset.mode = program.saved.color_mode;
   return render(

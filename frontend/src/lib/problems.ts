@@ -36,6 +36,8 @@ export function whyNotDone(
     case "OLD_REVISION":
     case "NOT_FOUND":
       return `${what}, because the ${changed} was changed in another tab. The list shows the current state.`;
+    case "CONFIRMED_ROWS_USE_IT":
+      return `${what}, because a row that you confirmed has it. Undo or change that decision on the page Review first.`;
     default:
       return `${what}. The window of the program shows where the problem is.`;
   }

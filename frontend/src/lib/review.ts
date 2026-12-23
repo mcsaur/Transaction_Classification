@@ -1,0 +1,189 @@
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
+import {
+  ApiError,
+  decideRows,
+  findRows,
+  undoDecision,
+  type Decision,
+  type ReviewRow,
+  type RowsToFind,
+} from "@/lib/api";
+import { count, forgetSession, showAmount } from "@/lib/session";
+
+export type RowState = ReviewRow["state"];
+/** The decisions that need no values. */
+export type RowAction = Exclude<Decision["action"], "correct">;
+
+/** How many rows the page shows at once. */
+export const PAGE_SIZE = 100;
+const TYPING_PAUSE_MS = 300;
+
+/** What the page calls each state. A new state without a name does not compile. */
+export const STATE_NAMES: Record<RowState, string> = {
+  needs_review: "Needs review",
+  confirmed: "Confirmed",
+  marked_unknown: "Marked as unknown",
+  left_out: "Left out",
+  before_changeover: "Before the changeover date",
+};
+
+export const ACTION_NAMES: Record<RowAction, string> = {
+  confirm: "Confirm",
+  unknown: "Mark as unknown",
+  leave_out: "Leave out",
+  put_back: "Put back",
+};
+
+const DONE: Record<RowAction, string> = {
+  confirm: "confirmed",
+  unknown: "marked as unknown",
+  leave_out: "left out",
+  put_back: "put back",
+};
+
+/**
+ * Returns the open rows that the filter describes. Until they are there, the ones before stay.
+ * The browser forgets them as soon as they are not shown, so an old state never comes back.
+ */
+export function useRows(wanted: RowsToFind) {
+  return useQuery({
+    queryKey: ["rows", wanted],
+    queryFn: ({ signal }) => findRows(wanted, signal),
+    placeholderData: keepPreviousData,
+    gcTime: 0,
+  });
+}
+
+export function useDecide() {
+  return useRowChange(
+    ({ decision, revision }: { decision: Decision; revision: number }) =>
+      decideRows(decision, revision),
+  );
+}
+
+export function useUndo() {
+  return useRowChange(undoDecision);
+}
+
+/**
+ * Asks for the rows again after each change, also a refused one. The change is only finished when
+ * they are there, so the user never decides about an old state. It is never sent again by itself.
+ */
+function useRowChange<What, Answer>(change: (what: What) => Promise<Answer>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSettled: () => {
+      forgetSession(client); // the start page needs its new revision
+      return client.invalidateQueries({ queryKey: ["rows"] });
+    },
+  });
+}
+
+/** Returns a text shortly after the last key, so that not every key asks the program. */
+export function useTyped(text: string): string {
+  const [typed, setTyped] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setTyped(text);
+    }, TYPING_PAUSE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [text]);
+  return typed;
+}
+
+/** Whether the program would accept this decision about the row. */
+export function canDo(row: ReviewRow, action: RowAction): boolean {
+  switch (action) {
+    case "confirm":
+      return row.can_be_confirmed;
+    case "put_back":
+      return row.state === "left_out";
+    case "unknown":
+      return row.state === "needs_review" || row.state === "confirmed";
+    case "leave_out":
+      return canBeDecided(row) && row.state !== "left_out";
+  }
+}
+
+/** Whether the user can decide anything about the row. */
+export function canBeDecided(row: ReviewRow): boolean {
+  return row.state !== "before_changeover";
+}
+
+/** Says why a row is not exported because of its date, or null. */
+export function whyNotExported(row: ReviewRow): string | null {
+  return row.is_before_changeover
+    ? "Won't be exported: before the changeover date"
+    : null;
+}
+
+/** Says which category a row has or could have, and why. */
+export function describeCategory({ decision, category }: ReviewRow): string {
+  if (decision) return `Category: ${withParent(decision.category)}.`;
+  const names = category.candidates.map(withParent).join(", ");
+  switch (category.reason) {
+    case "one_possible":
+      return `Suggested category: ${names}. It is the only one of this payee that suits the type.`;
+    case "several_possible":
+      return `No category yet: several of this payee suit the type (${names}).`;
+    case "no_payee":
+      return "No category yet, because the payee is not known.";
+    case "type_unknown":
+      return "No category yet, because the type is not known.";
+    case "none_chosen":
+      return "No category yet: this payee has no possible categories.";
+    case "none_suitable":
+      return "No category yet: no possible category of this payee suits the type.";
+  }
+}
+
+type RowCategory = ReviewRow["category"]["candidates"][number];
+
+function withParent({ name, parent_name }: RowCategory): string {
+  return parent_name === null ? name : `${parent_name}: ${name}`;
+}
+
+/** Writes the amount of a row. Money in has a plus sign. */
+export function showSigned({ amount, currency_code }: ReviewRow): string {
+  const isIn = !amount.startsWith("-") && /[1-9]/.test(amount);
+  return `${isIn ? "+" : ""}${showAmount(amount, currency_code)}`;
+}
+
+export function whatWasDone(action: RowAction, rows: number): string {
+  return `${count(rows, "row")} ${DONE[action]}.`;
+}
+
+/** Says what undoing did, also for rows that could not get their decision back. */
+export function whatWasUndone(rows: number, returned: number): string {
+  const undone = `Undone for ${count(rows, "row")}.`;
+  return returned === 0
+    ? undone
+    : `${undone} ${count(returned, "row")} went back to review, because the payee or the category was deleted.`;
+}
+
+/** Says why a decision was not taken over. Nothing was changed. */
+export function whyNotDecided(error: unknown): string {
+  switch (error instanceof ApiError && error.code) {
+    case "NO_ANSWER":
+      return "Nothing was changed. The program does not answer. It may have stopped.";
+    case "START_AGAIN":
+      return "Nothing was changed. Start the program again to open a new page.";
+    case "OLD_REVISION":
+    case "NOT_FOUND":
+      return "Nothing was changed, because something else changed in the meantime. The list shows the current state, and your selection is kept. Check it, and decide again.";
+    case "NOTHING_TO_UNDO":
+      return "There is nothing to undo.";
+    default:
+      return "Nothing was changed. The window of the program shows where the problem is.";
+  }
+}

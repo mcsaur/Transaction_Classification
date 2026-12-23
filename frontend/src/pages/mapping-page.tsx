@@ -356,7 +356,9 @@ function Section({
 function AccountChoice({ file }: { file: OpenFile }) {
   const { data: accounts = [] } = useAccounts();
   const choose = useChooseAccount(file.id);
-  const chosen = choose.isPending ? choose.variables : file.account_id;
+  const chosen = choose.isPending
+    ? choose.variables.accountId
+    : file.account_id;
   return (
     <div className="flex flex-col gap-2">
       <Field
@@ -369,7 +371,7 @@ function AccountChoice({ file }: { file: OpenFile }) {
             {...input}
             value={chosen ?? ""}
             onChange={(event) => {
-              choose.mutate(event.target.value);
+              choose.mutate({ accountId: event.target.value });
             }}
           >
             {!chosen && <option value="">Choose</option>}

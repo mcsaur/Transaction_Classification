@@ -93,7 +93,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M4-01 | Review list with filters, reasons, confirm many, leave out, undo, in five parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo (**done**), 3. the page, 4. the form to correct rows, 5. matching bank categories. See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
+| M4-01 | Review list with filters, reasons, confirm many, leave out, undo, in five parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo (**done**), 3. the page (**done**), 4. the form to correct rows, 5. matching bank categories. See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
 | M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
@@ -108,9 +108,13 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - A decision belongs to the account and the transaction. It ends when no open file contains the row; the page says how many before.
 - A payee or category that a confirmed row uses cannot be deleted. A merge gives confirmed rows the category that stays.
 - Undo has up to 100 steps. It never brings back a category or payee that no longer exists: after a merge, the category that stays is used; after a deletion, the row goes back to review and says why. A test for each.
-- **After a `412`** (part 3) the page loads the new data and keeps the selection and whatever was typed in the open correction. It says that something changed, and the user confirms again. It never repeats a decision by itself. With a test.
+- **After a `412`** the page loads the new data and keeps the selection (part 3) and whatever was typed in the open correction (part 4). It says that something changed, and the user confirms again. It never repeats a decision by itself. With a test.
 - **A change in the same tab**, such as creating a payee during the review, causes no `412` on the next click: the page takes over the new revision (part 3). With a test. Changes that cannot affect a row, such as the theme, do not count.
 - The page shows the messages for deleting a payee or category that a confirmed row uses, and says how many decisions are lost before a file is closed or gets another account (part 3; `own_decisions` in the API).
+- **A category that does not suit the type** (part 4): the form says why and offers the type that suits as one button, for example "Change to possible transfer". The type changes only with that click. For a refund, income is not offered: there the user changes the type.
+- **A confirmed row before the changeover date** (part 3) shows "Won't be exported: before the changeover date". The counts on the page list these rows separately.
+- **A typed name that a saved payee has** (part 4): the form offers to use that payee, and says so if it is switched off.
+- **Only rows that are shown can be selected** (part 3), at most 100 at once. Another filter or another part of the list ends the selection, so that nobody confirms rows that they do not see.
 - Marked as unknown is a state of its own that nothing automatic changes.
 
 **[ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)** is written anew without the wording of the stored-history design. It stays Proposed until the owner approves the text.
@@ -195,4 +199,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M4-01, part 3: the page for the review.
+1. M4-01, part 4: the form to correct rows.
