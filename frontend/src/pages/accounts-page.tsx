@@ -1,20 +1,26 @@
 import { useRef, useState } from "react";
 
-import { ChangeAccountForm, NewAccountForm } from "@/components/account-form";
+import {
+  ChangeAccountForm,
+  NewAccountForm,
+  type SavedAccount,
+} from "@/components/account-form";
+import { LeftTexts } from "@/components/rename-bank";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
 import type { Account } from "@/lib/api";
+import { count } from "@/lib/session";
 
 /** Lists the accounts, and adds and changes them. One form is open at a time. */
 export function AccountsPage() {
   const { data: accounts, isError } = useAccounts();
   const [open, setOpen] = useState<Account | "new" | null>(null);
-  const [message, setMessage] = useState("");
+  const [saved, setSaved] = useState<SavedAccount | null>(null);
   const opener = useRef<HTMLElement>(null);
 
   function openForm(what: Account | "new", button: HTMLElement) {
     opener.current = button;
-    setMessage("");
+    setSaved(null);
     setOpen(what);
   }
 
@@ -25,9 +31,9 @@ export function AccountsPage() {
 
   const form = {
     onCancel: close,
-    onSaved: (name: string) => {
+    onSaved: (account: SavedAccount) => {
       close();
-      setMessage(`${name} was saved.`);
+      setSaved(account);
     },
   };
 
@@ -48,9 +54,12 @@ export function AccountsPage() {
           Add account
         </Button>
         <p role="status" className="text-sm">
-          {message}
+          {saved && describeSaved(saved)}
         </p>
       </div>
+      {saved?.moved && (
+        <LeftTexts {...saved.moved} left={saved.moved.texts.left} />
+      )}
       {open === "new" && <NewAccountForm {...form} />}
       {!accounts && isError && (
         <p role="alert">
@@ -86,6 +95,18 @@ export function AccountsPage() {
       )}
     </>
   );
+}
+
+function describeSaved({ name, moved }: SavedAccount): string {
+  const taken = moved?.texts.taken ?? 0;
+  const left = moved?.texts.left.length ?? 0;
+  return [
+    `${name} was saved.`,
+    moved && taken > 0 && `${count(taken, "text")} taken to ${moved.newBank}.`,
+    moved && left > 0 && `${count(left, "text")} left at ${moved.oldBank}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function Details({ account }: { account: Account }) {

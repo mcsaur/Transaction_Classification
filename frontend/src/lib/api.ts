@@ -5,6 +5,9 @@ export type PreferencesChange = components["schemas"]["PreferencesChange"];
 export type Account = components["schemas"]["AccountAnswer"];
 export type NewAccount = components["schemas"]["AccountToAdd"];
 export type AccountChange = components["schemas"]["AccountToChange"];
+export type ChangedAccount = components["schemas"]["ChangedAccountAnswer"];
+export type BankRename = components["schemas"]["BankRenameAnswer"];
+export type LeftText = components["schemas"]["LeftTextAnswer"];
 export type Session = components["schemas"]["SessionAnswer"];
 export type OpenFile = components["schemas"]["FileAnswer"];
 export type Totals = components["schemas"]["TotalsAnswer"];
@@ -98,10 +101,20 @@ export async function changeAccount(
   id: string,
   change: AccountChange,
   revision: number,
-): Promise<Account> {
+): Promise<ChangedAccount> {
   const path = `/accounts/${encodeURIComponent(id)}` as const;
   const answer = await ask(path, asPatch(change, revision));
-  return (await answer.json()) as Account;
+  return (await answer.json()) as ChangedAccount;
+}
+
+/** Says what another bank name of an account means for the saved texts. Saves nothing. */
+export async function tryBank(
+  id: string,
+  institution: string,
+): Promise<BankRename> {
+  const path = `/accounts/${encodeURIComponent(id)}/try-bank` as const;
+  const answer = await ask(path, asPost({ institution }));
+  return (await answer.json()) as BankRename;
 }
 
 /** Returns all payees with their texts, sorted by name. */

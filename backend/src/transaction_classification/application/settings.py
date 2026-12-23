@@ -6,6 +6,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Protocol, TypedDict
 
+from transaction_classification.application.bank_names import BankRename
 from transaction_classification.application.payees import (
     AliasChange,
     NewAlias,
@@ -153,6 +154,21 @@ class Settings(Protocol):
 
         Raise AccountNotFoundError, NameTakenError, or OldRevisionError if revision is not the
         current one.
+        """
+
+    def try_bank(self, account_id: str, institution: str) -> BankRename:
+        """Say what another bank name of an account means for the texts. Saves nothing.
+
+        Raise AccountNotFoundError.
+        """
+
+    def change_account_with_texts(
+        self, account_id: str, revision: int, change: AccountChange
+    ) -> tuple[Account, BankRename]:
+        """Save the change, and take the texts of the old bank along: all or nothing.
+
+        A text that another payee has at the new bank stays where it is. That is no error. Raise
+        the same errors as change_account.
         """
 
     def layouts(self) -> list[SavedLayout]:

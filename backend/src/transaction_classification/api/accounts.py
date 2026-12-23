@@ -10,6 +10,7 @@ from pydantic import StringConstraints as Text
 from pydantic_core import PydanticCustomError
 
 from transaction_classification.api.revisions import revision_in, revision_out
+from transaction_classification.application.bank_names import BankRename
 from transaction_classification.application.settings import (
     Account,
     AccountChange,
@@ -18,6 +19,7 @@ from transaction_classification.application.settings import (
     Settings,
     contains_long_number,
 )
+from transaction_classification.core.payees import TextMatch
 
 ONE_LINE = r"^[^\x00-\x1f\x7f]*$"
 EARLIEST_YEAR = 2000  # finds a year that was typed as 26 or 0026
@@ -61,6 +63,43 @@ class AccountAnswer(BaseModel):
     revision: int
 
 
+class LeftTextAnswer(BaseModel):
+    """A text that stays at the old bank, because another payee has it at the new one."""
+
+    payee_name: str
+    match: TextMatch
+    text: str
+    owner_name: str
+    owner_is_active: bool
+
+
+class BankRenameAnswer(BaseModel):
+    """What another bank name means for the texts of the old bank. All zero: nothing."""
+
+    # Texts that are at the new bank if they are taken along, also those that were there already.
+    taken: int
+    # Whether they also stay at the old bank, because another account still uses its name.
+    is_copied: bool
+    left: list[LeftTextAnswer]
+    # Texts that the account loses, because it has no bank any more. They cannot be taken along.
+    unused: int
+
+
+class ChangedAccountAnswer(AccountAnswer):
+    """An account after a change."""
+
+    # What happened to the texts of the old bank. Left out if they should not be taken along.
+    texts: BankRenameAnswer | None = None
+
+
+class BankToTry(BaseModel):
+    """A bank name that is not saved."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    institution: Institution
+
+
 class AccountToAdd(BaseModel):
     """A new account. The reference key and the currency can never be changed."""
 
@@ -84,6 +123,8 @@ class AccountToChange(TypedDict, total=False):
     changeover_date: ChangeoverDate | None
     is_imported: Annotated[bool, Field(strict=True)]
     is_active: Annotated[bool, Field(strict=True)]
+    # Also give the texts of the old bank to the new one.
+    take_texts: Annotated[bool, Field(strict=True)]
 
 
 def accounts_routes(settings: Settings) -> APIRouter:
@@ -110,21 +151,51 @@ def accounts_routes(settings: Settings) -> APIRouter:
         response.headers["ETag"] = revision_out(saved.revision)
         return _answer(saved)
 
-    @routes.patch("/accounts/{account_id}")
+    @routes.patch("/accounts/{account_id}", response_model_exclude_unset=True)
     def change_account(
         account_id: str,
         change: AccountToChange,
         if_match: Annotated[str, Header()],
         response: Response,
-    ) -> AccountAnswer:
-        saved = settings.change_account(
-            account_id, revision_in(if_match), cast("AccountChange", change)
-        )
+    ) -> ChangedAccountAnswer:
+        values = {key: value for key, value in change.items() if key != "take_texts"}
+        what = account_id, revision_in(if_match), cast("AccountChange", values)
+        if change.get("take_texts"):
+            saved, rename = settings.change_account_with_texts(*what)
+            answer = ChangedAccountAnswer(
+                **_answer(saved).model_dump(), texts=_rename_answer(rename)
+            )
+        else:
+            saved = settings.change_account(*what)
+            answer = ChangedAccountAnswer(**_answer(saved).model_dump())
         response.headers["ETag"] = revision_out(saved.revision)
-        return _answer(saved)
+        return answer
+
+    @routes.post("/accounts/{account_id}/try-bank")
+    def try_bank(account_id: str, bank: BankToTry) -> BankRenameAnswer:
+        """Say what another bank name means for the texts of the old bank. Saves nothing."""
+        return _rename_answer(settings.try_bank(account_id, bank.institution))
 
     return routes
 
 
 def _answer(account: Account) -> AccountAnswer:
     return AccountAnswer.model_validate(account, from_attributes=True)
+
+
+def _rename_answer(rename: BankRename) -> BankRenameAnswer:
+    return BankRenameAnswer(
+        taken=len(rename.taken) + len(rename.doubles),
+        is_copied=rename.is_copied,
+        left=[
+            LeftTextAnswer(
+                payee_name=one.payee_name,
+                match=one.alias.match,
+                text=one.alias.text,
+                owner_name=one.owner_name,
+                owner_is_active=one.owner_is_active,
+            )
+            for one in rename.left
+        ],
+        unused=rename.unused,
+    )

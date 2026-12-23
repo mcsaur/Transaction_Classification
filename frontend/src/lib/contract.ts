@@ -39,6 +39,26 @@ export interface paths {
         patch: operations["change_account"];
         trace?: never;
     };
+    "/accounts/{account_id}/try-bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Bank
+         * @description Say what another bank name means for the texts of the old bank. Saves nothing.
+         */
+        post: operations["try_bank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-profiles": {
         parameters: {
             query?: never;
@@ -390,6 +410,8 @@ export interface components {
             is_imported?: boolean;
             /** Is Active */
             is_active?: boolean;
+            /** Take Texts */
+            take_texts?: boolean;
         };
         /**
          * AliasAnswer
@@ -427,6 +449,28 @@ export interface components {
             institution?: string | null;
         };
         /**
+         * BankRenameAnswer
+         * @description What another bank name means for the texts of the old bank. All zero: nothing.
+         */
+        BankRenameAnswer: {
+            /** Taken */
+            taken: number;
+            /** Is Copied */
+            is_copied: boolean;
+            /** Left */
+            left: components["schemas"]["LeftTextAnswer"][];
+            /** Unused */
+            unused: number;
+        };
+        /**
+         * BankToTry
+         * @description A bank name that is not saved.
+         */
+        BankToTry: {
+            /** Institution */
+            institution: string;
+        };
+        /**
          * CategoryColumn
          * @description The bank's own category.
          */
@@ -438,6 +482,31 @@ export interface components {
              * @default []
              */
             empty_values: string[];
+        };
+        /**
+         * ChangedAccountAnswer
+         * @description An account after a change.
+         */
+        ChangedAccountAnswer: {
+            /** Id */
+            id: string;
+            /** Reference Key */
+            reference_key: string;
+            /** Name */
+            name: string;
+            /** Institution */
+            institution: string;
+            /** Currency Code */
+            currency_code: string;
+            /** Changeover Date */
+            changeover_date: string | null;
+            /** Is Imported */
+            is_imported: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Revision */
+            revision: number;
+            texts?: components["schemas"]["BankRenameAnswer"] | null;
         };
         /**
          * ColorMode
@@ -770,6 +839,21 @@ export interface components {
          */
         LayoutToAdd: {
             definition: components["schemas"]["ImportProfile"];
+        };
+        /**
+         * LeftTextAnswer
+         * @description A text that stays at the old bank, because another payee has it at the new one.
+         */
+        LeftTextAnswer: {
+            /** Payee Name */
+            payee_name: string;
+            match: components["schemas"]["TextMatch"];
+            /** Text */
+            text: string;
+            /** Owner Name */
+            owner_name: string;
+            /** Owner Is Active */
+            owner_is_active: boolean;
         };
         /**
          * MarkerEntry
@@ -1407,7 +1491,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccountAnswer"];
+                    "application/json": components["schemas"]["ChangedAccountAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    try_bank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BankToTry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankRenameAnswer"];
                 };
             };
             /** @description Any error */
