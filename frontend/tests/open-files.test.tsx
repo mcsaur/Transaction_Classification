@@ -234,6 +234,11 @@ describe("an open file", () => {
               direction: null,
             },
           },
+          payee: {
+            reason: "text",
+            candidates: [{ id: "cafe", name: "<b>Example</b> Café" }],
+            text: { match: "exact", text: "x", institution: null },
+          },
         },
       ],
       skipped: [2],
@@ -271,6 +276,9 @@ describe("an open file", () => {
     // Text from the bank is only text, never HTML.
     expect(file.getByText("<b>EXAMPLE</b> CAFE")).toBeVisible();
     expect(file.getByText("Cleaned up: <b>example</b> cafe")).toBeVisible();
+    expect(
+      file.getByText("Payee: <b>Example</b> Café. The whole name fits."),
+    ).toBeVisible();
     // The type and why, in words. A pattern is only text too.
     expect(file.getByRole("columnheader", { name: "Type" })).toBeVisible();
     expect(file.getByText("Refund")).toBeVisible();

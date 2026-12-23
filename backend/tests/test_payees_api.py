@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from transaction_classification.adapters.settings_file import UserSettings
 
 PATH = "/api/v1/payees"
-TEXT = {"match": "prefix", "text": "Example Pets", "institution": ""}
+TEXT = {"match": "prefix", "text": "Example Pets", "institution": None}
 NEW = {"name": "Example Pets", "kind": "merchant", "aliases": [TEXT]}
 
 
@@ -65,6 +65,15 @@ WRONG = [
     ({**NEW, "aliases": [{**TEXT, "text": " "}]}, "body.aliases.0.text"),
     ({**NEW, "aliases": [{**TEXT, "text": "a" * 201}]}, "body.aliases.0.text"),
     ({**NEW, "aliases": [{**TEXT, "match": "regex"}]}, "body.aliases.0.match"),
+    *(
+        ({**NEW, "aliases": [{**TEXT, "institution": bank}]}, "body.aliases.0.institution")
+        for bank in ("", "   ", "a" * 81)
+    ),
+    # All banks must be chosen, not forgotten.
+    (
+        {**NEW, "aliases": [{"match": "exact", "text": "pets"}]},
+        "body.aliases.0.institution",
+    ),
     ({**NEW, "aliases": [TEXT] * 101}, "body.aliases"),
 ]
 
@@ -78,12 +87,29 @@ def test_wrong_values_are_refused(page: TestClient, body: dict[str, object], fie
     assert page.get(PATH).json() == []
 
 
+@pytest.mark.parametrize("bank", ["", "   "])
+def test_a_text_cannot_lose_its_bank_by_accident(page: TestClient, bank: str) -> None:
+    text = {**TEXT, "institution": "Example Bank"}
+    payee = page.post(PATH, json={**NEW, "aliases": [text]}).json()
+    path = f"{PATH}/{payee['id']}/aliases"
+
+    added = page.post(path, json={**TEXT, "institution": bank}, headers=revision(1))
+    changed = page.patch(
+        f"{path}/{payee['aliases'][0]['id']}", json={"institution": bank}, headers=revision(1)
+    )
+
+    for answer in (added, changed):
+        assert (answer.status_code, answer.json()["code"]) == (422, "INVALID_INPUT")
+        assert [error["field"] for error in answer.json()["errors"]] == ["body.institution"]
+    assert page.get(PATH).json() == [payee]
+
+
 def test_the_reasons_can_be_told_apart(page: TestClient) -> None:
     pets = page.post(PATH, json=NEW).json()
     other = {"name": "Other", "kind": "other"}
 
     same_name = page.post(PATH, json={**other, "name": "EXAMPLE pets"})
-    short = page.post(PATH, json={**other, "aliases": [{"match": "prefix", "text": "Mark"}]})
+    short = page.post(PATH, json={**other, "aliases": [{**TEXT, "text": "Mark"}]})
     taken = page.post(PATH, json={**other, "aliases": [TEXT]})
     page.patch(f"{PATH}/{pets['id']}", json={"is_active": False}, headers=revision(1))
     off = page.post(PATH, json={**other, "aliases": [TEXT]})

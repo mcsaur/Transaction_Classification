@@ -6,7 +6,7 @@ from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import StringConstraints as Text
 
-from transaction_classification.api.accounts import ONE_LINE, Institution, Name
+from transaction_classification.api.accounts import ONE_LINE, Name
 from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.application.payees import (
     AliasChange,
@@ -24,6 +24,8 @@ MAX_ALIASES = 100  # in one request
 AliasText = Annotated[
     str, Text(strip_whitespace=True, min_length=1, max_length=200, pattern=ONE_LINE)
 ]
+# null means all banks. An empty name is refused, because it can be a mistake.
+Bank = Name
 YesOrNo = Annotated[bool, Field(strict=True)]
 
 
@@ -33,7 +35,7 @@ class AliasAnswer(BaseModel):
     id: str
     match: TextMatch
     text: str
-    institution: str
+    institution: str | None
 
 
 class PayeeAnswer(BaseModel):
@@ -49,13 +51,13 @@ class PayeeAnswer(BaseModel):
 
 
 class AliasToAdd(BaseModel):
-    """A new identifying text. Without a bank, it is for the accounts of all banks."""
+    """A new identifying text. The bank must be there, so that nobody forgets it by accident."""
 
     model_config = ConfigDict(extra="forbid")
 
     match: TextMatch
     text: AliasText
-    institution: Institution = ""
+    institution: Bank | None
 
 
 class AliasToChange(TypedDict, total=False):
@@ -65,7 +67,7 @@ class AliasToChange(TypedDict, total=False):
 
     match: TextMatch
     text: AliasText
-    institution: Institution
+    institution: Bank | None
 
 
 class PayeeToAdd(BaseModel):
@@ -114,7 +116,7 @@ def payees_routes(settings: Settings) -> APIRouter:
             name=payee.name,
             kind=payee.kind,
             ask_each_time=payee.ask_each_time,
-            aliases=tuple(_new_alias(alias) for alias in payee.aliases),
+            aliases=tuple(new_alias(alias) for alias in payee.aliases),
         )
         return _answer(settings.add_payee(new), response)
 
@@ -135,7 +137,7 @@ def payees_routes(settings: Settings) -> APIRouter:
     def add_alias(
         payee_id: str, alias: AliasToAdd, if_match: Revision, response: Response
     ) -> PayeeAnswer:
-        saved = settings.add_alias(payee_id, revision_in(if_match), _new_alias(alias))
+        saved = settings.add_alias(payee_id, revision_in(if_match), new_alias(alias))
         return _answer(saved, response)
 
     @routes.patch("/payees/{payee_id}/aliases/{alias_id}")
@@ -165,7 +167,8 @@ def payees_routes(settings: Settings) -> APIRouter:
     return routes
 
 
-def _new_alias(alias: AliasToAdd) -> NewAlias:
+def new_alias(alias: AliasToAdd) -> NewAlias:
+    """Return the text as the settings and the session use it."""
     return NewAlias(match=alias.match, text=alias.text, institution=alias.institution)
 
 

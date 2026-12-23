@@ -9,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
+from transaction_classification.api.payees import AliasToAdd, new_alias
 from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.application.bank_rows import Totals
 from transaction_classification.application.mapping import ROWS_SHOWN, Draft, Preview
@@ -21,7 +22,9 @@ from transaction_classification.application.reading import (
     ReadOptions,
     RowProblem,
 )
+from transaction_classification.application.row_payees import NameCount, PayeesInUse, RowGroup
 from transaction_classification.application.session import FileState, Session, SessionState
+from transaction_classification.core.payees import PayeeReason, TextMatch
 from transaction_classification.core.transactions import BankTransaction
 from transaction_classification.core.types import (
     Direction,
@@ -135,6 +138,31 @@ class TypeReasonAnswer(BaseModel):
     pattern: TypePatternAnswer | None
 
 
+class PayeeCandidate(BaseModel):
+    """A payee that fits a row."""
+
+    id: str
+    name: str
+
+
+class PayeeTextAnswer(BaseModel):
+    """The text of the user that decided. Without a bank, it is for all banks."""
+
+    match: TextMatch
+    text: str
+    institution: str | None
+
+
+class RowPayeeAnswer(BaseModel):
+    """The payee of a row and why. The page writes the reason as a sentence."""
+
+    reason: PayeeReason
+    # One: the payee. Several: the user chooses. None: there is no payee yet.
+    candidates: list[PayeeCandidate]
+    # Only when a text decided or several payees share it.
+    text: PayeeTextAnswer | None
+
+
 class TransactionAnswer(BaseModel):
     """A row as the bank wrote it, with its type."""
 
@@ -147,6 +175,8 @@ class TransactionAnswer(BaseModel):
     cleaned_text: str
     type: TransactionType
     type_reason: TypeReasonAnswer
+    # None while a layout is only tried.
+    payee: RowPayeeAnswer | None
 
 
 class InvalidRowAnswer(BaseModel):
@@ -263,6 +293,61 @@ class PreviewAnswer(BaseModel):
     reading: PreviewReading | None
 
 
+class NameAnswer(BaseModel):
+    """A cleaned text and how many open rows have it, each transaction once."""
+
+    name: str
+    rows: int
+
+
+class ReasonCount(BaseModel):
+    """How many open rows have a payee, or none, for this reason."""
+
+    reason: PayeeReason
+    rows: int
+
+
+class NamesAnswer(BaseModel):
+    """The names in the open files that no payee has, the most frequent first."""
+
+    names: list[NameAnswer]
+    names_not_shown: int
+    # Of all open rows. Only the reasons that occur.
+    reasons: list[ReasonCount]
+    # Open files whose rows are not counted, because they have no account or no layout yet.
+    files_not_counted: int
+
+
+class TextToTry(AliasToAdd):
+    """An identifying text that is not saved."""
+
+    # None: for a new payee.
+    payee_id: Annotated[str | None, Field(min_length=1, max_length=100)] = None
+    # The text of this payee that it would replace.
+    alias_id: Annotated[str | None, Field(min_length=1, max_length=100)] = None
+
+
+class TakenRows(BaseModel):
+    """Rows that would leave another payee."""
+
+    payee_id: str
+    payee_name: str
+    rows: int
+
+
+class TrialAnswer(BaseModel):
+    """What a text would do to the open rows. Nothing was saved or changed."""
+
+    fits: int
+    # Of those that fit. Another text decides the others, because it is for this bank or longer.
+    decides: int
+    # The names of all rows that fit, the most frequent first.
+    names: list[NameAnswer]
+    names_not_shown: int
+    takes_from: list[TakenRows]
+    files_not_counted: int
+
+
 def session_routes(session: Session) -> APIRouter:
     """Return the addresses for the open files."""
     routes = APIRouter()
@@ -285,12 +370,15 @@ def session_routes(session: Session) -> APIRouter:
 
     @routes.get("/session/files/{file_id}")
     def get_file_rows(file_id: str) -> FileRows:
-        content = session.file(file_id).content
-        if content is None:
+        file = session.file(file_id)
+        content = file.content
+        if content is None or file.account_id is None:
             return FileRows(first_transactions=[], skipped=[], invalid=[])
+        payees = session.payees_in_use()
         return FileRows(
             first_transactions=[
-                _transaction(one) for one in content.transactions[:FIRST_TRANSACTIONS]
+                _transaction(one, _payee(payees, RowGroup.of(file.account_id, one)))
+                for one in content.transactions[:FIRST_TRANSACTIONS]
             ],
             skipped=list(content.skipped),
             invalid=[
@@ -328,6 +416,37 @@ def session_routes(session: Session) -> APIRouter:
         file_id: str, if_match: Annotated[str, Header()], response: Response
     ) -> SessionAnswer:
         return _answer(session.close(file_id, revision_in(if_match)), response)
+
+    @routes.get("/session/names-without-payee")
+    def get_names_without_payee() -> NamesAnswer:
+        found = session.names_without_payee()
+        return NamesAnswer(
+            names=_names(found.names),
+            names_not_shown=found.names_not_shown,
+            reasons=[
+                ReasonCount(reason=one, rows=found.reasons[one])
+                for one in PayeeReason
+                if one in found.reasons
+            ],
+            files_not_counted=found.files_not_counted,
+        )
+
+    # The text is in the body, because an address can be kept in the history of the browser.
+    @routes.post("/session/try-text")
+    def try_text(text: TextToTry) -> TrialAnswer:
+        """Say what a text would do to the open rows. Saves and changes nothing."""
+        trial = session.try_text(new_alias(text), text.payee_id, text.alias_id)
+        return TrialAnswer(
+            fits=trial.fits,
+            decides=trial.decides,
+            names=_names(trial.names),
+            names_not_shown=trial.names_not_shown,
+            takes_from=[
+                TakenRows(payee_id=one.payee_id, payee_name=one.name, rows=one.rows)
+                for one in trial.takes_from
+            ],
+            files_not_counted=trial.files_not_counted,
+        )
 
     return routes
 
@@ -425,7 +544,23 @@ def _preview(found: Preview) -> PreviewAnswer:
     )
 
 
-def _transaction(one: BankTransaction) -> TransactionAnswer:
+def _names(names: tuple[NameCount, ...]) -> list[NameAnswer]:
+    return [NameAnswer(name=one.name, rows=one.rows) for one in names]
+
+
+def _payee(payees: PayeesInUse, group: RowGroup) -> RowPayeeAnswer:
+    found = payees.of(group)
+    return RowPayeeAnswer(
+        reason=found.reason,
+        candidates=[PayeeCandidate(id=one, name=payees.names[one]) for one in found.candidates],
+        text=found.text
+        and PayeeTextAnswer(
+            match=found.text.match, text=found.text.text, institution=found.text.bank
+        ),
+    )
+
+
+def _transaction(one: BankTransaction, payee: RowPayeeAnswer | None = None) -> TransactionAnswer:
     decision = one.type_decision
     pattern = decision.pattern
     return TransactionAnswer(
@@ -447,6 +582,7 @@ def _transaction(one: BankTransaction) -> TransactionAnswer:
                 direction=pattern.direction,
             ),
         ),
+        payee=payee,
     )
 
 

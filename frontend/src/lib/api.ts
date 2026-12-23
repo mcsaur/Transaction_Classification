@@ -9,6 +9,7 @@ export type Session = components["schemas"]["SessionAnswer"];
 export type OpenFile = components["schemas"]["FileAnswer"];
 export type Totals = components["schemas"]["TotalsAnswer"];
 export type FileRows = components["schemas"]["FileRows"];
+export type RowPayee = components["schemas"]["RowPayeeAnswer"];
 export type RowProblem = FileRows["invalid"][number]["problem"];
 export type LayoutDraft = components["schemas"]["LayoutDraft"];
 export type Preview = components["schemas"]["PreviewAnswer"];

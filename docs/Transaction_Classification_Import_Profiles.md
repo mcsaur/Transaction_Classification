@@ -95,7 +95,7 @@ Type patterns, first match wins:
 | `CURRENT CREDIT ADJUSTMENT` (a reversed payment) | `refund` |
 | `NSF FEE` | `fee` |
 | `INTERNET BILL PAYMENT MASTERCARD`, `INTERNET BILL PAYMENT VISA` | `transfer_candidate` (card payment). Other bill payments stay spending |
-| `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate`, payee Cash (see §6) |
+| `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate`, payee of the kind `cash` (see §6) |
 | `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named; the user says what it was for ([Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3) |
 | `INTEREST` | `income` |
 
@@ -150,11 +150,11 @@ Type patterns, first match wins:
 
 | Field | Condition | Type |
 |---|---|---|
-| Original description | starts with `USAA FUNDS TRANSFER` | `transfer_candidate`, payee Own account transfer |
-| Original description | starts with `ATM REBATE` | `transfer_candidate`, payee Cash (see §6) |
+| Original description | starts with `USAA FUNDS TRANSFER` | `transfer_candidate`. No payee from the layout: M5-01 handles these rows by pairing the two sides ([Export Design](Transaction_Classification_Export_Design.md) §4) |
+| Original description | starts with `ATM REBATE` | `transfer_candidate`, payee of the kind `cash` (see §6) |
 | Original description | starts with `Zelle` | `transfer_candidate`, ask each time. The other side can be a friend or the user's own account |
 | Original description | starts with `DEPOSIT@MOBILE` | `unknown`, ask each time: the bank says `Income`, but a deposited check can be anything, often a repaid expense (OD-37) |
-| Bank category | is `Cash` | `transfer_candidate`, payee Cash (see §6) |
+| Bank category | is `Cash` | `transfer_candidate`, payee of the kind `cash` (see §6) |
 | Bank category | is `Credit Card Payment` | `transfer_candidate` |
 | Bank category | is `Income`, `Interest Income` or `Paycheck`, and money comes in | `income` |
 
@@ -170,7 +170,7 @@ Some people move money between banks or countries in cash: withdraw from one acc
 
 Rules in P0:
 
-- Withdrawals, deposits and ATM rebates are `transfer_candidate` with the payee **Cash**, whichever machine was used. ATM rows name the machine's location, so without this every location would become its own payee.
+- Withdrawals, deposits and ATM rebates are `transfer_candidate` with the payee of the kind `cash`, whatever its name, and whichever machine was used. ATM rows name the machine's location, so without this every location would become its own payee.
 - The starter category is `transfer.cash`. Choosing "always for this payee" once for money out and once for money in covers all later cash rows.
 - An ATM rebate belongs with the withdrawal. The machine's fee is inside the withdrawn amount and the rebate returns it. Filing the rebate under bank fees would show a negative fee that was never recorded as a cost.
 - A withdrawal and a deposit can be in different currencies. Both keep their own amount and currency. Nothing is converted.
@@ -235,6 +235,7 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 - `format` is one of `YYYY-MM-DD`, `MM/DD/YYYY`, `DD/MM/YYYY` and `DD.MM.YYYY`.
 - A status cannot be imported and skipped at once.
 - **Type patterns** (Engine Design §4.1): at most 100, and the first that fits decides. `field` is `original_description` or `bank_category`, the latter only with a category column. `op` is `starts_with` or `eq`; there are no regular expressions or other code. `type` is one of the six types, and the optional `direction` (`money_out`, `money_in`) limits a pattern to one direction. `value` has 1 to 100 characters. A value that looks like a date or an amount, or that has five or more digits in a row, is refused, because it could carry part of a transaction or an account number into a shared layout.
+- An optional `payee_kind` in a type pattern says the kind of the payee of the rows that it decides. Only `cash` is allowed so far. It is used only when no text of the user fits, and the payee is found by its kind, not by its name (Engine Design §5.1). The mapping screen does not offer it yet.
 - `type_fallback` gives the type when no pattern fits, for each direction. Without it, money out is `expense` and money in is `unknown`.
 - **Text cleanup** (Engine Design §4): `text_cleanup` is optional, and so is each of its fields. It changes only the text that payees are recognized by, never the original text or a transaction number. All words follow the same limits as the `value` of a type pattern.
 
@@ -263,7 +264,7 @@ The header is read in each way that a known profile names. Encoding, delimiter a
 - The original text is kept exactly, also with spaces at its ends.
 - **The type.** A zero amount is `unknown`. Otherwise the first pattern that fits decides; if none does, the fallback for the direction, shown as assumed. A pattern compares without spaces at the ends and without differences in case; spaces inside count. A missing bank category fits no pattern. The type is not one of the values in an ordinary transaction number. It does decide whether two rows can be paired as a transfer between own accounts, and a linked transfer has another number. So a changed pattern can change the number of a row (Export Design §3).
 
-**Planned fields.** A pattern can say the kind of the payee, such as cash. This follows in the second part of M3-02 and is used only when no alias of the user's matches (Engine Design §5.1); an optional `ask_each_time` marks that payee when it is first saved (M4-03).
+**Planned field.** An optional `ask_each_time` on a pattern marks a payee when it is first saved (M4-03).
 
 ## 8. Mapping screen
 

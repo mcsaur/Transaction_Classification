@@ -62,6 +62,8 @@ class TypePattern:
     type: TransactionType
     # Only for money in this direction. None: both.
     direction: Direction | None = None
+    # Whether a row that this pattern decides is about cash. Its payee is then found by its kind.
+    is_cash: bool = False
 
     def fits(self, direction: Direction, original_text: str, bank_category: str | None) -> bool:
         """Say whether a row with these texts fits. Ends and upper or lower case do not count."""

@@ -113,6 +113,24 @@ def use_everything(browser: Browser) -> None:
             _, shown = browser.send("GET", path)
             assert TEXT in shown  # the program really has the markers
             assert AMOUNT in shown
+            _, shown = browser.send("GET", "/session/names-without-payee")
+            assert TEXT.lower() in shown
+            # Trying a text saves nothing, also not a text that is refused.
+            tried = {"match": "exact", "text": TEXT, "institution": None}
+            for attempt in (
+                tried,
+                {**tried, "match": "prefix", "text": NAME, "institution": PAYEE},
+            ):
+                status, shown = browser.send(
+                    "POST", "/session/try-text", json.dumps(attempt).encode(), **as_json
+                )
+                assert status == 200
+            wrong = {**tried, "institution": " ", "other": TEXT}
+            status, shown = browser.send(
+                "POST", "/session/try-text", json.dumps(wrong).encode(), **as_json
+            )
+            assert status == 422
+            assert TEXT not in shown
 
     # A layout of the user. Its file is written in another way.
     layout = {

@@ -1,0 +1,319 @@
+"""The payees of open rows, and trying a text: FIN-30 and API-02. All rows are invented."""
+
+from collections.abc import Sequence
+from typing import Any, cast
+
+import pytest
+from fastapi.testclient import TestClient
+
+from transaction_classification.adapters.settings_file import UserSettings
+
+from .conftest import new_session
+
+NAMES = "/api/v1/session/names-without-payee"
+TRY = "/api/v1/session/try-text"
+PAYEES = "/api/v1/payees"
+FILES = "/api/v1/session/files"
+HEADER = "Date,Transaction Details,Funds Out,Funds In"
+BANK = "Example Bank"
+
+
+def add_account(page: TestClient, name: str = "one", institution: str = BANK) -> str:
+    body = {
+        "reference_key": f"example-{name}",
+        "name": name,
+        "institution": institution,
+        "currency_code": "CAD",
+    }
+    return cast("str", page.post("/api/v1/accounts", json=body).json()["id"])
+
+
+def open_rows(page: TestClient, texts: Sequence[str], account: str | None) -> str:
+    """Open a file with a row for each text, and return its address. Every amount is different."""
+    lines = [f"10/02/2026,{text},{number}.50," for number, text in enumerate(texts, 1)]
+    state = page.post(
+        FILES, content="\n".join((HEADER, *lines)), headers={"X-File-Name": "a.csv"}
+    ).json()
+    path = f"{FILES}/{state['files'][-1]['id']}"
+    if account:
+        match = {"If-Match": f'"{state["revision"]}"'}
+        assert page.patch(path, json={"account_id": account}, headers=match).status_code == 200
+    return path
+
+
+def text(value: str, match: str = "prefix", bank: str | None = None) -> dict[str, Any]:
+    return {"match": match, "text": value, "institution": bank}
+
+
+def add_payee(
+    page: TestClient, name: str, *texts: dict[str, Any], kind: str = "other"
+) -> dict[str, Any]:
+    answer = page.post(PAYEES, json={"name": name, "kind": kind, "aliases": list(texts)})
+    assert answer.status_code == 201
+    return cast("dict[str, Any]", answer.json())
+
+
+def change(page: TestClient, payee: dict[str, Any], **values: object) -> None:
+    match = {"If-Match": f'"{payee["revision"]}"'}
+    assert page.patch(f"{PAYEES}/{payee['id']}", json=values, headers=match).status_code == 200
+
+
+def shown(page: TestClient, path: str) -> list[tuple[str, list[str]]]:
+    """Return the reason and the names for the first rows of a file."""
+    rows = page.get(path).json()["first_transactions"]
+    return [
+        (row["payee"]["reason"], [one["name"] for one in row["payee"]["candidates"]])
+        for row in rows
+    ]
+
+
+def tried(page: TestClient, body: dict[str, Any]) -> dict[str, Any]:
+    answer = page.post(TRY, json=body)
+    assert answer.status_code == 200
+    return cast("dict[str, Any]", answer.json())
+
+
+def named(answer: dict[str, Any]) -> list[tuple[str, int]]:
+    return [(one["name"], one["rows"]) for one in answer["names"]]
+
+
+# --- The payee of a row
+
+
+def test_a_saved_text_works_at_once(page: TestClient) -> None:
+    path = open_rows(page, ["EXAMPLE PETS", "BOOKS"], add_account(page))
+    assert shown(page, path) == [("no_match", []), ("no_match", [])]
+
+    payee = add_payee(page, "Pets", text("example"), text("books", "exact", "Another Bank"))
+
+    assert shown(page, path) == [("text", ["Pets"]), ("no_match", [])]
+    (row, _) = page.get(path).json()["first_transactions"]
+    assert row["payee"]["text"] == text("example")
+    change(page, payee, is_active=False)
+    assert shown(page, path)[0] == ("no_match", [])
+
+
+def test_a_text_for_a_bank_needs_an_account_there(page: TestClient) -> None:
+    here = open_rows(page, ["EXAMPLE PETS"], add_account(page, "one", "EXAMPLE  bank"))
+    there = open_rows(page, ["EXAMPLE PETS"], add_account(page, "two", "Another Bank"))
+    nowhere = open_rows(page, ["EXAMPLE PETS"], add_account(page, "three", ""))
+
+    add_payee(page, "Pets", text("example", bank=BANK))
+
+    assert [shown(page, path)[0][0] for path in (here, there, nowhere)] == [
+        "text",
+        "no_match",
+        "no_match",
+    ]
+
+
+def test_cash_finds_its_payee_by_the_kind(page: TestClient) -> None:
+    path = open_rows(page, ["ABM WITHDRAWAL SAMPLE ST", "ABM DEPOSIT"], add_account(page))
+    assert shown(page, path) == [("no_cash_payee", [])] * 2
+
+    add_payee(page, "Cash")  # the name does not matter
+    assert shown(page, path) == [("no_cash_payee", [])] * 2
+
+    money = add_payee(page, "Money", kind="cash")
+    change(page, money, name="Bargeld")
+    assert shown(page, path) == [("cash", ["Bargeld"])] * 2
+
+    second = add_payee(page, "Argent", kind="cash")
+    assert shown(page, path) == [("several_cash_payees", ["Argent", "Bargeld"])] * 2
+
+    change(page, second, is_active=False)
+    add_payee(page, "Machine", text("abm withdrawal sample st", "exact"))
+    assert shown(page, path) == [("text", ["Machine"]), ("cash", ["Bargeld"])]
+
+
+def test_numbers_do_not_depend_on_the_payee(page: TestClient, local_settings: UserSettings) -> None:
+    """FIN-30."""
+    account = add_account(page)
+    session = new_session(local_settings)
+    content = f"{HEADER}\n10/02/2026,EXAMPLE PETS,3.50,\n".encode()
+    state = session.open("a.csv", content)
+    session.set_account(state.files[0].file.id, account, state.revision)
+    before = session.numbered_rows()
+
+    add_payee(page, "Pets", text("example"))
+
+    assert session.names_without_payee().names == ()
+    assert session.numbered_rows() == before
+
+
+# --- Names without a payee
+
+
+def test_names_are_counted_once_and_sorted(page: TestClient) -> None:
+    account = add_account(page)
+    add_payee(page, "Known", text("known"))
+    rows = ["B", "KNOWN", "ABM DEPOSIT", "C", "A", "C", "B", "C"]
+    open_rows(page, rows, account)
+    open_rows(page, rows, account)  # the same transactions again
+    open_rows(page, ["NOT COUNTED"], None)
+    page.post(FILES, content="x,y\n1,2\n", headers={"X-File-Name": "unknown.csv"})
+
+    answer = page.get(NAMES).json()
+
+    assert named(answer) == [("c", 3), ("b", 2), ("a", 1)]
+    assert (answer["names_not_shown"], answer["files_not_counted"]) == (0, 2)
+    assert answer["reasons"] == [
+        {"reason": "text", "rows": 1},
+        {"reason": "no_match", "rows": 6},
+        {"reason": "no_cash_payee", "rows": 1},
+    ]
+
+
+def test_without_open_files_there_are_no_names(page: TestClient) -> None:
+    assert page.get(NAMES).json() == {
+        "names": [],
+        "names_not_shown": 0,
+        "reasons": [],
+        "files_not_counted": 0,
+    }
+
+
+@pytest.mark.parametrize("more", [0, 3])
+def test_long_lists_say_how_many_names_are_missing(page: TestClient, more: int) -> None:
+    letters = [f"EXAMPLE {chr(97 + n // 26)}{chr(97 + n % 26)}" for n in range(200 + more)]
+    open_rows(page, [*reversed(letters), letters[-1]], add_account(page))
+
+    names, trial = page.get(NAMES).json(), tried(page, text("example"))
+
+    assert (len(names["names"]), names["names_not_shown"]) == (200, more)
+    assert (len(trial["names"]), trial["names_not_shown"]) == (50, 150 + more)
+    # Nothing is missing in the counts, and the most frequent name comes first.
+    assert trial["fits"] == sum(one["rows"] for one in names["reasons"]) == 201 + more
+    assert named(names)[:2] == named(trial)[:2] == [(letters[-1].lower(), 2), ("example aa", 1)]
+
+
+# --- Trying a text
+
+
+def test_trying_a_text_shows_what_it_would_change_and_saves_nothing(page: TestClient) -> None:
+    account = add_account(page)
+    path = open_rows(
+        page,
+        ["EXAMPLE PETS", "EXAMPLE PETS SHOP", "EXAMPLE PETS SHOP", "EXAMPLE TOYS", "OTHER"],
+        account,
+    )
+    open_rows(page, ["EXAMPLE PETS"], None)
+    pets = add_payee(page, "Pets", text("example"))
+    shop = add_payee(page, "Shop", text("example pets shop", "exact"))
+    before = (page.get(PAYEES).json(), page.get("/api/v1/session").json(), shown(page, path))
+
+    trial = tried(page, text("EXAMPLE  Pets"))
+
+    assert trial == {
+        "fits": 3,
+        "decides": 1,  # the exact text of the shop decides the others
+        "names": [{"name": "example pets shop", "rows": 2}, {"name": "example pets", "rows": 1}],
+        "names_not_shown": 0,
+        "takes_from": [{"payee_id": pets["id"], "payee_name": "Pets", "rows": 1}],
+        "files_not_counted": 1,
+    }
+    after = (page.get(PAYEES).json(), page.get("/api/v1/session").json(), shown(page, path))
+    assert after == before
+
+    own = tried(page, {**text("example pets"), "payee_id": pets["id"]})
+    assert (own["decides"], own["takes_from"]) == (1, [])
+    here = tried(page, text("example", bank=BANK))
+    assert (here["fits"], here["decides"]) == (4, 4)
+    assert [(one["payee_id"], one["rows"]) for one in here["takes_from"]] == [
+        (pets["id"], 2),
+        (shop["id"], 2),
+    ]
+
+
+def test_a_text_that_fits_no_row_says_so(page: TestClient) -> None:
+    open_rows(page, ["EXAMPLE PETS"], add_account(page))
+
+    for body in (text("nothing"), text("example", "exact"), text("example", bank="Another Bank")):
+        trial = tried(page, body)
+        assert (trial["fits"], trial["decides"], trial["names"]) == (0, 0, [])
+
+
+def test_a_text_takes_cash_rows_from_the_cash_payee(page: TestClient) -> None:
+    open_rows(page, ["ABM WITHDRAWAL SAMPLE ST"], add_account(page))
+    money = add_payee(page, "Money", kind="cash")
+
+    trial = tried(page, text("abm withdrawal"))
+
+    assert [(one["payee_id"], one["rows"]) for one in trial["takes_from"]] == [(money["id"], 1)]
+
+
+def test_a_changed_text_is_tried_without_the_old_one(page: TestClient) -> None:
+    open_rows(page, ["EXAMPLE PETS"], add_account(page))
+    pets = add_payee(page, "Pets", text("example pets", "exact"))
+    body = {**text("example"), "payee_id": pets["id"]}
+
+    beside = tried(page, body)
+    instead = tried(page, {**body, "alias_id": pets["aliases"][0]["id"]})
+
+    assert (beside["fits"], beside["decides"]) == (1, 0)
+    assert (instead["fits"], instead["decides"]) == (1, 1)
+
+
+def test_the_text_of_another_payee_would_be_shared(page: TestClient) -> None:
+    """Saving it is refused. Until then, no row counts as decided."""
+    open_rows(page, ["EXAMPLE PETS", "SAMPLE TOYS"], add_account(page))
+    pets = add_payee(page, "Pets", text("example"))
+    toys = add_payee(page, "Toys", text("sample"))
+
+    # In both directions, because the ids of the payees are in any order.
+    for value, owner, other in (("example", toys, pets), ("sample", pets, toys)):
+        trial = tried(page, {**text(value), "payee_id": owner["id"]})
+
+        assert (trial["fits"], trial["decides"]) == (1, 0)
+        assert [one["payee_id"] for one in trial["takes_from"]] == [other["id"]]
+
+
+def test_a_payee_takes_no_rows_from_itself(page: TestClient) -> None:
+    open_rows(page, ["EXAMPLE PETS"], add_account(page))
+    add_payee(page, "Other", text("example"))
+    pets = add_payee(page, "Pets", text("example pets"))
+    body = {**text("example"), "payee_id": pets["id"], "alias_id": pets["aliases"][0]["id"]}
+
+    assert tried(page, body)["takes_from"] == []
+
+
+def test_the_payee_that_loses_most_comes_first(page: TestClient) -> None:
+    open_rows(page, ["EXAMPLE B", "EXAMPLE A", "EXAMPLE C", "EXAMPLE C"], add_account(page))
+    for name in ("B", "A", "C"):
+        add_payee(page, name, text(f"example {name}"))
+
+    trial = tried(page, text("example", bank=BANK))
+
+    assert [(one["payee_name"], one["rows"]) for one in trial["takes_from"]] == [
+        ("C", 2),
+        ("A", 1),
+        ("B", 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "code"),
+    [
+        (text("mark"), 422, "TEXT_TOO_SHORT"),
+        (text("marked", bank=" "), 422, "INVALID_INPUT"),
+        ({"match": "exact", "text": "marked"}, 422, "INVALID_INPUT"),
+        ({**text("marked"), "payee_id": "unknown"}, 404, "NOT_FOUND"),
+        ({**text("marked"), "alias_id": "unknown"}, 404, "NOT_FOUND"),
+    ],
+)
+def test_a_text_that_cannot_be_saved_cannot_be_tried(
+    page: TestClient, body: dict[str, Any], status: int, code: str
+) -> None:
+    answer = page.post(TRY, json=body)
+
+    assert (answer.status_code, answer.json()["code"]) == (status, code)
+    assert "mark" not in answer.text
+
+
+def test_an_unknown_text_of_a_payee_is_not_found(page: TestClient) -> None:
+    pets = add_payee(page, "Pets", text("example"))
+    other = add_payee(page, "Other", text("other"))
+
+    body = {**text("marked"), "payee_id": pets["id"], "alias_id": other["aliases"][0]["id"]}
+
+    assert page.post(TRY, json=body).status_code == 404

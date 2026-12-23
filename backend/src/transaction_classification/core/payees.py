@@ -1,6 +1,6 @@
 """Recognizes the payee of a transaction by identifying texts (Engine Design, section 5.1)."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -15,6 +15,8 @@ class TextProblem(StrEnum):
 
     EMPTY = "empty"
     TOO_SHORT = "too_short"
+    # Meant for one bank, but without its name. It must not become a text for all banks.
+    NO_BANK = "no_bank"
 
 
 class WrongIdentifyingTextError(ValueError):
@@ -45,7 +47,7 @@ class IdentifyingText:
     payee_id: str
     match: TextMatch
     text: str = field(repr=False)
-    # Only for accounts at this bank. None: for all.
+    # Only for accounts at this bank. None: for all. An empty name is refused.
     bank: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
@@ -55,8 +57,18 @@ class IdentifyingText:
             raise WrongIdentifyingTextError(TextProblem.EMPTY)
         if self.match is TextMatch.PREFIX and len(text) < SHORTEST_PREFIX:
             raise WrongIdentifyingTextError(TextProblem.TOO_SHORT)
+        if self.bank is not None and not _bank(self.bank):
+            raise WrongIdentifyingTextError(TextProblem.NO_BANK)
         object.__setattr__(self, "text", text)
         object.__setattr__(self, "bank", _bank(self.bank))
+
+    def fits(self, cleaned_text: str, bank: str | None) -> bool:
+        """Say whether a row fits this text, also if another text decides its payee."""
+        if self.bank not in (None, _bank(bank)):
+            return False
+        if self.match is TextMatch.PREFIX:
+            return cleaned_text.startswith(self.text)
+        return cleaned_text == self.text
 
 
 class PayeeOutcome(StrEnum):
@@ -97,9 +109,12 @@ class PayeeFinder:
         self._texts: dict[tuple[str | None, TextMatch, str], dict[str, IdentifyingText]] = {}
         for one in texts:
             self._texts.setdefault((one.bank, one.match, one.text), {})[one.payee_id] = one
-        self._lengths = sorted(
-            {len(text) for _, match, text in self._texts if match is TextMatch.PREFIX}, reverse=True
-        )
+        lengths: dict[str | None, set[int]] = {}
+        for bank, match, text in self._texts:
+            if match is TextMatch.PREFIX:
+                lengths.setdefault(bank, set()).add(len(text))
+        # The lengths of the starts for each bank, the longest first.
+        self._lengths = {bank: sorted(found, reverse=True) for bank, found in lengths.items()}
 
     def find(self, cleaned_text: str, bank: str | None) -> PayeeResult:
         """Return the payee of a row with this cleaned text, from an account at this bank.
@@ -110,13 +125,67 @@ class PayeeFinder:
         this_bank = _bank(bank)
         for place in dict.fromkeys((this_bank, None)):
             found = self._texts.get((place, TextMatch.EXACT, cleaned_text))
-            for length in self._lengths:
+            for length in self._lengths.get(place, ()):
                 if found:
                     break
                 found = self._texts.get((place, TextMatch.PREFIX, cleaned_text[:length]))
             if found:
                 return PayeeResult(tuple(found[payee_id] for payee_id in sorted(found)))
         return PayeeResult()
+
+
+class PayeeReason(StrEnum):
+    """Why a row has its payee, or why it has none. A code never changes its meaning."""
+
+    TEXT = "text"
+    CASH = "cash"
+    # The rows with these reasons have no payee.
+    NO_MATCH = "no_match"
+    SEVERAL_TEXTS = "several_texts"
+    NO_CASH_PAYEE = "no_cash_payee"
+    SEVERAL_CASH_PAYEES = "several_cash_payees"
+
+
+@dataclass(frozen=True)
+class RowPayee:
+    """The payee of one row and why."""
+
+    reason: PayeeReason
+    # The payees that fit. Only a single one is the payee; of several, the user chooses.
+    candidates: tuple[str, ...] = ()
+    # The text that decided, or that several payees share.
+    text: IdentifyingText | None = None
+
+    @property
+    def payee_id(self) -> str | None:
+        """Return the payee, but only if there is exactly one."""
+        return self.candidates[0] if len(self.candidates) == 1 else None
+
+
+def payee_of_row(
+    cleaned_text: str,
+    bank: str | None,
+    *,
+    is_cash: bool,
+    finder: PayeeFinder,
+    cash_payees: Sequence[str],
+) -> RowPayee:
+    """Return the payee of a row. The user's own texts come before cash.
+
+    is_cash is what the layout of the bank says. cash_payees are all payees of the kind cash that
+    are in use: their names do not matter.
+    """
+    found = finder.find(cleaned_text, bank)
+    if found.texts:
+        candidates = tuple(one.payee_id for one in found.texts)
+        reason = PayeeReason.TEXT if found.payee_id else PayeeReason.SEVERAL_TEXTS
+        return RowPayee(reason, candidates, found.texts[0])
+    if not is_cash:
+        return RowPayee(PayeeReason.NO_MATCH)
+    if not cash_payees:
+        return RowPayee(PayeeReason.NO_CASH_PAYEE)
+    reason = PayeeReason.CASH if len(cash_payees) == 1 else PayeeReason.SEVERAL_CASH_PAYEES
+    return RowPayee(reason, tuple(cash_payees))
 
 
 def _bank(name: str | None) -> str | None:

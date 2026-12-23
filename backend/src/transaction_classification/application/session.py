@@ -2,6 +2,7 @@
 
 import threading
 import uuid
+from collections import Counter
 from dataclasses import dataclass, field, replace
 
 from transaction_classification.application.bank_rows import (
@@ -12,6 +13,7 @@ from transaction_classification.application.bank_rows import (
 )
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
+from transaction_classification.application.payees import NewAlias, PayeeNotFoundError
 from transaction_classification.application.profiles import ImportProfile, matching_profiles
 from transaction_classification.application.reading import (
     MAX_ROWS,
@@ -19,6 +21,14 @@ from transaction_classification.application.reading import (
     FileReader,
     FileRefusedError,
     SourceFile,
+)
+from transaction_classification.application.row_payees import (
+    NamesWithoutPayee,
+    PayeesInUse,
+    RowGroup,
+    TextTrial,
+    names_without_payee,
+    try_text,
 )
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
 from transaction_classification.core.numbers import row_number
@@ -147,17 +157,63 @@ class Session:
             reference_keys = {one.id: one.reference_key for one in self._settings.accounts()}
             # By account and content, not by number: two different rows with the same number must
             # both stay, so that the export notices them.
-            once: dict[tuple[str, RowKey], NumberedRow] = {}
-            for file in self._files.values():
-                if file.account_id is None or file.content is None:
-                    continue
-                for key, row in zip(file.keys, file.content.transactions, strict=True):
-                    if (file.account_id, key) not in once:
-                        number = row_number(reference_keys[file.account_id], key)
-                        once[file.account_id, key] = NumberedRow(
-                            file.id, file.account_id, row, number
-                        )
-            return tuple(once.values())
+            return tuple(
+                NumberedRow(file_id, account_id, row, row_number(reference_keys[account_id], key))
+                for (account_id, key), (file_id, row) in self._rows_once().items()
+            )
+
+    def payees_in_use(self) -> PayeesInUse:
+        """Return what decides the payee of a row now.
+
+        Read anew each time, so that a changed payee counts at once.
+        """
+        return PayeesInUse(self._settings.payees(), self._settings.accounts())
+
+    def names_without_payee(self) -> NamesWithoutPayee:
+        """Return the cleaned texts of open rows that no payee has, the most frequent first."""
+        groups, files_not_counted = self._groups()
+        return names_without_payee(groups, self.payees_in_use(), files_not_counted)
+
+    def try_text(
+        self, new: NewAlias, payee_id: str | None = None, alias_id: str | None = None
+    ) -> TextTrial:
+        """Say what an identifying text would do to the open rows. Saves and changes nothing.
+
+        Without a payee, it is for a new one. alias_id is the text of this payee that it would
+        replace. Raise PayeeNotFoundError or WrongIdentifyingTextError.
+        """
+        payees = self._settings.payees()
+        if payee_id is not None or alias_id is not None:
+            payee = next((one for one in payees if one.id == payee_id), None)
+            if payee is None:
+                raise PayeeNotFoundError
+            if alias_id is not None and all(one.id != alias_id for one in payee.aliases):
+                raise PayeeNotFoundError
+        groups, files_not_counted = self._groups()
+        accounts = self._settings.accounts()
+        return try_text(groups, payees, accounts, new, payee_id, alias_id, files_not_counted)
+
+    def _groups(self) -> tuple[Counter[RowGroup], int]:
+        """Count the open rows that have the same payee for sure, each transaction once.
+
+        Also return how many files are not counted, because they have no account or layout yet.
+        """
+        with self._lock:
+            groups = Counter(
+                RowGroup.of(account_id, row)
+                for (account_id, _), (_, row) in self._rows_once().items()
+            )
+            return groups, sum(file.content is None for file in self._files.values())
+
+    def _rows_once(self) -> dict[tuple[str, RowKey], tuple[str, BankTransaction]]:
+        """Return the file and the transaction by account and content, in the order of the files."""
+        once: dict[tuple[str, RowKey], tuple[str, BankTransaction]] = {}
+        for file in self._files.values():
+            if file.account_id is None or file.content is None:
+                continue
+            for key, row in zip(file.keys, file.content.transactions, strict=True):
+                once.setdefault((file.account_id, key), (file.id, row))
+        return once
 
     def open(self, name: str, content: bytes) -> SessionState:
         """Open a file as the last one, with a layout if exactly one fits.

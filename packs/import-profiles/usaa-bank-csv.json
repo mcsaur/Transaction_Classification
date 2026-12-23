@@ -14,10 +14,10 @@
   },
   "type_patterns": [
     { "field": "original_description", "op": "starts_with", "value": "USAA FUNDS TRANSFER", "type": "transfer_candidate" },
-    { "field": "original_description", "op": "starts_with", "value": "ATM REBATE", "type": "transfer_candidate" },
+    { "field": "original_description", "op": "starts_with", "value": "ATM REBATE", "type": "transfer_candidate", "payee_kind": "cash" },
     { "field": "original_description", "op": "starts_with", "value": "Zelle", "type": "transfer_candidate" },
     { "field": "original_description", "op": "starts_with", "value": "DEPOSIT@MOBILE", "type": "unknown" },
-    { "field": "bank_category", "op": "eq", "value": "Cash", "type": "transfer_candidate" },
+    { "field": "bank_category", "op": "eq", "value": "Cash", "type": "transfer_candidate", "payee_kind": "cash" },
     { "field": "bank_category", "op": "eq", "value": "Credit Card Payment", "type": "transfer_candidate" },
     { "field": "bank_category", "op": "eq", "value": "Income", "type": "income", "direction": "money_in" },
     { "field": "bank_category", "op": "eq", "value": "Interest Income", "type": "income", "direction": "money_in" },

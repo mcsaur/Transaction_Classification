@@ -4,6 +4,7 @@ import { Field } from "@/components/field";
 import { Button, LinkButton } from "@/components/ui/button";
 import type { Account, FileRows, OpenFile } from "@/lib/api";
 import { layoutAddress } from "@/lib/navigation";
+import { describePayee } from "@/lib/row-payees";
 import { TYPE_NAMES, whyThisType } from "@/lib/transaction-types";
 import {
   count,
@@ -266,7 +267,12 @@ export function Rows({
                   {row.original_text}{" "}
                   <span className="block text-muted-foreground">
                     Cleaned up: {row.cleaned_text}
-                  </span>
+                  </span>{" "}
+                  {row.payee && (
+                    <span className="block text-muted-foreground">
+                      {describePayee(row.payee)}
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-1">
                   <span className="font-medium">{TYPE_NAMES[row.type]}</span>

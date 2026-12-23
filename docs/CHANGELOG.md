@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Second part of M3-02: the payee of each open row.
+
+- New: every open row has its payee, or a reason why it has none. The page shows it under the text of the first rows.
+- New: a pattern of a bank layout can say that the payee is cash (`payee_kind`). The Simplii and USAA layouts use it. The user's own texts come first.
+- New in the API: the names without a payee, and trying a text without saving it.
+- Corrected (Import Profiles §5): `USAA FUNDS TRANSFER` promised a payee "Own account transfer". M5-01 handles these rows by pairing them.
+- Owner decision (roadmap, M4-01): a changed payee gives the session a new revision, and a decision based on the old state is refused.
+
+Additions to the first part of M3-02 (owner decisions).
+
+- Corrected: a text with an empty bank name is refused. Before, it was saved as a text for all banks. In the API, all banks is now `null`, and the bank of a new text must always be there.
+- For the page (roadmap): banks are shown in the spelling of an account, and deleting the copies is a separate choice that is not selected at first.
+
 First part of M3-02: saving payees and their texts.
 
 - New: tables `payees` and `payee_aliases` (version 0004 of the settings), and `/payees` in the API to add, change, switch off and delete them. The page follows in part 3.

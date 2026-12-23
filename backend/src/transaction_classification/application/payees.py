@@ -34,8 +34,8 @@ class NewAlias:
 
     match: TextMatch
     text: str = field(repr=False)
-    # Only for accounts at this bank. Empty: for all.
-    institution: str = field(default="", repr=False)
+    # Only for accounts at this bank. None: for all. An empty name is refused.
+    institution: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -85,7 +85,7 @@ class AliasChange(TypedDict, total=False):
 
     match: TextMatch
     text: str
-    institution: str
+    institution: str | None
 
 
 class PayeeNotFoundError(Exception):

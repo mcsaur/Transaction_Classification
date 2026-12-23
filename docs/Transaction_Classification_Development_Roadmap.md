@@ -58,7 +58,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M3-01 | Text cleanup and identifying texts, in two parts: the cleanup with its settings in the layouts, then recognizing the payee. **Done;** used for open rows from M3-02 on | CE-01, CE-02, CE-24 |
-| M3-02 | Payees, including people, and their identifying texts, in four parts: 1. saving them (**done**), 2. the payee of each open row and trying a text, 3. the page, 4. bank names of accounts. See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
+| M3-02 | Payees, including people, and their identifying texts, in four parts: 1. saving them (**done**), 2. the payee of each open row and trying a text (**done**), 3. the page, 4. bank names of accounts. See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
 | M3-03 | Categories: starter list, edit, archive, merge; then the possible categories of a payee | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
 
 **Notes for M3-02 (owner decisions, 2026-12-22):**
@@ -67,7 +67,9 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - When the user enters the bank of an account, the page suggests the bank names already in use.
 - When the user renames the bank of an account and that bank has saved texts, the page says how many texts would stop matching and offers to take them along. If another account still uses the old name, they are copied, otherwise moved. A text that another payee has at the new bank is never overwritten; the page names it. If the bank name is cleared, the page only warns, because the texts would then apply to all banks. A change only in case or spaces asks nothing.
 - When the user adds a text from a row, the cleaned name is filled in. If a typed text matches no open row, the page says so before saving. It also shows before saving if a text would take rows away from another payee.
-- Deleting a payee removes its name from the settings file. The question before it says that copies from before upgrades can still contain the name, and offers to delete them too (Security §7).
+- Deleting a payee removes its name from the settings file. The question before it says that copies from before upgrades can still contain the name, and offers to delete them too, as a separate choice that is not selected at first (Security §7). It also says that without them there is no way back to the settings from before an upgrade.
+- The page shows the bank of a text in the spelling of an account that uses it, and the saved lower-case form only if no account does.
+- A text is for all banks only if the user chooses that. An empty bank name is refused.
 - If a new text conflicts with a payee that is switched off, the page says that it is switched off.
 - Cash rows find their payee by the kind `cash`, not by its name (Engine Design §5.1).
 - The merchant type of a payee waits for the rules (M6-01).
@@ -76,7 +78,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only |
+| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only. Changing a payee or its texts gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
 | M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
@@ -164,4 +166,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M3-02, part 2: the payee of each open row, and trying a text without saving it. Part 1 is done: payees and their texts can be saved, changed and deleted through the API.
+1. M3-02, part 3: the page for payees. Parts 1 and 2 are done: payees and their texts can be saved, every open row has its payee or a reason why not, and a text can be tried without saving it.
