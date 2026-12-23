@@ -243,21 +243,6 @@ export function whyNotSaved(error: unknown, what: string): string {
   return explain(
     error as Error,
     what,
-    "the payee was changed in another tab. The list shows the current state. Cancel and try again.",
+    "the payee was changed in another tab. Cancel to see the current state, and try again.",
   );
-}
-
-/** Says why something was not deleted or switched on, for example "The text was not removed". */
-export function whyNotDone(error: unknown, what: string): string {
-  switch (error instanceof ApiError && error.code) {
-    case "NO_ANSWER":
-      return `${what}, because the program does not answer. It may have stopped.`;
-    case "START_AGAIN":
-      return `${what}. Start the program again to open a new page.`;
-    case "OLD_REVISION":
-    case "NOT_FOUND":
-      return `${what}, because the payee was changed in another tab. The list shows the current state.`;
-    default:
-      return `${what}. The window of the program shows where the problem is.`;
-  }
 }

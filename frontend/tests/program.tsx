@@ -6,11 +6,13 @@ import { App } from "@/app";
 import type {
   Account,
   BankRename,
+  Category,
   FileRows,
   Names,
   Layout,
   LayoutDraft,
   NewAccount,
+  NewCategory,
   NewPayee,
   NewText,
   OpenFile,
@@ -18,6 +20,7 @@ import type {
   Preferences,
   Preview,
   Session,
+  StarterCategory,
   TextToTry,
   Trial,
 } from "@/lib/api";
@@ -33,6 +36,8 @@ export class FakeProgram {
   fileChanges: unknown[] = [];
   accounts: Account[] = [];
   payees: Payee[] = [];
+  categories: Category[] = [];
+  starter: StarterCategory[] = [];
   /** The names in the open files. Those that a payee has are left out, as in the program. */
   names: Names = {
     names: [],
@@ -101,6 +106,7 @@ export class FakeProgram {
   onReadSession = () => Promise.resolve(Response.json(this.session));
   onReadAccounts = () => Promise.resolve(Response.json(this.accounts));
   onReadPayees = () => Promise.resolve(Response.json(this.payees));
+  onReadCategories = () => Promise.resolve(Response.json(this.categories));
   onRead = () => Promise.resolve(Response.json(this.saved));
 
   fetch = vi.fn<typeof fetch>(async (input, init) => {
@@ -119,6 +125,14 @@ export class FakeProgram {
         return this.onReadPayees();
       case "POST /api/v1/payees":
         return this.addPayee(init);
+      case "GET /api/v1/categories":
+        return this.onReadCategories();
+      case "POST /api/v1/categories":
+        return this.addCategory(init);
+      case "GET /api/v1/starter-categories":
+        return Response.json(this.starter);
+      case "POST /api/v1/starter-categories":
+        return this.addStarter(init);
       case "GET /api/v1/settings-copies":
         return Response.json({ names: this.copies });
       case "DELETE /api/v1/settings-copies": {
@@ -158,6 +172,8 @@ export class FakeProgram {
           this.banksTried.push(institution);
           return this.refused(new Headers(init?.headers)) ?? this.onTryBank();
         }
+        if (path.startsWith("/api/v1/categories/"))
+          return this.changeCategory(path.split("/").at(-1), init);
         if (path.startsWith("/api/v1/payees/"))
           return this.changePayee(path.split("/").slice(4), init);
         if (request.startsWith("POST /api/v1/session/files/"))
@@ -377,6 +393,72 @@ export class FakeProgram {
       );
     this.payees = this.payees.map((one) => (one === old ? payee : one));
     return Response.json(payee);
+  }
+
+  private async addCategory(init?: RequestInit): Promise<Response> {
+    const { change, refused } = this.receive<NewCategory>(init);
+    if (refused) return refused;
+    const parent = this.categories.find((one) => one.id === change.parent_id);
+    if (!parent && !change.kind) return refuse(409, "WRONG_PARENT");
+    const category: Category = {
+      description: "",
+      parent_id: null,
+      ...(change as Pick<Category, "name">),
+      id: `category-${String(this.categories.length + 1)}`,
+      kind: parent?.kind ?? change.kind ?? "expense",
+      template_key: null,
+      is_active: true,
+      revision: 1,
+    };
+    this.categories = [...this.categories, category];
+    return Response.json(category, { status: 201 });
+  }
+
+  private async addStarter(init?: RequestInit): Promise<Response> {
+    const { refused } = this.receive(init);
+    if (refused) return refused;
+    if (this.categories.length > 0) return refuse(409, "CATEGORIES_EXIST");
+    this.categories = this.starter.flatMap(({ children, ...main }) =>
+      [main, ...children].map(({ name, description, kind }, place) => ({
+        id: place === 0 ? main.name : `${main.name}-${name}`,
+        name,
+        description,
+        kind,
+        parent_id: place === 0 ? null : main.name,
+        template_key: name,
+        is_active: true,
+        revision: 1,
+      })),
+    );
+    return Response.json(this.categories, { status: 201 });
+  }
+
+  /** Changes or deletes a category. Archiving also archives those below it. */
+  private async changeCategory(
+    id: string | undefined,
+    init?: RequestInit,
+  ): Promise<Response> {
+    const { change, revision, refused } = this.receive<Category>(init);
+    if (refused) return refused;
+    const old = this.categories.find((one) => one.id === id);
+    if (!old) return refuse(404, "NOT_FOUND");
+    if (revision !== `"${String(old.revision)}"`)
+      return refuse(412, "OLD_REVISION");
+    if (init?.method === "DELETE") {
+      if (this.categories.some((one) => one.parent_id === id))
+        return refuse(409, "CATEGORY_IN_USE");
+      this.categories = this.categories.filter((one) => one !== old);
+      return new Response(null, { status: 204 });
+    }
+    const category = { ...old, ...change, revision: old.revision + 1 };
+    this.categories = this.categories.map((one) =>
+      one === old
+        ? category
+        : one.parent_id === id && change.is_active === false
+          ? { ...one, is_active: false, revision: one.revision + 1 }
+          : one,
+    );
+    return Response.json(category);
   }
 
   private receive<Content>(init?: RequestInit) {

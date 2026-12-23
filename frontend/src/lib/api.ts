@@ -28,6 +28,10 @@ export type Trial = components["schemas"]["TrialAnswer"];
 export type Names = components["schemas"]["NamesAnswer"];
 export type NameWithoutPayee = Names["names"][number];
 export type Copies = components["schemas"]["CopiesAnswer"];
+export type Category = components["schemas"]["CategoryAnswer"];
+export type NewCategory = components["schemas"]["CategoryToAdd"];
+export type CategoryChange = components["schemas"]["CategoryToChange"];
+export type StarterCategory = components["schemas"]["StarterCategoryAnswer"];
 type Problem = components["schemas"]["Problem"];
 
 /** The program refuses changes without this header. Other websites cannot send it. */
@@ -49,6 +53,7 @@ type Address =
   | Exclude<keyof paths, `${string}{${string}`>
   | `/accounts/${string}`
   | `/payees/${string}`
+  | `/categories/${string}`
   | `/session/files/${string}`;
 
 /** Sends a request and returns the answer. Throws an ApiError if it did not work. */
@@ -138,6 +143,45 @@ export async function changePayee(
 /** Deletes a payee and its texts. */
 export async function deletePayee({ id, revision }: Payee): Promise<void> {
   await ask(payeePath(id), asDelete(revision));
+}
+
+/** Returns all categories by kind, each main category followed by those below it. */
+export async function getCategories(): Promise<Category[]> {
+  return (await (await ask("/categories")).json()) as Category[];
+}
+
+export async function addCategory(category: NewCategory): Promise<Category> {
+  const answer = await ask("/categories", asPost(category));
+  return (await answer.json()) as Category;
+}
+
+/** Changes only what is in the change. Archiving also archives the categories below. */
+export async function changeCategory(
+  { id, revision }: Category,
+  change: CategoryChange,
+): Promise<Category> {
+  const answer = await ask(categoryPath(id), asPatch(change, revision));
+  return (await answer.json()) as Category;
+}
+
+/** Deletes a category that nothing uses. */
+export async function deleteCategory({
+  id,
+  revision,
+}: Category): Promise<void> {
+  await ask(categoryPath(id), asDelete(revision));
+}
+
+/** Returns the list that comes with the program. Saves nothing. */
+export async function getStarterCategories(): Promise<StarterCategory[]> {
+  const answer = await ask("/starter-categories");
+  return (await answer.json()) as StarterCategory[];
+}
+
+/** Saves that list. The program refuses it if there are categories already. */
+export async function addStarterCategories(): Promise<Category[]> {
+  const init = { method: "POST", headers: CHANGE };
+  return (await (await ask("/starter-categories", init)).json()) as Category[];
 }
 
 /** Returns the copies of the settings from before upgrades. */
@@ -276,6 +320,10 @@ function filePath(id: string) {
 
 function payeePath(id: string) {
   return `/payees/${encodeURIComponent(id)}` as const;
+}
+
+function categoryPath(id: string) {
+  return `/categories/${encodeURIComponent(id)}` as const;
 }
 
 function textPath(payee: Payee, textId: string) {

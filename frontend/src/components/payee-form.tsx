@@ -1,14 +1,8 @@
-import { useEffect, useId } from "react";
-import {
-  FormProvider,
-  useForm,
-  type FieldValues,
-  type Path,
-  type UseFormReturn,
-} from "react-hook-form";
+import { useForm } from "react-hook-form";
 
 import { Checkbox } from "@/components/checkbox";
 import { Field } from "@/components/field";
+import { Form } from "@/components/form";
 import {
   NO_TEXT,
   TextFields,
@@ -32,10 +26,10 @@ import {
   usePayees,
   useSaveText,
   useSwitchOn,
-  whyNotDone,
   whyNotSaved,
   whyNoText,
 } from "@/lib/payees";
+import { whyNotDone } from "@/lib/problems";
 
 interface FormProps {
   onSaved: (message: string) => void;
@@ -258,7 +252,10 @@ export function TextForm({
           </Button>
           <p role="alert" className="text-error">
             {switchOn.error &&
-              whyNotDone(switchOn.error, "The payee was not switched on")}
+              (switchOn.error instanceof ApiError &&
+              switchOn.error.code === "OLD_REVISION"
+                ? "The payee was not switched on, because it was changed in another tab. Cancel to see the current state, and try again."
+                : whyNotDone(switchOn.error, "The payee was not switched on"))}
           </p>
         </div>
       )}
@@ -268,59 +265,5 @@ export function TextForm({
         {...(found && { found })}
       />
     </Form>
-  );
-}
-
-function Form<Values extends FieldValues>({
-  title,
-  form,
-  first,
-  onSave,
-  onCancel,
-  children,
-}: {
-  title: string;
-  form: UseFormReturn<Values>;
-  /** The input that gets the focus when the form opens. */
-  first: Path<Values>;
-  onSave: (values: Values) => Promise<void>;
-  onCancel: () => void;
-  children: React.ReactNode;
-}) {
-  const titleId = useId();
-  const { setFocus } = form;
-  const { errors, isSubmitting } = form.formState;
-
-  useEffect(() => {
-    setFocus(first);
-  }, [setFocus, first]);
-
-  return (
-    <FormProvider {...form}>
-      <form
-        noValidate
-        aria-labelledby={titleId}
-        className="flex flex-col gap-4 rounded-lg border bg-card p-6"
-        onSubmit={(event) => {
-          void form.handleSubmit(onSave)(event);
-        }}
-      >
-        <h2 id={titleId} className="text-xl font-semibold break-words">
-          {title}
-        </h2>
-        {children}
-        <p role="alert" className="text-sm">
-          {errors.root?.message}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
-            Save
-          </Button>
-          <Button variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-        </div>
-      </form>
-    </FormProvider>
   );
 }

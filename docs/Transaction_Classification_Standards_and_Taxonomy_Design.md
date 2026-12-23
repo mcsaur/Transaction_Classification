@@ -155,6 +155,7 @@ In P1, references can link `automobile.gas` with the relevant COICOP motor fuel 
 - A category that is used, or has others below it, can be archived but not deleted. Archiving a main category also archives those below it. Restoring it does not restore them, because some may have been archived before.
 - Merging works within one kind, and only for a category without others below it. It cannot be undone.
 - A description of up to 200 characters tells similar categories apart, for example which loans belong to `Automobile:Loan`. It is not exported.
+- After another name or place, the page reminds the user to change the budget program too. Otherwise the next import adds the category there a second time.
 - The list is in `packs/starter-categories/personal.json`. A stable key stays with its category, also with another name.
 
 ## 7. Links to other category lists
