@@ -1,0 +1,104 @@
+"""The payees that the program remembers for a user, and the texts that identify them."""
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import TypedDict
+
+from transaction_classification.core.payees import TextMatch
+
+
+class PayeeKind(StrEnum):
+    """What a payee is. A bank or an employer is OTHER. A code never changes its meaning."""
+
+    MERCHANT = "merchant"
+    PERSON = "person"
+    # A service such as an online wallet. Its rows do not name the store.
+    PAYMENT_SERVICE = "payment_service"
+    OWN_ACCOUNT = "own_account"
+    # Rows about cash find their payee by this kind, not by its name.
+    CASH = "cash"
+    OTHER = "other"
+
+    @property
+    def asks_each_time(self) -> bool:
+        """Say whether a new payee of this kind is asked about each time."""
+        return self in (PayeeKind.PERSON, PayeeKind.PAYMENT_SERVICE)
+
+
+# repr() of all these shows no names, because they can name people.
+
+
+@dataclass(frozen=True)
+class NewAlias:
+    """An identifying text as the user enters it. It is saved simplified."""
+
+    match: TextMatch
+    text: str = field(repr=False)
+    # Only for accounts at this bank. Empty: for all.
+    institution: str = field(default="", repr=False)
+
+
+@dataclass(frozen=True)
+class Alias(NewAlias):
+    """A saved identifying text."""
+
+    id: str = ""
+
+
+@dataclass(frozen=True)
+class NewPayee:
+    """A payee as the user enters it."""
+
+    name: str = field(repr=False)
+    kind: PayeeKind
+    # None: as usual for the kind.
+    ask_each_time: bool | None = None
+    aliases: tuple[NewAlias, ...] = ()
+
+
+@dataclass(frozen=True)
+class Payee:
+    """A saved payee."""
+
+    id: str
+    name: str = field(repr=False)
+    kind: PayeeKind
+    ask_each_time: bool
+    # The texts of a payee that is switched off match no rows.
+    is_active: bool
+    aliases: tuple[Alias, ...]
+    # Grows with every change, also of its texts.
+    revision: int
+
+
+class PayeeChange(TypedDict, total=False):
+    """What to change in a payee. Its texts are added and removed one by one."""
+
+    name: str
+    kind: PayeeKind
+    ask_each_time: bool
+    is_active: bool
+
+
+class AliasChange(TypedDict, total=False):
+    """What to change in an identifying text."""
+
+    match: TextMatch
+    text: str
+    institution: str
+
+
+class PayeeNotFoundError(Exception):
+    """The user has no such payee, or it has no such text."""
+
+
+class PayeeNameTakenError(Exception):
+    """Another payee has this name already, perhaps written with other capitals."""
+
+
+class AliasTakenError(Exception):
+    """A payee has this text for this bank already. Nothing was saved."""
+
+
+class AliasTakenBySwitchedOffError(AliasTakenError):
+    """The payee with this text is switched off, so the user may not expect it."""

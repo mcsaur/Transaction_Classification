@@ -262,6 +262,407 @@
         }
       }
     },
+    "/payees": {
+      "get": {
+        "summary": "Get Payees",
+        "operationId": "get_payees",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayeeAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Get Payees"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Payee",
+        "operationId": "add_payee",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayeeToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payees/{payee_id}": {
+      "patch": {
+        "summary": "Change Payee",
+        "operationId": "change_payee",
+        "parameters": [
+          {
+            "name": "payee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Payee Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayeeToChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Payee",
+        "description": "Remove the payee and its texts. Copies from before upgrades can still contain them.",
+        "operationId": "delete_payee",
+        "parameters": [
+          {
+            "name": "payee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Payee Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payees/{payee_id}/aliases": {
+      "post": {
+        "summary": "Add Alias",
+        "operationId": "add_alias",
+        "parameters": [
+          {
+            "name": "payee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Payee Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasToAdd"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payees/{payee_id}/aliases/{alias_id}": {
+      "patch": {
+        "summary": "Change Alias",
+        "operationId": "change_alias",
+        "parameters": [
+          {
+            "name": "payee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Payee Id"
+            }
+          },
+          {
+            "name": "alias_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Alias Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AliasToChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Alias",
+        "operationId": "delete_alias",
+        "parameters": [
+          {
+            "name": "payee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Payee Id"
+            }
+          },
+          {
+            "name": "alias_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Alias Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings-copies": {
+      "get": {
+        "summary": "Get Settings Copies",
+        "operationId": "get_settings_copies",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopiesAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Settings Copies",
+        "description": "Delete all copies. The answer names those that are still there.",
+        "operationId": "delete_settings_copies",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopiesAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/preferences": {
       "get": {
         "summary": "Get Preferences",
@@ -862,6 +1263,87 @@
         "title": "AccountToChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "AliasAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "match": {
+            "$ref": "#/components/schemas/TextMatch"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "match",
+          "text",
+          "institution"
+        ],
+        "title": "AliasAnswer",
+        "description": "A saved identifying text, in lower case and with single spaces."
+      },
+      "AliasToAdd": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/TextMatch"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Text"
+          },
+          "institution": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Institution",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "match",
+          "text"
+        ],
+        "title": "AliasToAdd",
+        "description": "A new identifying text. Without a bank, it is for the accounts of all banks."
+      },
+      "AliasToChange": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/TextMatch"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Text"
+          },
+          "institution": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Institution"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AliasToChange",
+        "description": "What to change. Whatever is left out stays as it is."
+      },
       "CategoryColumn": {
         "properties": {
           "name": {
@@ -994,6 +1476,23 @@
         ],
         "title": "Columns",
         "description": "What each column means. All other columns are ignored."
+      },
+      "CopiesAnswer": {
+        "properties": {
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names"
+          }
+        },
+        "type": "object",
+        "required": [
+          "names"
+        ],
+        "title": "CopiesAnswer",
+        "description": "The copies of the settings from before upgrades. Deleted names can still be in them."
       },
       "Currency": {
         "type": "string",
@@ -1777,6 +2276,133 @@
         "title": "PatternUseAnswer",
         "description": "What a type pattern of the draft does in the file."
       },
+      "PayeeAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind"
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "title": "Ask Each Time"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AliasAnswer"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "ask_each_time",
+          "is_active",
+          "aliases",
+          "revision"
+        ],
+        "title": "PayeeAnswer",
+        "description": "A saved payee with its texts."
+      },
+      "PayeeKind": {
+        "type": "string",
+        "enum": [
+          "merchant",
+          "person",
+          "payment_service",
+          "own_account",
+          "cash",
+          "other"
+        ],
+        "title": "PayeeKind",
+        "description": "What a payee is. A bank or an employer is OTHER. A code never changes its meaning."
+      },
+      "PayeeToAdd": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind"
+          },
+          "ask_each_time": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Each Time"
+          },
+          "aliases": {
+            "items": {
+              "$ref": "#/components/schemas/AliasToAdd"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Aliases",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "PayeeToAdd",
+        "description": "A new payee. Without ask_each_time, the kind decides."
+      },
+      "PayeeToChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind"
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "title": "Ask Each Time"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PayeeToChange",
+        "description": "What to change. Whatever is left out stays as it is."
+      },
       "PreferencesAnswer": {
         "properties": {
           "theme": {
@@ -2160,6 +2786,15 @@
         "title": "TextCleanupEntry",
         "description": "What the bank adds to the name of a payee (Engine Design 4)."
       },
+      "TextMatch": {
+        "type": "string",
+        "enum": [
+          "exact",
+          "prefix"
+        ],
+        "title": "TextMatch",
+        "description": "How a text is compared with the cleaned text of a row."
+      },
       "Theme": {
         "type": "string",
         "enum": [
@@ -2432,6 +3067,10 @@
           "METHOD_NOT_ALLOWED",
           "NAME_TAKEN",
           "REFERENCE_KEY_TAKEN",
+          "PAYEE_NAME_TAKEN",
+          "TEXT_TAKEN",
+          "TEXT_TAKEN_BY_SWITCHED_OFF",
+          "TEXT_TOO_SHORT",
           "ACCOUNT_CANNOT_BE_USED",
           "LAYOUT_NAME_TAKEN",
           "LAYOUT_KEY_TAKEN",

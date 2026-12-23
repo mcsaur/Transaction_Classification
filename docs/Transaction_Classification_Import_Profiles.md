@@ -263,7 +263,7 @@ The header is read in each way that a known profile names. Encoding, delimiter a
 - The original text is kept exactly, also with spaces at its ends.
 - **The type.** A zero amount is `unknown`. Otherwise the first pattern that fits decides; if none does, the fallback for the direction, shown as assumed. A pattern compares without spaces at the ends and without differences in case; spaces inside count. A missing bank category fits no pattern. The type is not one of the values in an ordinary transaction number. It does decide whether two rows can be paired as a transfer between own accounts, and a linked transfer has another number. So a changed pattern can change the number of a row (Export Design §3).
 
-**Planned fields.** A pattern's optional `payee` follows with payees (M3-02) and is used only when no alias of the user's matches; an optional `ask_each_time` marks that payee when it is first saved (M4-03).
+**Planned fields.** A pattern can say the kind of the payee, such as cash. This follows in the second part of M3-02 and is used only when no alias of the user's matches (Engine Design §5.1); an optional `ask_each_time` marks that payee when it is first saved (M4-03).
 
 ## 8. Mapping screen
 

@@ -19,7 +19,22 @@ from transaction_classification.adapters.tables import (
     app_settings,
     import_profile_versions,
     import_profiles,
+    payee_aliases,
+    payees,
     users,
+)
+from transaction_classification.application.payees import (
+    Alias,
+    AliasChange,
+    AliasTakenBySwitchedOffError,
+    AliasTakenError,
+    NewAlias,
+    NewPayee,
+    Payee,
+    PayeeChange,
+    PayeeKind,
+    PayeeNameTakenError,
+    PayeeNotFoundError,
 )
 from transaction_classification.application.settings import (
     Account,
@@ -37,6 +52,8 @@ from transaction_classification.application.settings import (
     SavedLayout,
     Theme,
 )
+from transaction_classification.core.cleanup import simple_text
+from transaction_classification.core.payees import IdentifyingText, TextMatch
 
 FILE_NAME = "settings.db"
 UNFINISHED_NAME = "settings.new"
@@ -58,22 +75,26 @@ class SettingsFileError(Exception):
 class SettingsFile:
     """The open settings file. It gives out settings only for a certain user (ADR-020)."""
 
-    def __init__(self, engine: sa.Engine, local_user_id: str, copy: Path | None) -> None:
+    def __init__(
+        self, engine: sa.Engine, local_user_id: str, copy: Path | None, folder: Path
+    ) -> None:
         self._engine = engine
+        self._folder = folder
         self.local_user_id = local_user_id
         self.copy_before_upgrade = copy  # only if this start upgraded the file
 
     def for_user(self, user_id: str) -> UserSettings:
         """Return the settings of one user."""
-        return UserSettings(self._engine, user_id)
+        return UserSettings(self._engine, user_id, self._folder)
 
 
 class UserSettings:
     """Reads and writes the settings of one user. Every statement names this user."""
 
-    def __init__(self, engine: sa.Engine, user_id: str) -> None:
+    def __init__(self, engine: sa.Engine, user_id: str, folder: Path) -> None:
         self._engine = engine
         self._user_id = user_id
+        self._folder = folder
 
     def accounts(self) -> list[Account]:
         """Return all accounts, sorted by name."""
@@ -228,6 +249,195 @@ class UserSettings:
             for row in connection.execute(query)
         ]
 
+    def payees(self) -> list[Payee]:
+        """Return all payees with their texts, sorted by name."""
+        with self._engine.begin() as connection:
+            return self._payees(connection)
+
+    def add_payee(self, new: NewPayee) -> Payee:
+        """Save a new payee with its texts, all or nothing.
+
+        Raise PayeeNameTakenError, AliasTakenError, or WrongIdentifyingTextError.
+        """
+        payee_id = str(uuid.uuid4())
+        asks = new.kind.asks_each_time if new.ask_each_time is None else new.ask_each_time
+        query = sa.insert(payees).values(
+            user_id=self._user_id,
+            id=payee_id,
+            name=new.name,
+            name_key=simple_text(new.name),
+            kind=new.kind.value,
+            ask_each_time=int(asks),
+            is_active=1,
+            revision=1,
+        )
+        with _explained(), self._engine.begin() as connection:
+            connection.execute(query)
+            for alias in new.aliases:
+                self._add_alias(connection, payee_id, alias)
+            return self._payees(connection, payee_id)[0]
+
+    def change_payee(self, payee_id: str, revision: int, change: PayeeChange) -> Payee:
+        """Save what is in the change.
+
+        Raise PayeeNotFoundError, PayeeNameTakenError, or OldRevisionError if revision is not the
+        current one.
+        """
+        values: dict[str, object] = {**change}
+        if "name" in change:
+            values["name_key"] = simple_text(change["name"])
+        with _explained(), self._engine.begin() as connection:
+            self._change_payee(connection, payee_id, revision, values)
+            return self._payees(connection, payee_id)[0]
+
+    def delete_payee(self, payee_id: str, revision: int) -> None:
+        """Remove a payee and its texts completely. Raise PayeeNotFoundError or OldRevisionError."""
+        with self._engine.begin() as connection:
+            self._change_payee(connection, payee_id, revision, {})
+            for table, column in ((payee_aliases, "payee_id"), (payees, "id")):
+                connection.execute(
+                    sa.delete(table).where(
+                        table.c.user_id == self._user_id, table.c[column] == payee_id
+                    )
+                )
+
+    def add_alias(self, payee_id: str, revision: int, new: NewAlias) -> Payee:
+        """Save another text of a payee.
+
+        Raise PayeeNotFoundError, AliasTakenError, WrongIdentifyingTextError or OldRevisionError.
+        """
+        with _explained(), self._engine.begin() as connection:
+            self._change_payee(connection, payee_id, revision, {})
+            self._add_alias(connection, payee_id, new)
+            return self._payees(connection, payee_id)[0]
+
+    def change_alias(
+        self, payee_id: str, revision: int, alias_id: str, change: AliasChange
+    ) -> Payee:
+        """Save what is in the change of a text. Raise the same errors as add_alias."""
+        with _explained(), self._engine.begin() as connection:
+            self._change_payee(connection, payee_id, revision, {})
+            # Taken out first, so that the text is not in its own way. All or nothing.
+            old = self._remove_alias(connection, payee_id, alias_id)
+            new = NewAlias(
+                match=change.get("match", old.match),
+                text=change.get("text", old.text),
+                institution=change.get("institution", old.institution),
+            )
+            self._add_alias(connection, payee_id, new, alias_id)
+            return self._payees(connection, payee_id)[0]
+
+    def delete_alias(self, payee_id: str, revision: int, alias_id: str) -> Payee:
+        """Remove a text of a payee. Raise PayeeNotFoundError or OldRevisionError."""
+        with self._engine.begin() as connection:
+            self._change_payee(connection, payee_id, revision, {})
+            self._remove_alias(connection, payee_id, alias_id)
+            return self._payees(connection, payee_id)[0]
+
+    def _remove_alias(self, connection: sa.Connection, payee_id: str, alias_id: str) -> Alias:
+        query = (
+            sa.delete(payee_aliases)
+            .where(
+                payee_aliases.c.user_id == self._user_id,
+                payee_aliases.c.payee_id == payee_id,
+                payee_aliases.c.id == alias_id,
+            )
+            .returning(payee_aliases)
+        )
+        row = connection.execute(query).one_or_none()
+        if row is None:
+            raise PayeeNotFoundError
+        return _alias(row)
+
+    def _change_payee(
+        self, connection: sa.Connection, payee_id: str, revision: int, values: dict[str, object]
+    ) -> None:
+        """Change a payee, or only count a change of its texts."""
+        this_one = sa.and_(payees.c.user_id == self._user_id, payees.c.id == payee_id)
+        # Checks and changes in one step, so that of two changes at once only one succeeds.
+        query = sa.update(payees).where(this_one, payees.c.revision == revision)
+        if connection.execute(query.values(values | {"revision": revision + 1})).rowcount != 1:
+            if connection.execute(sa.select(payees.c.id).where(this_one)).first():
+                raise OldRevisionError
+            raise PayeeNotFoundError
+
+    def _add_alias(
+        self, connection: sa.Connection, payee_id: str, new: NewAlias, alias_id: str | None = None
+    ) -> None:
+        checked = IdentifyingText(payee_id, new.match, new.text, new.institution)
+        institution = checked.bank or ""
+        aliases = payee_aliases.c
+        taken = (
+            sa.select(payees.c.is_active)
+            .join(
+                payee_aliases,
+                sa.and_(aliases.user_id == payees.c.user_id, aliases.payee_id == payees.c.id),
+            )
+            .where(
+                aliases.user_id == self._user_id,
+                aliases.institution == institution,
+                aliases.match == checked.match.value,
+                aliases.text == checked.text,
+            )
+        )
+        if found := connection.execute(taken).first():
+            raise AliasTakenError if found.is_active else AliasTakenBySwitchedOffError
+        connection.execute(
+            sa.insert(payee_aliases).values(
+                user_id=self._user_id,
+                id=alias_id or str(uuid.uuid4()),
+                payee_id=payee_id,
+                institution=institution,
+                match=checked.match.value,
+                text=checked.text,
+            )
+        )
+
+    def _payees(self, connection: sa.Connection, payee_id: str | None = None) -> list[Payee]:
+        aliases = payee_aliases.c
+        texts = (
+            sa.select(payee_aliases)
+            .where(aliases.user_id == self._user_id)
+            .order_by(aliases.text, aliases.institution, aliases.match)
+        )
+        query = (
+            sa.select(payees)
+            .where(payees.c.user_id == self._user_id)
+            .order_by(payees.c.name_key, payees.c.id)
+        )
+        if payee_id is not None:
+            texts = texts.where(aliases.payee_id == payee_id)
+            query = query.where(payees.c.id == payee_id)
+        found: dict[str, list[Alias]] = {}
+        for row in connection.execute(texts):
+            found.setdefault(row.payee_id, []).append(_alias(row))
+        return [
+            Payee(
+                id=row.id,
+                name=row.name,
+                kind=PayeeKind(row.kind),
+                ask_each_time=bool(row.ask_each_time),
+                is_active=bool(row.is_active),
+                aliases=tuple(found.get(row.id, ())),
+                revision=row.revision,
+            )
+            for row in connection.execute(query)
+        ]
+
+    def copies(self) -> list[str]:
+        """Return the names of the copies from before upgrades.
+
+        They can still contain what was deleted since then.
+        """
+        return sorted(path.name for path in _copies(self._folder))
+
+    def delete_copies(self) -> list[str]:
+        """Delete these copies. Return the names of those that another program is using."""
+        for path in _copies(self._folder):
+            with contextlib.suppress(OSError):
+                path.unlink()
+        return self.copies()
+
     def preferences(self) -> Preferences:
         """Return the preferences of the user."""
         with self._engine.begin() as connection:
@@ -285,7 +495,7 @@ def open_settings(folder: Path) -> SettingsFile:
     copy = None
     if version != _newest_version():
         copy = _upgrade(file, local_user_id)
-    return SettingsFile(_engine(file), local_user_id, copy)
+    return SettingsFile(_engine(file), local_user_id, copy, folder)
 
 
 def _create(file: Path) -> None:
@@ -376,10 +586,12 @@ def _save_copy(file: Path, newest: str) -> Path:
     return unfinished.replace(copy)
 
 
+def _copies(folder: Path) -> list[Path]:
+    return [path for path in folder.iterdir() if COPY_NAME.fullmatch(path.name)]
+
+
 def _delete_old_copies(folder: Path, newest: Path) -> None:
-    copies = [
-        path for path in folder.iterdir() if COPY_NAME.fullmatch(path.name) and path != newest
-    ]
+    copies = [path for path in _copies(folder) if path != newest]
     copies.sort(key=lambda path: path.stat().st_mtime_ns, reverse=True)
     for path in copies[COPIES_TO_KEEP - 1 :]:
         # A copy that is open elsewhere is deleted after the next upgrade.
@@ -454,6 +666,9 @@ def _connect(file: Path) -> sqlite3.Connection:
     )
     # SQLAlchemy starts the transactions itself, see below.
     connection.isolation_level = None
+    # A deleted name must not stay readable in the free space of the file. The default depends on
+    # how SQLite was built. Copies are made with this too.
+    connection.execute("PRAGMA secure_delete = ON")
     return connection
 
 
@@ -488,11 +703,17 @@ def _explained() -> Iterator[None]:
             raise ReferenceKeyTakenError from None
         if "accounts.name" in str(error.orig):
             raise NameTakenError from None
+        if "payees.name_key" in str(error.orig):
+            raise PayeeNameTakenError from None
         if "import_profiles.key" in str(error.orig):
             raise LayoutKeyTakenError from None
         if "import_profiles.name" in str(error.orig):
             raise LayoutNameTakenError from None
         raise
+
+
+def _alias(row: sa.Row[tuple[object, ...]]) -> Alias:
+    return Alias(TextMatch(row.match), row.text, row.institution, row.id)
 
 
 def _account(row: sa.Row[tuple[object, ...]]) -> Account:

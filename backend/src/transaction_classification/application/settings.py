@@ -6,6 +6,14 @@ from datetime import date
 from enum import StrEnum
 from typing import Protocol, TypedDict
 
+from transaction_classification.application.payees import (
+    AliasChange,
+    NewAlias,
+    NewPayee,
+    Payee,
+    PayeeChange,
+)
+
 
 @dataclass(frozen=True)
 class NewAccount:
@@ -166,6 +174,48 @@ class Settings(Protocol):
         Raise LayoutNotFoundError, LayoutNameTakenError, or OldRevisionError if revision is not
         the current one.
         """
+
+    def payees(self) -> list[Payee]:
+        """Return all payees with their texts, sorted by name."""
+
+    def add_payee(self, new: NewPayee) -> Payee:
+        """Save a new payee with its texts, all or nothing.
+
+        Raise PayeeNameTakenError, AliasTakenError, or WrongIdentifyingTextError.
+        """
+
+    def change_payee(self, payee_id: str, revision: int, change: PayeeChange) -> Payee:
+        """Save what is in the change.
+
+        Raise PayeeNotFoundError, PayeeNameTakenError, or OldRevisionError if revision is not the
+        current one.
+        """
+
+    def delete_payee(self, payee_id: str, revision: int) -> None:
+        """Remove a payee and its texts completely. Raise PayeeNotFoundError or OldRevisionError."""
+
+    def add_alias(self, payee_id: str, revision: int, new: NewAlias) -> Payee:
+        """Save another text of a payee.
+
+        Raise PayeeNotFoundError, AliasTakenError, WrongIdentifyingTextError or OldRevisionError.
+        """
+
+    def change_alias(
+        self, payee_id: str, revision: int, alias_id: str, change: AliasChange
+    ) -> Payee:
+        """Save what is in the change of a text. Raise the same errors as add_alias."""
+
+    def delete_alias(self, payee_id: str, revision: int, alias_id: str) -> Payee:
+        """Remove a text of a payee. Raise PayeeNotFoundError or OldRevisionError."""
+
+    def copies(self) -> list[str]:
+        """Return the names of the copies from before upgrades.
+
+        They can still contain what was deleted since then.
+        """
+
+    def delete_copies(self) -> list[str]:
+        """Delete these copies. Return the names of those that another program is using."""
 
     def preferences(self) -> Preferences:
         """Return the preferences of the user."""
