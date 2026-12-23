@@ -1043,6 +1043,73 @@
         }
       }
     },
+    "/session/names-without-payee": {
+      "get": {
+        "summary": "Get Names Without Payee",
+        "operationId": "get_names_without_payee",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NamesAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/try-text": {
+      "post": {
+        "summary": "Try Text",
+        "description": "Say what a text would do to the open rows. Saves and changes nothing.",
+        "operationId": "try_text",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextToTry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quit": {
       "post": {
         "summary": "Quit Program",
@@ -1277,7 +1344,14 @@
             "title": "Text"
           },
           "institution": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Institution"
           }
         },
@@ -1304,21 +1378,29 @@
             "title": "Text"
           },
           "institution": {
-            "type": "string",
-            "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
-            "title": "Institution",
-            "default": ""
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "match",
-          "text"
+          "text",
+          "institution"
         ],
         "title": "AliasToAdd",
-        "description": "A new identifying text. Without a bank, it is for the accounts of all banks."
+        "description": "A new identifying text. The bank must be there, so that nobody forgets it by accident."
       },
       "AliasToChange": {
         "properties": {
@@ -1333,9 +1415,17 @@
             "title": "Text"
           },
           "institution": {
-            "type": "string",
-            "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Institution"
           }
         },
@@ -2239,6 +2329,60 @@
         "title": "MarkerEntry",
         "description": "A text that always stands at the same place, counted from 1."
       },
+      "NameAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "rows"
+        ],
+        "title": "NameAnswer",
+        "description": "A cleaned text and how many open rows have it, each transaction once."
+      },
+      "NamesAnswer": {
+        "properties": {
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/NameAnswer"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "names_not_shown": {
+            "type": "integer",
+            "title": "Names Not Shown"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonCount"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "files_not_counted": {
+            "type": "integer",
+            "title": "Files Not Counted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "names",
+          "names_not_shown",
+          "reasons",
+          "files_not_counted"
+        ],
+        "title": "NamesAnswer",
+        "description": "The names in the open files that no payee has, the most frequent first."
+      },
       "PatternField": {
         "type": "string",
         "enum": [
@@ -2322,6 +2466,25 @@
         "title": "PayeeAnswer",
         "description": "A saved payee with its texts."
       },
+      "PayeeCandidate": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PayeeCandidate",
+        "description": "A payee that fits a row."
+      },
       "PayeeKind": {
         "type": "string",
         "enum": [
@@ -2334,6 +2497,49 @@
         ],
         "title": "PayeeKind",
         "description": "What a payee is. A bank or an employer is OTHER. A code never changes its meaning."
+      },
+      "PayeeReason": {
+        "type": "string",
+        "enum": [
+          "text",
+          "cash",
+          "no_match",
+          "several_texts",
+          "no_cash_payee",
+          "several_cash_payees"
+        ],
+        "title": "PayeeReason",
+        "description": "Why a row has its payee, or why it has none. A code never changes its meaning."
+      },
+      "PayeeTextAnswer": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/TextMatch"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "institution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "match",
+          "text",
+          "institution"
+        ],
+        "title": "PayeeTextAnswer",
+        "description": "The text of the user that decided. Without a bank, it is for all banks."
       },
       "PayeeToAdd": {
         "properties": {
@@ -2596,6 +2802,24 @@
         "title": "PreviewReading",
         "description": "What the draft makes of the rows. Only for a usable layout and a file with an account."
       },
+      "ReasonCount": {
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/PayeeReason"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "rows"
+        ],
+        "title": "ReasonCount",
+        "description": "How many open rows have a payee, or none, for this reason."
+      },
       "Reference": {
         "type": "string",
         "enum": [
@@ -2607,6 +2831,38 @@
         ],
         "title": "Reference",
         "description": "A part of a text that can change every time and says nothing about the payee."
+      },
+      "RowPayeeAnswer": {
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/PayeeReason"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/PayeeCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeTextAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "candidates",
+          "text"
+        ],
+        "title": "RowPayeeAnswer",
+        "description": "The payee of a row and why. The page writes the reason as a sentence."
       },
       "RowProblem": {
         "type": "string",
@@ -2740,6 +2996,30 @@
         "title": "StatusColumn",
         "description": "Separates posted from pending rows. Any other value is an error that the user sees."
       },
+      "TakenRows": {
+        "properties": {
+          "payee_id": {
+            "type": "string",
+            "title": "Payee Id"
+          },
+          "payee_name": {
+            "type": "string",
+            "title": "Payee Name"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payee_id",
+          "payee_name",
+          "rows"
+        ],
+        "title": "TakenRows",
+        "description": "Rows that would leave another payee."
+      },
       "TextCleanupEntry": {
         "properties": {
           "fixed_positions": {
@@ -2794,6 +3074,69 @@
         ],
         "title": "TextMatch",
         "description": "How a text is compared with the cleaned text of a row."
+      },
+      "TextToTry": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/TextMatch"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Text"
+          },
+          "institution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
+          },
+          "alias_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "match",
+          "text",
+          "institution"
+        ],
+        "title": "TextToTry",
+        "description": "An identifying text that is not saved."
       },
       "Theme": {
         "type": "string",
@@ -2866,6 +3209,16 @@
           },
           "type_reason": {
             "$ref": "#/components/schemas/TypeReasonAnswer"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowPayeeAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2877,7 +3230,8 @@
           "original_text",
           "cleaned_text",
           "type",
-          "type_reason"
+          "type_reason",
+          "payee"
         ],
         "title": "TransactionAnswer",
         "description": "A row as the bank wrote it, with its type."
@@ -2894,6 +3248,51 @@
         ],
         "title": "TransactionType",
         "description": "What kind of money movement a row is. A code never changes its meaning."
+      },
+      "TrialAnswer": {
+        "properties": {
+          "fits": {
+            "type": "integer",
+            "title": "Fits"
+          },
+          "decides": {
+            "type": "integer",
+            "title": "Decides"
+          },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/NameAnswer"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "names_not_shown": {
+            "type": "integer",
+            "title": "Names Not Shown"
+          },
+          "takes_from": {
+            "items": {
+              "$ref": "#/components/schemas/TakenRows"
+            },
+            "type": "array",
+            "title": "Takes From"
+          },
+          "files_not_counted": {
+            "type": "integer",
+            "title": "Files Not Counted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fits",
+          "decides",
+          "names",
+          "names_not_shown",
+          "takes_from",
+          "files_not_counted"
+        ],
+        "title": "TrialAnswer",
+        "description": "What a text would do to the open rows. Nothing was saved or changed."
       },
       "TypeCount": {
         "properties": {
@@ -2988,6 +3387,18 @@
                 "type": "null"
               }
             ]
+          },
+          "payee_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "cash"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Kind"
           }
         },
         "additionalProperties": false,

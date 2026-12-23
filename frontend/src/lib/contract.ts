@@ -258,6 +258,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/names-without-payee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Names Without Payee */
+        get: operations["get_names_without_payee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/try-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Text
+         * @description Say what a text would do to the open rows. Saves and changes nothing.
+         */
+        post: operations["try_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quit": {
         parameters: {
             query?: never;
@@ -365,21 +402,18 @@ export interface components {
             /** Text */
             text: string;
             /** Institution */
-            institution: string;
+            institution: string | null;
         };
         /**
          * AliasToAdd
-         * @description A new identifying text. Without a bank, it is for the accounts of all banks.
+         * @description A new identifying text. The bank must be there, so that nobody forgets it by accident.
          */
         AliasToAdd: {
             match: components["schemas"]["TextMatch"];
             /** Text */
             text: string;
-            /**
-             * Institution
-             * @default
-             */
-            institution: string;
+            /** Institution */
+            institution: string | null;
         };
         /**
          * AliasToChange
@@ -390,7 +424,7 @@ export interface components {
             /** Text */
             text?: string;
             /** Institution */
-            institution?: string;
+            institution?: string | null;
         };
         /**
          * CategoryColumn
@@ -748,6 +782,30 @@ export interface components {
             text: string;
         };
         /**
+         * NameAnswer
+         * @description A cleaned text and how many open rows have it, each transaction once.
+         */
+        NameAnswer: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
+        };
+        /**
+         * NamesAnswer
+         * @description The names in the open files that no payee has, the most frequent first.
+         */
+        NamesAnswer: {
+            /** Names */
+            names: components["schemas"]["NameAnswer"][];
+            /** Names Not Shown */
+            names_not_shown: number;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonCount"][];
+            /** Files Not Counted */
+            files_not_counted: number;
+        };
+        /**
          * PatternField
          * @description The text of a row that a pattern looks at.
          * @enum {string}
@@ -789,11 +847,38 @@ export interface components {
             revision: number;
         };
         /**
+         * PayeeCandidate
+         * @description A payee that fits a row.
+         */
+        PayeeCandidate: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * PayeeKind
          * @description What a payee is. A bank or an employer is OTHER. A code never changes its meaning.
          * @enum {string}
          */
         PayeeKind: "merchant" | "person" | "payment_service" | "own_account" | "cash" | "other";
+        /**
+         * PayeeReason
+         * @description Why a row has its payee, or why it has none. A code never changes its meaning.
+         * @enum {string}
+         */
+        PayeeReason: "text" | "cash" | "no_match" | "several_texts" | "no_cash_payee" | "several_cash_payees";
+        /**
+         * PayeeTextAnswer
+         * @description The text of the user that decided. Without a bank, it is for all banks.
+         */
+        PayeeTextAnswer: {
+            match: components["schemas"]["TextMatch"];
+            /** Text */
+            text: string;
+            /** Institution */
+            institution: string | null;
+        };
         /**
          * PayeeToAdd
          * @description A new payee. Without ask_each_time, the kind decides.
@@ -893,11 +978,30 @@ export interface components {
             patterns: components["schemas"]["PatternUseAnswer"][];
         };
         /**
+         * ReasonCount
+         * @description How many open rows have a payee, or none, for this reason.
+         */
+        ReasonCount: {
+            reason: components["schemas"]["PayeeReason"];
+            /** Rows */
+            rows: number;
+        };
+        /**
          * Reference
          * @description A part of a text that can change every time and says nothing about the payee.
          * @enum {string}
          */
         Reference: "foreign_amount" | "store_number" | "masked_number" | "order_number" | "bill_code";
+        /**
+         * RowPayeeAnswer
+         * @description The payee of a row and why. The page writes the reason as a sentence.
+         */
+        RowPayeeAnswer: {
+            reason: components["schemas"]["PayeeReason"];
+            /** Candidates */
+            candidates: components["schemas"]["PayeeCandidate"][];
+            text: components["schemas"]["PayeeTextAnswer"] | null;
+        };
         /**
          * RowProblem
          * @description Why a row cannot be read. A code never changes its meaning.
@@ -955,6 +1059,18 @@ export interface components {
             skip: string[];
         };
         /**
+         * TakenRows
+         * @description Rows that would leave another payee.
+         */
+        TakenRows: {
+            /** Payee Id */
+            payee_id: string;
+            /** Payee Name */
+            payee_name: string;
+            /** Rows */
+            rows: number;
+        };
+        /**
          * TextCleanupEntry
          * @description What the bank adds to the name of a payee (Engine Design 4).
          */
@@ -986,6 +1102,21 @@ export interface components {
          * @enum {string}
          */
         TextMatch: "exact" | "prefix";
+        /**
+         * TextToTry
+         * @description An identifying text that is not saved.
+         */
+        TextToTry: {
+            match: components["schemas"]["TextMatch"];
+            /** Text */
+            text: string;
+            /** Institution */
+            institution: string | null;
+            /** Payee Id */
+            payee_id?: string | null;
+            /** Alias Id */
+            alias_id?: string | null;
+        };
         /**
          * Theme
          * @description The colors of the page (FR-045).
@@ -1028,6 +1159,7 @@ export interface components {
             cleaned_text: string;
             type: components["schemas"]["TransactionType"];
             type_reason: components["schemas"]["TypeReasonAnswer"];
+            payee: components["schemas"]["RowPayeeAnswer"] | null;
         };
         /**
          * TransactionType
@@ -1035,6 +1167,24 @@ export interface components {
          * @enum {string}
          */
         TransactionType: "expense" | "fee" | "refund" | "income" | "transfer_candidate" | "unknown";
+        /**
+         * TrialAnswer
+         * @description What a text would do to the open rows. Nothing was saved or changed.
+         */
+        TrialAnswer: {
+            /** Fits */
+            fits: number;
+            /** Decides */
+            decides: number;
+            /** Names */
+            names: components["schemas"]["NameAnswer"][];
+            /** Names Not Shown */
+            names_not_shown: number;
+            /** Takes From */
+            takes_from: components["schemas"]["TakenRows"][];
+            /** Files Not Counted */
+            files_not_counted: number;
+        };
         /**
          * TypeCount
          * @description How many transactions have a type.
@@ -1076,6 +1226,8 @@ export interface components {
             value: string;
             type: components["schemas"]["TransactionType"];
             direction?: components["schemas"]["Direction"] | null;
+            /** Payee Kind */
+            payee_kind?: "cash" | null;
         };
         /**
          * TypeReasonAnswer
@@ -1920,6 +2072,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreviewAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_names_without_payee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamesAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    try_text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextToTry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialAnswer"];
                 };
             };
             /** @description Any error */

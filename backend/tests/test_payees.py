@@ -12,10 +12,13 @@ from transaction_classification.core.payees import (
     IdentifyingText,
     PayeeFinder,
     PayeeOutcome,
+    PayeeReason,
     PayeeResult,
+    RowPayee,
     TextMatch,
     TextProblem,
     WrongIdentifyingTextError,
+    payee_of_row,
 )
 from transaction_classification.main import PACKS_FOLDER
 
@@ -174,9 +177,17 @@ def test_a_text_for_one_bank_is_never_used_for_another(
 
 @pytest.mark.parametrize("bank", [BANK, "Another Bank", "", None])
 def test_a_text_for_all_banks_is_used_everywhere(bank: str | None) -> None:
-    for empty in (None, "", "  "):
-        text = IdentifyingText("store", EXACT, "example pets", empty)
-        assert found("example pets", text, bank=bank) == "store"
+    text = IdentifyingText("store", EXACT, "example pets")
+
+    assert found("example pets", text, bank=bank) == "store"
+
+
+@pytest.mark.parametrize("empty", ["", "  ", "\u00a0"])
+def test_a_bank_without_a_name_is_not_all_banks(empty: str) -> None:
+    with pytest.raises(WrongIdentifyingTextError) as error:
+        IdentifyingText("store", EXACT, "example pets", empty)
+
+    assert error.value.problem is TextProblem.NO_BANK
 
 
 # --- What can identify a payee
@@ -219,3 +230,57 @@ def test_messages_do_not_name_a_person() -> None:
     assert result.payee_id == "one"
     assert "sample" not in repr(result).lower()
     assert "example" not in repr(result).lower()
+
+
+# --- The payee of a row
+
+
+def decided(text: str, *texts: IdentifyingText, is_cash: bool, cash: list[str]) -> RowPayee:
+    return payee_of_row(text, BANK, is_cash=is_cash, finder=PayeeFinder(texts), cash_payees=cash)
+
+
+PETS = IdentifyingText("store", PREFIX, "example")
+
+
+@pytest.mark.parametrize(
+    ("is_cash", "cash", "reason", "payee_id"),
+    [
+        (True, ["money"], PayeeReason.CASH, "money"),
+        (True, [], PayeeReason.NO_CASH_PAYEE, None),
+        (True, ["money", "more"], PayeeReason.SEVERAL_CASH_PAYEES, None),
+        (False, ["money"], PayeeReason.NO_MATCH, None),
+    ],
+)
+def test_cash_is_found_by_its_kind_unless_a_text_fits(
+    is_cash: bool, cash: list[str], reason: PayeeReason, payee_id: str | None
+) -> None:
+    machine = decided("machine 7", PETS, is_cash=is_cash, cash=cash)
+    named = decided("example pets", PETS, is_cash=is_cash, cash=cash)
+
+    assert (machine.reason, machine.payee_id, machine.text) == (reason, payee_id, None)
+    assert machine.candidates == (tuple(cash) if is_cash else ())
+    assert (named.reason, named.payee_id, named.text) == (PayeeReason.TEXT, "store", PETS)
+
+
+def test_cash_does_not_settle_a_conflict_between_two_texts() -> None:
+    other = IdentifyingText("other", PREFIX, "example")
+
+    found = decided("example pets", PETS, other, is_cash=True, cash=["money"])
+
+    assert (found.reason, found.payee_id) == (PayeeReason.SEVERAL_TEXTS, None)
+    assert found.candidates == ("other", "store")
+
+
+@pytest.mark.parametrize(
+    ("match", "text", "bank", "fits"),
+    [
+        (EXACT, "example pets", None, True),
+        (EXACT, "example", None, False),
+        (PREFIX, "example", None, True),
+        (PREFIX, "pets ex", None, False),
+        (PREFIX, "example", "EXAMPLE  bank", True),
+        (PREFIX, "example", "Another Bank", False),
+    ],
+)
+def test_a_text_fits_a_row(match: TextMatch, text: str, bank: str | None, fits: bool) -> None:
+    assert IdentifyingText("store", match, text, bank).fits("example pets", BANK) is fits

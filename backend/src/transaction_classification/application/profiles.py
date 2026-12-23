@@ -133,6 +133,8 @@ class TypePatternEntry(_Strict):
     value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     type: TransactionType
     direction: Direction | None = None
+    # The kind of the payee, used only if no text of the user fits. Other kinds had no use yet.
+    payee_kind: Literal["cash"] | None = None
 
     @model_validator(mode="after")
     def _is_no_private_text(self) -> Self:
@@ -141,7 +143,8 @@ class TypePatternEntry(_Strict):
 
     def to_pattern(self) -> TypePattern:
         """Return the pattern as the core uses it."""
-        return TypePattern(self.field, self.op, self.value, self.type, self.direction)
+        is_cash = self.payee_kind is not None
+        return TypePattern(self.field, self.op, self.value, self.type, self.direction, is_cash)
 
 
 class TypeFallbackEntry(_Strict):

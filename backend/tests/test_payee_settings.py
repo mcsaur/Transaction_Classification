@@ -56,7 +56,7 @@ def database(tmp_path: Path, settings: UserSettings) -> Iterator[sqlite3.Connect
         yield connection
 
 
-def texts(payee: Payee) -> list[tuple[str, str, str]]:
+def texts(payee: Payee) -> list[tuple[str, str, str | None]]:
     return [(alias.match.value, alias.text, alias.institution) for alias in payee.aliases]
 
 
@@ -72,7 +72,7 @@ def test_a_payee_and_its_texts_survive_a_restart(tmp_path: Path, settings: UserS
 
     saved = settings.add_payee(new)
 
-    assert texts(saved) == [("exact", "pets", "example bank"), ("prefix", "éxample pets", "")]
+    assert texts(saved) == [("exact", "pets", "example bank"), ("prefix", "éxample pets", None)]
     assert (saved.name, saved.is_active, saved.revision) == ("Éxample  Pets", True, 1)
     again = open_settings(tmp_path)
     assert again.for_user(again.local_user_id).payees() == [saved]
@@ -111,20 +111,41 @@ def test_a_payee_with_a_wrong_text_is_not_saved_at_all(settings: UserSettings) -
     assert [payee.name for payee in settings.payees()] == ["Example Pets"]
 
 
+@pytest.mark.parametrize("institution", ["", "   ", "\u00a0"])
+def test_a_text_for_one_bank_never_becomes_a_text_for_all_banks(
+    settings: UserSettings, institution: str
+) -> None:
+    for_one_bank = NewAlias(EXACT, "pets", "Example Bank")
+    pets = settings.add_payee(NewPayee("Pets", PayeeKind.OTHER, aliases=(for_one_bank,)))
+    without_name = NewAlias(EXACT, "other", institution)
+
+    with pytest.raises(WrongIdentifyingTextError):
+        settings.add_payee(NewPayee("Other", PayeeKind.OTHER, aliases=(without_name,)))
+    with pytest.raises(WrongIdentifyingTextError):
+        settings.add_alias(pets.id, 1, without_name)
+    with pytest.raises(WrongIdentifyingTextError):
+        settings.change_alias(pets.id, 1, pets.aliases[0].id, {"institution": institution})
+
+    assert settings.payees() == [pets]
+    everywhere = settings.change_alias(pets.id, 1, pets.aliases[0].id, {"institution": None})
+    assert texts(everywhere) == [("exact", "pets", None)]
+
+
 # --- DB-03: nothing exists twice
 
 
-@pytest.mark.parametrize("institution", ["", "Example Bank"])
+@pytest.mark.parametrize("institution", [None, "Example Bank"])
 @pytest.mark.parametrize("text", ["example pets", "EXAMPLE  Pets"])
 def test_two_payees_cannot_have_the_same_text(
-    settings: UserSettings, institution: str, text: str
+    settings: UserSettings, institution: str | None, text: str
 ) -> None:
     first = NewPayee("First", PayeeKind.OTHER, aliases=(NewAlias(EXACT, text, institution),))
     settings.add_payee(first)
+    again = institution and institution.upper()
     second = settings.add_payee(NewPayee("Second", PayeeKind.OTHER))
 
     with pytest.raises(AliasTakenError):
-        settings.add_alias(second.id, 1, NewAlias(EXACT, "example pets", institution.upper()))
+        settings.add_alias(second.id, 1, NewAlias(EXACT, "example pets", again))
 
     assert second in settings.payees()
 
@@ -232,12 +253,12 @@ def test_a_text_is_changed_in_one_step(settings: UserSettings) -> None:
     bank = settings.change_alias(pets.id, 3, alias, {"institution": "Example Bank"})
 
     assert texts(same) == texts(pets)
-    assert texts(longer) == [("prefix", "example pets shop", "")]
+    assert texts(longer) == [("prefix", "example pets shop", None)]
     assert texts(bank) == [("prefix", "example pets shop", "example bank")]
     assert bank.aliases[0].id == alias
     with pytest.raises(WrongIdentifyingTextError):
         settings.change_alias(pets.id, 4, alias, {"text": "four"})
-    taken: AliasChange = {"text": "example books", "match": EXACT, "institution": ""}
+    taken: AliasChange = {"text": "example books", "match": EXACT, "institution": None}
     with pytest.raises(AliasTakenError):
         settings.change_alias(pets.id, 4, alias, taken)
     assert bank in settings.payees()  # the old text is still there

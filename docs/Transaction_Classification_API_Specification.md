@@ -86,10 +86,12 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 | `GET /session` | Revision, open files with counts and totals, and totals per account with each transaction once. Counts per state follow in M4 |
 | `DELETE /session` | Finish: discard everything |
 | `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`, percent-encoded, because file names can contain accents. The file has no amounts yet, because its currency comes from the account. A file that no layout fits, or several do, opens without a layout: `profile_key` is `null`, and `layout_choices` lists the layouts that fit. Only files that are too large, too long, empty or not text are refused |
-| `GET /session/files/{file_id}` | The first ten transactions, each with the original and the cleaned text, its type and why (`type_reason`: the step, the direction and the pattern of the layout, never more of the row), the lines skipped, and the invalid rows with line, reason and column |
+| `GET /session/files/{file_id}` | The first ten transactions, each with the original and the cleaned text, its type and why (`type_reason`: the step, the direction and the pattern of the layout, never more of the row), its payee and why (`payee`, see below), the lines skipped, and the invalid rows with line, reason and column |
 | `PATCH /session/files/{file_id}` | Set the account, the layout (`profile_key`), or both; rows are read again. A layout only for a file without one, and it must fit (`LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT`). All or nothing |
 | `POST /session/files/{file_id}/preview` | Try a draft layout on a file without one. Answers with the columns, the first 20 rows as they are, suggested roles, the date formats that fit every date, whether the first line looks like a transaction, the different values of the status and category columns (at most 50, each at most 40 characters), the problems of the draft, and with an account the first 20 transactions, invalid rows and totals, the number of transactions per type, and for each pattern how many transactions fit it and how many it decides. The draft can contain `type_patterns` and `type_fallback` as in a layout. Changes nothing, so it needs no `If-Match` |
 | `DELETE /session/files/{file_id}` | Close one file and drop its rows |
+| `GET /session/names-without-payee` | The cleaned names that no payee has, with their number of rows; the first 200. Also how many open rows have a payee or not, by reason |
+| `POST /session/try-text` | What an identifying text would do to the open rows: how many fit, how many it would decide, their names (the first 50), and how many rows it would take from which payee. The body is a text as in §4.2, for a new payee or with `payee_id`; `alias_id` is the text that it would replace. Saves and changes nothing |
 | `GET /session/rows` | Filter by state, account, date, type, payee, category, bank category or text |
 | `GET /session/rows/{row_id}` | Original text, cleaned text, type, payee, category, each with method and reason, and other candidates |
 | `POST /session/decisions` | Decide one or more rows (§3.1) |
@@ -107,6 +109,18 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 
 **Account.** Only an account that is in use and has bank files can be chosen; otherwise `ACCOUNT_CANNOT_BE_USED`.
 
+**Payee of a row.** It is looked up each time from the payees in use, so a changed payee counts at once. `reason` is one of these, and `candidates` lists the payees that fit:
+
+| `reason` | Meaning |
+|---|---|
+| `text` | A text of the user decided. `text` contains it |
+| `cash` | No text fits, the layout says cash, and there is one payee of that kind |
+| `no_match` | No text fits |
+| `several_texts` | Several payees have the same text |
+| `no_cash_payee`, `several_cash_payees` | Cash, but there is no payee of that kind, or more than one |
+
+**Counting names.** Each transaction counts once, also if several open files contain it. Lists have the most frequent name first, then by name, and `names_not_shown` says how many are missing. `files_not_counted` says how many open files have no account or no layout yet, so that their rows are not counted.
+
 ### 3.1 Decisions
 
 ```json
@@ -118,7 +132,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
   "category_id": "b7a1…",
   "remember": {
     "scope": "always",
-    "alias": {"match": "prefix", "text": "example pets"},
+    "alias": {"match": "prefix", "text": "example pets", "institution": null},
     "account_id": null
   }
 }
@@ -170,7 +184,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
 | `/categories` | GET, POST, PATCH | `POST /categories/{id}/merge` moves everything to another category |
 | `/payees`, `/payees/{id}` | GET, POST, PATCH, DELETE | Rules in §4.2. Each payee has its texts in `aliases`; `POST` can save them together with the payee, all or nothing |
-| `/payees/{id}/aliases`, `/payees/{id}/aliases/{alias_id}` | POST, PATCH, DELETE | The answer is the whole payee. `If-Match` has the revision of the payee. Trying a text on the open rows without saving it follows in the second part of M3-02 |
+| `/payees/{id}/aliases`, `/payees/{id}/aliases/{alias_id}` | POST, PATCH, DELETE | The answer is the whole payee. `If-Match` has the revision of the payee. `POST /session/try-text` shows before saving what a text would do (§3) |
 | `/settings-copies` | GET, DELETE | The names of the copies from before upgrades. `DELETE` deletes all of them and names those that are still there, because another program is using them |
 | `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
@@ -178,7 +192,7 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
-After a change that can affect open rows, the answer contains the new session revision (from M2).
+After a change that can affect open rows, the session gets a new revision. This follows for payees and their texts in M4-01, because nothing depends on it before the review.
 
 ### 4.1 Accounts
 
@@ -204,7 +218,7 @@ The page suggests a reference key from the bank and the name, and checks the sam
 | `is_active` | `false` if the payee is switched off. Only when changing |
 | `aliases[].match` | `exact` or `prefix` |
 | `aliases[].text` | 1 to 200 characters on one line; a prefix at least five. Saved in lower case and with single spaces |
-| `aliases[].institution` | The bank, or empty for all banks. Saved like the text |
+| `aliases[].institution` | The name of the bank, 1 to 80 characters, or `null` for all banks. Always needed in a new text; an empty name or only spaces are refused, so that a text for one bank never becomes one for all banks by accident. Saved like the text |
 
 The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says that the payee that has it is switched off.
 

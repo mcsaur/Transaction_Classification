@@ -153,8 +153,8 @@ def test_saved_payees_survive_every_upgrade(tmp_path: Path, version: str) -> Non
     assert [
         [(one.match, one.text, one.institution) for one in payee.aliases] for payee in payees
     ] == [
-        [("exact", "alex example", "")],
-        [("exact", "pets", "example bank"), ("prefix", "éxample pets", "")],
+        [("exact", "alex example", None)],
+        [("exact", "pets", "example bank"), ("prefix", "éxample pets", None)],
     ]
 
 

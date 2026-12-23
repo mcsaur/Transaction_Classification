@@ -384,6 +384,17 @@ def test_a_usaa_row_gets_its_type(
     assert types("usaa-bank-csv", row) == [(expected, source)]
 
 
+def test_the_shipped_layouts_know_which_rows_are_about_cash() -> None:
+    cash = {
+        profile.key: [one.value for one in profile.patterns if one.is_cash] for profile in SHIPPED
+    }
+
+    assert cash == {
+        "simplii-bank-csv": ["ABM DEPOSIT", "ABM WITHDRAWAL"],
+        "usaa-bank-csv": ["ATM REBATE", "Cash"],
+    }
+
+
 def test_a_layout_without_patterns_assumes_spending_and_does_not_know_money_in() -> None:
     result = rows(SIGNED, "01/02/2026,SHOP,-1.00,Done", "01/02/2026,SHOP,1.00,Done")
 
@@ -530,6 +541,10 @@ WRONG = {
     "nothing to import": (
         with_columns(SIGNED, status={"name": "State", "import": [], "skip": ["Open"]}),
         "columns.status.import",
+    ),
+    "pattern for another payee than cash": (
+        {**SIGNED, "type_patterns": [{**pattern(), "payee_kind": "person"}]},
+        "payee_kind",
     ),
     "pattern on a missing category": (
         {**SIGNED, "type_patterns": [pattern("bank_category", "eq", "Cash")]},

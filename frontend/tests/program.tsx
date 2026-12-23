@@ -391,6 +391,7 @@ export function examplePreview(
                   direction: "money_out",
                   pattern: null,
                 },
+                payee: null,
               },
             ],
             invalid_rows: [],

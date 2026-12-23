@@ -365,7 +365,7 @@ class UserSettings:
         self, connection: sa.Connection, payee_id: str, new: NewAlias, alias_id: str | None = None
     ) -> None:
         checked = IdentifyingText(payee_id, new.match, new.text, new.institution)
-        institution = checked.bank or ""
+        institution = checked.bank or ""  # empty in the file: all banks
         aliases = payee_aliases.c
         taken = (
             sa.select(payees.c.is_active)
@@ -713,7 +713,7 @@ def _explained() -> Iterator[None]:
 
 
 def _alias(row: sa.Row[tuple[object, ...]]) -> Alias:
-    return Alias(TextMatch(row.match), row.text, row.institution, row.id)
+    return Alias(TextMatch(row.match), row.text, row.institution or None, row.id)
 
 
 def _account(row: sa.Row[tuple[object, ...]]) -> Account:

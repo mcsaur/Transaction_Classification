@@ -101,6 +101,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
                 "cleaned_text": "coffee",
                 "type": "expense",
                 "type_reason": {"source": "fallback", "direction": "money_out", "pattern": None},
+                "payee": {"reason": "no_match", "candidates": [], "text": None},
             },
             {
                 "line": 3,
@@ -111,6 +112,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
                 "cleaned_text": "pay",
                 "type": "income",
                 "type_reason": {"source": "fallback", "direction": "money_in", "pattern": None},
+                "payee": {"reason": "no_match", "candidates": [], "text": None},
             },
         ],
         "skipped": [],
