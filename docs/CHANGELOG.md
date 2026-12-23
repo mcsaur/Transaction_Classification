@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+First part of M3-02: saving payees and their texts.
+
+- New: tables `payees` and `payee_aliases` (version 0004 of the settings), and `/payees` in the API to add, change, switch off and delete them. The page follows in part 3.
+- Owner decision (Security §7): a deleted name must really be gone. `secure_delete` is switched on for every connection to the settings file. `/settings-copies` lists and deletes the copies from before upgrades, which can still contain the name.
+- Changed (Settings Storage §2): a text for all banks has an empty bank instead of `NULL`, so a plain unique rule covers it. Names are compared by a simplified form, because SQLite ignores case only for letters without accents.
+- Owner decision (Engine Design §5.1): cash rows find their payee by its kind, not by the name "Cash".
+- Owner decisions (roadmap): possible categories move to M3-03 and the merchant type to M6-01. What happens to saved texts when a bank is renamed is settled.
+
 Second part of M3-01: recognizing the payee. M3-01 is done.
 
 - New: the program finds the payee of a cleaned text by identifying texts. The answer is one payee, a conflict between several, or none, with the text that decided. Nothing uses it yet, because payees are saved from M3-02 on.

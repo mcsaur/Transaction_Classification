@@ -66,11 +66,13 @@ Codes so far. An existing code never changes its meaning.
 | `NAME_TAKEN` | 409 |
 | `REFERENCE_KEY_TAKEN` | 409 |
 | `ACCOUNT_CANNOT_BE_USED` | 409 |
+| `PAYEE_NAME_TAKEN`, `TEXT_TAKEN`, `TEXT_TAKEN_BY_SWITCHED_OFF` | 409 |
 | `FILES_ARE_OPEN` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
 | `FILE_TOO_LARGE`, `TOO_MANY_ROWS` | 413 |
 | `NOT_UTF8`, `WRONG_ENCODING`, `NOT_A_TEXT_FILE`, `EMPTY_FILE`, `BROKEN_HEADER`, `UNKNOWN_LAYOUT` | 422 |
+| `TEXT_TOO_SHORT` | 422 |
 
 Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT_A_TEXT_FILE` and `EMPTY_FILE`. The other codes of a file keep their meaning and appear as `problem` in a preview.
 | `INVALID_INPUT` | 422 |
@@ -167,7 +169,9 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program |
 | `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
 | `/categories` | GET, POST, PATCH | `POST /categories/{id}/merge` moves everything to another category |
-| `/payees`, `/payees/{id}/aliases` | GET, POST, PATCH, DELETE | Creating an alias shows what else it would match |
+| `/payees`, `/payees/{id}` | GET, POST, PATCH, DELETE | Rules in §4.2. Each payee has its texts in `aliases`; `POST` can save them together with the payee, all or nothing |
+| `/payees/{id}/aliases`, `/payees/{id}/aliases/{alias_id}` | POST, PATCH, DELETE | The answer is the whole payee. `If-Match` has the revision of the payee. Trying a text on the open rows without saving it follows in the second part of M3-02 |
+| `/settings-copies` | GET, DELETE | The names of the copies from before upgrades. `DELETE` deletes all of them and names those that are still there, because another program is using them |
 | `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | Per institution |
@@ -189,6 +193,20 @@ After a change that can affect open rows, the answer contains the new session re
 | `is_active` | `false` if the account is switched off. Only when changing |
 
 The page suggests a reference key from the bank and the name, and checks the same rules before it sends anything.
+
+### 4.2 Payees
+
+| Field | Rule |
+|---|---|
+| `name` | 1 to 80 characters on one line. Unique, ignoring case |
+| `kind` | `merchant`, `person`, `payment_service`, `own_account`, `cash` or `other` |
+| `ask_each_time` | If it is left out for a new payee, it is `true` for a person and a payment service |
+| `is_active` | `false` if the payee is switched off. Only when changing |
+| `aliases[].match` | `exact` or `prefix` |
+| `aliases[].text` | 1 to 200 characters on one line; a prefix at least five. Saved in lower case and with single spaces |
+| `aliases[].institution` | The bank, or empty for all banks. Saved like the text |
+
+The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says that the payee that has it is switched off.
 
 ## 5. Outside the API path
 

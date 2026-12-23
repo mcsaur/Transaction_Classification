@@ -47,9 +47,9 @@ erDiagram
 | `import_profile_versions` | key, version, definition | Every saved version of a layout, as its checked JSON document (Import Profiles §7). A version never changes; a change adds the next one, and the newest is used |
 | `target_profiles` | id, key, version, program, definition, is_builtin | Same rules as import profiles (Export Design §2) |
 | `categories` | id, template_key?, parent_id?, name, kind, is_active | Name unique under its parent, ignoring case. Two levels. Kind is expense, income, transfer or neutral and matches the parent |
-| `payees` | id, name, kind, merchant_type?, ask_each_time, is_active | Name unique, ignoring case. Kind is merchant, person, payment_service, own_account, cash or other. `ask_each_time` starts as true for a person and a payment service |
-| `payee_aliases` | id, payee_id, institution?, match, text | Match is `exact` or `prefix`. Institution, match and text are unique together, also if the institution is empty. SQLite treats two `NULL` values as different, so this needs a unique index that covers the empty case, for example on `ifnull(institution, '')`; a plain `UNIQUE` is not enough. A prefix has at least five characters |
-| `payee_categories` | payee_id, category_id | Possible categories of a payee; used as suggestions |
+| `payees` | id, name, name_key, kind, ask_each_time, is_active, revision | `name_key` is the name in lower case, with single spaces and one form of Unicode, and it is unique: SQLite itself ignores case only for letters without accents. Kind is merchant, person, payment_service, own_account, cash or other; a bank or an employer is other. `ask_each_time` starts as true for a person and a payment service. The texts of a payee that is switched off match no rows. `revision` also counts changes of its texts. `merchant_type` follows in M6 |
+| `payee_aliases` | id, payee_id, institution, match, text | Match is `exact` or `prefix`. Institution and text are saved as they are compared: in lower case and with single spaces. Institution, match and text are unique together for a user. A text for all banks has an empty institution, never `NULL`: SQLite treats two `NULL` values as different and would accept the same text twice. A prefix has at least five characters |
+| `payee_categories` | payee_id, category_id | Possible categories of a payee; used as suggestions. Follows in M3-03 |
 | `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee", or the default that is only filled in if the payee has `ask_each_time`. One enabled choice per payee, direction and account |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |
 | `bank_category_mappings` | institution, bank_category, category_id | Unique institution and bank category, ignoring case |
@@ -67,6 +67,8 @@ IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one plac
 - A category that is in use can be archived or merged into another one, not deleted. Merging moves all choices, rules and mappings in one transaction.
 - A payee default or rule must use an active category. Saving a choice together with a new payee and its identifying text is one transaction: all or nothing.
 - A rule's account, payee and category are stored by ID and checked when the rule is saved.
+- `secure_delete` is switched on for every connection, so that deleted and replaced values are overwritten in the file (Security §7). The default depends on how SQLite was built.
+- A payee can be switched off, or deleted together with its texts.
 - One program instance uses the file at a time.
 - A new file gets its name only when it is complete, so a start that was cut off leaves no half file.
 - If the file cannot be used, the program does not start. Starting with empty settings would look as if everything were lost.

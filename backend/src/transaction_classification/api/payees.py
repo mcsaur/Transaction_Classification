@@ -1,0 +1,174 @@
+"""Reads, adds, changes and deletes the payees of the user and the texts that identify them."""
+
+from typing import Annotated, TypedDict, cast
+
+from fastapi import APIRouter, Header, Response
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic import StringConstraints as Text
+
+from transaction_classification.api.accounts import ONE_LINE, Institution, Name
+from transaction_classification.api.revisions import revision_in, revision_out
+from transaction_classification.application.payees import (
+    AliasChange,
+    NewAlias,
+    NewPayee,
+    Payee,
+    PayeeChange,
+    PayeeKind,
+)
+from transaction_classification.application.settings import Settings
+from transaction_classification.core.payees import TextMatch
+
+MAX_ALIASES = 100  # in one request
+
+AliasText = Annotated[
+    str, Text(strip_whitespace=True, min_length=1, max_length=200, pattern=ONE_LINE)
+]
+YesOrNo = Annotated[bool, Field(strict=True)]
+
+
+class AliasAnswer(BaseModel):
+    """A saved identifying text, in lower case and with single spaces."""
+
+    id: str
+    match: TextMatch
+    text: str
+    institution: str
+
+
+class PayeeAnswer(BaseModel):
+    """A saved payee with its texts."""
+
+    id: str
+    name: str
+    kind: PayeeKind
+    ask_each_time: bool
+    is_active: bool
+    aliases: list[AliasAnswer]
+    revision: int
+
+
+class AliasToAdd(BaseModel):
+    """A new identifying text. Without a bank, it is for the accounts of all banks."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    match: TextMatch
+    text: AliasText
+    institution: Institution = ""
+
+
+class AliasToChange(TypedDict, total=False):
+    """What to change. Whatever is left out stays as it is."""
+
+    __pydantic_config__ = ConfigDict(extra="forbid")  # type: ignore[misc]
+
+    match: TextMatch
+    text: AliasText
+    institution: Institution
+
+
+class PayeeToAdd(BaseModel):
+    """A new payee. Without ask_each_time, the kind decides."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    kind: PayeeKind
+    ask_each_time: YesOrNo | None = None
+    aliases: Annotated[list[AliasToAdd], Field(max_length=MAX_ALIASES)] = []
+
+
+class PayeeToChange(TypedDict, total=False):
+    """What to change. Whatever is left out stays as it is."""
+
+    __pydantic_config__ = ConfigDict(extra="forbid")  # type: ignore[misc]
+
+    name: Name
+    kind: PayeeKind
+    ask_each_time: YesOrNo
+    is_active: YesOrNo
+
+
+class CopiesAnswer(BaseModel):
+    """The copies of the settings from before upgrades. Deleted names can still be in them."""
+
+    names: list[str]
+
+
+type Revision = Annotated[str, Header()]
+
+
+def payees_routes(settings: Settings) -> APIRouter:
+    """Return the addresses for the payees of one user."""
+    routes = APIRouter()
+
+    # No "async": reading the file would stop all other requests for that time.
+    @routes.get("/payees")
+    def get_payees() -> list[PayeeAnswer]:
+        return [PayeeAnswer.model_validate(one, from_attributes=True) for one in settings.payees()]
+
+    @routes.post("/payees", status_code=201)
+    def add_payee(payee: PayeeToAdd, response: Response) -> PayeeAnswer:
+        new = NewPayee(
+            name=payee.name,
+            kind=payee.kind,
+            ask_each_time=payee.ask_each_time,
+            aliases=tuple(_new_alias(alias) for alias in payee.aliases),
+        )
+        return _answer(settings.add_payee(new), response)
+
+    @routes.patch("/payees/{payee_id}")
+    def change_payee(
+        payee_id: str, change: PayeeToChange, if_match: Revision, response: Response
+    ) -> PayeeAnswer:
+        saved = settings.change_payee(payee_id, revision_in(if_match), cast("PayeeChange", change))
+        return _answer(saved, response)
+
+    @routes.delete("/payees/{payee_id}", status_code=204)
+    def delete_payee(payee_id: str, if_match: Revision) -> None:
+        """Remove the payee and its texts. Copies from before upgrades can still contain them."""
+        settings.delete_payee(payee_id, revision_in(if_match))
+
+    # The revision of a payee also counts the changes of its texts.
+    @routes.post("/payees/{payee_id}/aliases", status_code=201)
+    def add_alias(
+        payee_id: str, alias: AliasToAdd, if_match: Revision, response: Response
+    ) -> PayeeAnswer:
+        saved = settings.add_alias(payee_id, revision_in(if_match), _new_alias(alias))
+        return _answer(saved, response)
+
+    @routes.patch("/payees/{payee_id}/aliases/{alias_id}")
+    def change_alias(
+        payee_id: str, alias_id: str, change: AliasToChange, if_match: Revision, response: Response
+    ) -> PayeeAnswer:
+        saved = settings.change_alias(
+            payee_id, revision_in(if_match), alias_id, cast("AliasChange", change)
+        )
+        return _answer(saved, response)
+
+    @routes.delete("/payees/{payee_id}/aliases/{alias_id}")
+    def delete_alias(
+        payee_id: str, alias_id: str, if_match: Revision, response: Response
+    ) -> PayeeAnswer:
+        return _answer(settings.delete_alias(payee_id, revision_in(if_match), alias_id), response)
+
+    @routes.get("/settings-copies")
+    def get_settings_copies() -> CopiesAnswer:
+        return CopiesAnswer(names=settings.copies())
+
+    @routes.delete("/settings-copies")
+    def delete_settings_copies() -> CopiesAnswer:
+        """Delete all copies. The answer names those that are still there."""
+        return CopiesAnswer(names=settings.delete_copies())
+
+    return routes
+
+
+def _new_alias(alias: AliasToAdd) -> NewAlias:
+    return NewAlias(match=alias.match, text=alias.text, institution=alias.institution)
+
+
+def _answer(payee: Payee, response: Response) -> PayeeAnswer:
+    response.headers["ETag"] = revision_out(payee.revision)
+    return PayeeAnswer.model_validate(payee, from_attributes=True)

@@ -136,7 +136,8 @@ Each payee has texts that identify it. A text matches the whole cleaned name (`e
 - A prefix needs at least five characters, counted after simplifying, and the page shows what else it would match before it is saved. It can end inside a word, because banks cut names short. So `mobil` also matches `mobility shop`.
 - If the cleanup of a layout later removes more words, a saved text that contains them no longer matches. The row then goes to review; it never gets a wrong payee because of this. When cleanup can be edited (M8), the page warns about such texts.
 - The same store usually needs one text per bank, because banks write it differently.
-- If no text matches, a profile pattern can name the payee, for example Cash for every cash machine. The user's own texts come first.
+- If no text matches, a profile pattern can say that the payee is cash, for example for every cash machine. The user's own texts come first. The payee is found by its kind `cash`, never by its name, so renaming it or using another language changes nothing. One active payee of that kind: use it. None: suggest creating one. More than one: the row goes to review. Nothing is created silently.
+- The texts of a payee that is switched off match no rows.
 - If nothing matches, show the bank's cleaned name, if there is one, as a suggestion for a new payee. Never create payees silently.
 
 ### 5.2 By similar spelling (P1)

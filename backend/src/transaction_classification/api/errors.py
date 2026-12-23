@@ -20,6 +20,12 @@ from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
+from transaction_classification.application.payees import (
+    AliasTakenBySwitchedOffError,
+    AliasTakenError,
+    PayeeNameTakenError,
+    PayeeNotFoundError,
+)
 from transaction_classification.application.reading import FileProblem, FileRefusedError
 from transaction_classification.application.session import (
     AccountCannotBeUsedError,
@@ -37,6 +43,7 @@ from transaction_classification.application.settings import (
     OldRevisionError,
     ReferenceKeyTakenError,
 )
+from transaction_classification.core.payees import SHORTEST_PREFIX, WrongIdentifyingTextError
 
 API_PATH = "/api/v1"
 
@@ -54,6 +61,10 @@ class Code(StrEnum):
     METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     NAME_TAKEN = "NAME_TAKEN"
     REFERENCE_KEY_TAKEN = "REFERENCE_KEY_TAKEN"
+    PAYEE_NAME_TAKEN = "PAYEE_NAME_TAKEN"
+    TEXT_TAKEN = "TEXT_TAKEN"
+    TEXT_TAKEN_BY_SWITCHED_OFF = "TEXT_TAKEN_BY_SWITCHED_OFF"
+    TEXT_TOO_SHORT = "TEXT_TOO_SHORT"
     ACCOUNT_CANNOT_BE_USED = "ACCOUNT_CANNOT_BE_USED"
     LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
@@ -124,6 +135,19 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         412,
         Code.OLD_REVISION,
         "This was changed in the meantime, for example in another tab. Nothing was saved.",
+    ),
+    PayeeNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
+    PayeeNameTakenError: (409, Code.PAYEE_NAME_TAKEN, "Another payee has this name already."),
+    AliasTakenError: (409, Code.TEXT_TAKEN, "A payee has this text already."),
+    AliasTakenBySwitchedOffError: (
+        409,
+        Code.TEXT_TAKEN_BY_SWITCHED_OFF,
+        "Another payee has this text already. That payee is switched off.",
+    ),
+    WrongIdentifyingTextError: (
+        422,
+        Code.TEXT_TOO_SHORT,
+        f"The start of a name needs at least {SHORTEST_PREFIX} characters.",
     ),
     LayoutNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
     LayoutNameTakenError: (409, Code.LAYOUT_NAME_TAKEN, "Another layout has this name already."),

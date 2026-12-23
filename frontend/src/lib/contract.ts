@@ -74,6 +74,101 @@ export interface paths {
         patch: operations["change_layout"];
         trace?: never;
     };
+    "/payees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Payees */
+        get: operations["get_payees"];
+        put?: never;
+        /** Add Payee */
+        post: operations["add_payee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payees/{payee_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Payee
+         * @description Remove the payee and its texts. Copies from before upgrades can still contain them.
+         */
+        delete: operations["delete_payee"];
+        options?: never;
+        head?: never;
+        /** Change Payee */
+        patch: operations["change_payee"];
+        trace?: never;
+    };
+    "/payees/{payee_id}/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Alias */
+        post: operations["add_alias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payees/{payee_id}/aliases/{alias_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Alias */
+        delete: operations["delete_alias"];
+        options?: never;
+        head?: never;
+        /** Change Alias */
+        patch: operations["change_alias"];
+        trace?: never;
+    };
+    "/settings-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings Copies */
+        get: operations["get_settings_copies"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Settings Copies
+         * @description Delete all copies. The answer names those that are still there.
+         */
+        delete: operations["delete_settings_copies"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/preferences": {
         parameters: {
             query?: never;
@@ -260,6 +355,44 @@ export interface components {
             is_active?: boolean;
         };
         /**
+         * AliasAnswer
+         * @description A saved identifying text, in lower case and with single spaces.
+         */
+        AliasAnswer: {
+            /** Id */
+            id: string;
+            match: components["schemas"]["TextMatch"];
+            /** Text */
+            text: string;
+            /** Institution */
+            institution: string;
+        };
+        /**
+         * AliasToAdd
+         * @description A new identifying text. Without a bank, it is for the accounts of all banks.
+         */
+        AliasToAdd: {
+            match: components["schemas"]["TextMatch"];
+            /** Text */
+            text: string;
+            /**
+             * Institution
+             * @default
+             */
+            institution: string;
+        };
+        /**
+         * AliasToChange
+         * @description What to change. Whatever is left out stays as it is.
+         */
+        AliasToChange: {
+            match?: components["schemas"]["TextMatch"];
+            /** Text */
+            text?: string;
+            /** Institution */
+            institution?: string;
+        };
+        /**
          * CategoryColumn
          * @description The bank's own category.
          */
@@ -299,6 +432,14 @@ export interface components {
             bank_payee?: components["schemas"]["Column"] | null;
             bank_category?: components["schemas"]["CategoryColumn"] | null;
             status?: components["schemas"]["StatusColumn"] | null;
+        };
+        /**
+         * CopiesAnswer
+         * @description The copies of the settings from before upgrades. Deleted names can still be in them.
+         */
+        CopiesAnswer: {
+            /** Names */
+            names: string[];
         };
         /**
          * Currency
@@ -629,6 +770,60 @@ export interface components {
             decides: number;
         };
         /**
+         * PayeeAnswer
+         * @description A saved payee with its texts.
+         */
+        PayeeAnswer: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["PayeeKind"];
+            /** Ask Each Time */
+            ask_each_time: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Aliases */
+            aliases: components["schemas"]["AliasAnswer"][];
+            /** Revision */
+            revision: number;
+        };
+        /**
+         * PayeeKind
+         * @description What a payee is. A bank or an employer is OTHER. A code never changes its meaning.
+         * @enum {string}
+         */
+        PayeeKind: "merchant" | "person" | "payment_service" | "own_account" | "cash" | "other";
+        /**
+         * PayeeToAdd
+         * @description A new payee. Without ask_each_time, the kind decides.
+         */
+        PayeeToAdd: {
+            /** Name */
+            name: string;
+            kind: components["schemas"]["PayeeKind"];
+            /** Ask Each Time */
+            ask_each_time?: boolean | null;
+            /**
+             * Aliases
+             * @default []
+             */
+            aliases: components["schemas"]["AliasToAdd"][];
+        };
+        /**
+         * PayeeToChange
+         * @description What to change. Whatever is left out stays as it is.
+         */
+        PayeeToChange: {
+            /** Name */
+            name?: string;
+            kind?: components["schemas"]["PayeeKind"];
+            /** Ask Each Time */
+            ask_each_time?: boolean;
+            /** Is Active */
+            is_active?: boolean;
+        };
+        /**
          * PreferencesAnswer
          * @description The preferences as they are saved now.
          */
@@ -786,6 +981,12 @@ export interface components {
             references: components["schemas"]["Reference"][];
         };
         /**
+         * TextMatch
+         * @description How a text is compared with the cleaned text of a row.
+         * @enum {string}
+         */
+        TextMatch: "exact" | "prefix";
+        /**
          * Theme
          * @description The colors of the page (FR-045).
          * @enum {string}
@@ -902,7 +1103,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -1127,6 +1328,303 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LayoutAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_payees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeAnswer"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_payee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayeeToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_payee: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                payee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_payee: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                payee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayeeToChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_alias: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                payee_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AliasToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_alias: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                payee_id: string;
+                alias_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_alias: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                payee_id: string;
+                alias_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AliasToChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_settings_copies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopiesAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_settings_copies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopiesAnswer"];
                 };
             };
             /** @description Any error */

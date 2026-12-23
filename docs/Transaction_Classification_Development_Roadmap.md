@@ -58,15 +58,19 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M3-01 | Text cleanup and identifying texts, in two parts: the cleanup with its settings in the layouts, then recognizing the payee. **Done;** used for open rows from M3-02 on | CE-01, CE-02, CE-24 |
-| M3-02 | Payees, including people, with possible categories, and their identifying texts. See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
-| M3-03 | Categories: starter list, edit, archive, merge | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
+| M3-02 | Payees, including people, and their identifying texts, in four parts: 1. saving them (**done**), 2. the payee of each open row and trying a text, 3. the page, 4. bank names of accounts. See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
+| M3-03 | Categories: starter list, edit, archive, merge; then the possible categories of a payee | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
 
 **Notes for M3-02 (owner decisions, 2026-12-22):**
 
 - The same text for the same bank cannot be saved for two payees, also not a text for all banks (Settings Storage §2).
 - When the user enters the bank of an account, the page suggests the bank names already in use.
-- When the user renames the bank of an account and that bank has saved texts, the page says how many texts would stop matching and offers to rename them too.
-- When the user adds a text from a row, the cleaned name is filled in. If a typed text matches no open row, the page says so before saving.
+- When the user renames the bank of an account and that bank has saved texts, the page says how many texts would stop matching and offers to take them along. If another account still uses the old name, they are copied, otherwise moved. A text that another payee has at the new bank is never overwritten; the page names it. If the bank name is cleared, the page only warns, because the texts would then apply to all banks. A change only in case or spaces asks nothing.
+- When the user adds a text from a row, the cleaned name is filled in. If a typed text matches no open row, the page says so before saving. It also shows before saving if a text would take rows away from another payee.
+- Deleting a payee removes its name from the settings file. The question before it says that copies from before upgrades can still contain the name, and offers to delete them too (Security §7).
+- If a new text conflicts with a payee that is switched off, the page says that it is switched off.
+- Cash rows find their payee by the kind `cash`, not by its name (Engine Design §5.1).
+- The merchant type of a payee waits for the rules (M6-01).
 
 ## 6. M4 — Review and remember
 
@@ -95,7 +99,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M6-01 | Rule conditions, checks and order | CE-03, 05 to 07, 10; SEC-08 |
+| M6-01 | Rule conditions, checks and order, with the merchant type of a payee | CE-03, 05 to 07, 10; SEC-08 |
 | M6-02 | Rule editor with trial run and warning for gaps and overlaps | CE-11; drugstore example |
 | M6-03 | Edit the patterns and the fallback of a saved layout (P0). Warns when the change can move rows to or from `transfer_candidate`, because a linked transfer has another number and would be imported twice (Export Design §3). Columns, dates and amounts follow in M8 | FIN-35; the next file uses the new version |
 
@@ -160,4 +164,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M3-02: payees and their identifying texts. M3-01 is done: every row has a cleaned text, and the program can find the payee for it once payees are saved.
+1. M3-02, part 2: the payee of each open row, and trying a text without saving it. Part 1 is done: payees and their texts can be saved, changed and deleted through the API.

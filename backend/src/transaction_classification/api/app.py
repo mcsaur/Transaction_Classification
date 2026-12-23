@@ -18,6 +18,7 @@ from transaction_classification.api.errors import (
 )
 from transaction_classification.api.layouts import layouts_routes
 from transaction_classification.api.page import page_routes
+from transaction_classification.api.payees import payees_routes
 from transaction_classification.api.preferences import preferences_routes
 from transaction_classification.api.revisions import revision_in
 from transaction_classification.api.session import session_routes
@@ -77,6 +78,7 @@ def create_api(
     answer_errors(api)
     api.include_router(accounts_routes(settings))
     api.include_router(layouts_routes(layouts))
+    api.include_router(payees_routes(settings))
     api.include_router(preferences_routes(settings))
     api.include_router(session_routes(session))
 
