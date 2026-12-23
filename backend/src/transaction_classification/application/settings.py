@@ -204,14 +204,15 @@ class Settings(Protocol):
     def add_payee(self, new: NewPayee) -> Payee:
         """Save a new payee with its texts, all or nothing.
 
-        Raise PayeeNameTakenError, AliasTakenError, or WrongIdentifyingTextError.
+        Raise PayeeNameTakenError, AliasTakenError, WrongIdentifyingTextError, UnknownCategoryError
+        or ArchivedCategoryError.
         """
 
     def change_payee(self, payee_id: str, revision: int, change: PayeeChange) -> Payee:
         """Save what is in the change.
 
-        Raise PayeeNotFoundError, PayeeNameTakenError, or OldRevisionError if revision is not the
-        current one.
+        Raise PayeeNotFoundError, PayeeNameTakenError, UnknownCategoryError, ArchivedCategoryError,
+        or OldRevisionError if revision is not the current one.
         """
 
     def delete_payee(self, payee_id: str, revision: int) -> None:
@@ -253,6 +254,13 @@ class Settings(Protocol):
         """Remove a category that nothing uses.
 
         Raise CategoryNotFoundError, CategoryInUseError or OldRevisionError.
+        """
+
+    def merge_category(self, category_id: str, revision: int, into_id: str) -> int:
+        """Give everything that uses a category another one, and delete it: all or nothing.
+
+        Return how many payees changed. Raise CategoryNotFoundError, CannotMergeError,
+        ArchivedCategoryError or OldRevisionError.
         """
 
     def copies(self) -> list[str]:

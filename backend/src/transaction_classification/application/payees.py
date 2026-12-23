@@ -54,6 +54,7 @@ class NewPayee:
     # None: as usual for the kind.
     ask_each_time: bool | None = None
     aliases: tuple[NewAlias, ...] = ()
+    category_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,9 @@ class Payee:
     # The texts of a payee that is switched off match no rows.
     is_active: bool
     aliases: tuple[Alias, ...]
-    # Grows with every change, also of its texts.
+    # The possible categories, in the order of the category list. They are only suggested.
+    category_ids: tuple[str, ...]
+    # Grows with every change, also of its texts and possible categories.
     revision: int
 
 
@@ -78,6 +81,8 @@ class PayeeChange(TypedDict, total=False):
     kind: PayeeKind
     ask_each_time: bool
     is_active: bool
+    # Replaces all possible categories.
+    category_ids: tuple[str, ...]
 
 
 class AliasChange(TypedDict, total=False):

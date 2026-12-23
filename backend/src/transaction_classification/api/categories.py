@@ -47,6 +47,12 @@ class CategoryAnswer(BaseModel):
     revision: int
 
 
+class MergeAnswer(BaseModel):
+    """What a merge did."""
+
+    payees: int
+
+
 class StarterCategoryAnswer(BaseModel):
     """A category of the starter list, with those below it."""
 
@@ -85,6 +91,14 @@ class CategoryToChange(TypedDict, total=False):
     is_active: Annotated[bool, Field(strict=True)]
 
 
+class MergeInto(BaseModel):
+    """The category that stays."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    into_id: str
+
+
 def categories_routes(settings: Settings, starter: Sequence[StarterCategory]) -> APIRouter:
     """Return the addresses for the categories of one user."""
     routes = APIRouter()
@@ -113,6 +127,12 @@ def categories_routes(settings: Settings, starter: Sequence[StarterCategory]) ->
     def delete_category(category_id: str, if_match: Revision) -> None:
         """Remove a category that nothing uses."""
         settings.delete_category(category_id, revision_in(if_match))
+
+    @routes.post("/categories/{category_id}/merge")
+    def merge_category(category_id: str, target: MergeInto, if_match: Revision) -> MergeAnswer:
+        """Give everything that uses this category the other one, and delete it."""
+        changed = settings.merge_category(category_id, revision_in(if_match), target.into_id)
+        return MergeAnswer(payees=changed)
 
     @routes.get("/starter-categories")
     def get_starter_categories() -> list[StarterCategoryAnswer]:

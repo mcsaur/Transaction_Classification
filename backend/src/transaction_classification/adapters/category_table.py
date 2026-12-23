@@ -10,9 +10,11 @@ from collections.abc import Iterator, Sequence
 
 import sqlalchemy as sa
 
-from transaction_classification.adapters.tables import categories
+from transaction_classification.adapters.tables import categories, payee_categories, payees
 from transaction_classification.application.categories import (
+    ArchivedCategoryError,
     ArchivedParentError,
+    CannotMergeError,
     CategoriesExistError,
     Category,
     CategoryChange,
@@ -23,6 +25,7 @@ from transaction_classification.application.categories import (
     CategoryNotFoundError,
     NewCategory,
     StarterCategory,
+    UnknownCategoryError,
     WrongParentError,
 )
 from transaction_classification.application.settings import OldRevisionError
@@ -108,6 +111,80 @@ class CategoryTable:
             raise CategoryInUseError from None
         if not is_deleted:
             raise self._not_changed(category_id)
+
+    def merge(self, category_id: str, revision: int, into_id: str) -> int:
+        """Give everything that uses a category another one, and delete it.
+
+        Return how many payees changed. Later settings that use categories belong here too.
+        """
+        old, into = self._find(category_id), self._find(into_id)
+        if old is None:
+            raise CategoryNotFoundError
+        if into is None or into.id == old.id or into.kind != old.kind:
+            raise CannotMergeError
+        if not into.is_active:
+            raise ArchivedCategoryError
+        links = payee_categories.c
+        concerned = self._connection.scalars(
+            sa.select(links.payee_id).where(
+                links.user_id == self._user_id, links.category_id == category_id
+            )
+        ).all()
+        # A payee can have both already.
+        self._connection.execute(
+            sa.update(payee_categories)
+            .prefix_with("OR IGNORE")
+            .where(links.user_id == self._user_id, links.category_id == category_id)
+            .values(category_id=into_id)
+        )
+        self._connection.execute(
+            sa.delete(payee_categories).where(
+                links.user_id == self._user_id, links.category_id == category_id
+            )
+        )
+        self._connection.execute(
+            sa.update(payees)
+            .where(payees.c.user_id == self._user_id, payees.c.id.in_(concerned))
+            .values(revision=payees.c.revision + 1)
+        )
+        try:
+            self.delete(category_id, revision)
+        except CategoryInUseError:  # there are others below it
+            raise CannotMergeError from None
+        return len(concerned)
+
+    def of_payees(self) -> dict[str, tuple[str, ...]]:
+        """Return the possible categories of each payee that has some, in the usual order."""
+        links = payee_categories.c
+        query = sa.select(links.payee_id, links.category_id).where(links.user_id == self._user_id)
+        found: dict[str, set[str]] = {}
+        for payee_id, category_id in self._connection.execute(query):
+            found.setdefault(payee_id, set()).add(category_id)
+        order = [one.id for one in self.all()] if found else []
+        return {payee_id: tuple(i for i in order if i in ids) for payee_id, ids in found.items()}
+
+    def give_payee(self, payee_id: str, category_ids: Sequence[str]) -> None:
+        """Replace the possible categories of a payee. It keeps an archived one that it has."""
+        old, wanted = set(self.of_payees().get(payee_id, ())), set(category_ids)
+        for category_id in wanted - old:
+            category = self._find(category_id)
+            if category is None:
+                raise UnknownCategoryError
+            if not category.is_active:
+                raise ArchivedCategoryError
+            self._connection.execute(
+                sa.insert(payee_categories).values(
+                    user_id=self._user_id, payee_id=payee_id, category_id=category_id
+                )
+            )
+        links = payee_categories.c
+        self._connection.execute(
+            sa.delete(payee_categories).where(
+                links.user_id == self._user_id,
+                links.payee_id == payee_id,
+                links.category_id.in_(old - wanted),
+            )
+        )
 
     def _insert(
         self,

@@ -101,6 +101,26 @@ export interface paths {
         patch: operations["change_category"];
         trace?: never;
     };
+    "/categories/{category_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Category
+         * @description Give everything that uses this category the other one, and delete it.
+         */
+        post: operations["merge_category"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/starter-categories": {
         parameters: {
             query?: never;
@@ -989,6 +1009,22 @@ export interface components {
             text: string;
         };
         /**
+         * MergeAnswer
+         * @description What a merge did.
+         */
+        MergeAnswer: {
+            /** Payees */
+            payees: number;
+        };
+        /**
+         * MergeInto
+         * @description The category that stays.
+         */
+        MergeInto: {
+            /** Into Id */
+            into_id: string;
+        };
+        /**
          * NameAnswer
          * @description A cleaned text and how many open rows have it, each transaction once.
          */
@@ -1052,7 +1088,7 @@ export interface components {
         };
         /**
          * PayeeAnswer
-         * @description A saved payee with its texts.
+         * @description A saved payee with its texts and possible categories.
          */
         PayeeAnswer: {
             /** Id */
@@ -1066,6 +1102,8 @@ export interface components {
             is_active: boolean;
             /** Aliases */
             aliases: components["schemas"]["AliasAnswer"][];
+            /** Category Ids */
+            category_ids: string[];
             /** Revision */
             revision: number;
         };
@@ -1117,6 +1155,11 @@ export interface components {
              * @default []
              */
             aliases: components["schemas"]["AliasToAdd"][];
+            /**
+             * Category Ids
+             * @default []
+             */
+            category_ids: string[];
         };
         /**
          * PayeeToChange
@@ -1130,6 +1173,8 @@ export interface components {
             ask_each_time?: boolean;
             /** Is Active */
             is_active?: boolean;
+            /** Category Ids */
+            category_ids?: string[];
         };
         /**
          * PreferencesAnswer
@@ -1502,7 +1547,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -1793,6 +1838,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    merge_category: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeInto"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergeAnswer"];
                 };
             };
             /** @description Any error */

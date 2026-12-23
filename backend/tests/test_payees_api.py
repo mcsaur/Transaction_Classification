@@ -30,6 +30,7 @@ def test_the_page_manages_a_payee_and_its_texts(page: TestClient) -> None:
         "ask_each_time": False,
         "is_active": True,
         "aliases": [{**TEXT, "text": "example pets", "id": text["id"]}],
+        "category_ids": [],
         "revision": 1,
     }
 

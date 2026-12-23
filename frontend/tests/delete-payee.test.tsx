@@ -12,6 +12,7 @@ const SAM: Payee = {
   kind: "person",
   ask_each_time: true,
   is_active: true,
+  category_ids: [],
   aliases: [],
   revision: 3,
 };

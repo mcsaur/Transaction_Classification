@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { CategoryForm } from "@/components/category-form";
+import { MergeForm } from "@/components/merge-form";
 import { StarterList } from "@/components/starter-list";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Category } from "@/lib/api";
 import {
   childrenOf,
+  countUses,
   KIND_NAMES,
   KINDS,
   mainCategories,
@@ -17,6 +19,8 @@ import {
   whyNoStarterList,
   whyNotDeleted,
 } from "@/lib/categories";
+import { usePayees } from "@/lib/payees";
+import { count } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,6 +29,8 @@ import { cn } from "@/lib/utils";
  */
 interface OpenForm {
   category?: Category;
+  /** The category that is merged into another one. */
+  merging?: Category;
   parent?: Category;
   list: Category[];
 }
@@ -33,6 +39,7 @@ interface OpenForm {
 export function CategoriesPage() {
   const { data: current, isError } = useCategories();
   const { data: starter } = useStarterCategories(current?.length === 0);
+  const { data: payees = [] } = usePayees();
   const addStarter = useAddStarterCategories();
   const remove = useDeleteCategory();
   const [open, setOpen] = useState<OpenForm | null>(null);
@@ -95,8 +102,32 @@ export function CategoriesPage() {
     onChange: (category: Category) => {
       openForm({ category }, `change-${category.id}`);
     },
+    onMerge: (merging: Category) => {
+      openForm({ merging }, `change-${merging.id}`);
+    },
     onDelete: setDeleting,
+    uses: (category: Category) => countUses(payees, category),
   };
+
+  /** The form that belongs below this category, if it is open. */
+  function formOf(category: Category) {
+    if (open?.category?.id === category.id)
+      return <CategoryForm category={open.category} {...form} />;
+    if (open?.merging?.id === category.id)
+      return (
+        <MergeForm
+          category={open.merging}
+          onCancel={close}
+          onMerged={(merged, into) => {
+            next.current = `change-${into.id}`;
+            form.onSaved(merged);
+          }}
+        />
+      );
+    if (open?.parent?.id === category.id)
+      return <CategoryForm parent={open.parent} {...form} />;
+    return null;
+  }
 
   return (
     <>
@@ -137,7 +168,9 @@ export function CategoriesPage() {
           </p>
         )}
       </div>
-      {open && !open.category && !open.parent && <CategoryForm {...form} />}
+      {open && !open.category && !open.parent && !open.merging && (
+        <CategoryForm {...form} />
+      )}
       {!all && isError && (
         <p role="alert">
           The categories cannot be shown. The program may have stopped.
@@ -186,19 +219,13 @@ export function CategoriesPage() {
                     <MainCategory
                       category={category}
                       below={childrenOf(all, category)}
-                      changing={open?.category ?? null}
-                      form={form}
+                      formOf={formOf}
                       onAddBelow={() => {
                         openForm({ parent: category }, `add-${category.id}`);
                       }}
                       {...actions}
                     />
-                    {open?.category?.id === category.id && (
-                      <CategoryForm category={open.category} {...form} />
-                    )}
-                    {open?.parent?.id === category.id && (
-                      <CategoryForm parent={open.parent} {...form} />
-                    )}
+                    {formOf(category)}
                   </li>
                 ))}
               </ul>
@@ -226,23 +253,23 @@ export function CategoriesPage() {
 
 interface Actions {
   isBusy: boolean;
+  /** How many payees have the category. */
+  uses: (category: Category) => number;
   onChange: (category: Category) => void;
+  onMerge: (category: Category) => void;
   onDelete: (category: Category) => void;
 }
 
 function MainCategory({
   category,
   below,
-  changing,
-  form,
+  formOf,
   onAddBelow,
   ...actions
 }: Actions & {
   category: Category;
   below: Category[];
-  /** The category whose form is open. */
-  changing: Category | null;
-  form: { onSaved: (message: string) => void; onCancel: () => void };
+  formOf: (category: Category) => React.ReactNode;
   onAddBelow: () => void;
 }) {
   return (
@@ -250,7 +277,7 @@ function MainCategory({
       <CategoryRow
         category={category}
         path={category.name}
-        canDelete={below.length === 0}
+        canGo={below.length === 0}
         {...actions}
       />
       {below.length > 0 && (
@@ -263,12 +290,10 @@ function MainCategory({
               <CategoryRow
                 category={child}
                 path={`${category.name}: ${child.name}`}
-                canDelete
+                canGo
                 {...actions}
               />
-              {changing?.id === child.id && (
-                <CategoryForm category={changing} {...form} />
-              )}
+              {formOf(child)}
             </li>
           ))}
         </ul>
@@ -294,16 +319,18 @@ function MainCategory({
 function CategoryRow({
   category,
   path,
-  canDelete,
+  canGo,
   isBusy,
+  uses,
   onChange,
+  onMerge,
   onDelete,
 }: Actions & {
   category: Category;
   /** Tells categories with the same name apart, for example "Income: Other". */
   path: string;
-  /** Not with others below it. */
-  canDelete: boolean;
+  /** Whether it can be deleted or merged: not with others below it. */
+  canGo: boolean;
 }) {
   const button = {
     variant: "outline",
@@ -312,7 +339,12 @@ function CategoryRow({
     disabled: isBusy,
     focusableWhenDisabled: true,
   } as const;
-  const notes = [category.description, !category.is_active && "Archived"];
+  const used = uses(category);
+  const notes = [
+    category.description,
+    used > 0 && `Used by ${count(used, "payee")}`,
+    !category.is_active && "Archived",
+  ];
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="min-w-0 break-words">
@@ -334,7 +366,19 @@ function CategoryRow({
         >
           Change
         </Button>
-        {canDelete && (
+        {/* The program refuses to delete a category that is used. */}
+        {canGo && used > 0 && (
+          <Button
+            {...button}
+            aria-label={`Merge ${path}`}
+            onClick={() => {
+              onMerge(category);
+            }}
+          >
+            Merge
+          </Button>
+        )}
+        {canGo && used === 0 && (
           <Button
             {...button}
             aria-label={`Delete ${path}`}

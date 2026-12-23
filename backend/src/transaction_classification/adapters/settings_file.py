@@ -21,6 +21,7 @@ from transaction_classification.adapters.tables import (
     import_profile_versions,
     import_profiles,
     payee_aliases,
+    payee_categories,
     payees,
     users,
 )
@@ -344,7 +345,8 @@ class UserSettings:
     def add_payee(self, new: NewPayee) -> Payee:
         """Save a new payee with its texts, all or nothing.
 
-        Raise PayeeNameTakenError, AliasTakenError, or WrongIdentifyingTextError.
+        Raise PayeeNameTakenError, AliasTakenError, WrongIdentifyingTextError, UnknownCategoryError
+        or ArchivedCategoryError.
         """
         payee_id = str(uuid.uuid4())
         asks = new.kind.asks_each_time if new.ask_each_time is None else new.ask_each_time
@@ -362,26 +364,35 @@ class UserSettings:
             connection.execute(query)
             for alias in new.aliases:
                 self._add_alias(connection, payee_id, alias)
+            CategoryTable(connection, self._user_id).give_payee(payee_id, new.category_ids)
             return self._payees(connection, payee_id)[0]
 
     def change_payee(self, payee_id: str, revision: int, change: PayeeChange) -> Payee:
         """Save what is in the change.
 
-        Raise PayeeNotFoundError, PayeeNameTakenError, or OldRevisionError if revision is not the
-        current one.
+        Raise PayeeNotFoundError, PayeeNameTakenError, UnknownCategoryError, ArchivedCategoryError,
+        or OldRevisionError if revision is not the current one.
         """
         values: dict[str, object] = {**change}
+        values.pop("category_ids", None)  # they have their own table
         if "name" in change:
             values["name_key"] = simple_text(change["name"])
         with _explained(), self._engine.begin() as connection:
             self._change_payee(connection, payee_id, revision, values)
+            if "category_ids" in change:
+                table = CategoryTable(connection, self._user_id)
+                table.give_payee(payee_id, change["category_ids"])
             return self._payees(connection, payee_id)[0]
 
     def delete_payee(self, payee_id: str, revision: int) -> None:
         """Remove a payee and its texts completely. Raise PayeeNotFoundError or OldRevisionError."""
         with self._engine.begin() as connection:
             self._change_payee(connection, payee_id, revision, {})
-            for table, column in ((payee_aliases, "payee_id"), (payees, "id")):
+            for table, column in (
+                (payee_aliases, "payee_id"),
+                (payee_categories, "payee_id"),
+                (payees, "id"),
+            ):
                 connection.execute(
                     sa.delete(table).where(
                         table.c.user_id == self._user_id, table.c[column] == payee_id
@@ -495,6 +506,7 @@ class UserSettings:
         if payee_id is not None:
             texts = texts.where(aliases.payee_id == payee_id)
             query = query.where(payees.c.id == payee_id)
+        category_ids = CategoryTable(connection, self._user_id).of_payees()
         found: dict[str, list[Alias]] = {}
         for row in connection.execute(texts):
             found.setdefault(row.payee_id, []).append(_alias(row))
@@ -506,6 +518,7 @@ class UserSettings:
                 ask_each_time=bool(row.ask_each_time),
                 is_active=bool(row.is_active),
                 aliases=tuple(found.get(row.id, ())),
+                category_ids=category_ids.get(row.id, ()),
                 revision=row.revision,
             )
             for row in connection.execute(query)
@@ -546,6 +559,15 @@ class UserSettings:
         """
         with self._engine.begin() as connection:
             CategoryTable(connection, self._user_id).delete(category_id, revision)
+
+    def merge_category(self, category_id: str, revision: int, into_id: str) -> int:
+        """Give everything that uses a category another one, and delete it: all or nothing.
+
+        Return how many payees changed. Raise CategoryNotFoundError, CannotMergeError,
+        ArchivedCategoryError or OldRevisionError.
+        """
+        with self._engine.begin() as connection:
+            return CategoryTable(connection, self._user_id).merge(category_id, revision, into_id)
 
     def copies(self) -> list[str]:
         """Return the names of the copies from before upgrades.

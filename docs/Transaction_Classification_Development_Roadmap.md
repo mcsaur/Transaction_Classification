@@ -59,7 +59,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 |---|---|---|
 | M3-01 | Text cleanup and identifying texts, in two parts: the cleanup with its settings in the layouts, then recognizing the payee. **Done;** used for open rows from M3-02 on | CE-01, CE-02, CE-24 |
 | M3-02 | Payees, including people, and their identifying texts, in four parts: 1. saving them (**done**), 2. the payee of each open row and trying a text (**done**), 3. the page, with names from the open files, cash and deleting (**done**), 4. bank names of accounts. **Done.** See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
-| M3-03 | Categories, in three parts: 1. saving them, with the starter list (**done**), 2. the page (**done**), 3. the possible categories of a payee, and merging. See the notes below | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
+| M3-03 | Categories, in three parts: 1. saving them, with the starter list (**done**), 2. the page (**done**), 3. the possible categories of a payee, and merging. **Done.** See the notes below | DB-04 and TAX-07 for payees; M4-02 and M6-01 add their own settings. TAX-08. The list is approved as a starting point (OD-29) |
 
 **Notes for M3-02 (owner decisions, 2026-12-22):**
 
@@ -93,7 +93,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only. Changing a payee or its texts, or the bank name of an account, gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
+| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
 | M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
@@ -181,4 +181,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M3-03, part 3: the possible categories of a payee, and merging. Categories are saved and managed on their own page. M3-02 is done: payees and their texts are managed on one page, come from the open files, and stay with their bank when an account gets another bank name.
+1. M4-01: the review list. M3 is done: payees with their texts and possible categories, and categories, are managed on their own pages.

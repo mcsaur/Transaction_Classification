@@ -123,9 +123,12 @@ function usePayeeChange<What, Answer>(change: (what: What) => Promise<Answer>) {
     mutationFn: change,
     onSettled: () =>
       Promise.all(
-        [payees, names, { queryKey: ["try-text"] }].map((one) =>
-          client.invalidateQueries(one),
-        ),
+        [
+          payees,
+          names,
+          { queryKey: ["try-text"] },
+          { queryKey: ["categories"] },
+        ].map((one) => client.invalidateQueries(one)),
       ),
   });
 }
@@ -229,6 +232,18 @@ export function whyNoText(
       return `${owner ?? "Another payee"} has this text already, but is switched off. Switch it on, or remove the text there.`;
     case "TEXT_TOO_SHORT":
       return TOO_SHORT;
+    default:
+      return null;
+  }
+}
+
+/** Says what is wrong with a category that the program refused, or null for something else. */
+export function whyNoCategory(error: unknown): string | null {
+  switch (error instanceof ApiError && error.code) {
+    case "UNKNOWN_CATEGORY":
+      return "One of the categories was deleted in another tab. Remove it below.";
+    case "ARCHIVED_CATEGORY":
+      return "One of the new categories was archived in another tab. Remove it below.";
     default:
       return null;
   }

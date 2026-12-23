@@ -31,6 +31,7 @@ export type Copies = components["schemas"]["CopiesAnswer"];
 export type Category = components["schemas"]["CategoryAnswer"];
 export type NewCategory = components["schemas"]["CategoryToAdd"];
 export type CategoryChange = components["schemas"]["CategoryToChange"];
+export type Merge = components["schemas"]["MergeAnswer"];
 export type StarterCategory = components["schemas"]["StarterCategoryAnswer"];
 type Problem = components["schemas"]["Problem"];
 
@@ -170,6 +171,16 @@ export async function deleteCategory({
   revision,
 }: Category): Promise<void> {
   await ask(categoryPath(id), asDelete(revision));
+}
+
+/** Gives everything that uses a category another one, and deletes it. Returns what changed. */
+export async function mergeCategory(
+  { id, revision }: Category,
+  intoId: string,
+): Promise<Merge> {
+  const path = `${categoryPath(id)}/merge` as const;
+  const answer = await ask(path, asPost({ into_id: intoId }, revision));
+  return (await answer.json()) as Merge;
 }
 
 /** Returns the list that comes with the program. Saves nothing. */
