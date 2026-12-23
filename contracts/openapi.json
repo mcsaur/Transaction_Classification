@@ -186,6 +186,237 @@
         }
       }
     },
+    "/categories": {
+      "get": {
+        "summary": "Get Categories",
+        "operationId": "get_categories",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Get Categories"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Category",
+        "operationId": "add_category",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/categories/{category_id}": {
+      "patch": {
+        "summary": "Change Category",
+        "description": "Archiving a category also archives those below it.",
+        "operationId": "change_category",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryToChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Category",
+        "description": "Remove a category that nothing uses.",
+        "operationId": "delete_category",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/starter-categories": {
+      "get": {
+        "summary": "Get Starter Categories",
+        "description": "Return the list that comes with the program. Nothing is saved.",
+        "operationId": "get_starter_categories",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StarterCategoryAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Get Starter Categories"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Starter Categories",
+        "description": "Save the starter list. Only if there are no categories yet.",
+        "operationId": "add_starter_categories",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Add Starter Categories"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/import-profiles": {
       "get": {
         "summary": "Get Layouts",
@@ -1537,6 +1768,68 @@
         "title": "BankToTry",
         "description": "A bank name that is not saved."
       },
+      "CategoryAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CategoryKind"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "template_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Key"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "kind",
+          "parent_id",
+          "template_key",
+          "is_active",
+          "revision"
+        ],
+        "title": "CategoryAnswer",
+        "description": "A saved category."
+      },
       "CategoryColumn": {
         "properties": {
           "name": {
@@ -1564,6 +1857,99 @@
         ],
         "title": "CategoryColumn",
         "description": "The bank's own category."
+      },
+      "CategoryKind": {
+        "type": "string",
+        "enum": [
+          "expense",
+          "income",
+          "transfer",
+          "neutral"
+        ],
+        "title": "CategoryKind",
+        "description": "What a category means in a budget, in the order of the page. A code never changes."
+      },
+      "CategoryToAdd": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Description",
+            "default": ""
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CategoryToAdd",
+        "description": "A new category. Either a kind, or the parent, which has a kind already."
+      },
+      "CategoryToChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Description"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CategoryToChange",
+        "description": "What to change. Whatever is left out stays as it is. The kind never changes."
       },
       "ChangedAccountAnswer": {
         "properties": {
@@ -3234,6 +3620,37 @@
         "title": "SourceRowAnswer",
         "description": "A row as it is in the file, one value for each column of the header."
       },
+      "StarterCategoryAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CategoryKind"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/StarterCategoryAnswer"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "kind",
+          "children"
+        ],
+        "title": "StarterCategoryAnswer",
+        "description": "A category of the starter list, with those below it."
+      },
       "StatusColumn": {
         "properties": {
           "name": {
@@ -3771,6 +4188,12 @@
           "TEXT_TAKEN",
           "TEXT_TAKEN_BY_SWITCHED_OFF",
           "TEXT_TOO_SHORT",
+          "CATEGORY_NAME_TAKEN",
+          "CATEGORY_NAME_TAKEN_BY_ARCHIVED",
+          "WRONG_PARENT",
+          "ARCHIVED_PARENT",
+          "CATEGORY_IN_USE",
+          "CATEGORIES_EXIST",
           "ACCOUNT_CANNOT_BE_USED",
           "LAYOUT_NAME_TAKEN",
           "LAYOUT_KEY_TAKEN",

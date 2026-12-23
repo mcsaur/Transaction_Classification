@@ -4,7 +4,7 @@ import contextlib
 import re
 import sqlite3
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import date
 from pathlib import Path
 
@@ -14,6 +14,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy.dialects.sqlite import insert
 
+from transaction_classification.adapters.category_table import CategoryTable
 from transaction_classification.adapters.tables import (
     accounts,
     app_settings,
@@ -24,6 +25,12 @@ from transaction_classification.adapters.tables import (
     users,
 )
 from transaction_classification.application.bank_names import BankRename, plan_rename
+from transaction_classification.application.categories import (
+    Category,
+    CategoryChange,
+    NewCategory,
+    StarterCategory,
+)
 from transaction_classification.application.payees import (
     Alias,
     AliasChange,
@@ -503,6 +510,42 @@ class UserSettings:
             )
             for row in connection.execute(query)
         ]
+
+    def categories(self) -> list[Category]:
+        """Return all categories by kind and name, each main one followed by those below it."""
+        with self._engine.begin() as connection:
+            return CategoryTable(connection, self._user_id).all()
+
+    def add_category(self, new: NewCategory) -> Category:
+        """Save a new category.
+
+        Raise CategoryNameTakenError, WrongParentError or ArchivedParentError.
+        """
+        with self._engine.begin() as connection:
+            return CategoryTable(connection, self._user_id).add(new)
+
+    def add_starter_categories(self, starter: Sequence[StarterCategory]) -> list[Category]:
+        """Save the starter list, all or nothing. Raise CategoriesExistError if there are any."""
+        with self._engine.begin() as connection:
+            table = CategoryTable(connection, self._user_id)
+            table.add_starter(starter)
+            return table.all()
+
+    def change_category(self, category_id: str, revision: int, change: CategoryChange) -> Category:
+        """Save what is in the change. Archiving also archives the categories below.
+
+        Raise CategoryNotFoundError, OldRevisionError, or the same errors as add_category.
+        """
+        with self._engine.begin() as connection:
+            return CategoryTable(connection, self._user_id).change(category_id, revision, change)
+
+    def delete_category(self, category_id: str, revision: int) -> None:
+        """Remove a category that nothing uses.
+
+        Raise CategoryNotFoundError, CategoryInUseError or OldRevisionError.
+        """
+        with self._engine.begin() as connection:
+            CategoryTable(connection, self._user_id).delete(category_id, revision)
 
     def copies(self) -> list[str]:
         """Return the names of the copies from before upgrades.

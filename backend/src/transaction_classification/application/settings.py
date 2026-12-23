@@ -1,12 +1,19 @@
 """What the program remembers for a user."""
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
 from typing import Protocol, TypedDict
 
 from transaction_classification.application.bank_names import BankRename
+from transaction_classification.application.categories import (
+    Category,
+    CategoryChange,
+    NewCategory,
+    StarterCategory,
+)
 from transaction_classification.application.payees import (
     AliasChange,
     NewAlias,
@@ -223,6 +230,30 @@ class Settings(Protocol):
 
     def delete_alias(self, payee_id: str, revision: int, alias_id: str) -> Payee:
         """Remove a text of a payee. Raise PayeeNotFoundError or OldRevisionError."""
+
+    def categories(self) -> list[Category]:
+        """Return all categories by kind and name, each main one followed by those below it."""
+
+    def add_category(self, new: NewCategory) -> Category:
+        """Save a new category.
+
+        Raise CategoryNameTakenError, WrongParentError or ArchivedParentError.
+        """
+
+    def add_starter_categories(self, starter: Sequence[StarterCategory]) -> list[Category]:
+        """Save the starter list, all or nothing. Raise CategoriesExistError if there are any."""
+
+    def change_category(self, category_id: str, revision: int, change: CategoryChange) -> Category:
+        """Save what is in the change. Archiving also archives the categories below.
+
+        Raise CategoryNotFoundError, OldRevisionError, or the same errors as add_category.
+        """
+
+    def delete_category(self, category_id: str, revision: int) -> None:
+        """Remove a category that nothing uses.
+
+        Raise CategoryNotFoundError, CategoryInUseError or OldRevisionError.
+        """
 
     def copies(self) -> list[str]:
         """Return the names of the copies from before upgrades.

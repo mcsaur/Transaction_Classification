@@ -184,6 +184,15 @@ Months that someone has already categorized by hand are the best starting point.
 
 P1 and P2 formats are added one at a time, each with invented test files and a program that uses it.
 
+### 7.1 Names in QIF
+
+These rules belong to the format, not to one program:
+
+- **A category in square brackets is a transfer to the account with that name.** An import can create that account without asking; the owner checked this in the source code of a program (`qif_import_gui.cpp`). Category names therefore cannot contain square brackets.
+- **A colon separates the levels of a category,** so a name cannot contain one either.
+- Both are refused when a category is saved, also for users of other formats, so that changing the budget program needs no renaming.
+- Replaced characters can make two names equal: if a slash becomes a hyphen (`category_style`, §2), `A/B` and `A-B` are the same category in the file. The export check notices this and names both (M5-03).
+
 ## 8. Budget programs
 
 What their documentation says they read. This decides the order of work; it is not a promise of support.

@@ -67,6 +67,7 @@ Codes so far. An existing code never changes its meaning.
 | `REFERENCE_KEY_TAKEN` | 409 |
 | `ACCOUNT_CANNOT_BE_USED` | 409 |
 | `PAYEE_NAME_TAKEN`, `TEXT_TAKEN`, `TEXT_TAKEN_BY_SWITCHED_OFF` | 409 |
+| `CATEGORY_NAME_TAKEN`, `CATEGORY_NAME_TAKEN_BY_ARCHIVED`, `WRONG_PARENT`, `ARCHIVED_PARENT`, `CATEGORY_IN_USE`, `CATEGORIES_EXIST` | 409 |
 | `FILES_ARE_OPEN` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
@@ -183,7 +184,8 @@ For a payment from or to a person, `correct` can carry `purpose`: `repays_purcha
 | `/accounts/{id}/try-bank` | POST | Says what another bank name means for the texts of the old bank. Saves nothing (§4.1) |
 | `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program |
 | `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
-| `/categories` | GET, POST, PATCH | `POST /categories/{id}/merge` moves everything to another category |
+| `/categories`, `/categories/{id}` | GET, POST, PATCH, DELETE | Rules in §4.3. `POST /categories/{id}/merge` moves everything to another category (follows in M3-03, part 3) |
+| `/starter-categories` | GET, POST | The list that comes with the program. `POST` saves it, only if there are no categories (`CATEGORIES_EXIST`) |
 | `/payees`, `/payees/{id}` | GET, POST, PATCH, DELETE | Rules in §4.2. Each payee has its texts in `aliases`; `POST` can save them together with the payee, all or nothing |
 | `/payees/{id}/aliases`, `/payees/{id}/aliases/{alias_id}` | POST, PATCH, DELETE | The answer is the whole payee. `If-Match` has the revision of the payee. `POST /session/try-text` shows before saving what a text would do (§3) |
 | `/settings-copies` | GET, DELETE | The names of the copies from before upgrades. `DELETE` deletes all of them and names those that are still there, because another program is using them |
@@ -233,6 +235,18 @@ All of it is empty if the old name was empty or only case and spaces change. `ta
 | `aliases[].institution` | The name of the bank, 1 to 80 characters, or `null` for all banks. Always needed in a new text; an empty name or only spaces are refused, so that a text for one bank never becomes one for all banks by accident. Saved like the text |
 
 The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says that the payee that has it is switched off.
+
+### 4.3 Categories
+
+| Field | Rule |
+|---|---|
+| `name` | 1 to 80 characters on one line, without a colon and square brackets. Unique in the same place, ignoring case |
+| `description` | Up to 200 characters on one line. Can be empty |
+| `kind` | `expense`, `income`, `transfer` or `neutral`. Only for a new main category, then fixed |
+| `parent_id` | For a new category instead of `kind`. `null` in a change makes it a main category. `WRONG_PARENT` if it is unknown, of another kind, or there would be three levels |
+| `is_active` | `false` if it is archived. Only when changing. Also archives those below it. `ARCHIVED_PARENT` if the main category is still archived |
+
+`template_key` shows which category of the starter list it was, and never changes. `GET` returns all of them by kind and name, each main category followed by those below it. `DELETE` is refused with `CATEGORY_IN_USE` if something uses the category. `CATEGORY_NAME_TAKEN_BY_ARCHIVED` says that the category with the name is archived. The meaning of the rules is in Taxonomy Design §6.4.
 
 ## 5. Outside the API path
 

@@ -19,6 +19,15 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from transaction_classification.application.categories import (
+    ArchivedParentError,
+    CategoriesExistError,
+    CategoryInUseError,
+    CategoryNameTakenByArchivedError,
+    CategoryNameTakenError,
+    CategoryNotFoundError,
+    WrongParentError,
+)
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
 from transaction_classification.application.payees import (
     AliasTakenBySwitchedOffError,
@@ -65,6 +74,12 @@ class Code(StrEnum):
     TEXT_TAKEN = "TEXT_TAKEN"
     TEXT_TAKEN_BY_SWITCHED_OFF = "TEXT_TAKEN_BY_SWITCHED_OFF"
     TEXT_TOO_SHORT = "TEXT_TOO_SHORT"
+    CATEGORY_NAME_TAKEN = "CATEGORY_NAME_TAKEN"
+    CATEGORY_NAME_TAKEN_BY_ARCHIVED = "CATEGORY_NAME_TAKEN_BY_ARCHIVED"
+    WRONG_PARENT = "WRONG_PARENT"
+    ARCHIVED_PARENT = "ARCHIVED_PARENT"
+    CATEGORY_IN_USE = "CATEGORY_IN_USE"
+    CATEGORIES_EXIST = "CATEGORIES_EXIST"
     ACCOUNT_CANNOT_BE_USED = "ACCOUNT_CANNOT_BE_USED"
     LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
@@ -149,6 +164,33 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         Code.TEXT_TOO_SHORT,
         f"The start of a name needs at least {SHORTEST_PREFIX} characters.",
     ),
+    CategoryNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
+    CategoryNameTakenError: (
+        409,
+        Code.CATEGORY_NAME_TAKEN,
+        "Another category in the same place has this name already.",
+    ),
+    CategoryNameTakenByArchivedError: (
+        409,
+        Code.CATEGORY_NAME_TAKEN_BY_ARCHIVED,
+        "Another category in the same place has this name already. It is archived.",
+    ),
+    WrongParentError: (
+        409,
+        Code.WRONG_PARENT,
+        "The category cannot be below this one. There are only two levels, each of one kind.",
+    ),
+    ArchivedParentError: (
+        409,
+        Code.ARCHIVED_PARENT,
+        "The category above is archived. Restore it first.",
+    ),
+    CategoryInUseError: (
+        409,
+        Code.CATEGORY_IN_USE,
+        "The category is still used. Archive it instead.",
+    ),
+    CategoriesExistError: (409, Code.CATEGORIES_EXIST, "There are categories already."),
     LayoutNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
     LayoutNameTakenError: (409, Code.LAYOUT_NAME_TAKEN, "Another layout has this name already."),
     LayoutKeyTakenError: (409, Code.LAYOUT_KEY_TAKEN, "Another layout has this key already."),

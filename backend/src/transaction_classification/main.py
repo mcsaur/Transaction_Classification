@@ -4,7 +4,7 @@ import socket
 import sys
 import time
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import platformdirs
@@ -23,8 +23,10 @@ from transaction_classification.adapters.running_program import (
     only_one_program,
 )
 from transaction_classification.adapters.settings_file import SettingsFileError, open_settings
+from transaction_classification.adapters.starter_file import load_starter_categories
 from transaction_classification.api.access import Access, ask_for_start_address
 from transaction_classification.api.app import create_app
+from transaction_classification.application.categories import StarterCategory
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
@@ -36,7 +38,7 @@ SECONDS_TO_FIND_PROGRAM = 15
 
 # Works in a copy of the repository. M7 puts the built page into the installed program.
 PAGE_FOLDER = Path(__file__).parents[3] / "frontend" / "dist"
-# The same for the bank layouts.
+# The same for the bank layouts and the starter categories.
 PACKS_FOLDER = Path(__file__).parents[3] / "packs"
 
 
@@ -60,6 +62,7 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
         )
     try:
         profiles = load_import_profiles(PACKS_FOLDER)
+        starter = load_starter_categories(PACKS_FOLDER)
     except ProfileFileError as error:
         return _cannot_start(f"A file of the program cannot be used.\n{error}")
     try:
@@ -81,7 +84,9 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                         )
                     user_settings = settings.for_user(settings.local_user_id)
                     session = Session(user_settings, CsvReader(), Layouts(user_settings, profiles))
-                    return _serve(page_folder, own_folder, user_settings, session, open_browser)
+                    return _serve(
+                        page_folder, own_folder, user_settings, session, starter, open_browser
+                    )
             program = find_running_program(own_folder)
             address = program and ask_for_start_address(ADDRESS, program.port, program.secret)
             if address:
@@ -104,6 +109,7 @@ def _serve(
     own_folder: Path,
     settings: Settings,
     session: Session,
+    starter: Sequence[StarterCategory],
     open_browser: Callable[[str], bool],
 ) -> int:
     """Serve the page until the user stops the program."""
@@ -116,7 +122,7 @@ def _serve(
             server.should_exit = True
 
         config = uvicorn.Config(
-            create_app(page_folder, access, settings, session, stop),
+            create_app(page_folder, access, settings, session, stop, starter),
             access_log=False,  # it would contain the start key
             log_level="warning",
             timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,

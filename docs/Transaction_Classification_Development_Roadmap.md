@@ -59,7 +59,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 |---|---|---|
 | M3-01 | Text cleanup and identifying texts, in two parts: the cleanup with its settings in the layouts, then recognizing the payee. **Done;** used for open rows from M3-02 on | CE-01, CE-02, CE-24 |
 | M3-02 | Payees, including people, and their identifying texts, in four parts: 1. saving them (**done**), 2. the payee of each open row and trying a text (**done**), 3. the page, with names from the open files, cash and deleting (**done**), 4. bank names of accounts. **Done.** See the notes below | Managed on one page; DB-03 with two payees and the same text for all banks |
-| M3-03 | Categories: starter list, edit, archive, merge; then the possible categories of a payee | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
+| M3-03 | Categories, in three parts: 1. saving them, with the starter list (**done**), 2. the page, 3. the possible categories of a payee, and merging. See the notes below | DB-04, TAX-07, TAX-08. The list is approved as a starting point (OD-29) |
 
 **Notes for M3-02 (owner decisions, 2026-12-22):**
 
@@ -82,12 +82,19 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - A payee that is switched off can get a name too. The page warns that its texts fit no rows and offers to switch it on, but never does so by itself.
 - The merchant type of a payee waits for the rules (M6-01).
 
+**Notes for M3-03 (owner decisions, 2026-12-23):**
+
+- The starter list is added only when the user asks. An empty page offers it next to "Add category".
+- The rules for names, kinds, archiving, deleting and merging are in Taxonomy Design §6.4.
+- After a category is renamed or merged, the page reminds the user to do the same in the budget program. Otherwise the next import would create the name there again.
+- Before a merge, the page asks and says how many payees it concerns. Everything is saved in one transaction, or nothing.
+
 ## 6. M4 — Review and remember
 
 | Issue | What | Done when |
 |---|---|---|
-| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only. Changing a payee or its texts gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
-| M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in |
+| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only. Changing a payee or its texts, or the bank name of an account, gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
+| M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
@@ -100,7 +107,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 |---|---|---|
 | M5-01 | Transfers between own accounts | FIN-21, FIN-24 |
 | M5-02 | Target profiles, export check and choice of dates | TGT-01 to 05; FIN-12, 32, 33 (stopping the export), 34; API-07 |
-| M5-03 | QIF and CSV writers, with the profiles `mmex-qif`, `mmex-csv` and `general-csv` | FIN-23, 25; SEC-07 |
+| M5-03 | QIF and CSV writers, with the profiles `mmex-qif`, `mmex-csv` and `general-csv` | FIN-23, 25; SEC-07. The export check notices if two categories get the same name in the file, for example `A/B` and `A-B` when a slash becomes a hyphen, and names both |
 | M5-04 | Import steps in the page, and a recorded MMEX test of the real output | Testing Strategy §8 |
 
 **Before real bank files are used:** SEC-01 to 07 and SEC-09 pass, and the first import goes into a copy of the database.
@@ -109,7 +116,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M6-01 | Rule conditions, checks and order, with the merchant type of a payee | CE-03, 05 to 07, 10; SEC-08 |
+| M6-01 | Rule conditions, checks and order, with the merchant type of a payee | CE-03, 05 to 07, 10; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07) |
 | M6-02 | Rule editor with trial run and warning for gaps and overlaps | CE-11; drugstore example |
 | M6-03 | Edit the patterns and the fallback of a saved layout (P0). Warns when the change can move rows to or from `transfer_candidate`, because a linked transfer has another number and would be imported twice (Export Design §3). Columns, dates and amounts follow in M8 | FIN-35; the next file uses the new version |
 
@@ -174,4 +181,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M3-03: categories. M3-02 is done: payees and their texts are managed on one page, come from the open files, and stay with their bank when an account gets another bank name.
+1. M3-03, part 2: the Categories page. Categories and the starter list are saved. M3-02 is done: payees and their texts are managed on one page, come from the open files, and stay with their bank when an account gets another bank name.
