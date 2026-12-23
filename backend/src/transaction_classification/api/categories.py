@@ -13,12 +13,11 @@ from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.application.categories import (
     Category,
     CategoryChange,
-    CategoryKind,
     NewCategory,
     StarterCategory,
 )
 from transaction_classification.application.settings import Settings
-from transaction_classification.core.categories import has_forbidden_character
+from transaction_classification.core.categories import CategoryKind, has_forbidden_character
 
 
 def _no_forbidden_character(name: str) -> str:

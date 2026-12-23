@@ -263,6 +263,12 @@ class Settings(Protocol):
         ArchivedCategoryError or OldRevisionError.
         """
 
+    def row_changes(self) -> int:
+        """Return a number that grows with each saved change that can concern open rows.
+
+        These are changes of accounts, payees and categories. It starts again with the program.
+        """
+
     def copies(self) -> list[str]:
         """Return the names of the copies from before upgrades.
 

@@ -93,13 +93,24 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M4-01 | Review list with filters, reasons, confirm many, leave out, undo | CE-12, 14, 25; API-03, 04; UI-02; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
+| M4-01 | Review list with filters, reasons, confirm many, leave out, undo, in five parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo, 3. the page, 4. the form to correct rows, 5. matching bank categories. See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
 | M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
 
-**Note for M4-01:** before approving [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md), remove the wording left from the stored-history design: workspace rules, stale workers, append-only decisions, locks after export.
+**Notes for M4-01** (owner, 2026-12-23):
+
+- A row can be confirmed with a payee, a known type and a category. A possible transfer needs a category of the kind transfer or neutral.
+- **Choosing a category can set the type** (part 2), but only for a possible transfer and an unknown type. The page shows the new type before the user confirms. An expense category makes money in a refund and money out spending. An income category makes money in income, and is refused for money out. A transfer category makes a possible transfer. All other types stay as they are, so a refund never becomes income by choosing a category: income categories are refused for it.
+- "Confirm many" takes only rows with a complete suggestion, and is one undo step. "Select all" leaves out payees that are asked about each time.
+- A new name typed in a correction counts for those rows only and is not saved.
+- A decision belongs to the account and the transaction. It ends when no open file contains the row; the page says how many before.
+- A payee or category that a confirmed row uses cannot be deleted. A merge gives confirmed rows the category that stays.
+- Undo has up to 100 steps. It never brings back a category or payee that no longer exists: after a merge, the category that stays is used; after a deletion, the row goes back to review and says why. A test for each.
+- Marked as unknown is a state of its own that nothing automatic changes.
+
+**[ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)** is written anew without the wording of the stored-history design. It stays Proposed until the owner approves the text.
 
 ## 7. M5 — Export: first useful version
 
@@ -181,4 +192,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M4-01: the review list. M3 is done: payees with their texts and possible categories, and categories, are managed on their own pages.
+1. M4-01, part 2: decisions and undo.

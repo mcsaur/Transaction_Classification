@@ -19,13 +19,13 @@ from transaction_classification.application.categories import (
     CannotMergeError,
     Category,
     CategoryInUseError,
-    CategoryKind,
     CategoryNotFoundError,
     NewCategory,
     UnknownCategoryError,
 )
 from transaction_classification.application.payees import NewPayee, Payee, PayeeKind
 from transaction_classification.application.settings import OldRevisionError
+from transaction_classification.core.categories import CategoryKind
 
 EXPENSE, INCOME = CategoryKind.EXPENSE, CategoryKind.INCOME
 

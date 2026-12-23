@@ -1450,6 +1450,45 @@
         }
       }
     },
+    "/session/rows": {
+      "post": {
+        "summary": "Find Rows",
+        "description": "Return the open rows that the filter describes. Changes nothing.",
+        "operationId": "find_rows",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RowsToFind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RowsAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quit": {
       "post": {
         "summary": "Quit Program",
@@ -1889,6 +1928,37 @@
         "title": "CategoryAnswer",
         "description": "A saved category."
       },
+      "CategoryCandidate": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "parent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "parent_name"
+        ],
+        "title": "CategoryCandidate",
+        "description": "A category that suits a row."
+      },
       "CategoryColumn": {
         "properties": {
           "name": {
@@ -1927,6 +1997,19 @@
         ],
         "title": "CategoryKind",
         "description": "What a category means in a budget, in the order of the page. A code never changes."
+      },
+      "CategoryReason": {
+        "type": "string",
+        "enum": [
+          "one_possible",
+          "several_possible",
+          "no_payee",
+          "type_unknown",
+          "none_chosen",
+          "none_suitable"
+        ],
+        "title": "CategoryReason",
+        "description": "Why a row has a suggested category, or why it has none. A code never changes its meaning."
       },
       "CategoryToAdd": {
         "properties": {
@@ -3590,6 +3673,138 @@
         "title": "Reference",
         "description": "A part of a text that can change every time and says nothing about the payee."
       },
+      "RowAnswer": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "original_text": {
+            "type": "string",
+            "title": "Original Text"
+          },
+          "cleaned_text": {
+            "type": "string",
+            "title": "Cleaned Text"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "type_reason": {
+            "$ref": "#/components/schemas/TypeReasonAnswer"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowPayeeAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "file_id": {
+            "type": "string",
+            "title": "File Id"
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "bank_payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Payee"
+          },
+          "bank_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Category"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RowState"
+          },
+          "category": {
+            "$ref": "#/components/schemas/RowCategoryAnswer"
+          },
+          "asks_each_time": {
+            "type": "boolean",
+            "title": "Asks Each Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "date",
+          "amount",
+          "currency_code",
+          "original_text",
+          "cleaned_text",
+          "type",
+          "type_reason",
+          "payee",
+          "id",
+          "file_id",
+          "account_id",
+          "bank_payee",
+          "bank_category",
+          "state",
+          "category",
+          "asks_each_time"
+        ],
+        "title": "RowAnswer",
+        "description": "An open row with everything that the program found out about it."
+      },
+      "RowCategoryAnswer": {
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/CategoryReason"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "candidates"
+        ],
+        "title": "RowCategoryAnswer",
+        "description": "The category that a row could have and why. A single candidate is the suggestion."
+      },
       "RowPayeeAnswer": {
         "properties": {
           "reason": {
@@ -3635,6 +3850,202 @@
         ],
         "title": "RowProblem",
         "description": "Why a row cannot be read. A code never changes its meaning."
+      },
+      "RowState": {
+        "type": "string",
+        "enum": [
+          "needs_review",
+          "before_changeover"
+        ],
+        "title": "RowState",
+        "description": "What happens to a row next. A code never changes its meaning."
+      },
+      "RowsAnswer": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RowAnswer"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "found": {
+            "type": "integer",
+            "title": "Found"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/StateCount"
+            },
+            "type": "array",
+            "title": "States"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "rows",
+          "found",
+          "states"
+        ],
+        "title": "RowsAnswer",
+        "description": "A part of the rows that were found, by date."
+      },
+      "RowsToFind": {
+        "properties": {
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "first_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Date"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_payee": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Payee"
+          },
+          "has_category": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Category"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "bank_category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Category"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 100
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RowsToFind",
+        "description": "Which rows to send. Everything that is left out does not matter."
       },
       "SessionAnswer": {
         "properties": {
@@ -3763,6 +4174,24 @@
         ],
         "title": "StarterCategoryAnswer",
         "description": "A category of the starter list, with those below it."
+      },
+      "StateCount": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/RowState"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "rows"
+        ],
+        "title": "StateCount",
+        "description": "How many open rows are in a state."
       },
       "StatusColumn": {
         "properties": {

@@ -11,8 +11,8 @@ from pydantic import (
     model_validator,
 )
 
-from transaction_classification.application.categories import CategoryKind, StarterCategory
-from transaction_classification.core.categories import has_forbidden_character
+from transaction_classification.application.categories import StarterCategory
+from transaction_classification.core.categories import CategoryKind, has_forbidden_character
 from transaction_classification.core.cleanup import simple_text
 
 

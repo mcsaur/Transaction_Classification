@@ -3,7 +3,9 @@
 import contextlib
 import re
 import sqlite3
+import threading
 import uuid
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from datetime import date
 from pathlib import Path
@@ -91,19 +93,50 @@ class SettingsFile:
         self._folder = folder
         self.local_user_id = local_user_id
         self.copy_before_upgrade = copy  # only if this start upgraded the file
+        self._changes = _ChangeCount()
 
     def for_user(self, user_id: str) -> UserSettings:
         """Return the settings of one user."""
-        return UserSettings(self._engine, user_id, self._folder)
+        return UserSettings(self._engine, user_id, self._folder, self._changes)
+
+
+class _ChangeCount:
+    """Counts the saved changes of each user that can concern open rows."""
+
+    def __init__(self) -> None:
+        self._counts = Counter[str]()
+        self._lock = threading.Lock()
+
+    def add(self, user_id: str) -> None:
+        with self._lock:
+            self._counts[user_id] += 1
+
+    def of(self, user_id: str) -> int:
+        with self._lock:
+            return self._counts[user_id]
 
 
 class UserSettings:
     """Reads and writes the settings of one user. Every statement names this user."""
 
-    def __init__(self, engine: sa.Engine, user_id: str, folder: Path) -> None:
+    def __init__(
+        self, engine: sa.Engine, user_id: str, folder: Path, changes: _ChangeCount
+    ) -> None:
         self._engine = engine
         self._user_id = user_id
         self._folder = folder
+        self._changes = changes
+
+    def row_changes(self) -> int:
+        """Return a number that grows with each saved change that can concern open rows."""
+        return self._changes.of(self._user_id)
+
+    @contextlib.contextmanager
+    def _changing_rows(self) -> Iterator[sa.Connection]:
+        """Save something that can concern open rows, and count it once it is saved."""
+        with self._engine.begin() as connection:
+            yield connection
+        self._changes.add(self._user_id)
 
     def accounts(self) -> list[Account]:
         """Return all accounts, sorted by name."""
@@ -146,7 +179,7 @@ class UserSettings:
         Raise AccountNotFoundError, NameTakenError, or OldRevisionError if revision is not the
         current one.
         """
-        with _explained(), self._engine.begin() as connection:
+        with _explained(), self._changing_rows() as connection:
             return self._change_account(connection, account_id, revision, change)
 
     def try_bank(self, account_id: str, institution: str) -> BankRename:
@@ -166,7 +199,7 @@ class UserSettings:
         the same errors as change_account.
         """
         # One transaction for everything. Any error takes all of it back, also the bank name.
-        with _explained(), self._engine.begin() as connection:
+        with _explained(), self._changing_rows() as connection:
             # Planned here and not when the user was asked: another tab can have changed the texts.
             before = self._account(connection, account_id)
             rename = self._plan_rename(
@@ -360,7 +393,7 @@ class UserSettings:
             is_active=1,
             revision=1,
         )
-        with _explained(), self._engine.begin() as connection:
+        with _explained(), self._changing_rows() as connection:
             connection.execute(query)
             for alias in new.aliases:
                 self._add_alias(connection, payee_id, alias)
@@ -377,7 +410,7 @@ class UserSettings:
         values.pop("category_ids", None)  # they have their own table
         if "name" in change:
             values["name_key"] = simple_text(change["name"])
-        with _explained(), self._engine.begin() as connection:
+        with _explained(), self._changing_rows() as connection:
             self._change_payee(connection, payee_id, revision, values)
             if "category_ids" in change:
                 table = CategoryTable(connection, self._user_id)
@@ -386,7 +419,7 @@ class UserSettings:
 
     def delete_payee(self, payee_id: str, revision: int) -> None:
         """Remove a payee and its texts completely. Raise PayeeNotFoundError or OldRevisionError."""
-        with self._engine.begin() as connection:
+        with self._changing_rows() as connection:
             self._change_payee(connection, payee_id, revision, {})
             for table, column in (
                 (payee_aliases, "payee_id"),
@@ -404,7 +437,7 @@ class UserSettings:
 
         Raise PayeeNotFoundError, AliasTakenError, WrongIdentifyingTextError or OldRevisionError.
         """
-        with _explained(), self._engine.begin() as connection:
+        with _explained(), self._changing_rows() as connection:
             self._change_payee(connection, payee_id, revision, {})
             self._add_alias(connection, payee_id, new)
             return self._payees(connection, payee_id)[0]
@@ -413,7 +446,7 @@ class UserSettings:
         self, payee_id: str, revision: int, alias_id: str, change: AliasChange
     ) -> Payee:
         """Save what is in the change of a text. Raise the same errors as add_alias."""
-        with _explained(), self._engine.begin() as connection:
+        with _explained(), self._changing_rows() as connection:
             self._change_payee(connection, payee_id, revision, {})
             # Taken out first, so that the text is not in its own way. All or nothing.
             old = self._remove_alias(connection, payee_id, alias_id)
@@ -427,7 +460,7 @@ class UserSettings:
 
     def delete_alias(self, payee_id: str, revision: int, alias_id: str) -> Payee:
         """Remove a text of a payee. Raise PayeeNotFoundError or OldRevisionError."""
-        with self._engine.begin() as connection:
+        with self._changing_rows() as connection:
             self._change_payee(connection, payee_id, revision, {})
             self._remove_alias(connection, payee_id, alias_id)
             return self._payees(connection, payee_id)[0]
@@ -534,12 +567,12 @@ class UserSettings:
 
         Raise CategoryNameTakenError, WrongParentError or ArchivedParentError.
         """
-        with self._engine.begin() as connection:
+        with self._changing_rows() as connection:
             return CategoryTable(connection, self._user_id).add(new)
 
     def add_starter_categories(self, starter: Sequence[StarterCategory]) -> list[Category]:
         """Save the starter list, all or nothing. Raise CategoriesExistError if there are any."""
-        with self._engine.begin() as connection:
+        with self._changing_rows() as connection:
             table = CategoryTable(connection, self._user_id)
             table.add_starter(starter)
             return table.all()
@@ -549,7 +582,7 @@ class UserSettings:
 
         Raise CategoryNotFoundError, OldRevisionError, or the same errors as add_category.
         """
-        with self._engine.begin() as connection:
+        with self._changing_rows() as connection:
             return CategoryTable(connection, self._user_id).change(category_id, revision, change)
 
     def delete_category(self, category_id: str, revision: int) -> None:
@@ -557,7 +590,7 @@ class UserSettings:
 
         Raise CategoryNotFoundError, CategoryInUseError or OldRevisionError.
         """
-        with self._engine.begin() as connection:
+        with self._changing_rows() as connection:
             CategoryTable(connection, self._user_id).delete(category_id, revision)
 
     def merge_category(self, category_id: str, revision: int, into_id: str) -> int:
@@ -566,7 +599,7 @@ class UserSettings:
         Return how many payees changed. Raise CategoryNotFoundError, CannotMergeError,
         ArchivedCategoryError or OldRevisionError.
         """
-        with self._engine.begin() as connection:
+        with self._changing_rows() as connection:
             return CategoryTable(connection, self._user_id).merge(category_id, revision, into_id)
 
     def copies(self) -> list[str]:

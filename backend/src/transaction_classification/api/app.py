@@ -21,6 +21,7 @@ from transaction_classification.api.layouts import layouts_routes
 from transaction_classification.api.page import page_routes
 from transaction_classification.api.payees import payees_routes
 from transaction_classification.api.preferences import preferences_routes
+from transaction_classification.api.review import review_routes
 from transaction_classification.api.revisions import revision_in
 from transaction_classification.api.session import session_routes
 from transaction_classification.application.categories import StarterCategory
@@ -89,6 +90,7 @@ def create_api(
     api.include_router(payees_routes(settings))
     api.include_router(preferences_routes(settings))
     api.include_router(session_routes(session))
+    api.include_router(review_routes(session))
 
     @api.post("/quit", status_code=204)
     def quit_program(if_match: Annotated[str | None, Header()] = None) -> None:

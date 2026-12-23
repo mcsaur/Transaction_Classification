@@ -24,7 +24,7 @@ from transaction_classification.application.reading import (
 )
 from transaction_classification.application.row_payees import NameCount, PayeesInUse, RowGroup
 from transaction_classification.application.session import FileState, Session, SessionState
-from transaction_classification.core.payees import PayeeReason, TextMatch
+from transaction_classification.core.payees import PayeeReason, RowPayee, TextMatch
 from transaction_classification.core.transactions import BankTransaction
 from transaction_classification.core.types import (
     Direction,
@@ -398,7 +398,9 @@ def session_routes(session: Session) -> APIRouter:
         payees = session.payees_in_use()
         return FileRows(
             first_transactions=[
-                _transaction(one, _payee(payees, RowGroup.of(file.account_id, one)))
+                transaction_answer(
+                    one, payee_answer(payees, payees.of(RowGroup.of(file.account_id, one)))
+                )
                 for one in content.transactions[:FIRST_TRANSACTIONS]
             ],
             skipped=list(content.skipped),
@@ -547,7 +549,9 @@ def _preview(found: Preview) -> PreviewAnswer:
             totals=_totals(found.totals),
             skipped=len(content.skipped),
             invalid=len(content.invalid),
-            first_transactions=[_transaction(one) for one in content.transactions[:ROWS_SHOWN]],
+            first_transactions=[
+                transaction_answer(one) for one in content.transactions[:ROWS_SHOWN]
+            ],
             invalid_rows=[
                 InvalidRowAnswer(line=one.line, problem=one.problem, column=one.column)
                 for one in content.invalid
@@ -582,8 +586,8 @@ def _names(names: tuple[NameCount, ...]) -> list[NameAnswer]:
     return [NameAnswer(name=one.name, rows=one.rows) for one in names]
 
 
-def _payee(payees: PayeesInUse, group: RowGroup) -> RowPayeeAnswer:
-    found = payees.of(group)
+def payee_answer(payees: PayeesInUse, found: RowPayee) -> RowPayeeAnswer:
+    """Return the payee of a row with the names of the candidates."""
     return RowPayeeAnswer(
         reason=found.reason,
         candidates=[PayeeCandidate(id=one, name=payees.names[one]) for one in found.candidates],
@@ -594,7 +598,10 @@ def _payee(payees: PayeesInUse, group: RowGroup) -> RowPayeeAnswer:
     )
 
 
-def _transaction(one: BankTransaction, payee: RowPayeeAnswer | None = None) -> TransactionAnswer:
+def transaction_answer(
+    one: BankTransaction, payee: RowPayeeAnswer | None = None
+) -> TransactionAnswer:
+    """Return a transaction as the page shows it."""
     decision = one.type_decision
     pattern = decision.pattern
     return TransactionAnswer(
