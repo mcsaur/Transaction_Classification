@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Fifth part of M4-02: the "always" choices on the Payees page. M4-02 is done.
+
+- The page lists the choices of each payee. The user can change category and type, switch a choice off or on, and delete it. A choice with an archived category says why it does nothing.
+- Several changes of one payee in a row are never refused. A change in another tab is not overwritten.
+- New in the API: `suitable_types` for each choice.
+- Packages that are added by hand must also be at least seven days old (AGENTS.md, Technology and Standards).
+
 Addition to part 4 of M4-02, and more automatic checks.
 
 - If the selected rows come from different banks and have different names, the form explains that each bank needs its own text, instead of suggesting a shared start. Rows that the payee recognizes already need no text.

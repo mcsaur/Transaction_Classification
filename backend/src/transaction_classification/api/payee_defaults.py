@@ -1,5 +1,6 @@
 """Reads, saves, changes and deletes the "always" choices of the user."""
 
+from dataclasses import asdict
 from datetime import date
 from typing import Annotated, TypedDict, cast
 
@@ -13,6 +14,8 @@ from transaction_classification.application.payee_defaults import (
     PayeeDefaultChange,
 )
 from transaction_classification.application.settings import Settings
+from transaction_classification.core.categories import CategoryKind
+from transaction_classification.core.review import suitable_types
 from transaction_classification.core.types import Direction, TransactionType
 
 type Revision = Annotated[str, Header()]
@@ -56,6 +59,8 @@ class PayeeDefaultAnswer(BaseModel):
     is_active: bool
     created_on: date
     payee_revision: int
+    # The types that can be chosen with a category of each kind, for money in this direction.
+    suitable_types: dict[CategoryKind, list[TransactionType]]
 
 
 def payee_defaults_routes(settings: Settings) -> APIRouter:
@@ -65,10 +70,7 @@ def payee_defaults_routes(settings: Settings) -> APIRouter:
     # No "async": reading the file would stop all other requests for that time.
     @routes.get("/payee-defaults")
     def get_payee_defaults() -> list[PayeeDefaultAnswer]:
-        return [
-            PayeeDefaultAnswer.model_validate(one, from_attributes=True)
-            for one in settings.payee_defaults()
-        ]
+        return [_described(one) for one in settings.payee_defaults()]
 
     # If-Match has the revision of the payee, here and below.
     @routes.post("/payee-defaults", status_code=201)
@@ -97,4 +99,8 @@ def payee_defaults_routes(settings: Settings) -> APIRouter:
 
 def _answer(default: PayeeDefault, response: Response) -> PayeeDefaultAnswer:
     response.headers["ETag"] = revision_out(default.payee_revision)
-    return PayeeDefaultAnswer.model_validate(default, from_attributes=True)
+    return _described(default)
+
+
+def _described(default: PayeeDefault) -> PayeeDefaultAnswer:
+    return PayeeDefaultAnswer(**asdict(default), suitable_types=suitable_types(default.direction))

@@ -1478,6 +1478,10 @@ export interface components {
             created_on: string;
             /** Payee Revision */
             payee_revision: number;
+            /** Suitable Types */
+            suitable_types: {
+                [key: string]: components["schemas"]["TransactionType"][];
+            };
         };
         /**
          * PayeeDefaultToChange

@@ -217,7 +217,7 @@ A correction offers "just this one" (selected at first; "just these" for several
 - **If it is refused:** nothing is saved or decided. The page keeps what the user entered, names the rows that would not be recognized, and offers "just these" instead.
 - **Effect:** matching rows are ready without review, in this session at once and in all later ones. The reason reads "You chose Automobile:Gas for Mobil on 15 December". The year is added if it is not the current one: "on 15 December 2026".
 - **Rules win:** with the gas station rule above, CAD 8.75 at Mobil is suggested as snacks and CAD 60.00 is gas.
-- **Changing it:** the payee page lists all choices. A new one for the same payee, direction and account replaces the old one, also one that is switched off.
+- **Changing it:** the payee page lists all choices. The user can choose another category or type, switch a choice off, or delete it. The page offers only what suits the direction, and never changes the type by itself. A new one for the same payee, direction and account replaces the old one, also one that is switched off.
 - **Undo:** the rows are as before at once. Then the page offers to remove the choice, or to bring back the one that it replaced. A new payee and its text stay, and the page says so.
 - **An archived category:** the choice stays saved but makes nothing ready, and the row says why.
 

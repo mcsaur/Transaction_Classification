@@ -7,6 +7,7 @@ import type {
   Account,
   BankCategories,
   PayeeDefault,
+  PayeeDefaultChange,
   BankRename,
   Category,
   Decision,
@@ -50,6 +51,12 @@ export function payeeDefault(
     is_active: true,
     created_on: "2026-12-15",
     payee_revision: 1,
+    suitable_types: {
+      expense: ["expense", "fee", "refund"],
+      income: [],
+      transfer: ["transfer_candidate"],
+      neutral: ["expense", "transfer_candidate"],
+    },
   };
 }
 
@@ -65,6 +72,8 @@ export class FakeProgram {
   categories: Category[] = [];
   /** The user's "always" choices. */
   payeeDefaults: PayeeDefault[] = [];
+  /** Answers the change of a choice instead of the program. */
+  onChangeChoice: (() => Response) | null = null;
   /** The user's categories for those of the banks, and what the open files contain. */
   bankCategories: BankCategories = { revision: 1, mappings: [] };
   openBankCategories: OpenBankCategories = {
@@ -241,6 +250,8 @@ export class FakeProgram {
           return this.mergeCategory(path.split("/").at(-2), init);
         if (path.startsWith("/api/v1/categories/"))
           return this.changeCategory(path.split("/").at(-1), init);
+        if (path.startsWith("/api/v1/payee-defaults/"))
+          return this.changeChoice(path.split("/").at(-1), init);
         if (path.startsWith("/api/v1/payees/"))
           return this.changePayee(path.split("/").slice(4), init);
         if (request.startsWith("POST /api/v1/session/files/"))
@@ -571,8 +582,41 @@ export class FakeProgram {
         text.id === textId ? savedText({ ...text, ...change }, textId) : text,
       );
     this.payees = this.payees.map((one) => (one === old ? payee : one));
+    this.payeeDefaults = this.payeeDefaults.map((one) =>
+      one.payee_id === id ? { ...one, payee_revision: payee.revision } : one,
+    );
     this.somethingChanged();
     return Response.json(payee);
+  }
+
+  /** Changes or deletes an "always" choice. That is a change of its payee. */
+  private async changeChoice(
+    id: string | undefined,
+    init?: RequestInit,
+  ): Promise<Response> {
+    const { change, revision, refused } =
+      this.receive<PayeeDefaultChange>(init);
+    if (refused) return refused;
+    if (this.onChangeChoice) return this.onChangeChoice();
+    const old = this.payeeDefaults.find((one) => one.id === id);
+    const payee = this.payees.find((one) => one.id === old?.payee_id);
+    if (!old || !payee) return refuse(404, "NOT_FOUND");
+    if (revision !== `"${String(payee.revision)}"`)
+      return refuse(412, "OLD_REVISION");
+    const next = payee.revision + 1;
+    this.payees = this.payees.map((one) =>
+      one === payee ? { ...one, revision: next } : one,
+    );
+    this.payeeDefaults = this.payeeDefaults
+      .filter((one) => one !== old || init?.method !== "DELETE")
+      .map((one) => (one === old ? { ...one, ...change } : one))
+      .map((one) =>
+        one.payee_id === payee.id ? { ...one, payee_revision: next } : one,
+      );
+    this.somethingChanged();
+    return init?.method === "DELETE"
+      ? new Response(null, { status: 204 })
+      : Response.json(this.payeeDefaults.find((one) => one.id === id));
   }
 
   private async addCategory(init?: RequestInit): Promise<Response> {
