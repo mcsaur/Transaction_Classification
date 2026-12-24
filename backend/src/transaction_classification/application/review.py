@@ -330,7 +330,7 @@ def review(
                 choice=choice,
             )
         )
-    people = {one.id for one in payees if one.kind is PayeeKind.PERSON}
+    people = {one.id for one in payees if one.kind is PayeeKind.PERSON and one.ask_each_time}
     found = _with_refunds(found, usable, chosen, possible, of_bank, people)
     # Rows of one day stay in the order of the files.
     found.sort(key=lambda one: one.transaction.date)
