@@ -9,7 +9,6 @@ import { LeftCategories, LeftTexts, textsAnd } from "@/components/rename-bank";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
 import type { Account } from "@/lib/api";
-import { count } from "@/lib/session";
 
 /** Lists the accounts, and adds and changes them. One form is open at a time. */
 export function AccountsPage() {
@@ -106,12 +105,15 @@ export function AccountsPage() {
 function describeSaved({ name, moved }: SavedAccount): string {
   const { taken = 0, categories_taken: categories = 0 } = moved?.texts ?? {};
   const left = moved?.texts.left.length ?? 0;
+  const categoriesLeft = moved?.texts.categories_left.length ?? 0;
   return [
     `${name} was saved.`,
     moved &&
       taken + categories > 0 &&
       `${textsAnd(taken, categories)} taken to ${moved.newBank}.`,
-    moved && left > 0 && `${count(left, "text")} left at ${moved.oldBank}.`,
+    moved &&
+      left + categoriesLeft > 0 &&
+      `${textsAnd(left, categoriesLeft)} left at ${moved.oldBank}.`,
   ]
     .filter(Boolean)
     .join(" ");

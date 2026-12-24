@@ -123,6 +123,7 @@ def test_a_row_comes_with_everything_that_was_found_out(page: TestClient) -> Non
     assert row["category"] == {
         "reason": "one_possible",
         "candidates": [{"id": food, "name": "Food", "parent_name": "Animals"}],
+        "archived_match": None,
     }
     assert row["file_id"] == page.get(SESSION).json()["files"][0]["id"]
     assert {
@@ -191,7 +192,7 @@ def test_a_row_keeps_its_id_while_a_file_contains_it(page: TestClient) -> None:
     assert after["file_id"] == second.rpartition("/")[2] != before["file_id"]
 
     page.delete(second, headers={"If-Match": f'"{revision(page)}"'})
-    empty = {"rows": [], "found": 0, "states": [], "undo_steps": 0}
+    empty = {"rows": [], "found": 0, "offset": 0, "states": [], "undo_steps": 0}
     empty["confirmed_before_changeover"] = 0
     assert find(page) == {"revision": revision(page), **empty}
     open_rows(page, ["EXAMPLE PETS"], account)
@@ -265,6 +266,26 @@ def test_long_lists_come_in_parts(page: TestClient) -> None:
     assert (len(first["rows"]), first["found"]) == (100, 250)
     assert texts(first) == names[:100]
     assert (texts(second), second["found"]) == (names[200:], 250)
+
+
+def test_a_list_can_start_with_a_row_or_with_the_one_that_follows(page: TestClient) -> None:
+    open_rows(page, ["A 1", "B 1", "A 2", "B 2", "A 3"], add_account(page))
+    ids = {row["original_text"]: row["id"] for row in find(page)["rows"]}
+
+    for start, wanted, expected, offset in (
+        ("A 2", "a ", ["A 2", "A 3"], 1),
+        ("B 1", "a ", ["A 2", "A 3"], 1),  # not found, so the next one
+        ("A 1", "a ", ["A 1", "A 2", "A 3"], 0),
+        ("A 3", "b ", [], 2),
+    ):
+        answer = find(page, text=wanted, from_row_id=ids[start])
+        assert (texts(answer), answer["offset"]) == (expected, offset)
+        assert answer["found"] == (3 if wanted == "a " else 2)
+    assert texts(find(page, from_row_id=ids["B 2"], limit=1)) == ["B 2"]
+    assert find(page, offset=3)["offset"] == 3
+
+    closed = page.post(ROWS, json={"from_row_id": "someone"})
+    assert (closed.status_code, closed.json()["code"]) == (404, "NOT_FOUND")
 
 
 @pytest.mark.parametrize(

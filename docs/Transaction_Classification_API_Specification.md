@@ -122,7 +122,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 | `several_texts` | Several payees have the same text |
 | `no_cash_payee`, `several_cash_payees` | Cash, but there is no payee of that kind, or more than one |
 
-**Rows of the review.** Everything in the filter is optional: `row_ids` (exactly these rows, at most 200, as far as they are still open), `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the confirmed or suggested one), `is_before_changeover`, `bank_category`, and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time. `is_before_changeover` says that the row is older than the changeover date of its account and never exported, even if it was confirmed before the date was set; `confirmed_before_changeover` counts those confirmed rows.
+**Rows of the review.** Everything in the filter is optional: `row_ids` (exactly these rows, at most 200, as far as they are still open), `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the confirmed or suggested one), `is_before_changeover`, `bank_category`, and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `from_row_id` instead of `offset` starts with this row, or with the next one that the filter finds after it; `NOT_FOUND` if the row is not open any more. The answer says in `offset` how many of the rows found come before the first one sent. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time. `is_before_changeover` says that the row is older than the changeover date of its account and never exported, even if it was confirmed before the date was set; `confirmed_before_changeover` counts those confirmed rows.
 
 | `state` | Meaning |
 |---|---|
@@ -140,6 +140,8 @@ The category has one of these reasons:
 | `no_payee`, `type_unknown` | The payee or the type is not known |
 | `none_chosen` | The payee has no possible categories |
 | `none_suitable` | They are archived or do not suit the type (Engine Design §4.1) |
+
+`archived_match` is the category that the user mapped to the category of the bank, if it suits the type but is archived. It is never a suggestion, and the page uses it to say why there is none.
 
 **Counting names.** Each transaction counts once, also if several open files contain it. Lists have the most frequent name first, then by name, and `names_not_shown` says how many are missing. `files_not_counted` says how many open files have no account or no layout yet, so that their rows are not counted.
 
@@ -246,7 +248,7 @@ The page suggests a reference key from the bank and the name, and checks the sam
 | `is_copied` | `true` if they also stay at the old bank, because another account uses it, also one that is switched off |
 | `left` | Texts that stay at the old bank, because another payee has them at the new one. Each with both payees |
 | `unused` | How many texts the account loses because the new name is empty. They cannot be taken along |
-| `categories_taken`, `categories_left`, `categories_unused` | The same for the mapped categories of the bank (§4.4), as numbers. `categories_left` stay because the new bank has another category for them |
+| `categories_taken`, `categories_left`, `categories_unused` | The same for the mapped categories of the bank (§4.4). `categories_left` stay because the new bank has another category for them; each comes with `bank_category`, `category_id` and `new_category_id` |
 
 All of it is empty if the old name was empty or only case and spaces change. `take_texts: true` in the `PATCH` takes the texts and the mapped categories along. The program looks at the texts again at that moment, saves everything or nothing (Database Design §3), and returns under `texts` what it did. A text in `left` is not an error; the rest is saved.
 

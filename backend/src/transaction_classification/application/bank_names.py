@@ -23,6 +23,15 @@ class LeftText:
 
 
 @dataclass(frozen=True)
+class LeftCategory:
+    """A mapped category that stays at the old bank, because the new one has another for it."""
+
+    bank_category: str = field(repr=False)
+    category_id: str
+    new_category_id: str
+
+
+@dataclass(frozen=True)
 class BankRename:
     """The texts of the old bank, sorted by what happens to them if they are taken along."""
 
@@ -39,7 +48,7 @@ class BankRename:
     # The same for the mapped categories of the bank: those that are at the new bank afterwards,
     # those that stay because it has another category there, and those that the account loses.
     categories_taken: int = 0
-    categories_left: int = 0
+    categories_left: tuple[LeftCategory, ...] = ()
     categories_unused: int = 0
 
 
@@ -63,8 +72,10 @@ def plan_rename(
     if not new:
         return BankRename(new, unused=len(texts), categories_unused=len(categories))
     there = {one.bank_category: one.category_id for one in mappings if one.institution == new}
-    categories_left = sum(
-        there.get(one.bank_category, one.category_id) != one.category_id for one in categories
+    categories_left = tuple(
+        LeftCategory(one.bank_category, one.category_id, there[one.bank_category])
+        for one in categories
+        if there.get(one.bank_category, one.category_id) != one.category_id
     )
     owners = {
         (one.match, one.text): payee
@@ -92,6 +103,6 @@ def plan_rename(
         tuple(taken),
         tuple(doubles),
         tuple(left),
-        categories_taken=len(categories) - categories_left,
+        categories_taken=len(categories) - len(categories_left),
         categories_left=categories_left,
     )

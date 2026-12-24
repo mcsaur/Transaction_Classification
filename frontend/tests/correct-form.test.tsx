@@ -173,8 +173,6 @@ describe("one row", () => {
     // The other categories do not contain archived ones.
     expect(within(field("Category")).queryByText(/Old things/)).toBeNull();
 
-    await confirm();
-    expect(await screen.findByText(/Nothing is different yet/)).toBeVisible();
     await choose("Category", "Fun");
     await confirm();
     expect(
@@ -183,6 +181,22 @@ describe("one row", () => {
     expect(sent()).toEqual([
       { row_ids: ["1"], action: "correct", category_id: "fun" },
     ]);
+  });
+
+  test("a complete row can be confirmed as it is", async () => {
+    await correct(reviewRow("1"));
+    await confirm();
+    expect(await screen.findByText("1 row confirmed.")).toBeVisible();
+    expect(sent()).toEqual([{ row_ids: ["1"], action: "confirm" }]);
+  });
+
+  test("a row that is confirmed already needs a change", async () => {
+    await correct(
+      reviewRow("1", { state: "confirmed", can_be_confirmed: false }),
+    );
+    await confirm();
+    expect(await screen.findByText(/Nothing is different yet/)).toBeVisible();
+    expect(sent()).toEqual([]);
   });
 
   test("a row without payee and category needs both", async () => {
@@ -465,6 +479,21 @@ describe("the type", () => {
 });
 
 describe("several rows", () => {
+  test.each([
+    [true, [{ row_ids: ["1", "2"], action: "confirm" }]],
+    [false, []],
+  ])("without a change: all complete is %s", async (isComplete, expected) => {
+    await correct(
+      reviewRow("1"),
+      reviewRow("2", { can_be_confirmed: isComplete }),
+    );
+    await confirm();
+    await screen.findByText(
+      isComplete ? "2 rows confirmed." : /Nothing is different yet/,
+    );
+    expect(sent()).toEqual(expected);
+  });
+
   test("keep what each of them shows, and are one decision", async () => {
     await correct(reviewRow("1"), reviewRow("2"));
     expect(
@@ -626,7 +655,13 @@ describe("something changed", () => {
     await correct(reviewRow("1"));
     await choose("Type", "Fee");
     program.review = [
-      reviewRow("1", { category: { reason: "none_chosen", candidates: [] } }),
+      reviewRow("1", {
+        category: {
+          reason: "none_chosen",
+          candidates: [],
+          archived_match: null,
+        },
+      }),
     ];
     program.somethingChanged();
     await confirm();

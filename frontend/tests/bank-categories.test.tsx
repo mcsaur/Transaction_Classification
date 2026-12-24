@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Account, Category, Payee, ReviewRow } from "@/lib/api";
+import { archivedMatchOf, whatBankSays } from "@/lib/correction";
 import { describeCategory } from "@/lib/review";
 
 import {
@@ -66,6 +67,14 @@ const ZOO = {
 const FROM_BANK: ReviewRow["category"] = {
   reason: "bank_category",
   candidates: [{ id: "food", name: "Food", parent_name: null }],
+  archived_match: null,
+};
+
+/** A match that stays at the old bank. */
+const LEFT = {
+  bank_category: "zoo",
+  category_id: "fun",
+  new_category_id: "food",
 };
 
 let program: FakeProgram;
@@ -166,6 +175,9 @@ describe("matching", () => {
     const old = other.getByLabelText("zoo");
     expect(old).toHaveAccessibleDescription(/^Not in the open files/);
     expect(old).toHaveDisplayValue("Old (archived)");
+    expect(old).toHaveAccessibleDescription(
+      /archived, so it is not suggested on the page Review\./,
+    );
     const mine = within(screen.getByRole("group", { name: "Example Bank" }));
     await userEvent.selectOptions(mine.getByLabelText("zoo"), "None");
     await userEvent.click(button("Save"));
@@ -200,11 +212,81 @@ describe("matching", () => {
     expect(shown("Fast Food")).toBe("Food");
     // This one was not changed here, so it shows what the other tab did.
     expect(shown("Zoo")).toBe("None");
+    expect(field("Zoo")).toHaveAccessibleDescription(
+      /Changed in another tab\. Saved now: None\./,
+    );
+    expect(field("Fast Food")).not.toHaveAccessibleDescription(/another tab/);
+    expect(screen.getByText(/^1 match was changed/)).toHaveRole("status");
     expect(program.changes).toHaveLength(1);
 
     await userEvent.click(button("Save"));
     await screen.findByText("The bank categories were saved.");
     expect(program.bankCategories.mappings).toHaveLength(1);
+  });
+
+  test("shows the new value next to my choice, also if the match was removed", async () => {
+    program.openBankCategories.found = [];
+    program.bankCategories.mappings = [ZOO, { ...ZOO, bank_category: "park" }];
+    await openForm();
+    await userEvent.selectOptions(field("zoo"), "Food");
+    await userEvent.selectOptions(field("park"), "Food");
+    program.bankCategories = {
+      revision: 5,
+      mappings: [{ ...ZOO, category_id: "old" }],
+    };
+    await userEvent.click(button("Save"));
+
+    expect(await screen.findByText(/^2 matches were changed/)).toBeVisible();
+    expect(shown("zoo")).toBe("Food");
+    expect(field("zoo")).toHaveAccessibleDescription(
+      /Saved now: Old \(archived\)\./,
+    );
+    expect(shown("park")).toBe("Food");
+    expect(field("park")).toHaveAccessibleDescription(/Saved now: None\./);
+
+    await userEvent.click(button("Save"));
+    await screen.findByText("The bank categories were saved.");
+    expect(program.bankCategories.mappings).toEqual([
+      { ...ZOO, category_id: "food" },
+      { ...ZOO, bank_category: "park", category_id: "food" },
+    ]);
+  });
+
+  test("a change that arrives without a click is not overwritten unseen", async () => {
+    await openForm();
+    await userEvent.selectOptions(field("Zoo"), "Food");
+    program.bankCategories = {
+      revision: 5,
+      mappings: [{ ...ZOO, category_id: "old" }],
+    };
+    // Coming back to this tab loads the current state.
+    window.dispatchEvent(new Event("visibilitychange"));
+    expect(await screen.findByText(/^1 match was changed/)).toBeVisible();
+    await userEvent.click(button("Save"));
+
+    expect(await screen.findByText(/what you chose is kept/)).toBeVisible();
+    expect(program.bankCategories.revision).toBe(5);
+    await userEvent.click(button("Save"));
+    await screen.findByText("The bank categories were saved.");
+  });
+
+  test("a change made before the form was opened is not marked", async () => {
+    openPage(program, "#/categories");
+    const open = await screen.findByRole("button", {
+      name: "Match bank categories",
+    });
+    program.bankCategories = { revision: 5, mappings: [] };
+    // The saved matches arrive last, so the older ones would be shown first.
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      if (input.endsWith("/bank-category-mappings"))
+        await new Promise((done) => setTimeout(done, 100));
+      return program.fetch(input, init);
+    });
+    await userEvent.click(open);
+    await waitFor(() => {
+      expect(shown("Zoo")).toBe("None");
+    });
+    expect(screen.queryByText(/another tab/)).toBeNull();
   });
 
   test("says if a category was archived in another tab", async () => {
@@ -291,7 +373,10 @@ describe("a matched category", () => {
       ...NO_TEXTS,
       taken: 2,
       categories_taken: 1,
-      categories_left: 2,
+      categories_left: [
+        LEFT,
+        { ...LEFT, bank_category: "park", new_category_id: "old" },
+      ],
     };
     openPage(program, "#/accounts");
     await userEvent.click(
@@ -311,12 +396,24 @@ describe("a matched category", () => {
     expect(
       question.getByText(/^2 bank categories stay at Example Bank/),
     ).toBeVisible();
+    expect(
+      await question.findByText(
+        '"zoo", matched to Fun. At New, it is matched to Food already.',
+      ),
+    ).toBeVisible();
     await userEvent.click(question.getByRole("button", { name: "Save" }));
 
     expect(
       await screen.findByText(/2 texts and 1 bank category taken to New\./),
     ).toBeVisible();
-    expect(screen.getByText(/^2 bank categories stay/)).toBeVisible();
+    // As with the texts: the message counts them, and they are named below it.
+    expect(
+      screen.getByText(/2 bank categories left at Example Bank\./),
+    ).toHaveRole("status");
+    expect(screen.getByText(/^"zoo", matched to Fun\./)).toBeVisible();
+    expect(
+      screen.getByText(/^"park", .* matched to Old \(archived\) already/),
+    ).toBeVisible();
     expect(program.changes.at(-1)?.change).toMatchObject({ take_texts: true });
   });
 
@@ -337,7 +434,7 @@ describe("a matched category", () => {
 
   test.each([
     [{ categories_taken: 1 }, "Take 1 bank category along"],
-    [{ categories_left: 1 }, null],
+    [{ categories_left: [LEFT] }, null],
   ])("is asked about if there is nothing else: %o", async (what, choice) => {
     program.rename = { ...NO_TEXTS, ...what };
     openPage(program, "#/accounts");
@@ -352,9 +449,9 @@ describe("a matched category", () => {
     const boxes = question.queryAllByRole("checkbox");
     expect(boxes).toHaveLength(choice ? 1 : 0);
     if (choice) expect(boxes[0]).toHaveAccessibleName(choice);
-    expect(question.queryAllByText(/bank categor.* at Example/)).toHaveLength(
-      choice ? 0 : 1,
-    );
+    expect(
+      question.queryAllByText(/^1 bank category stays at Example/),
+    ).toHaveLength(choice ? 0 : 1);
     await userEvent.click(question.getByRole("button", { name: "Save" }));
     await screen.findByText(/^One was saved/);
     const sent = program.changes.at(-1)?.change as { take_texts?: boolean };
@@ -369,12 +466,84 @@ describe("in the review", () => {
     );
   });
 
-  async function openCorrection() {
+  test("an archived match says why nothing is suggested", async () => {
+    const archived = {
+      reason: "no_payee",
+      candidates: [],
+      archived_match: { id: "old", name: "Old", parent_name: null },
+    } as const;
+    const why =
+      "You matched the bank's category to Old, but it is archived, so it is not suggested.";
+    const category = { ...archived, candidates: [] };
+    expect(describeCategory(reviewRow("1", { category }))).toBe(
+      `No category yet, because the payee is not known. ${why}`,
+    );
+    expect(
+      describeCategory(
+        reviewRow("1", {
+          category: { ...FROM_BANK, archived_match: archived.archived_match },
+        }),
+      ),
+    ).not.toContain("archived");
+
+    await openCorrection(category);
+    expect(field("Category")).toHaveAccessibleDescription(
+      new RegExp(`^Your bank says: Pharmacy\\. ${why}`),
+    );
+    await userEvent.selectOptions(field("Category"), "Food");
+    expect(field("Category")).not.toHaveAccessibleDescription(/archived/);
+    await userEvent.selectOptions(field("Category"), "Choose");
+    expect(field("Category")).toHaveAccessibleDescription(/archived/);
+    // Several categories of the payee suit, so that is why none is suggested.
+    await userEvent.selectOptions(field("Payee"), "Example Mall");
+    expect(shown("Category")).toBe("Choose");
+    expect(field("Category")).not.toHaveAccessibleDescription(/archived/);
+    // The payee gives a category, so the reason is not needed any more.
+    await userEvent.selectOptions(field("Payee"), "Example Books");
+    expect(field("Category")).not.toHaveAccessibleDescription(/archived/);
+  });
+
+  test("the form shows what the bank says, also for several rows", () => {
+    const rows = (...names: (string | null)[]) =>
+      names.map((name) => reviewRow("1", { bank_category: name }));
+    expect(whatBankSays(rows(null))).toBeUndefined();
+    expect(whatBankSays(rows("Pharmacy", null, "PHARMACY "))).toBe(
+      "Your bank says: Pharmacy.",
+    );
+    expect(whatBankSays(rows("A", "B", "C"))).toBe("Your bank says: A, B, C.");
+    expect(whatBankSays(rows("A", "B", "C", "D", "E"))).toBe(
+      "Your bank says: A, B, C and 2 others.",
+    );
+  });
+
+  test("only a match of all rows says why nothing is suggested", () => {
+    const row = (id: string | null) =>
+      reviewRow("1", {
+        category: {
+          reason: "no_payee",
+          candidates: [],
+          archived_match: id ? { id, name: id, parent_name: null } : null,
+        },
+      });
+    expect(archivedMatchOf([row("a"), row("a")])?.id).toBe("a");
+    expect(archivedMatchOf([row("a"), row("b")])).toBeNull();
+    expect(archivedMatchOf([row("a"), row(null)])).toBeNull();
+  });
+
+  async function openCorrection(category = FROM_BANK) {
     program.payees = [
       STORE,
       { ...STORE, id: "books", name: "Example Books", category_ids: ["fun"] },
+      {
+        ...STORE,
+        id: "mall",
+        name: "Example Mall",
+        category_ids: ["fun", "food"],
+      },
     ];
-    program.review = [{ ...incompleteRow("1"), category: FROM_BANK }];
+    program.review = [
+      { ...incompleteRow("1"), category, bank_category: "Pharmacy" },
+    ];
     openPage(program, "#/review");
     await userEvent.click(
       await screen.findByRole("button", { name: /^Correct: / }),
@@ -382,7 +551,9 @@ describe("in the review", () => {
     await waitFor(() => {
       expect(screen.getByRole("option", { name: "Fun" })).toBeInTheDocument();
     });
-    expect(shown("Category")).toBe("As shown: Food");
+    expect(shown("Category")).toBe(
+      category === FROM_BANK ? "As shown: Food" : "Choose",
+    );
   }
 
   test("a payee without categories keeps the suggestion of the bank", async () => {

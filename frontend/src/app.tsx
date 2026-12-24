@@ -9,6 +9,7 @@ import {
   useLayoutFileId,
   type PageName,
 } from "@/lib/navigation";
+import { createPlaceKeeper, PlaceKeeperContext } from "@/lib/review-place";
 import { applyAppearance } from "@/lib/theme";
 import { AccountsPage } from "@/pages/accounts-page";
 import { CategoriesPage } from "@/pages/categories-page";
@@ -50,6 +51,7 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
   const title = layoutOf === null ? page : "Describe a bank layout";
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(title);
+  const [keeper] = useState(createPlaceKeeper);
 
   useEffect(() => {
     document.title = `${title} - Transaction Classification`;
@@ -79,7 +81,9 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
         >
           {title}
         </h1>
-        {layoutOf === null ? <Content /> : <MappingPage fileId={layoutOf} />}
+        <PlaceKeeperContext value={keeper}>
+          {layoutOf === null ? <Content /> : <MappingPage fileId={layoutOf} />}
+        </PlaceKeeperContext>
       </main>
     </div>
   );

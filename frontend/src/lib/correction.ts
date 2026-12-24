@@ -8,6 +8,9 @@ export const KEEP = "keep";
 /** The payee is only a name for these rows. */
 export const OTHER = "other";
 
+/** More are only counted, so that the form stays short. */
+const BANK_CATEGORIES_NAMED = 3;
+
 /** What the form contains. An empty text means that the user has to choose. */
 export interface CorrectionValues {
   /** KEEP, OTHER or the id of a saved payee. */
@@ -183,6 +186,26 @@ export function categoriesOfPayee(
   return categories.filter(
     (one) => one.is_active && known.category_ids.includes(one.id),
   );
+}
+
+/** The categories that the bank sent for these rows, or undefined if it sent none. */
+export function whatBankSays(rows: ReviewRow[]): string | undefined {
+  const names = new Map<string, string>();
+  for (const { bank_category: name } of rows)
+    if (name && !names.has(simpleText(name))) names.set(simpleText(name), name);
+  const all = [...names.values()];
+  if (all.length === 0) return undefined;
+  const more = all.length - BANK_CATEGORIES_NAMED;
+  return `Your bank says: ${all.slice(0, BANK_CATEGORIES_NAMED).join(", ")}${more > 0 ? ` and ${count(more, "other")}` : ""}.`;
+}
+
+/** The archived category that all these rows would otherwise get from their bank, or null. */
+export function archivedMatchOf(rows: ReviewRow[]) {
+  const [first] = rows;
+  const archived = first?.category.archived_match ?? null;
+  return rows.every((row) => row.category.archived_match?.id === archived?.id)
+    ? archived
+    : null;
 }
 
 /** What the program is asked to do. Null: nothing is different from what the rows show. */

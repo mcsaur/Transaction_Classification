@@ -659,7 +659,7 @@ export interface components {
             /** Categories Taken */
             categories_taken: number;
             /** Categories Left */
-            categories_left: number;
+            categories_left: components["schemas"]["LeftCategoryAnswer"][];
             /** Categories Unused */
             categories_unused: number;
         };
@@ -1150,6 +1150,18 @@ export interface components {
             definition: components["schemas"]["ImportProfile"];
         };
         /**
+         * LeftCategoryAnswer
+         * @description A mapped category that stays at the old bank, because the new one has another for it.
+         */
+        LeftCategoryAnswer: {
+            /** Bank Category */
+            bank_category: string;
+            /** Category Id */
+            category_id: string;
+            /** New Category Id */
+            new_category_id: string;
+        };
+        /**
          * LeftTextAnswer
          * @description A text that stays at the old bank, because another payee has it at the new one.
          */
@@ -1560,6 +1572,7 @@ export interface components {
             reason: components["schemas"]["CategoryReason"];
             /** Candidates */
             candidates: components["schemas"]["CategoryCandidate"][];
+            archived_match: components["schemas"]["CategoryCandidate"] | null;
         };
         /**
          * RowPayeeAnswer
@@ -1594,6 +1607,8 @@ export interface components {
             rows: components["schemas"]["RowAnswer"][];
             /** Found */
             found: number;
+            /** Offset */
+            offset: number;
             /** States */
             states: components["schemas"]["StateCount"][];
             /** Confirmed Before Changeover */
@@ -1648,6 +1663,8 @@ export interface components {
              * @default 0
              */
             offset: number;
+            /** From Row Id */
+            from_row_id?: string | null;
             /**
              * Limit
              * @default 100

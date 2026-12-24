@@ -5,7 +5,7 @@ follow (M4-02, M6).
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from transaction_classification.core.categories import CategoryKind
@@ -67,6 +67,8 @@ class RowCategory:
     reason: CategoryReason
     # The categories that suit the row. A single one is suggested. Of several, the user chooses.
     candidates: tuple[str, ...] = ()
+    # The user chose this one for the category of the bank, but archived it. So it is not suggested.
+    archived_match: str | None = None
 
     @property
     def category_id(self) -> str | None:
@@ -85,9 +87,13 @@ def suggest_category(
     payee are stronger too, because banks are sometimes wrong.
     """
     found = _of_payee(row_type, possible)
-    if not found.candidates and from_bank and _is_suitable(from_bank, row_type):
-        return RowCategory(CategoryReason.BANK_CATEGORY, (from_bank.id,))
-    return found
+    if from_bank is None or from_bank.kind not in SUITABLE_KINDS[row_type]:
+        return found
+    if not from_bank.is_active:
+        return replace(found, archived_match=from_bank.id)
+    if found.candidates:
+        return found
+    return RowCategory(CategoryReason.BANK_CATEGORY, (from_bank.id,))
 
 
 def _is_suitable(category: PossibleCategory, row_type: TransactionType) -> bool:

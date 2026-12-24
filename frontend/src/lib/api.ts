@@ -7,6 +7,7 @@ export type NewAccount = components["schemas"]["AccountToAdd"];
 export type AccountChange = components["schemas"]["AccountToChange"];
 export type ChangedAccount = components["schemas"]["ChangedAccountAnswer"];
 export type BankRename = components["schemas"]["BankRenameAnswer"];
+export type LeftCategory = components["schemas"]["LeftCategoryAnswer"];
 export type LeftText = components["schemas"]["LeftTextAnswer"];
 export type Session = components["schemas"]["SessionAnswer"];
 export type OpenFile = components["schemas"]["FileAnswer"];
@@ -278,9 +279,12 @@ export async function tryText(
 /** Returns a part of the open rows. The filter is in the body, because it can contain a name. */
 export async function findRows(
   wanted: RowsToFind,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<FoundRows> {
-  const answer = await ask("/session/rows", { ...asPost(wanted), signal });
+  const answer = await ask("/session/rows", {
+    ...asPost(wanted),
+    ...(signal && { signal }),
+  });
   return (await answer.json()) as FoundRows;
 }
 

@@ -5,9 +5,15 @@ import { CategoriesByKind } from "@/components/category-options";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
 import { useAccounts } from "@/lib/accounts";
-import type { BankCategories, Category, OpenBankCategories } from "@/lib/api";
+import {
+  ApiError,
+  type BankCategories,
+  type Category,
+  type OpenBankCategories,
+} from "@/lib/api";
 import {
   banksToMatch,
+  changedSince,
   useBankCategories,
   useOpenBankCategories,
   useSaveBankCategories,
@@ -15,7 +21,7 @@ import {
   withChoices,
   type ToMatch,
 } from "@/lib/bank-categories";
-import { pathOf, useCategories } from "@/lib/categories";
+import { nameOf, useCategories } from "@/lib/categories";
 import { banksOf } from "@/lib/payees";
 import { count } from "@/lib/session";
 
@@ -26,9 +32,11 @@ interface BankCategoriesFormProps {
 
 /** Chooses one of the user's categories for each category that a bank sends. */
 export function BankCategoriesForm(props: BankCategoriesFormProps) {
-  const { data: saved, isError } = useBankCategories();
+  // An older state would look as if another tab had changed something.
+  const { data: saved, isError, isFetchedAfterMount } = useBankCategories();
   const { data: open, isError: isOpenError } = useOpenBankCategories();
-  if (saved && open) return <LoadedForm {...props} saved={saved} open={open} />;
+  if (saved && isFetchedAfterMount && open)
+    return <LoadedForm {...props} saved={saved} open={open} />;
   return isError || isOpenError ? (
     <p role="alert">
       The bank categories cannot be shown. The program may have stopped.
@@ -48,6 +56,10 @@ function LoadedForm({
   const { data: accounts = [] } = useAccounts();
   const { data: categories = [] } = useCategories();
   const { mutateAsync: save } = useSaveBankCategories();
+  const { refetch } = useBankCategories();
+  const [before] = useState(saved.mappings);
+  // Not the newest one: it can arrive without a click, and must not be overwritten unseen.
+  const [revision, setRevision] = useState(saved.revision);
   // Only what the user chose here. Everything else follows a change in another tab.
   const [choices, setChoices] = useState<ReadonlyMap<string, string>>(
     new Map(),
@@ -55,9 +67,10 @@ function LoadedForm({
   const form = useForm({ defaultValues: { first: "" } });
   const content = useRef<HTMLDivElement>(null);
   const banks = useMemo(
-    () => banksToMatch(saved.mappings, open, banksOf(accounts)),
-    [saved, open, accounts],
+    () => banksToMatch(saved.mappings, open, banksOf(accounts), before),
+    [saved, open, accounts, before],
   );
+  const changed = changedSince(before, banks);
   const withoutBank = open.found
     .filter((one) => one.institution === "")
     .reduce((sum, { rows }) => sum + rows, 0);
@@ -75,9 +88,11 @@ function LoadedForm({
       return;
     }
     try {
-      await save({ all, revision: saved.revision });
+      await save({ all, revision });
       onSaved("The bank categories were saved.");
     } catch (error) {
+      if (error instanceof ApiError && error.code === "OLD_REVISION")
+        setRevision((await refetch()).data?.revision ?? revision);
       form.setError("root", { message: whyNotMatched(error) });
     }
   }
@@ -100,6 +115,10 @@ function LoadedForm({
           suggests it on the page Review if the payee gives no category, and
           never confirms it by itself.
         </p>
+        <p role="status" className="text-sm font-medium empty:-mb-4">
+          {changed.size > 0 &&
+            `${changed.size === 1 ? "1 match was" : `${String(changed.size)} matches were`} changed in another tab. Each is marked below.`}
+        </p>
         {banks.length === 0 && (
           <p className="text-sm">
             There is nothing to match. Open a file of a bank that sends
@@ -118,6 +137,7 @@ function LoadedForm({
                   toMatch={one}
                   value={choices.get(one.key) ?? one.categoryId}
                   categories={categories}
+                  isChanged={changed.has(one.key)}
                   onChange={(id) => {
                     setChoices((before) => new Map(before).set(one.key, id));
                   }}
@@ -156,21 +176,35 @@ function LoadedForm({
 }
 
 function Match({
-  toMatch: { name, rows },
+  toMatch: { name, rows, categoryId },
   value,
   categories,
+  isChanged,
   onChange,
 }: {
   toMatch: ToMatch;
   value: string;
   categories: Category[];
+  /** Another tab saved something else since the form was opened. */
+  isChanged: boolean;
   onChange: (id: string) => void;
 }) {
   const chosen = categories.find((one) => one.id === value);
+  const isArchived = chosen?.is_active === false;
+  const where = rows > 0 ? count(rows, "open row") : "Not in the open files";
   return (
     <Field
       label={name}
-      hint={rows > 0 ? count(rows, "open row") : "Not in the open files"}
+      hint={
+        isArchived
+          ? `${where}. This category is archived, so it is not suggested on the page Review.`
+          : where
+      }
+      note={
+        isChanged
+          ? `Changed in another tab. Saved now: ${nameOf(categories, categoryId)}.`
+          : undefined
+      }
       error={undefined}
     >
       {(input) => (
@@ -183,11 +217,7 @@ function Match({
         >
           <option value="">None</option>
           {value !== "" && !chosen?.is_active && (
-            <option value={value}>
-              {chosen
-                ? `${pathOf(categories, chosen)} (archived)`
-                : "Not there any more"}
-            </option>
+            <option value={value}>{nameOf(categories, value)}</option>
           )}
           <CategoriesByKind all={categories} />
         </select>
