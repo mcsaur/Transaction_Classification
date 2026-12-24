@@ -88,7 +88,7 @@ Use the first step that applies and show which one it was:
 | Order | Method | Source |
 |---|---|---|
 | 1 | `user` | The user set it on this row |
-| 2 | `payee_default` | An "always" choice for this payee, direction and account |
+| 2 | `payee_default` | An "always" choice for this payee, direction and account, unless the layout gives another type (§8.1) |
 | 3 | `profile_pattern` | The first matching text pattern of the bank's profile |
 | 4 | `fallback` | The profile's setting for money out and money in, marked as assumed |
 
@@ -206,14 +206,19 @@ A rule is checked data: conditions, a category and a mode.
 
 ### 8.1 Always for this payee
 
-A correction offers "just this one" (selected at first) and "always for this payee". The second saves:
+A correction offers "just this one" (selected at first; "just these" for several rows) and "always for this payee". The second saves:
 
 - **For:** the payee, money out or money in, and optionally one account. A choice for one account beats a general one.
 - **What:** type and category.
-- **Recognition:** the page shows the payee and the text that identifies it. A new payee and its text are saved in the same step; otherwise next month's row would not be recognized.
-- **Effect:** matching rows are ready without review, in this session at once and in all later ones. The reason reads "You chose Automobile:Gas for Mobil on 15 December".
+- **Recognition:** the page shows the payee and the text that identifies it. A new payee, its kind and its text are saved in the same step; otherwise next month's row would not be recognized. The same goes for a saved payee that does not recognize the row yet. Cash rows need no text.
+- **Several rows:** only if they get the same payee and go in the same direction. For one account only, they also need the same account.
+- **Effect:** matching rows are ready without review, in this session at once and in all later ones. The reason reads "You chose Automobile:Gas for Mobil on 15 December". The year is added if it is not the current one: "on 15 December 2026".
 - **Rules win:** with the gas station rule above, CAD 8.75 at Mobil is suggested as snacks and CAD 60.00 is gas.
-- **Changing it:** the payee page lists all choices. A new one replaces the old one.
+- **Changing it:** the payee page lists all choices. A new one for the same payee, direction and account replaces the old one, also one that is switched off.
+- **Undo:** the rows are as before at once. Then the page offers to remove the choice, or to bring back the one that it replaced. A new payee and its text stay, and the page says so.
+- **An archived category:** the choice stays saved but makes nothing ready, and the row says why.
+
+**A choice must not hide something else** (owner decision, 2026-12-23). It remembers which type the bank's layout gave the row for which the user made it. A later row is ready if the layout gives it the same type or the type of the choice, or if its type is only assumed or unknown. Otherwise the choice is filled in, but the row stays in review. So a possible transfer does not become spending because of an older choice for the same store, while a rent paid by e-transfer is ready if the choice was made for such a row. The row shows both types: "Your choice: spending. The bank's text looks like a transfer." "Select all" leaves it out, as for payees that are asked about each time; the user can still select it.
 
 For stores that sell everything, the page says that one category may not fit.
 
@@ -250,6 +255,7 @@ Once the user has chosen "always", the answer is saved with the payee, and nobod
 | User marked it as unknown, or left it out | Marked as unknown, or left out; never changed automatically |
 | Automatic rule | Ready |
 | "Always" choice | Ready |
+| "Always" choice, but the layout gives another type (§8.1); default of a payee that is asked about each time | Needs review, filled in |
 | Rule with `suggest`, hint or bank category | Needs review, with a suggestion |
 | Rules disagree | Needs review, with both results |
 | Nothing found, or type unknown | Needs review |
@@ -261,7 +267,7 @@ Confirming is for this session. Only "always" choices and rules are remembered.
 Each row can answer "why?" in one sentence, for example:
 
 - "Your rule *Small purchase at a gas station* suggests Food:Snacks."
-- "You chose Pets for Example Pets on 2 November."
+- "You chose Pets for Example Pets on 2 November." With the year if it is not the current one.
 - "The bank calls this *Pet Food & Supplies*, which you mapped to Pets."
 - "Assumed to be spending, because money went out."
 

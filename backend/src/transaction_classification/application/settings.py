@@ -19,6 +19,11 @@ from transaction_classification.application.categories import (
     NewCategory,
     StarterCategory,
 )
+from transaction_classification.application.payee_defaults import (
+    NewPayeeDefault,
+    PayeeDefault,
+    PayeeDefaultChange,
+)
 from transaction_classification.application.payees import (
     AliasChange,
     NewAlias,
@@ -221,7 +226,10 @@ class Settings(Protocol):
         """
 
     def delete_payee(self, payee_id: str, revision: int) -> None:
-        """Remove a payee and its texts completely. Raise PayeeNotFoundError or OldRevisionError."""
+        """Remove a payee with its texts and choices completely.
+
+        Raise PayeeNotFoundError or OldRevisionError.
+        """
 
     def add_alias(self, payee_id: str, revision: int, new: NewAlias) -> Payee:
         """Save another text of a payee.
@@ -236,6 +244,28 @@ class Settings(Protocol):
 
     def delete_alias(self, payee_id: str, revision: int, alias_id: str) -> Payee:
         """Remove a text of a payee. Raise PayeeNotFoundError or OldRevisionError."""
+
+    def payee_defaults(self) -> list[PayeeDefault]:
+        """Return the "always" choices by payee, those for all accounts first."""
+
+    def save_payee_default(self, payee_revision: int, new: NewPayeeDefault) -> PayeeDefault:
+        """Save a choice instead of the one for the same payee, direction and account.
+
+        Raise PayeeNotFoundError, AccountCannotBeUsedError, UnknownCategoryError,
+        ArchivedCategoryError, CategoryDoesNotSuitError, or OldRevisionError if payee_revision is
+        not the current one.
+        """
+
+    def change_payee_default(
+        self, default_id: str, payee_revision: int, change: PayeeDefaultChange
+    ) -> PayeeDefault:
+        """Save what is in the change.
+
+        Raise PayeeDefaultNotFoundError, or the same errors as save_payee_default.
+        """
+
+    def delete_payee_default(self, default_id: str, payee_revision: int) -> None:
+        """Remove a choice. Raise PayeeDefaultNotFoundError or OldRevisionError."""
 
     def categories(self) -> list[Category]:
         """Return all categories by kind and name, each main one followed by those below it."""

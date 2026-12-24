@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+First part of M4-02: saving "always" choices. The form and the rows do not use them yet.
+
+- A choice has a payee, money out or money in, all accounts or one, a type and a category. A new one for the same place replaces the old one.
+- A category with a choice cannot be deleted. A merge moves the choices, and the question before it counts them (DB-04). Deleting a payee deletes its choices, and the question counts them.
+- Table version 0008. New in the API: `/payee-defaults`, and `payee_defaults` in the answer after a merge.
+- [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md) is accepted, except for the order among rules (OD-09). OD-24, the wording, is decided.
+- Engine Design §4.1 and §8.1: an "always" choice does not make a row ready if the bank's layout gives another type. Before, it could have hidden a possible transfer.
+- API Specification §3.1: a text that takes rows from another payee is shown before saving, not refused.
+- System Architecture §4: a row that is ready can also be marked as unknown.
+
 Sixth part of M4-01: "Save and next". M4-01 is done.
 
 - "Save and next" in the form for one row saves it and opens the next row that needs review, in the order and with the filters of the list. The form shows the position, for example "Row 3 of 40 that need review".

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { DeletePayee } from "@/components/delete-payee";
+import { usePayeeDefaults } from "@/lib/payee-defaults";
 import { Field } from "@/components/field";
 import { NamesWithoutPayee } from "@/components/names-without-payee";
 import { PayeeForm, TextForm } from "@/components/payee-form";
@@ -53,6 +54,7 @@ export function PayeesPage() {
     (session?.files.length ?? 0) > 0,
   );
   const { data: copies } = useCopies();
+  const { data: defaults = [] } = usePayeeDefaults();
   const remove = useRemoveText();
   const removePayee = useDeletePayee();
   const removeCopies = useDeleteCopies();
@@ -297,6 +299,9 @@ export function PayeesPage() {
       {deleting && (
         <DeletePayee
           payee={deleting}
+          choices={
+            defaults.filter((one) => one.payee_id === deleting.id).length
+          }
           copies={copies?.names}
           onConfirm={(withCopies) => {
             void deletePayee(deleting, withCopies);

@@ -834,7 +834,7 @@
       },
       "delete": {
         "summary": "Delete Payee",
-        "description": "Remove the payee and its texts. Copies from before upgrades can still contain them.",
+        "description": "Remove the payee with its texts and choices.\n\nCopies from before upgrades can still contain them.",
         "operationId": "delete_payee",
         "parameters": [
           {
@@ -1094,6 +1094,183 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payee-defaults": {
+      "get": {
+        "summary": "Get Payee Defaults",
+        "operationId": "get_payee_defaults",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PayeeDefaultAnswer"
+                  },
+                  "title": "Response Get Payee Defaults"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Save Payee Default",
+        "description": "Save a choice. It replaces the one for the same payee, direction and account.",
+        "operationId": "save_payee_default",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayeeDefaultToSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeDefaultAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payee-defaults/{default_id}": {
+      "patch": {
+        "summary": "Change Payee Default",
+        "operationId": "change_payee_default",
+        "parameters": [
+          {
+            "name": "default_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Default Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayeeDefaultToChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeDefaultAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Payee Default",
+        "operationId": "delete_payee_default",
+        "parameters": [
+          {
+            "name": "default_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Default Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "default": {
             "description": "Any error",
@@ -3475,12 +3652,17 @@
           "bank_categories": {
             "type": "integer",
             "title": "Bank Categories"
+          },
+          "payee_defaults": {
+            "type": "integer",
+            "title": "Payee Defaults"
           }
         },
         "type": "object",
         "required": [
           "payees",
-          "bank_categories"
+          "bank_categories",
+          "payee_defaults"
         ],
         "title": "MergeAnswer",
         "description": "What a merge did."
@@ -3800,6 +3982,133 @@
         "type": "object",
         "title": "PayeeChoice",
         "description": "A saved payee, or a name that is only for these rows and is not saved."
+      },
+      "PayeeDefaultAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "payee_id": {
+            "type": "string",
+            "title": "Payee Id"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "layout_type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Created On"
+          },
+          "payee_revision": {
+            "type": "integer",
+            "title": "Payee Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "payee_id",
+          "direction",
+          "account_id",
+          "type",
+          "category_id",
+          "layout_type",
+          "is_active",
+          "created_on",
+          "payee_revision"
+        ],
+        "title": "PayeeDefaultAnswer",
+        "description": "A saved choice. A change of it is a change of the payee."
+      },
+      "PayeeDefaultToChange": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PayeeDefaultToChange",
+        "description": "What to change. Whatever is left out stays as it is."
+      },
+      "PayeeDefaultToSave": {
+        "properties": {
+          "payee_id": {
+            "type": "string",
+            "title": "Payee Id"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "layout_type": {
+            "$ref": "#/components/schemas/TransactionType"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "payee_id",
+          "direction",
+          "account_id",
+          "type",
+          "category_id",
+          "layout_type"
+        ],
+        "title": "PayeeDefaultToSave",
+        "description": "A choice for a payee, money in one direction and one account, or null for all accounts."
       },
       "PayeeKind": {
         "type": "string",

@@ -192,6 +192,55 @@ payee_categories = sa.Table(
     sqlite_strict=True,
 )
 
+# What the user chose with "always for this payee".
+payee_defaults = sa.Table(
+    "payee_defaults",
+    metadata,
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id"), primary_key=True, nullable=False),
+    sa.Column("id", sa.Text, primary_key=True, nullable=False),
+    sa.Column("payee_id", sa.Text, nullable=False),
+    sa.Column("direction", sa.Text, nullable=False),
+    # Only for this account. NULL: for all.
+    sa.Column("account_id", sa.Text),
+    sa.Column("transaction_type", sa.Text, nullable=False),
+    sa.Column("category_id", sa.Text, nullable=False),
+    # What the bank's layout gave the row for which the user chose this.
+    sa.Column("layout_type", sa.Text, nullable=False),
+    sa.Column("is_active", sa.Integer, nullable=False),
+    sa.Column("created_on", sa.Text, nullable=False),
+    sa.ForeignKeyConstraint(["user_id", "payee_id"], ["payees.user_id", "payees.id"]),
+    sa.ForeignKeyConstraint(["user_id", "account_id"], ["accounts.user_id", "accounts.id"]),
+    sa.ForeignKeyConstraint(["user_id", "category_id"], ["categories.user_id", "categories.id"]),
+    sa.CheckConstraint("direction IN ('money_out', 'money_in')"),
+    sa.CheckConstraint(
+        "transaction_type IN ('expense', 'fee', 'refund', 'income', 'transfer_candidate')"
+    ),
+    sa.CheckConstraint(
+        "layout_type IN ('expense', 'fee', 'refund', 'income', 'transfer_candidate', 'unknown')"
+    ),
+    sa.CheckConstraint("is_active IN (0, 1)"),
+    sa.CheckConstraint("created_on IS date(created_on)"),
+    # One per payee, direction and account. Two indexes, for the same reason as for categories.
+    sa.Index(
+        "payee_defaults_all_accounts",
+        "user_id",
+        "payee_id",
+        "direction",
+        unique=True,
+        sqlite_where=sa.text("account_id IS NULL"),
+    ),
+    sa.Index(
+        "payee_defaults_one_account",
+        "user_id",
+        "payee_id",
+        "direction",
+        "account_id",
+        unique=True,
+        sqlite_where=sa.text("account_id IS NOT NULL"),
+    ),
+    sqlite_strict=True,
+)
+
 # The user's own category for a category of a bank. Both texts are saved as they are compared.
 bank_category_mappings = sa.Table(
     "bank_category_mappings",

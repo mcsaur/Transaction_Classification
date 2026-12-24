@@ -18,6 +18,7 @@ from sqlalchemy.dialects.sqlite import insert
 
 from transaction_classification.adapters.bank_category_table import BankCategoryTable
 from transaction_classification.adapters.category_table import CategoryTable
+from transaction_classification.adapters.payee_default_table import PayeeDefaultTable
 from transaction_classification.adapters.tables import (
     accounts,
     app_settings,
@@ -25,6 +26,7 @@ from transaction_classification.adapters.tables import (
     import_profiles,
     payee_aliases,
     payee_categories,
+    payee_defaults,
     payees,
     users,
 )
@@ -39,6 +41,11 @@ from transaction_classification.application.categories import (
     Merged,
     NewCategory,
     StarterCategory,
+)
+from transaction_classification.application.payee_defaults import (
+    NewPayeeDefault,
+    PayeeDefault,
+    PayeeDefaultChange,
 )
 from transaction_classification.application.payees import (
     Alias,
@@ -432,12 +439,16 @@ class UserSettings:
             return self._payees(connection, payee_id)[0]
 
     def delete_payee(self, payee_id: str, revision: int) -> None:
-        """Remove a payee and its texts completely. Raise PayeeNotFoundError or OldRevisionError."""
+        """Remove a payee with its texts and choices completely.
+
+        Raise PayeeNotFoundError or OldRevisionError.
+        """
         with self._changing_rows() as connection:
             self._change_payee(connection, payee_id, revision, {})
             for table, column in (
                 (payee_aliases, "payee_id"),
                 (payee_categories, "payee_id"),
+                (payee_defaults, "payee_id"),
                 (payees, "id"),
             ):
                 connection.execute(
@@ -570,6 +581,44 @@ class UserSettings:
             )
             for row in connection.execute(query)
         ]
+
+    def payee_defaults(self) -> list[PayeeDefault]:
+        """Return the "always" choices by payee, those for all accounts first."""
+        with self._engine.begin() as connection:
+            return PayeeDefaultTable(connection, self._user_id).all()
+
+    def save_payee_default(self, payee_revision: int, new: NewPayeeDefault) -> PayeeDefault:
+        """Save a choice instead of the one for the same payee, direction and account.
+
+        Raise PayeeNotFoundError, AccountCannotBeUsedError, UnknownCategoryError,
+        ArchivedCategoryError, CategoryDoesNotSuitError, or OldRevisionError if payee_revision is
+        not the current one.
+        """
+        with self._changing_rows() as connection:
+            self._change_payee(connection, new.payee_id, payee_revision, {})
+            table = PayeeDefaultTable(connection, self._user_id)
+            return table.find(table.save(new))
+
+    def change_payee_default(
+        self, default_id: str, payee_revision: int, change: PayeeDefaultChange
+    ) -> PayeeDefault:
+        """Save what is in the change.
+
+        Raise PayeeDefaultNotFoundError, or the same errors as save_payee_default.
+        """
+        with self._changing_rows() as connection:
+            table = PayeeDefaultTable(connection, self._user_id)
+            old = table.find(default_id)
+            self._change_payee(connection, old.payee_id, payee_revision, {})
+            table.change(old, change)
+            return table.find(default_id)
+
+    def delete_payee_default(self, default_id: str, payee_revision: int) -> None:
+        """Remove a choice. Raise PayeeDefaultNotFoundError or OldRevisionError."""
+        with self._changing_rows() as connection:
+            table = PayeeDefaultTable(connection, self._user_id)
+            self._change_payee(connection, table.find(default_id).payee_id, payee_revision, {})
+            table.delete(default_id)
 
     def categories(self) -> list[Category]:
         """Return all categories by kind and name, each main one followed by those below it."""

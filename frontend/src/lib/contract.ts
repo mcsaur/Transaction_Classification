@@ -251,7 +251,9 @@ export interface paths {
         post?: never;
         /**
          * Delete Payee
-         * @description Remove the payee and its texts. Copies from before upgrades can still contain them.
+         * @description Remove the payee with its texts and choices.
+         *
+         *     Copies from before upgrades can still contain them.
          */
         delete: operations["delete_payee"];
         options?: never;
@@ -314,6 +316,45 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/payee-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Payee Defaults */
+        get: operations["get_payee_defaults"];
+        put?: never;
+        /**
+         * Save Payee Default
+         * @description Save a choice. It replaces the one for the same payee, direction and account.
+         */
+        post: operations["save_payee_default"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payee-defaults/{default_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Payee Default */
+        delete: operations["delete_payee_default"];
+        options?: never;
+        head?: never;
+        /** Change Payee Default */
+        patch: operations["change_payee_default"];
         trace?: never;
     };
     "/preferences": {
@@ -1223,6 +1264,8 @@ export interface components {
             payees: number;
             /** Bank Categories */
             bank_categories: number;
+            /** Payee Defaults */
+            payee_defaults: number;
         };
         /**
          * MergeInto
@@ -1358,6 +1401,58 @@ export interface components {
             id?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /**
+         * PayeeDefaultAnswer
+         * @description A saved choice. A change of it is a change of the payee.
+         */
+        PayeeDefaultAnswer: {
+            /** Id */
+            id: string;
+            /** Payee Id */
+            payee_id: string;
+            direction: components["schemas"]["Direction"];
+            /** Account Id */
+            account_id: string | null;
+            type: components["schemas"]["TransactionType"];
+            /** Category Id */
+            category_id: string;
+            layout_type: components["schemas"]["TransactionType"];
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created On
+             * Format: date
+             */
+            created_on: string;
+            /** Payee Revision */
+            payee_revision: number;
+        };
+        /**
+         * PayeeDefaultToChange
+         * @description What to change. Whatever is left out stays as it is.
+         */
+        PayeeDefaultToChange: {
+            type?: components["schemas"]["TransactionType"];
+            /** Category Id */
+            category_id?: string;
+            /** Is Active */
+            is_active?: boolean;
+        };
+        /**
+         * PayeeDefaultToSave
+         * @description A choice for a payee, money in one direction and one account, or null for all accounts.
+         */
+        PayeeDefaultToSave: {
+            /** Payee Id */
+            payee_id: string;
+            direction: components["schemas"]["Direction"];
+            /** Account Id */
+            account_id: string | null;
+            type: components["schemas"]["TransactionType"];
+            /** Category Id */
+            category_id: string;
+            layout_type: components["schemas"]["TransactionType"];
         };
         /**
          * PayeeKind
@@ -2852,6 +2947,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CopiesAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_payee_defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeDefaultAnswer"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_payee_default: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayeeDefaultToSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeDefaultAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_payee_default: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                default_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_payee_default: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                default_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayeeDefaultToChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayeeDefaultAnswer"];
                 };
             };
             /** @description Any error */

@@ -11,7 +11,6 @@ import {
   getOpenBankCategories,
   saveBankCategories,
   type BankCategory,
-  type Category,
   type OpenBankCategories,
 } from "@/lib/api";
 import { simpleText } from "@/lib/payees";
@@ -157,24 +156,6 @@ export function withChoices(
       bank_category: one.name,
       category_id: chosen(one),
     }));
-}
-
-/** Counts the categories of banks that are matched to this category. */
-export function countMatches(
-  matches: BankCategory[],
-  { id }: Category,
-): number {
-  return matches.filter((one) => one.category_id === id).length;
-}
-
-/** Writes what uses a category, for example "2 payees and 1 bank category". */
-export function describeUses(payees: number, bankCategories: number): string {
-  return [
-    (payees > 0 || bankCategories === 0) && count(payees, "payee"),
-    bankCategories > 0 && countBankCategories(bankCategories),
-  ]
-    .filter(Boolean)
-    .join(" and ");
 }
 
 export function countBankCategories(number: number): string {

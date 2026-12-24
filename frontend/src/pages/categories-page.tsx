@@ -8,13 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Category } from "@/lib/api";
 import {
-  countMatches,
-  describeUses,
-  useBankCategories,
-} from "@/lib/bank-categories";
-import {
   childrenOf,
-  countUses,
   KIND_NAMES,
   KINDS,
   mainCategories,
@@ -25,7 +19,7 @@ import {
   whyNoStarterList,
   whyNotDeleted,
 } from "@/lib/categories";
-import { usePayees } from "@/lib/payees";
+import { describeUses, isUsed, useCountUses } from "@/lib/uses";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,8 +40,7 @@ interface OpenForm {
 export function CategoriesPage() {
   const { data: current, isError } = useCategories();
   const { data: starter } = useStarterCategories(current?.length === 0);
-  const { data: payees = [] } = usePayees();
-  const { data: matched } = useBankCategories();
+  const usesOf = useCountUses();
   const addStarter = useAddStarterCategories();
   const remove = useDeleteCategory();
   const [open, setOpen] = useState<OpenForm | null>(null);
@@ -115,9 +108,8 @@ export function CategoriesPage() {
     },
     onDelete: setDeleting,
     uses: (category: Category) => {
-      const used = countUses(payees, category);
-      const matches = countMatches(matched?.mappings ?? [], category);
-      return used + matches > 0 ? describeUses(used, matches) : null;
+      const uses = usesOf(category);
+      return isUsed(uses) ? describeUses(uses) : null;
     },
   };
 

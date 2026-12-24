@@ -1,6 +1,6 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-22. Numbers are permanent. Nothing blocks M4-01.
+Updated 2026-12-23. Numbers are permanent. Nothing blocks M4-02.
 
 ## 1. Before transaction numbers were coded (M2-05, done)
 
@@ -11,8 +11,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner ap
 | ID | What is open | Needed at | Working answer |
 |---|---|---|---|
 | OD-33 | Looking up an unknown store | M4 for the button, P1 for the rest | Proposed: a button opens a web search for the store name only. Later an offline list of known brands. Nothing is looked up automatically (Engine Design §8.3) |
-| OD-09 | Order of rules and limits for conditions | M6 | Account before general, then priority; a tie goes to review |
-| OD-24 | Wording of "just this one" and "always for this payee" | M4 | As written |
+| OD-09 | Order of rules and limits for conditions. Also whether an automatic rule may make a row ready for a payee that is asked about each time | M6 | Account before general, then priority; a tie goes to review |
 
 ## 3. Before the first release
 
@@ -58,6 +57,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner ap
 | OD-26 | Pending rows are skipped | Design, 2026-12-15 |
 | OD-27 | QIF and CSV output in the first version | Owner, 2026-12-15 |
 | OD-08 | A confirmed row never changes by itself. The only exception is a merge of categories, which the user started. Undo covers the decisions of the open session ([ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)) | Owner, 2026-12-23 |
+| OD-24 | Wording: "Just this one", or "Just these" for several rows; "Always for this payee"; "Use as default" for a payee that is asked about each time (Engine Design §8.1) | Owner, 2026-12-23 |
 | OD-28 | Money between friends: ask each time; repayments return to the purchase category, the rest is `Transfer:Friends` | Owner, 2026-12-16 |
 | OD-29 | The category list is accepted as a starting point. It can change when there is more data | Owner, 2026-12-16 |
 | OD-30 | Refunds return to the original category | Owner, 2026-12-16 |

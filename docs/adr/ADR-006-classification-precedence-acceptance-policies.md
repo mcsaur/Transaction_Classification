@@ -1,11 +1,11 @@
 # ADR-006: Classification precedence and acceptance policies
 
-- **Status:** Proposed, owner approval pending; needed at M4 and M6
+- **Status:** Accepted by the owner, 2026-12-23, except for the order among rules (OD-09), which waits for M6
 - **Baseline:** v0.5
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
-- **Gate:** M4; rule precedence M6
-- **Open decisions:** OD-09, OD-24 ([register](../Open_Decisions.md))
+- **Gate:** M4 approved; rule precedence M6
+- **Open decisions:** OD-09 ([register](../Open_Decisions.md))
 
 ## Context
 
@@ -23,20 +23,22 @@ A store can sell several kinds of goods, so one category per store is not enough
 
 1. the user's choice for this row,
 2. a rule for the account, then a general rule, each by priority,
-3. an "always" choice, for one account before all accounts,
+3. an "always" choice, for one account before all accounts. A default for a payee that is asked about each time has the same place, but only fills in the row,
 4. the possible categories of the payee,
 5. the bank's category, if the user matched it to one of their own,
 6. otherwise the row stays in review.
 
 Rules of equal rank with different results go to review. A condition about something that is missing is never true.
 
-**What makes a row ready without a question.** Only what the user ordered: a rule marked as automatic, or an "always" choice. Everything else is a suggestion. A payee that is asked about each time never makes a row ready.
+**What makes a row ready without a question.** Only what the user ordered: a rule marked as automatic, or an "always" choice. Everything else is a suggestion. With an "always" choice or a default, a payee that is asked about each time never makes a row ready. Whether an automatic rule may do so is left to M6, together with OD-09.
+
+**An "always" choice must not hide something else.** It remembers which type the bank's layout gave the row for which the user made it. If the layout gives a later row another type, which is not the type of the choice either, the choice is only filled in and the row stays in review. An assumed or unknown type does not count as another one. The row shows both types. "Select all" leaves such a row out, as for payees that are asked about each time; the user can still select it.
 
 **What the program may suggest** depends on the type. A transfer never becomes spending by itself, and a refund never becomes income.
 
 **Confirmed (OD-08).** A row that the user confirmed never changes by itself. The only exception is a merge of categories, which the user started: the row then has the category that stays. A payee or category that a confirmed row uses cannot be deleted.
 
-**Undo (OD-08)** covers the decisions of the open session, step by step. Confirming many rows is one step. Undo never brings back a category or payee that no longer exists: after a merge, the category that stays is used; after a deletion, the row goes back to review and says why.
+**Undo (OD-08)** covers the decisions of the open session, step by step. Confirming many rows is one step. Undo never brings back a category or payee that no longer exists: after a merge, the category that stays is used; after a deletion, the row goes back to review and says why. If the step saved an "always" choice, undo offers to remove it, or to bring back the one that it replaced.
 
 **Reasons.** Each row says which step decided and why. A match is never shown as a probability.
 
@@ -51,10 +53,10 @@ More rows need a look at the beginning, but no row is wrong without the user hav
 | Issue | Shows |
 |---|---|
 | M4-01 | Suggestions suit the type; confirmed rows stay; merge and undo as above (CE-12, CE-14, CE-25) |
-| M4-02 | "Always" choices, by direction and account (CE-23, CE-28) |
+| M4-02 | "Always" choices, by direction and account (CE-23, CE-28); another type of the layout keeps the row in review, also with "Select all" and "Confirm many" |
 | M6-01 | Rules before "always" choices, equal rank, missing values, limits in one currency (CE-03, CE-05 to CE-07, CE-10) |
 
-Test results and the owner's approval are recorded here before the gate counts as passed. The order of rules (OD-09) can be approved with M6.
+Test results are recorded here before the gate counts as passed. The owner approves the order of rules (OD-09) with M6.
 
 ## Related design documents
 
@@ -71,3 +73,4 @@ Test results and the owner's approval are recorded here before the gate counts a
 - 2026-12-16 (v0.8): Adjusted: decisions last for the session, so stored decision history, locks after export and stale workers no longer apply. The order of rules, "always" choices and suggestions is unchanged. Payments from and to people are always asked about.
 - 2026-12-21: Type when nothing matches decided (OD-23): Simplii money in is income, USAA money in stays unknown. Owner decision. The rest waits for M4 and M6.
 - 2026-12-23: Text written anew without the wording for stored decisions (workspaces, stale workers, append-only history, locks, training labels). OD-08 decided by the owner and added. Still Proposed: the owner approves the new text separately.
+- 2026-12-23: Accepted by the owner, except for the order among rules (OD-09). Added: what an "always" choice does if the layout gives another type, the place of a default, and undo of a step that saved a choice.
