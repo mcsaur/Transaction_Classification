@@ -67,7 +67,7 @@ const ANSWERS: Record<"money_in" | "money_out", Answer[]> = {
 export function answersFor(
   rows: ReviewRow[],
   { saved }: ChoiceOwner,
-  /** The kind of a new payee, if one is saved. */
+  /** The kind of a new payee, if one is saved and asked about each time. */
   newKind: Payee["kind"] | null,
 ): Answer[] {
   const isAsked = saved

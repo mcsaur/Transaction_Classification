@@ -129,6 +129,8 @@ class TypePatternAnswer(BaseModel):
     op: PatternTest
     value: str
     direction: Direction | None
+    # Whether the layout suggests to ask about a new payee of such a row each time.
+    ask_each_time: bool
 
 
 class TypeReasonAnswer(BaseModel):
@@ -319,6 +321,8 @@ class NameWithoutPayeeAnswer(NameAnswer):
     bank_payee: str | None
     # Rows that need no payee if they are paired as a transfer between own accounts.
     possible_transfers: int
+    # Whether the bank's layout suggests to ask about this payee each time.
+    ask_each_time: bool
 
 
 class ReasonCount(BaseModel):
@@ -467,6 +471,7 @@ def session_routes(session: Session) -> APIRouter:
                     institutions=list(one.institutions),
                     bank_payee=one.bank_payee,
                     possible_transfers=one.possible_transfers,
+                    ask_each_time=one.asks_each_time,
                 )
                 for one in found.names
             ],
@@ -638,6 +643,7 @@ def transaction_answer(
                 op=pattern.test,
                 value=pattern.value,
                 direction=pattern.direction,
+                ask_each_time=pattern.asks_each_time,
             ),
         ),
         payee=payee,

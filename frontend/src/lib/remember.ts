@@ -12,7 +12,7 @@ import {
   payeeOf,
   type CorrectionValues,
 } from "@/lib/correction";
-import { asksEachTime, SHORTEST_START, simpleText } from "@/lib/payees";
+import { SHORTEST_START, simpleText } from "@/lib/payees";
 import { withParent } from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
@@ -38,9 +38,15 @@ export function ownerOf(
 /** Whether the choice would only fill in later rows, because the payee is asked about each time. */
 export function isOnlyDefault(
   { saved }: ChoiceOwner,
-  kind: Payee["kind"],
+  /** What the user chose for a new payee. */
+  asksNew: boolean,
 ): boolean {
-  return saved ? saved.ask_each_time : asksEachTime(kind);
+  return saved ? saved.ask_each_time : asksNew;
+}
+
+/** Whether the bank's layout suggests to ask about a new payee of these rows each time. */
+export function layoutAsks(rows: ReviewRow[]): boolean {
+  return rows.some((row) => row.type_reason.pattern?.ask_each_time);
 }
 
 /** Says why one choice cannot stand for all of these rows, or null if it can. */
@@ -134,6 +140,7 @@ export function nameToRecognize(
       institutions: banksOfRows(rows, accounts),
       bank_payee: null,
       possible_transfers: 0,
+      ask_each_time: layoutAsks(rows),
     },
     isStart: start !== null,
   };

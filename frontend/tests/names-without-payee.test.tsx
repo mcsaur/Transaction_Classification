@@ -24,6 +24,7 @@ const STORE: NameWithoutPayee = {
   institutions: ["Example Bank"],
   bank_payee: "Example Store",
   possible_transfers: 0,
+  ask_each_time: false,
 };
 
 const PETS: Payee = {
@@ -171,6 +172,24 @@ describe("a new payee for a name", () => {
       expect(screen.queryByRole("button", { name: NEW })).toBeNull();
     });
     expect(button("Add payee")).toHaveFocus();
+  });
+
+  test("starts with 'ask each time' if the bank's layout suggests it", async () => {
+    program.names.names = [{ ...STORE, ask_each_time: true }];
+    openPage(program, "#/payees");
+    await press(NEW);
+    expect(field("Ask each time")).toBeChecked();
+    expect(screen.getByText(/Suggested by the bank's layout/)).toBeVisible();
+    // Another kind does not take it away, but the user can.
+    await userEvent.selectOptions(field("Kind"), "Person");
+    await userEvent.selectOptions(field("Kind"), "Cash");
+    expect(field("Ask each time")).toBeChecked();
+    await userEvent.click(field("Ask each time"));
+    await userEvent.selectOptions(field("Kind"), "Person");
+    expect(field("Ask each time")).not.toBeChecked();
+    await press("Save");
+    await screen.findByText("Example Store was saved.");
+    expect(program.changes[0]?.change).toMatchObject({ ask_each_time: false });
   });
 
   test("gets the cleaned text as its name if the bank has none", async () => {

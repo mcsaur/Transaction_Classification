@@ -95,7 +95,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 |---|---|---|
 | M4-01 | **Done.** Review list with filters, reasons, confirm many, leave out, undo, in six parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo (**done**), 3. the page (**done**), 4. the form to correct rows (**done**), 5. matching bank categories (**done**), 6. "Save and next", and the list keeps its place (**done**). See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
 | M4-02 | "Always for this payee", in five parts: 1. saving the choices, with merging and deleting (**done**), 2. rows that are ready or filled in, with the reason (**done**), 3. saving payee, text and choice with a correction, and undo (**done**), 4. the form (**done**), 5. the choices on the Payees page (**done**). **Done.** See the notes below | CE-23, CE-28, DB-05, CE-14: next month's rows are ready, or have the default filled in. "A rule still wins" in CE-23 is tested with M6-01. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
-| M4-03 | People and refunds, in three parts: 1. the original category of a refund (**done**), then the earlier purchases to choose from (**done**), 2. the question what a payment from or to a person was for (**done**), 3. layouts that say "ask each time", for checks deposited by phone | FIN-27, FIN-28 |
+| M4-03 | **Done.** People and refunds, in three parts: 1. the original category of a refund (**done**), then the earlier purchases to choose from (**done**), 2. the question what a payment from or to a person was for (**done**), 3. layouts that say "ask each time", for checks deposited by phone and payments through Zelle (**done**) | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
 
@@ -227,4 +227,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M4-03.
+1. M4-04.

@@ -64,6 +64,8 @@ class TypePattern:
     direction: Direction | None = None
     # Whether a row that this pattern decides is about cash. Its payee is then found by its kind.
     is_cash: bool = False
+    # Whether a new payee of such a row starts as one that is asked about each time.
+    asks_each_time: bool = False
 
     def fits(self, direction: Direction, original_text: str, bank_category: str | None) -> bool:
         """Say whether a row with these texts fits. Ends and upper or lower case do not count."""
@@ -99,6 +101,11 @@ class TypeDecision:
     def is_assumed(self) -> bool:
         """Say whether nothing in the row says so: the fallback only follows the direction."""
         return self.source is TypeSource.FALLBACK
+
+    @property
+    def asks_each_time(self) -> bool:
+        """Say whether the layout suggests to ask about the payee of such a row each time."""
+        return self.pattern is not None and self.pattern.asks_each_time
 
 
 def decide_type(

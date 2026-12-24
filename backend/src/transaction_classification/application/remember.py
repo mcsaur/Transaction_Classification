@@ -46,6 +46,8 @@ class Remember:
     # A text that identifies the payee, if the program does not recognize the rows without it.
     text: NewAlias | None = field(default=None, repr=False)
     only_this_account: bool = False
+    # Only for a payee that is not saved yet. None: as usual for the kind, or as the layout says.
+    ask_each_time: bool | None = None
 
 
 def choice_to_save(
@@ -73,12 +75,12 @@ def choice_to_save(
             raise RowsNotAlikeError
     if direction is None or decision.type is None or decision.category_id is None:
         raise RowsNotAlikeError
-    payee = _payee(decision, wish, payees)
+    payee = _payee(decision, wish, payees, [row for row, _ in decided])
     _check_recognized([row for row, _ in decided], payee, wish.text, payees, accounts)
     new = None
     if payee.id == NEW_PAYEE:
         texts = () if wish.text is None else (wish.text,)
-        new = NewPayee(payee.name, payee.kind, aliases=texts)
+        new = NewPayee(payee.name, payee.kind, payee.ask_each_time, aliases=texts)
     return ChoiceToSave(
         choice=NewPayeeDefault(
             payee_id=payee.id,
@@ -94,7 +96,9 @@ def choice_to_save(
     )
 
 
-def _payee(decision: Decision, wish: Remember, payees: Sequence[Payee]) -> Payee:
+def _payee(
+    decision: Decision, wish: Remember, payees: Sequence[Payee], rows: Sequence[ReviewRow]
+) -> Payee:
     if decision.payee_name is None:
         found = next((one for one in payees if one.id == decision.payee_id), None)
         if found is None:
@@ -102,11 +106,16 @@ def _payee(decision: Decision, wish: Remember, payees: Sequence[Payee]) -> Payee
         return found
     if wish.kind is None:
         raise PayeeKindMissingError
+    asks = wish.ask_each_time
+    if asks is None:
+        asks = wish.kind.asks_each_time or any(
+            row.transaction.type_decision.asks_each_time for row in rows
+        )
     return Payee(
         id=NEW_PAYEE,
         name=decision.payee_name,
         kind=wish.kind,
-        ask_each_time=wish.kind.asks_each_time,
+        ask_each_time=asks,
         is_active=True,
         aliases=(),
         category_ids=(),

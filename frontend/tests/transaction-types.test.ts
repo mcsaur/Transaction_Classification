@@ -11,6 +11,7 @@ const pattern = {
   op: "starts_with" as const,
   value: "SHOP REFUND",
   direction: null,
+  ask_each_time: false,
 };
 
 describe("why a row has its type", () => {
@@ -34,6 +35,7 @@ describe("why a row has its type", () => {
           op: "eq",
           value: "Paycheck",
           direction: "money_in",
+          ask_each_time: false,
         },
       }),
     ).toBe(

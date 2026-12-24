@@ -67,6 +67,8 @@ class NameWithoutPayee(NameCount):
     bank_payee: str | None = field(repr=False)
     # Rows that need no payee if they are paired as a transfer between own accounts.
     possible_transfers: int
+    # Whether the layout suggests, for any of these rows, to ask about the payee each time.
+    asks_each_time: bool
 
 
 @dataclass(frozen=True)
@@ -183,6 +185,7 @@ def _describe(
         possible_transfers=sum(
             row.type_decision.type is TransactionType.TRANSFER_CANDIDATE for _, row in rows
         ),
+        asks_each_time=any(row.type_decision.asks_each_time for _, row in rows),
     )
 
 

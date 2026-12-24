@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import {
   asksEachTime,
+  whyAskEachTime,
   KIND_NAMES,
   useAddPayee,
   useChangePayee,
@@ -68,12 +69,13 @@ export function PayeeForm({
   const { data: all = [] } = usePayees();
   const { mutateAsync: add } = useAddPayee();
   const change = useChangePayee(payee ?? NOT_SAVED);
+  const layoutAsks = found?.ask_each_time ?? false;
   const form = useForm<PayeeValues>({
     defaultValues: {
       ...(found ? valuesOfName(found) : NO_TEXT),
       name: payee?.name ?? (isCash ? "Cash" : suggestedName(found)),
       kind: payee?.kind ?? (isCash ? "cash" : "merchant"),
-      ask_each_time: payee?.ask_each_time ?? false,
+      ask_each_time: payee?.ask_each_time ?? layoutAsks,
       is_active: payee?.is_active ?? true,
       category_ids: payee?.category_ids ?? [],
       next_category: "",
@@ -85,7 +87,7 @@ export function PayeeForm({
   /** Follows the kind of a new payee until the user decides. */
   function suggest() {
     if (payee || dirtyFields.ask_each_time) return;
-    setValue("ask_each_time", asksEachTime(getValues("kind")));
+    setValue("ask_each_time", asksEachTime(getValues("kind"), layoutAsks));
   }
 
   async function save(values: PayeeValues) {
@@ -162,7 +164,7 @@ export function PayeeForm({
       </Field>
       <Checkbox
         label="Ask each time"
-        hint="Every payment can be for something else, for example with friends."
+        hint={whyAskEachTime(!payee && layoutAsks)}
         {...register("ask_each_time")}
       />
       {payee ? (

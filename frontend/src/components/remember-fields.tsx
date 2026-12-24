@@ -6,7 +6,12 @@ import { Field } from "@/components/field";
 import { TextFields, type TextValues } from "@/components/text-fields";
 import { Button } from "@/components/ui/button";
 import type { NameWithoutPayee, Payee } from "@/lib/api";
-import { KIND_NAMES, useSwitchOn } from "@/lib/payees";
+import {
+  asksEachTime,
+  KIND_NAMES,
+  useSwitchOn,
+  whyAskEachTime,
+} from "@/lib/payees";
 import { whyNotDone } from "@/lib/problems";
 import type { ChoiceOwner } from "@/lib/remember";
 
@@ -15,6 +20,8 @@ export interface RememberValues extends TextValues {
   remember: "just" | "always";
   /** Only for a new payee. */
   kind: Payee["kind"];
+  /** Only for a new payee. */
+  ask_each_time: boolean;
   only_this_account: boolean;
 }
 
@@ -24,6 +31,8 @@ interface RememberFieldsProps {
   /** For a payee that is asked about each time, the choice is only filled in. */
   isDefault: boolean;
   owner: ChoiceOwner;
+  /** Whether the bank's layout suggests to ask about a new payee each time. */
+  layoutAsks: boolean;
   /** Why it is not possible, or null. */
   problem: string | null;
   /** The name to recognize, if the program does not know it yet. */
@@ -43,6 +52,7 @@ export function RememberFields({
   isSeveral,
   isDefault,
   owner,
+  layoutAsks,
   problem,
   found,
   rowIds,
@@ -52,8 +62,17 @@ export function RememberFields({
 }: RememberFieldsProps) {
   const {
     register,
-    formState: { errors },
+    setValue,
+    formState: { errors, dirtyFields },
   } = useFormContext<RememberValues>();
+  // Follows the kind until the user decides.
+  const kind = register("kind", {
+    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+      if (dirtyFields.ask_each_time) return;
+      const kind = event.target.value as Payee["kind"];
+      setValue("ask_each_time", asksEachTime(kind, layoutAsks));
+    },
+  });
   const input = register("remember", {
     validate: (value) => value === "just" || (problem ?? true),
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,11 +114,11 @@ export function RememberFields({
           {!owner.saved && (
             <Field
               label="Kind"
-              hint="The new payee is saved with it. People and payment services are asked about each time."
+              hint="The new payee is saved with it."
               error={undefined}
             >
               {(field) => (
-                <select {...field} {...register("kind")}>
+                <select {...field} {...kind}>
                   {Object.entries(KIND_NAMES).map(([kind, name]) => (
                     <option key={kind} value={kind}>
                       {name}
@@ -108,6 +127,13 @@ export function RememberFields({
                 </select>
               )}
             </Field>
+          )}
+          {!owner.saved && (
+            <Checkbox
+              label="Ask each time"
+              hint={whyAskEachTime(layoutAsks)}
+              {...register("ask_each_time")}
+            />
           )}
           {found && (
             <>

@@ -38,7 +38,7 @@ import {
   refundOf,
 } from "@/lib/correction";
 import { usePayeeDefaults } from "@/lib/payee-defaults";
-import { usePayees, whyNoText } from "@/lib/payees";
+import { asksEachTime, usePayees, whyNoText } from "@/lib/payees";
 import {
   answerOf,
   answersFor,
@@ -53,6 +53,7 @@ import {
   describeReplaced,
   firstKind,
   isOnlyDefault,
+  layoutAsks,
   isRecognized,
   nameToRecognize,
   ownerOf,
@@ -133,6 +134,7 @@ export function CorrectForm({
       ...startValues(before),
       remember: "just",
       kind: firstKind(before),
+      ask_each_time: asksEachTime(firstKind(before), layoutAsks(before)),
       only_this_account: false,
       match: "exact",
       text: "",
@@ -185,7 +187,7 @@ export function CorrectForm({
       : null) ??
     whyNotOneText(withoutText(owner), accounts);
   const needsText = withoutText(owner).length > 0;
-  const isDefault = isOnlyDefault(owner, values.kind);
+  const isDefault = isOnlyDefault(owner, values.ask_each_time);
   const accountIds = new Set(rows.map((row) => row.account_id));
   const [accountId = null] = accountIds.size === 1 ? accountIds : [];
   const onlyAccount = values.only_this_account ? accountId : null;
@@ -193,7 +195,8 @@ export function CorrectForm({
   const [firstType] = types;
 
   const isNewPayee = values.payee === OTHER && isAlways;
-  const answers = answersFor(rows, owner, isNewPayee ? values.kind : null);
+  const newKind = isNewPayee && values.ask_each_time ? values.kind : null;
+  const answers = answersFor(rows, owner, newKind);
   const answer = answerOf(answers, rows, values, types, categories, lastAnswer);
   const noPurchases = isAsShown && only ? whyNoPurchases(only) : null;
 
@@ -273,6 +276,7 @@ export function CorrectForm({
       ...asDecision(rows, stillPossible(entered, rows)),
       remember: {
         kind: owner.saved ? null : entered.kind,
+        ask_each_time: owner.saved ? null : entered.ask_each_time,
         text: needsText ? textOf(entered) : null,
         only_this_account: onlyAccount !== null,
       },
@@ -628,6 +632,7 @@ export function CorrectForm({
         isAlways={isAlways}
         isSeveral={rows.length !== 1}
         isDefault={isDefault}
+        layoutAsks={layoutAsks(rows)}
         owner={owner}
         problem={whyNotAlways}
         found={

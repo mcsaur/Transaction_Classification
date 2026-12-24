@@ -227,6 +227,8 @@ class ChoiceToRemember(BaseModel):
     text: AliasToAdd | None = None
     # Otherwise the choice is for all accounts.
     only_this_account: YesOrNo = False
+    # For a payee that is not saved yet. Otherwise its kind or the layout of the bank decides.
+    ask_each_time: YesOrNo | None = None
 
 
 class RowsToDecide(BaseModel):
@@ -380,7 +382,7 @@ def _remember(wish: ChoiceToRemember | None) -> Remember | None:
     if wish is None:
         return None
     text = None if wish.text is None else new_alias(wish.text)
-    return Remember(wish.kind, text, wish.only_this_account)
+    return Remember(wish.kind, text, wish.only_this_account, wish.ask_each_time)
 
 
 def _undone_choice(review: Review, saved: SavedChoice) -> UndoneChoice:

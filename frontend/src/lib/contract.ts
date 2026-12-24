@@ -927,6 +927,8 @@ export interface components {
              * @default false
              */
             only_this_account: boolean;
+            /** Ask Each Time */
+            ask_each_time?: boolean | null;
         };
         /**
          * ColorMode
@@ -1429,6 +1431,8 @@ export interface components {
             bank_payee: string | null;
             /** Possible Transfers */
             possible_transfers: number;
+            /** Ask Each Time */
+            ask_each_time: boolean;
         };
         /**
          * NamesAnswer
@@ -2206,6 +2210,8 @@ export interface components {
             /** Value */
             value: string;
             direction: components["schemas"]["Direction"] | null;
+            /** Ask Each Time */
+            ask_each_time: boolean;
         };
         /**
          * TypePatternEntry
@@ -2220,6 +2226,8 @@ export interface components {
             direction?: components["schemas"]["Direction"] | null;
             /** Payee Kind */
             payee_kind?: "cash" | null;
+            /** Ask Each Time */
+            ask_each_time?: boolean | null;
         };
         /**
          * TypeReasonAnswer

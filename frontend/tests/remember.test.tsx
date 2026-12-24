@@ -129,7 +129,12 @@ describe("one row", () => {
     expect(lastSent()).toEqual({
       row_ids: ["1"],
       action: "correct",
-      remember: { kind: null, text: null, only_this_account: false },
+      remember: {
+        kind: null,
+        ask_each_time: null,
+        text: null,
+        only_this_account: false,
+      },
     });
   });
 
@@ -158,6 +163,7 @@ describe("one row", () => {
           text: "example store",
           institution: "example bank",
         },
+        ask_each_time: false,
         only_this_account: false,
       },
     });
@@ -200,6 +206,59 @@ describe("one row", () => {
     },
   );
 
+  /** A check deposited by phone, as the bank's layout sees it. */
+  const deposit = (payee = incompleteRow("1").payee) => {
+    const row = { ...incompleteRow("1"), payee };
+    row.type_reason = {
+      ...row.type_reason,
+      source: "profile_pattern",
+      pattern: {
+        field: "original_description",
+        op: "starts_with",
+        value: "INVENTED DEPOSIT",
+        direction: null,
+        ask_each_time: true,
+      },
+    };
+    return row;
+  };
+
+  test("starts with 'ask each time' if the bank's layout suggests it", async () => {
+    await correct(deposit());
+    await newPayee("Checks");
+    await always("Use as default");
+    expect(field("Ask each time")).toBeChecked();
+    expect(screen.getByText(/Suggested by the bank's layout/)).toBeVisible();
+    await choose("Kind", "Other, for example a bank or an employer");
+    expect(field("Ask each time")).toBeChecked();
+    await confirm();
+    await screen.findByText(/Your default for Checks was saved/);
+    expect(lastSent()?.remember).toMatchObject({
+      kind: "other",
+      ask_each_time: true,
+    });
+  });
+
+  test("becomes an 'always' choice if the user turns 'ask each time' off", async () => {
+    await correct(deposit());
+    await newPayee("Checks");
+    await always("Use as default");
+    await userEvent.click(field("Ask each time"));
+    expect(field(ALWAYS)).toBeChecked();
+    // The user decided, so another kind does not turn it on again.
+    await choose("Kind", "Payment service");
+    expect(field("Ask each time")).not.toBeChecked();
+    await confirm();
+    await screen.findByText(/Your choice for Checks was saved/);
+    expect(lastSent()?.remember).toMatchObject({ ask_each_time: false });
+  });
+
+  test("of a saved payee does not follow the layout", async () => {
+    await correct(deposit(reviewRow("1").payee));
+    await always();
+    expect(screen.queryByLabelText("Ask each time")).toBeNull();
+  });
+
   test("of a saved payee that asks each time gets only a default", async () => {
     program.payees = [{ ...STORE, ask_each_time: true }];
     await correct(reviewRow("1"));
@@ -216,7 +275,11 @@ describe("one row", () => {
     await screen.findByText(/Your choice for Example Books was saved/);
     expect(lastSent()).toMatchObject({
       payee: { id: "books" },
-      remember: { kind: null, text: { text: "example store" } },
+      remember: {
+        kind: null,
+        ask_each_time: null,
+        text: { text: "example store" },
+      },
     });
   });
 

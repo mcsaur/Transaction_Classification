@@ -20,6 +20,7 @@ const OTHER: ReviewRow = chosenRow(
         op: "starts_with",
         value: "EXAMPLE",
         direction: null,
+        ask_each_time: false,
       },
     },
   },

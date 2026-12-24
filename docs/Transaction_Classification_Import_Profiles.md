@@ -264,7 +264,7 @@ The header is read in each way that a known profile names. Encoding, delimiter a
 - The original text is kept exactly, also with spaces at its ends.
 - **The type.** A zero amount is `unknown`. Otherwise the first pattern that fits decides; if none does, the fallback for the direction, shown as assumed. A pattern compares without spaces at the ends and without differences in case; spaces inside count. A missing bank category fits no pattern. The type is not one of the values in an ordinary transaction number. It does decide whether two rows can be paired as a transfer between own accounts, and a linked transfer has another number. So a changed pattern can change the number of a row (Export Design §3).
 
-**Planned field.** An optional `ask_each_time` on a pattern marks a payee when it is first saved (M4-03).
+**Ask each time.** With an optional `"ask_each_time": true`, a pattern suggests that a new payee is asked about each time. It counts for the rows that the pattern decides, and one such row is enough. "Ask each time" is then selected in the form when the payee is first saved, and the user can turn it off. Payees that are saved already never change. The mapping screen does not offer it yet.
 
 ## 8. Mapping screen
 

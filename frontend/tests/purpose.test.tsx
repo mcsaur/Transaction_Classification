@@ -352,6 +352,21 @@ test("a new payee that is saved as a person gets it too", async () => {
   });
 });
 
+test("a new person gets no question if 'ask each time' is turned off", async () => {
+  await correct(payment("money_in", { payee: incompleteRow("1").payee }));
+  await choose("Payee", "Another name, only for this");
+  await userEvent.type(screen.getByLabelText("Name"), "New Friend");
+  await userEvent.click(screen.getByLabelText("Always for this payee"));
+  await choose("Kind", "Payment service");
+  expect(screen.getByLabelText("Ask each time")).toBeChecked();
+  expect(screen.queryByRole("group", { name: QUESTION })).toBeNull();
+  await choose("Kind", "Person");
+  expect(screen.getByLabelText("Ask each time")).toBeChecked();
+  expect(screen.getByRole("group", { name: QUESTION })).toBeVisible();
+  await userEvent.click(screen.getByLabelText("Ask each time"));
+  expect(screen.queryByRole("group", { name: QUESTION })).toBeNull();
+});
+
 test("the arrow keys choose, and axe finds no problem", async () => {
   await correct(payment("money_in"));
   await userEvent.click(screen.getByLabelText(REPAYS));

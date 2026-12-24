@@ -135,6 +135,8 @@ class TypePatternEntry(_Strict):
     direction: Direction | None = None
     # The kind of the payee, used only if no text of the user fits. Other kinds had no use yet.
     payee_kind: Literal["cash"] | None = None
+    # Suggested when the payee of such a row is first saved. Saved payees do not change.
+    ask_each_time: Annotated[bool, Field(strict=True)] | None = None
 
     @model_validator(mode="after")
     def _is_no_private_text(self) -> Self:
@@ -143,8 +145,15 @@ class TypePatternEntry(_Strict):
 
     def to_pattern(self) -> TypePattern:
         """Return the pattern as the core uses it."""
-        is_cash = self.payee_kind is not None
-        return TypePattern(self.field, self.op, self.value, self.type, self.direction, is_cash)
+        return TypePattern(
+            self.field,
+            self.op,
+            self.value,
+            self.type,
+            self.direction,
+            is_cash=self.payee_kind is not None,
+            asks_each_time=self.ask_each_time is True,
+        )
 
 
 class TypeFallbackEntry(_Strict):
