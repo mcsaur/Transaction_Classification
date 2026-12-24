@@ -10,12 +10,15 @@ import {
   ApiError,
   decideRows,
   findRows,
+  undoChoice,
   undoDecision,
   type Decision,
   type ReviewRow,
   type RowsToFind,
+  type UndoneChoice,
 } from "@/lib/api";
 import { count, forgetSession, showAmount, showDay } from "@/lib/session";
+import { TYPE_NAMES } from "@/lib/transaction-types";
 
 export type RowState = ReviewRow["state"];
 /** The decisions that need no values. */
@@ -112,18 +115,27 @@ export function useUndo() {
   return useRowChange(undoDecision);
 }
 
+export function useUndoChoice() {
+  return useRowChange(undoChoice, ["payees", "payee-defaults"]);
+}
+
 /**
  * Asks for the rows again after each change, also a refused one. The change is only finished when
  * they are there, so the user never decides about an old state. It is never sent again by itself.
  */
-function useRowChange<What, Answer>(change: (what: What) => Promise<Answer>) {
+function useRowChange<What, Answer>(
+  change: (what: What) => Promise<Answer>,
+  alsoChanged: string[] = [],
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
     onSettled: (_, error) => {
       forgetSession(client); // the start page needs its new revision
       // After a refusal, another tab may have changed what the user can choose from.
-      const changed = error ? ["rows", "payees", "categories"] : ["rows"];
+      const changed = error
+        ? ["rows", "payees", "categories"]
+        : ["rows", ...alsoChanged];
       return Promise.all(
         changed.map((name) => client.invalidateQueries({ queryKey: [name] })),
       );
@@ -243,6 +255,30 @@ function describeFound(category: ReviewRow["category"]): string {
     case "none_suitable":
       return "No category yet: no possible category of this payee suits the type.";
   }
+}
+
+/** Says what is still saved after undoing, and what the user can do about it. */
+export function describeUndoneChoice(undone: UndoneChoice): string {
+  const { payee, category, type, is_for_account, replaced } = undone;
+  const where = is_for_account ? " in this account" : "";
+  const now = `Your choice for ${payee.name}${where} is still saved: ${TYPE_NAMES[type].toLowerCase()}, ${withParent(category)}.`;
+  if (!replaced) return now;
+  const off = replaced.is_active ? "" : " It was switched off.";
+  return `${now} It replaced this one: ${TYPE_NAMES[replaced.type].toLowerCase()}, ${withParent(replaced.category)}.${off}`;
+}
+
+/** Says what stays, whatever the user does with the choice, or null. */
+export function whatStays({
+  is_new_payee,
+  has_new_text,
+}: UndoneChoice): string | null {
+  if (is_new_payee)
+    return has_new_text
+      ? "The new payee and its text stay on the page Payees."
+      : "The new payee stays on the page Payees.";
+  return has_new_text
+    ? "The new text of the payee stays on the page Payees."
+    : null;
 }
 
 type RowCategory = ReviewRow["category"]["candidates"][number];

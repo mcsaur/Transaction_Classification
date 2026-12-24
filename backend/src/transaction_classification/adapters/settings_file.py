@@ -7,6 +7,7 @@ import threading
 import uuid
 from collections import Counter
 from collections.abc import Iterator, Sequence
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -43,9 +44,11 @@ from transaction_classification.application.categories import (
     StarterCategory,
 )
 from transaction_classification.application.payee_defaults import (
+    ChoiceToSave,
     NewPayeeDefault,
     PayeeDefault,
     PayeeDefaultChange,
+    SavedChoice,
 )
 from transaction_classification.application.payees import (
     Alias,
@@ -402,6 +405,10 @@ class UserSettings:
         Raise PayeeNameTakenError, AliasTakenError, WrongIdentifyingTextError, UnknownCategoryError
         or ArchivedCategoryError.
         """
+        with _explained(), self._changing_rows() as connection:
+            return self._payees(connection, self._insert_payee(connection, new))[0]
+
+    def _insert_payee(self, connection: sa.Connection, new: NewPayee) -> str:
         payee_id = str(uuid.uuid4())
         asks = new.kind.asks_each_time if new.ask_each_time is None else new.ask_each_time
         query = sa.insert(payees).values(
@@ -414,12 +421,11 @@ class UserSettings:
             is_active=1,
             revision=1,
         )
-        with _explained(), self._changing_rows() as connection:
-            connection.execute(query)
-            for alias in new.aliases:
-                self._add_alias(connection, payee_id, alias)
-            CategoryTable(connection, self._user_id).give_payee(payee_id, new.category_ids)
-            return self._payees(connection, payee_id)[0]
+        connection.execute(query)
+        for alias in new.aliases:
+            self._add_alias(connection, payee_id, alias)
+        CategoryTable(connection, self._user_id).give_payee(payee_id, new.category_ids)
+        return payee_id
 
     def change_payee(self, payee_id: str, revision: int, change: PayeeChange) -> Payee:
         """Save what is in the change.
@@ -598,6 +604,41 @@ class UserSettings:
             self._change_payee(connection, new.payee_id, payee_revision, {})
             table = PayeeDefaultTable(connection, self._user_id)
             return table.find(table.save(new))
+
+    def remember(self, new: ChoiceToSave) -> SavedChoice:
+        """Save a choice together with its payee or a text: all or nothing (DB-05).
+
+        Raise the errors of add_payee, add_alias and save_payee_default.
+        """
+        choice = new.choice
+        with _explained(), self._changing_rows() as connection:
+            if new.new_payee is not None:
+                choice = replace(choice, payee_id=self._insert_payee(connection, new.new_payee))
+            else:
+                self._change_payee(connection, choice.payee_id, new.payee_revision, {})
+            if new.text is not None:
+                self._add_alias(connection, choice.payee_id, new.text)
+            table = PayeeDefaultTable(connection, self._user_id)
+            replaced = table.at_place_of(choice)
+            return SavedChoice(
+                choice=table.find(table.save(choice)),
+                replaced=replaced,
+                is_new_payee=new.new_payee is not None,
+                has_new_text=bool(new.text or (new.new_payee and new.new_payee.aliases)),
+            )
+
+    def take_back(self, choice_id: str, replaced: PayeeDefault | None) -> None:
+        """Remove a choice, and bring back the one that it replaced exactly as it was.
+
+        Raise PayeeDefaultNotFoundError.
+        """
+        with self._changing_rows() as connection:
+            table = PayeeDefaultTable(connection, self._user_id)
+            choice = table.find(choice_id)
+            self._change_payee(connection, choice.payee_id, choice.payee_revision, {})
+            table.delete(choice_id)
+            if replaced is not None:
+                table.bring_back(replaced)
 
     def change_payee_default(
         self, default_id: str, payee_revision: int, change: PayeeDefaultChange

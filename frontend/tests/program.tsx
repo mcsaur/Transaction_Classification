@@ -29,6 +29,7 @@ import type {
   StarterCategory,
   TextToTry,
   Trial,
+  UndoneChoice,
 } from "@/lib/api";
 import { createQueryClient } from "@/lib/query-client";
 
@@ -117,6 +118,10 @@ export class FakeProgram {
   /** Every filter and decision that the page sent, in this order. */
   searches: RowsToFind[] = [];
   decisions: { decision: Decision; revision: string | null }[] = [];
+  /** What undoing finds still saved, and the revisions of the answers that took it back. */
+  undoneChoice: UndoneChoice | null = null;
+  choicesTakenBack: (string | null)[] = [];
+  onUndoChoice: (() => Response) | null = null;
   onReadRows: (() => Promise<Response>) | null = null;
   /** The headers and bodies of the opened files. */
   uploads: { name: string | null; type: string | null; body: unknown }[] = [];
@@ -213,6 +218,8 @@ export class FakeProgram {
         return this.decide(init);
       case "POST /api/v1/session/undo":
         return this.undo(init);
+      case "POST /api/v1/session/undo-choice":
+        return this.undoChoice(init);
       case "POST /api/v1/session/files":
         return this.openFile(init);
       case "DELETE /api/v1/session":
@@ -328,7 +335,7 @@ export class FakeProgram {
         ? { ...row, state: state[decision.action], can_be_confirmed: false }
         : row,
     );
-    return this.decided(decision.row_ids.length);
+    return this.decided(decision.row_ids.length, { became_ready: 0 });
   }
 
   private undo(init?: RequestInit): Response {
@@ -338,7 +345,19 @@ export class FakeProgram {
     if (headers.get("If-Match") !== this.revision())
       return refuse(412, "OLD_REVISION");
     this.review = this.steps.pop() ?? this.review;
-    return this.decided(1, { returned: 0 });
+    return this.decided(1, { returned: 0, choice: this.undoneChoice });
+  }
+
+  private undoChoice(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    this.choicesTakenBack.push(headers.get("If-Match"));
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    if (headers.get("If-Match") !== this.revision())
+      return refuse(412, "OLD_REVISION");
+    if (this.onUndoChoice) return this.onUndoChoice();
+    this.somethingChanged();
+    return Response.json({ revision: this.session.revision });
   }
 
   private decided(rows: number, more = {}): Response {

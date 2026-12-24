@@ -1803,7 +1803,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChangedRows"
+                  "$ref": "#/components/schemas/DecidedRows"
                 }
               }
             }
@@ -1844,6 +1844,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UndoneRows"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/undo-choice": {
+      "post": {
+        "summary": "Undo Choice",
+        "description": "Take back the \"always\" choice of the step that was just undone.",
+        "operationId": "undo_choice",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoiceTakenBack"
                 }
               }
             }
@@ -2580,30 +2620,6 @@
         "title": "ChangedAccountAnswer",
         "description": "An account after a change."
       },
-      "ChangedRows": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "rows": {
-            "type": "integer",
-            "title": "Rows"
-          },
-          "undo_steps": {
-            "type": "integer",
-            "title": "Undo Steps"
-          }
-        },
-        "type": "object",
-        "required": [
-          "revision",
-          "rows",
-          "undo_steps"
-        ],
-        "title": "ChangedRows",
-        "description": "What a decision did."
-      },
       "ChoiceEffect": {
         "type": "string",
         "enum": [
@@ -2614,6 +2630,53 @@
         ],
         "title": "ChoiceEffect",
         "description": "What the choice for a payee does to a row. A code never changes its meaning."
+      },
+      "ChoiceTakenBack": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "ChoiceTakenBack",
+        "description": "The revision after an \"always\" choice was taken back."
+      },
+      "ChoiceToRemember": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AliasToAdd"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "only_this_account": {
+            "type": "boolean",
+            "title": "Only This Account",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ChoiceToRemember",
+        "description": "Save the correction as an \"always\" choice for the payee, in the same step."
       },
       "ColorMode": {
         "type": "string",
@@ -2805,6 +2868,35 @@
         ],
         "title": "DecidedPayee",
         "description": "The payee of a confirmed row. Without an ID, the name is only for this row."
+      },
+      "DecidedRows": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "undo_steps": {
+            "type": "integer",
+            "title": "Undo Steps"
+          },
+          "became_ready": {
+            "type": "integer",
+            "title": "Became Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "rows",
+          "undo_steps",
+          "became_ready"
+        ],
+        "title": "DecidedRows",
+        "description": "What a decision did."
       },
       "DecisionAnswer": {
         "properties": {
@@ -4486,6 +4578,28 @@
         "title": "Reference",
         "description": "A part of a text that can change every time and says nothing about the payee."
       },
+      "ReplacedChoice": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryCandidate"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "category",
+          "is_active"
+        ],
+        "title": "ReplacedChoice",
+        "description": "The choice that a newer one replaced. It can come back exactly as it was."
+      },
       "ReturnReason": {
         "type": "string",
         "enum": [
@@ -4925,6 +5039,16 @@
               }
             ],
             "title": "Category Id"
+          },
+          "remember": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChoiceToRemember"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -5813,6 +5937,53 @@
         "title": "TypeSource",
         "description": "Which step decided the type. Shown on the row."
       },
+      "UndoneChoice": {
+        "properties": {
+          "payee": {
+            "$ref": "#/components/schemas/DecidedPayee"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryCandidate"
+          },
+          "is_for_account": {
+            "type": "boolean",
+            "title": "Is For Account"
+          },
+          "replaced": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplacedChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_new_payee": {
+            "type": "boolean",
+            "title": "Is New Payee"
+          },
+          "has_new_text": {
+            "type": "boolean",
+            "title": "Has New Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payee",
+          "type",
+          "category",
+          "is_for_account",
+          "replaced",
+          "is_new_payee",
+          "has_new_text"
+        ],
+        "title": "UndoneChoice",
+        "description": "The \"always\" choice that was saved with an undone step. It is still saved."
+      },
       "UndoneRows": {
         "properties": {
           "revision": {
@@ -5830,6 +6001,16 @@
           "returned": {
             "type": "integer",
             "title": "Returned"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoneChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5837,7 +6018,8 @@
           "revision",
           "rows",
           "undo_steps",
-          "returned"
+          "returned",
+          "choice"
         ],
         "title": "UndoneRows",
         "description": "What undoing did."
@@ -5882,6 +6064,9 @@
           "CATEGORY_DOES_NOT_SUIT",
           "NOTHING_TO_UNDO",
           "CONFIRMED_ROWS_USE_IT",
+          "ROWS_NOT_ALIKE",
+          "PAYEE_KIND_MISSING",
+          "PAYEE_NOT_RECOGNIZED",
           "ACCOUNT_CANNOT_BE_USED",
           "LAYOUT_NAME_TAKEN",
           "LAYOUT_KEY_TAKEN",

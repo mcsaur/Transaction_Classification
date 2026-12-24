@@ -20,9 +20,11 @@ from transaction_classification.application.categories import (
     StarterCategory,
 )
 from transaction_classification.application.payee_defaults import (
+    ChoiceToSave,
     NewPayeeDefault,
     PayeeDefault,
     PayeeDefaultChange,
+    SavedChoice,
 )
 from transaction_classification.application.payees import (
     AliasChange,
@@ -254,6 +256,18 @@ class Settings(Protocol):
         Raise PayeeNotFoundError, AccountCannotBeUsedError, UnknownCategoryError,
         ArchivedCategoryError, CategoryDoesNotSuitError, or OldRevisionError if payee_revision is
         not the current one.
+        """
+
+    def remember(self, new: ChoiceToSave) -> SavedChoice:
+        """Save a choice together with its payee or a text: all or nothing (DB-05).
+
+        Raise the errors of add_payee, add_alias and save_payee_default.
+        """
+
+    def take_back(self, choice_id: str, replaced: PayeeDefault | None) -> None:
+        """Remove a choice, and bring back the one that it replaced exactly as it was.
+
+        Raise PayeeDefaultNotFoundError.
         """
 
     def change_payee_default(

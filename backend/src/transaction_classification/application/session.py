@@ -22,12 +22,14 @@ from transaction_classification.application.decisions import (
     ConfirmedRowsUseItError,
     Correction,
     Decisions,
+    NothingToUndoError,
     Place,
     RowNotFoundError,
     decide,
 )
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
+from transaction_classification.application.payee_defaults import SavedChoice
 from transaction_classification.application.payees import NewAlias, PayeeNotFoundError
 from transaction_classification.application.profiles import ImportProfile, matching_profiles
 from transaction_classification.application.reading import (
@@ -37,6 +39,7 @@ from transaction_classification.application.reading import (
     FileRefusedError,
     SourceFile,
 )
+from transaction_classification.application.remember import Remember, choice_to_save
 from transaction_classification.application.review import OpenRow, Review, ReviewRow, review
 from transaction_classification.application.row_payees import (
     NamesWithoutPayee,
@@ -48,6 +51,7 @@ from transaction_classification.application.row_payees import (
 )
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
 from transaction_classification.core.numbers import row_number
+from transaction_classification.core.review import RowState
 from transaction_classification.core.same_rows import RowKey, row_keys
 from transaction_classification.core.transactions import BankTransaction
 
@@ -130,6 +134,10 @@ class Done:
     undo_steps: int
     # Rows that went back to review, because their payee or category was deleted.
     returned: int = 0
+    # Other rows that a new "always" choice made ready.
+    became_ready: int = 0
+    # After undoing: the choice that was saved with the step and is still there.
+    undone_choice: SavedChoice | None = None
 
 
 @dataclass(frozen=True)
@@ -232,11 +240,18 @@ class Session:
             return self._decisions.steps
 
     def decide(
-        self, row_ids: Sequence[str], action: Action, correction: Correction, revision: int
+        self,
+        row_ids: Sequence[str],
+        action: Action,
+        correction: Correction,
+        revision: int,
+        remember: Remember | None = None,
     ) -> Done:
         """Decide about rows as one step: all of them or none.
 
-        Raise RowNotFoundError, OldRevisionError, or the errors of decisions.decide().
+        With remember, also save it as an "always" choice for the payee. If that is not possible,
+        nothing is decided. Raise RowNotFoundError, OldRevisionError, or the errors of
+        decisions.decide(), choice_to_save() and Settings.remember().
         """
         with self._lock:
             self._check(revision)
@@ -246,11 +261,32 @@ class Session:
             if not rows.keys() >= set(row_ids):
                 raise RowNotFoundError
             new = {places[one]: decide(review, rows[one], action, correction) for one in row_ids}
+            wanted = None
+            if remember is not None:
+                wanted = choice_to_save(
+                    [(rows[one], new[places[one]]) for one in row_ids],
+                    remember,
+                    self._settings.payees(),
+                    self._settings.accounts(),
+                )
             self._check(revision)  # the settings can have changed since then
-            changed = self._decisions.add(new)
+            saved = None if wanted is None else self._settings.remember(wanted)
+            if saved:
+                payee_id = saved.choice.payee_id
+                new = {
+                    place: replace(one, payee_id=payee_id, payee_name=None)
+                    for place, one in new.items()
+                }
+            changed = self._decisions.add(new, saved)
             if changed:
                 self._decided()
-            return Done(self._current(), changed, self._decisions.steps)
+            became_ready = 0
+            if saved:
+                became_ready = sum(
+                    one.state is RowState.READY and rows[one.id].state is not RowState.READY
+                    for one in self.review().rows
+                )
+            return Done(self._current(), changed, self._decisions.steps, became_ready=became_ready)
 
     def undo(self, revision: int) -> Done:
         """Take back the latest step. Raise NothingToUndoError or OldRevisionError."""
@@ -260,7 +296,35 @@ class Session:
             self._decided()
             decisions = [self._decisions.of(place) for place in places]
             returned = sum(bool(one and one.returned_because) for one in decisions)
-            return Done(self._current(), len(places), self._decisions.steps, returned)
+            choice = self._decisions.undone_choice
+            # The user can have removed or replaced it since then.
+            still = {one.id: one for one in self._settings.payee_defaults()}
+            if choice is not None:
+                now = still.get(choice.choice.id)
+                choice = None if now is None else replace(choice, choice=now)
+                self._decisions.undone_choice = choice
+            return Done(
+                self._current(),
+                len(places),
+                self._decisions.steps,
+                returned,
+                undone_choice=choice,
+            )
+
+    def undo_choice(self, revision: int) -> int:
+        """Take back the "always" choice of the step that was just undone. Return the revision.
+
+        The one that it replaced comes back. A new payee and its text stay. Raise
+        NothingToUndoError or OldRevisionError.
+        """
+        with self._lock:
+            self._check(revision)
+            saved = self._decisions.undone_choice
+            if saved is None:
+                raise NothingToUndoError
+            self._settings.take_back(saved.choice.id, saved.replaced)
+            self._decisions.undone_choice = None
+            return self._current()
 
     # Decisions name payees and categories, so these changes of the settings go through the session.
 

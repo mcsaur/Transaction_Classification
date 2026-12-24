@@ -23,7 +23,7 @@ from transaction_classification.core.types import TransactionType
 NAMES_WITHOUT_PAYEE_SHOWN = 200
 MATCHED_NAMES_SHOWN = 50
 # Stands for a payee that is not saved yet. Saved ones have a UUID.
-_NEW_PAYEE = "new"
+NEW_PAYEE = "new"
 
 
 @dataclass(frozen=True)
@@ -186,7 +186,7 @@ def try_text(
     files_not_counted: int,
 ) -> TextTrial:
     """Compare the payees of all rows without and with this text."""
-    owner = payee_id or _NEW_PAYEE
+    owner = payee_id or NEW_PAYEE
     text = IdentifyingText(owner, new.match, new.text, new.institution)
     now = PayeesInUse(payees, accounts)
     banks, cash = _banks(accounts), _cash(payees)

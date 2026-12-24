@@ -7,6 +7,7 @@ from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from transaction_classification.api.accounts import Name
+from transaction_classification.api.payees import AliasToAdd, YesOrNo, new_alias
 from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.api.session import (
     TransactionAnswer,
@@ -18,7 +19,10 @@ from transaction_classification.application.decisions import (
     Correction,
     RowNotFoundError,
 )
+from transaction_classification.application.payee_defaults import SavedChoice
+from transaction_classification.application.payees import PayeeKind
 from transaction_classification.application.reading import MAX_ROWS
+from transaction_classification.application.remember import Remember
 from transaction_classification.application.review import (
     ReturnReason,
     Review,
@@ -185,6 +189,19 @@ class PayeeChoice(BaseModel):
         return self
 
 
+class ChoiceToRemember(BaseModel):
+    """Save the correction as an "always" choice for the payee, in the same step."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Needed for a payee that is not saved yet, and ignored for others.
+    kind: PayeeKind | None = None
+    # Needed if the program does not recognize the payee of the rows without it.
+    text: AliasToAdd | None = None
+    # Otherwise the choice is for all accounts.
+    only_this_account: YesOrNo = False
+
+
 class RowsToDecide(BaseModel):
     """What the user decided about one or more rows. Whatever is left out stays as shown."""
 
@@ -196,10 +213,11 @@ class RowsToDecide(BaseModel):
     payee: PayeeChoice | None = None
     type: TransactionType | None = None
     category_id: Id | None = None
+    remember: ChoiceToRemember | None = None
 
     @model_validator(mode="after")
     def _values_only_to_correct(self) -> Self:
-        has_values = any((self.payee, self.type, self.category_id))
+        has_values = any((self.payee, self.type, self.category_id, self.remember))
         if has_values is not (self.action is Action.CORRECT):
             message = "only a correction has values, and it needs at least one"
             raise ValueError(message)
@@ -207,11 +225,39 @@ class RowsToDecide(BaseModel):
 
 
 class ChangedRows(BaseModel):
-    """What a decision did."""
+    """How many rows changed."""
 
     revision: int
     rows: int
     undo_steps: int
+
+
+class DecidedRows(ChangedRows):
+    """What a decision did."""
+
+    # Other rows that are ready now because of a new "always" choice.
+    became_ready: int
+
+
+class ReplacedChoice(BaseModel):
+    """The choice that a newer one replaced. It can come back exactly as it was."""
+
+    type: TransactionType
+    category: CategoryCandidate
+    is_active: bool
+
+
+class UndoneChoice(BaseModel):
+    """The "always" choice that was saved with an undone step. It is still saved."""
+
+    payee: DecidedPayee
+    type: TransactionType
+    category: CategoryCandidate
+    is_for_account: bool
+    replaced: ReplacedChoice | None
+    # These stay in any case.
+    is_new_payee: bool
+    has_new_text: bool
 
 
 class UndoneRows(ChangedRows):
@@ -219,6 +265,14 @@ class UndoneRows(ChangedRows):
 
     # Rows that went back to review, because their payee or category was deleted.
     returned: int
+    # The user can take it back too, as the next step.
+    choice: UndoneChoice | None
+
+
+class ChoiceTakenBack(BaseModel):
+    """The revision after an "always" choice was taken back."""
+
+    revision: int
 
 
 def review_routes(session: Session) -> APIRouter:
@@ -249,13 +303,24 @@ def review_routes(session: Session) -> APIRouter:
     @routes.post("/session/decisions")
     def decide_rows(
         wanted: RowsToDecide, if_match: Annotated[str, Header()], response: Response
-    ) -> ChangedRows:
+    ) -> DecidedRows:
         """Decide about all of these rows as one step, or about none."""
         payee = wanted.payee or PayeeChoice.model_construct()
         correction = Correction(payee.id, payee.name, wanted.type, wanted.category_id)
-        done = session.decide(wanted.row_ids, wanted.action, correction, revision_in(if_match))
+        done = session.decide(
+            wanted.row_ids,
+            wanted.action,
+            correction,
+            revision_in(if_match),
+            _remember(wanted.remember),
+        )
         response.headers["ETag"] = revision_out(done.revision)
-        return ChangedRows(revision=done.revision, rows=done.rows, undo_steps=done.undo_steps)
+        return DecidedRows(
+            revision=done.revision,
+            rows=done.rows,
+            undo_steps=done.undo_steps,
+            became_ready=done.became_ready,
+        )
 
     @routes.post("/session/undo")
     def undo_decision(if_match: Annotated[str, Header()], response: Response) -> UndoneRows:
@@ -267,9 +332,42 @@ def review_routes(session: Session) -> APIRouter:
             rows=done.rows,
             undo_steps=done.undo_steps,
             returned=done.returned,
+            choice=done.undone_choice and _undone_choice(session.review(), done.undone_choice),
         )
 
+    @routes.post("/session/undo-choice")
+    def undo_choice(if_match: Annotated[str, Header()], response: Response) -> ChoiceTakenBack:
+        """Take back the "always" choice of the step that was just undone."""
+        revision = session.undo_choice(revision_in(if_match))
+        response.headers["ETag"] = revision_out(revision)
+        return ChoiceTakenBack(revision=revision)
+
     return routes
+
+
+def _remember(wish: ChoiceToRemember | None) -> Remember | None:
+    if wish is None:
+        return None
+    text = None if wish.text is None else new_alias(wish.text)
+    return Remember(wish.kind, text, wish.only_this_account)
+
+
+def _undone_choice(review: Review, saved: SavedChoice) -> UndoneChoice:
+    choice, replaced = saved.choice, saved.replaced
+    return UndoneChoice(
+        payee=DecidedPayee(id=choice.payee_id, name=review.payees.names[choice.payee_id]),
+        type=choice.type,
+        category=_category(review, choice.category_id),
+        is_for_account=choice.account_id is not None,
+        replaced=replaced
+        and ReplacedChoice(
+            type=replaced.type,
+            category=_category(review, replaced.category_id),
+            is_active=replaced.is_active,
+        ),
+        is_new_payee=saved.is_new_payee,
+        has_new_text=saved.has_new_text,
+    )
 
 
 def _offset(review: Review, wanted: RowsToFind, found: list[ReviewRow]) -> int:

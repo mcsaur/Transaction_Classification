@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Third part of M4-02: a correction can save the choice, and undo can take it back. The form follows in part 4.
+
+- Payee, identifying text and "always" choice are saved together with the correction, or not at all (DB-05). The other open rows are ready at once.
+- A choice that would never do anything is refused, because the program would not recognize the payee.
+- After undoing such a correction, the page offers to remove the choice, or to bring back the one that it replaced, exactly as it was. A new payee and its text stay.
+- New in the API: `remember`, `became_ready`, `/session/undo-choice`, and the codes `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING` and `PAYEE_NOT_RECOGNIZED`.
+
 Second part of M4-02: "always" choices work on open rows.
 
 - A row whose payee has a choice is ready, with the reason and its day. If the bank's layout gives another type, or the payee is asked about each time, the row is only filled in and stays in review. "Select all" leaves both out.

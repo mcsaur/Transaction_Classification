@@ -63,15 +63,27 @@ class PayeeDefaultTable:
         if new.account_id is not None:
             self._check_account(new.account_id)
         self._check_category(new.type, new.category_id, new.direction)
-        self._connection.execute(
-            sa.delete(table).where(
-                table.c.user_id == self._user_id,
-                table.c.payee_id == new.payee_id,
-                table.c.direction == new.direction.value,
-                table.c.account_id.is_not_distinct_from(new.account_id),
-            )
-        )
+        if (old := self.at_place_of(new)) is not None:
+            self.delete(old.id)
         default_id = str(uuid.uuid4())
+        self._insert(new, default_id, _today(), is_active=True)
+        return default_id
+
+    def at_place_of(self, new: NewPayeeDefault) -> PayeeDefault | None:
+        """Return the choice that this one would replace."""
+        place = (new.payee_id, new.direction, new.account_id)
+        return next(
+            (one for one in self.all() if (one.payee_id, one.direction, one.account_id) == place),
+            None,
+        )
+
+    def bring_back(self, old: PayeeDefault) -> None:
+        """Save a choice again as it was, also if its category is archived by now."""
+        self._insert(old, old.id, old.created_on.isoformat(), is_active=old.is_active)
+
+    def _insert(
+        self, new: NewPayeeDefault, default_id: str, created_on: str, *, is_active: bool
+    ) -> None:
         self._connection.execute(
             sa.insert(table).values(
                 user_id=self._user_id,
@@ -82,11 +94,10 @@ class PayeeDefaultTable:
                 transaction_type=new.type.value,
                 category_id=new.category_id,
                 layout_type=new.layout_type.value,
-                is_active=1,
-                created_on=_today(),
+                is_active=int(is_active),
+                created_on=created_on,
             )
         )
-        return default_id
 
     def change(self, old: PayeeDefault, change: PayeeDefaultChange) -> None:
         """Save what is in the change. Another type or category is a new choice of today."""

@@ -49,6 +49,11 @@ from transaction_classification.application.payees import (
     PayeeNotFoundError,
 )
 from transaction_classification.application.reading import FileProblem, FileRefusedError
+from transaction_classification.application.remember import (
+    PayeeKindMissingError,
+    PayeeNotRecognizedError,
+    RowsNotAlikeError,
+)
 from transaction_classification.application.session import (
     AccountCannotBeUsedError,
     FileNotOpenError,
@@ -102,6 +107,9 @@ class Code(StrEnum):
     CATEGORY_DOES_NOT_SUIT = "CATEGORY_DOES_NOT_SUIT"
     NOTHING_TO_UNDO = "NOTHING_TO_UNDO"
     CONFIRMED_ROWS_USE_IT = "CONFIRMED_ROWS_USE_IT"
+    ROWS_NOT_ALIKE = "ROWS_NOT_ALIKE"
+    PAYEE_KIND_MISSING = "PAYEE_KIND_MISSING"
+    PAYEE_NOT_RECOGNIZED = "PAYEE_NOT_RECOGNIZED"
     ACCOUNT_CANNOT_BE_USED = "ACCOUNT_CANNOT_BE_USED"
     LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
@@ -251,6 +259,17 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         409,
         Code.CONFIRMED_ROWS_USE_IT,
         "A confirmed row still uses it. Change that row first, or finish the review.",
+    ),
+    RowsNotAlikeError: (
+        409,
+        Code.ROWS_NOT_ALIKE,
+        "One choice needs the same payee, type, category and direction for all rows.",
+    ),
+    PayeeKindMissingError: (409, Code.PAYEE_KIND_MISSING, "A new payee needs its kind."),
+    PayeeNotRecognizedError: (
+        409,
+        Code.PAYEE_NOT_RECOGNIZED,
+        "The program would not recognize this payee next time. Nothing was changed.",
     ),
     LayoutNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
     LayoutNameTakenError: (409, Code.LAYOUT_NAME_TAKEN, "Another layout has this name already."),

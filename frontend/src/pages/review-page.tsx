@@ -4,8 +4,14 @@ import { CorrectForm } from "@/components/correct-form";
 import { ReviewFilter } from "@/components/review-filter";
 import { ReviewRowItem } from "@/components/review-row";
 import { Button } from "@/components/ui/button";
+import { UndoneChoiceQuestion } from "@/components/undone-choice";
 import { useAccounts } from "@/lib/accounts";
-import type { FoundRows, ReviewRow } from "@/lib/api";
+import {
+  ApiError,
+  type FoundRows,
+  type ReviewRow,
+  type UndoneChoice,
+} from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { usePayees } from "@/lib/payees";
 import {
@@ -23,6 +29,7 @@ import {
   useRows,
   useTyped,
   useUndo,
+  useUndoChoice,
   whatWasDone,
   whatWasUndone,
   whyNoNext,
@@ -79,6 +86,9 @@ export function ReviewPage() {
   const { data: categories } = useCategories();
   const decide = useDecide();
   const undo = useUndo();
+  // Saved with the step that was just undone. It stays until the user takes it back too.
+  const [undone, setUndone] = useState<UndoneChoice | null>(null);
+  const undoChoice = useUndoChoice();
   const list = useRef<HTMLUListElement>(null);
   const groups = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -152,8 +162,12 @@ export function ReviewPage() {
     decide.data?.revision ?? 0,
     undo.data?.revision ?? 0,
   );
-  const isBusy = decide.isPending || undo.isPending || isPlaceholderData;
-  const error = decide.error ?? undo.error;
+  const isBusy =
+    decide.isPending ||
+    undo.isPending ||
+    undoChoice.isPending ||
+    isPlaceholderData;
+  const error = decide.error ?? undo.error ?? undoChoice.error;
   const selected = data.rows.filter((row) => selection.has(row.id));
 
   const waiting = waitingIn(group, filter);
@@ -176,6 +190,8 @@ export function ReviewPage() {
     setMessage("");
     decide.reset();
     undo.reset();
+    undoChoice.reset();
+    setUndone(null);
   }
 
   function select(rows: ReviewRow[], isSelected: boolean) {
@@ -255,6 +271,26 @@ export function ReviewPage() {
     undo.mutate(revision, {
       onSuccess: (done) => {
         setMessage(whatWasUndone(done.rows, done.returned));
+        setUndone(done.choice);
+      },
+    });
+  }
+
+  function takeBackChoice(choice: UndoneChoice) {
+    undoChoice.mutate(revision, {
+      onSuccess: () => {
+        clearMessages();
+        setMessage(
+          choice.replaced
+            ? "Your former choice is back."
+            : "Your choice was removed.",
+        );
+        heading.current?.focus(); // the button is gone
+      },
+      onError: (error) => {
+        // It was removed in another tab, so there is nothing left to ask.
+        if (error instanceof ApiError && error.code === "NOTHING_TO_UNDO")
+          setUndone(null);
       },
     });
   }
@@ -351,6 +387,19 @@ export function ReviewPage() {
       <p role="status" className="text-sm font-medium">
         {message}
       </p>
+      {undone && (
+        <UndoneChoiceQuestion
+          choice={undone}
+          isBusy={isBusy}
+          onTakeBack={() => {
+            takeBackChoice(undone);
+          }}
+          onKeep={() => {
+            clearMessages();
+            heading.current?.focus();
+          }}
+        />
+      )}
       {error && (
         <p role="alert" className="text-sm font-medium text-error">
           {whyNotDecided(error)}
