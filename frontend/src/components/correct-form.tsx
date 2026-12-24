@@ -54,6 +54,7 @@ import {
   firstKind,
   isOnlyDefault,
   layoutAsks,
+  layoutKind,
   isRecognized,
   nameToRecognize,
   ownerOf,
@@ -633,6 +634,7 @@ export function CorrectForm({
         isSeveral={rows.length !== 1}
         isDefault={isDefault}
         layoutAsks={layoutAsks(rows)}
+        layoutKind={layoutKind(rows)}
         owner={owner}
         problem={whyNotAlways}
         found={

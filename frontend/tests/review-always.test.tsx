@@ -21,6 +21,7 @@ const OTHER: ReviewRow = chosenRow(
         value: "EXAMPLE",
         direction: null,
         ask_each_time: false,
+        suggested_kind: null,
       },
     },
   },

@@ -147,6 +147,20 @@ def test_one_row_that_the_layout_asks_about_is_enough(page: TestClient, food: st
     assert saved(page)[0][0]["ask_each_time"] is True
 
 
+def test_the_program_does_not_fill_in_the_suggested_kind(page: TestClient, food: str) -> None:
+    """Only the form suggests it. A new payee is never saved with a kind that nobody sent."""
+    open_unknown(page, ("Zelle: SAM SAMPLE", "-6.00"))
+    values = {"payee": {"name": "Sam"}, "type": "expense", "category_id": food}
+    wish: dict[str, Any] = {"text": text("sam sample")}
+    assert refused(page, rows(page), "correct", remember=wish, **values) == "PAYEE_KIND_MISSING"
+
+    # A landlord is no person to ask about.
+    wish |= {"kind": "other", "ask_each_time": False}
+    decide(page, rows(page), "correct", remember=wish, **values)
+    (payee,), _ = saved(page)
+    assert (payee["kind"], payee["ask_each_time"]) == ("other", False)
+
+
 def test_a_saved_payee_does_not_follow_the_layout(page: TestClient, food: str) -> None:
     checks = add_payee(page, "Checks", text("deposit@mobile"))
     open_unknown(page, ("DEPOSIT@MOBILE", "20.00"), ("DEPOSIT@MOBILE", "30.00"))

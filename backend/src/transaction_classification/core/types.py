@@ -30,6 +30,12 @@ class Direction(StrEnum):
     MONEY_IN = "money_in"
 
 
+class SuggestedKind(StrEnum):
+    """What a layout can suggest as the kind of a new payee. It never chooses a payee."""
+
+    PERSON = "person"
+
+
 class PatternField(StrEnum):
     """The text of a row that a pattern looks at."""
 
@@ -66,6 +72,8 @@ class TypePattern:
     is_cash: bool = False
     # Whether a new payee of such a row starts as one that is asked about each time.
     asks_each_time: bool = False
+    # What a new payee of such a row starts as in the form. It says nothing about saved ones.
+    suggested_kind: SuggestedKind | None = None
 
     def fits(self, direction: Direction, original_text: str, bank_category: str | None) -> bool:
         """Say whether a row with these texts fits. Ends and upper or lower case do not count."""
@@ -106,6 +114,11 @@ class TypeDecision:
     def asks_each_time(self) -> bool:
         """Say whether the layout suggests to ask about the payee of such a row each time."""
         return self.pattern is not None and self.pattern.asks_each_time
+
+    @property
+    def suggested_kind(self) -> SuggestedKind | None:
+        """Return the kind that the layout suggests for a new payee of such a row."""
+        return self.pattern.suggested_kind if self.pattern else None
 
 
 def decide_type(

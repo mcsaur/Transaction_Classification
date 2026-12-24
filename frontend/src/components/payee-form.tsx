@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import {
   asksEachTime,
+  whichKindSuggested,
   whyAskEachTime,
   KIND_NAMES,
   useAddPayee,
@@ -70,12 +71,16 @@ export function PayeeForm({
   const { mutateAsync: add } = useAddPayee();
   const change = useChangePayee(payee ?? NOT_SAVED);
   const layoutAsks = found?.ask_each_time ?? false;
+  const layoutKind = found?.suggested_kind ?? null;
+  const firstKind =
+    payee?.kind ?? (isCash ? "cash" : (layoutKind ?? "merchant"));
   const form = useForm<PayeeValues>({
     defaultValues: {
       ...(found ? valuesOfName(found) : NO_TEXT),
       name: payee?.name ?? (isCash ? "Cash" : suggestedName(found)),
-      kind: payee?.kind ?? (isCash ? "cash" : "merchant"),
-      ask_each_time: payee?.ask_each_time ?? layoutAsks,
+      kind: firstKind,
+      ask_each_time:
+        payee?.ask_each_time ?? asksEachTime(firstKind, layoutAsks),
       is_active: payee?.is_active ?? true,
       category_ids: payee?.category_ids ?? [],
       next_category: "",
@@ -149,7 +154,10 @@ export function PayeeForm({
       </Field>
       <Field
         label="Kind"
-        hint="Withdrawals from cash machines use the payee of the kind Cash."
+        hint={
+          (!payee && whichKindSuggested(layoutKind)) ||
+          "Withdrawals from cash machines use the payee of the kind Cash."
+        }
         error={undefined}
       >
         {(input) => (

@@ -25,6 +25,7 @@ const STORE: NameWithoutPayee = {
   bank_payee: "Example Store",
   possible_transfers: 0,
   ask_each_time: false,
+  suggested_kind: null,
 };
 
 const PETS: Payee = {
@@ -190,6 +191,23 @@ describe("a new payee for a name", () => {
     await press("Save");
     await screen.findByText("Example Store was saved.");
     expect(program.changes[0]?.change).toMatchObject({ ask_each_time: false });
+  });
+
+  test("starts with the kind that the bank's layout suggests", async () => {
+    // Also without "ask each time" in the layout: a person is asked about anyway.
+    program.names.names = [{ ...STORE, suggested_kind: "person" }];
+    openPage(program, "#/payees");
+    await press(NEW);
+    expect(field("Kind")).toHaveDisplayValue("Person");
+    expect(
+      screen.getByText("The bank's layout suggests: Person."),
+    ).toBeVisible();
+    expect(field("Ask each time")).toBeChecked();
+    await userEvent.selectOptions(field("Kind"), "Store or other company");
+    expect(field("Ask each time")).not.toBeChecked();
+    await press("Save");
+    await screen.findByText("Example Store was saved.");
+    expect(program.changes[0]?.change).toMatchObject({ kind: "merchant" });
   });
 
   test("gets the cleaned text as its name if the bank has none", async () => {

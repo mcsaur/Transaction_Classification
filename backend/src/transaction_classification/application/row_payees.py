@@ -18,7 +18,7 @@ from transaction_classification.core.payees import (
     possible_starts,
 )
 from transaction_classification.core.transactions import BankTransaction
-from transaction_classification.core.types import TransactionType
+from transaction_classification.core.types import SuggestedKind, TransactionType
 
 NAMES_WITHOUT_PAYEE_SHOWN = 200
 MATCHED_NAMES_SHOWN = 50
@@ -69,6 +69,8 @@ class NameWithoutPayee(NameCount):
     possible_transfers: int
     # Whether the layout suggests, for any of these rows, to ask about the payee each time.
     asks_each_time: bool
+    # The kind that the layout suggests for any of these rows.
+    suggested_kind: SuggestedKind | None
 
 
 @dataclass(frozen=True)
@@ -186,6 +188,9 @@ def _describe(
             row.type_decision.type is TransactionType.TRANSFER_CANDIDATE for _, row in rows
         ),
         asks_each_time=any(row.type_decision.asks_each_time for _, row in rows),
+        suggested_kind=next(
+            (kind for _, row in rows if (kind := row.type_decision.suggested_kind)), None
+        ),
     )
 
 

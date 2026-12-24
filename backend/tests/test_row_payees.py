@@ -184,6 +184,7 @@ def test_a_name_comes_with_its_banks_and_possible_transfers(page: TestClient) ->
         "bank_payee": None,
         "possible_transfers": 0,
         "ask_each_time": False,
+        "suggested_kind": None,
     }
     assert (sam["rows"], sam["institutions"], sam["possible_transfers"]) == (2, ["Example Bank"], 1)
 
@@ -222,9 +223,25 @@ def test_a_name_says_if_the_layout_suggests_to_ask(page: TestClient) -> None:
     rows = ["DEPOSIT@MOBILE", "Zelle: Sam Sample", "SAM SAMPLE", "EXAMPLE STORE"]
     open_described(page, [(one, "", "") for one in rows], add_account(page))
 
-    names = {one["name"]: one["ask_each_time"] for one in page.get(NAMES).json()["names"]}
+    names = {
+        one["name"]: (one["ask_each_time"], one["suggested_kind"])
+        for one in page.get(NAMES).json()["names"]
+    }
 
-    assert names == {"deposit@mobile": True, "sam sample": True, "example store": False}
+    assert names == {
+        "deposit@mobile": (True, None),
+        "sam sample": (True, "person"),
+        "example store": (False, None),
+    }
+
+
+def test_the_suggested_kind_never_chooses_a_payee(page: TestClient) -> None:
+    """Unlike cash: the only person that is saved gets no payments of others."""
+    add_payee(page, "Another Person", text("another person"), kind="person")
+    open_described(page, [("Zelle: SAM SAMPLE", "", "")], add_account(page))
+
+    (name,) = page.get(NAMES).json()["names"]
+    assert (name["name"], name["rows"], name["suggested_kind"]) == ("sam sample", 1, "person")
 
 
 def test_cash_rows_with_the_same_text_do_not_describe_a_name(page: TestClient) -> None:
@@ -240,6 +257,7 @@ def test_cash_rows_with_the_same_text_do_not_describe_a_name(page: TestClient) -
             "bank_payee": "Store",
             "possible_transfers": 0,
             "ask_each_time": False,
+            "suggested_kind": None,
         }
     ]
 
