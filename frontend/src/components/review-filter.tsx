@@ -1,32 +1,8 @@
 import { Field } from "@/components/field";
 import type { Account, Category, Payee } from "@/lib/api";
 import { pathOf } from "@/lib/categories";
-import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
-
-/** What the inputs contain. An empty text means that it does not matter. */
-export interface FilterValues {
-  text: string;
-  account_id: string;
-  type: TransactionType | "";
-  missing: "" | "payee" | "category";
-  payee_id: string;
-  category_id: string;
-  first_date: string;
-  last_date: string;
-  bank_category: string;
-}
-
-export const NO_FILTER: FilterValues = {
-  text: "",
-  account_id: "",
-  type: "",
-  missing: "",
-  payee_id: "",
-  category_id: "",
-  first_date: "",
-  last_date: "",
-  bank_category: "",
-};
+import type { FilterValues } from "@/lib/review-filter";
+import { TYPE_NAMES } from "@/lib/transaction-types";
 
 interface ReviewFilterProps {
   values: FilterValues;

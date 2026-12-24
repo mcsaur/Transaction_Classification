@@ -66,6 +66,7 @@ export function ReviewRowItem({
         isSelected && "border-primary",
       )}
     >
+      {/* The scroll margin shows the whole row when the focus returns to it. */}
       {canBeDecided(row) && (
         <input
           type="checkbox"
@@ -74,7 +75,7 @@ export function ReviewRowItem({
           onChange={(event) => {
             onSelect(event.currentTarget.checked);
           }}
-          className="mt-0.5 size-5 shrink-0 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring"
+          className="mt-0.5 size-5 shrink-0 scroll-my-64 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring"
         />
       )}
       <div className="flex min-w-0 grow flex-col gap-2 text-sm">

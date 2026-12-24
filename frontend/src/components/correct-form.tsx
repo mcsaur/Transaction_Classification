@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { ReviewRow } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import {
+  archivedMatchOf,
   asDecision,
   categoriesOfPayee,
   categoryOf,
@@ -23,11 +24,13 @@ import {
   stillPossible,
   typeOf,
   typesWith,
+  whatBankSays,
   type CorrectionValues,
 } from "@/lib/correction";
 import { usePayees } from "@/lib/payees";
 import {
   canBeCorrected,
+  describeArchived,
   MOST_ROWS,
   showSigned,
   useDecide,
@@ -45,7 +48,12 @@ interface CorrectFormProps {
   /** The rows as the user saw them. Keep the same ones while the form is open. */
   rows: ReviewRow[];
   revision: number;
-  onSaved: (rows: number) => void;
+  /** Where the row is among those that need a review. */
+  position: { number: number; all: number } | null;
+  /** Whether "Save and next" is offered. */
+  hasNext: boolean;
+  /** Gets what was done, in words. */
+  onSaved: (what: string, isNext: boolean) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -53,6 +61,8 @@ interface CorrectFormProps {
 export function CorrectForm({
   rows: before,
   revision: revisionBefore,
+  position,
+  hasNext,
   onSaved,
   onCancel,
 }: CorrectFormProps) {
@@ -93,6 +103,17 @@ export function CorrectForm({
   const saved = values.payee === OTHER ? payeeNamed(values.name, payees) : null;
   const ofPayee = categoriesOfPayee(values.payee, rows, payees, categories);
   const [only] = rows.length === 1 ? rows : [];
+  const archived = archivedMatchOf(rows);
+
+  /** The categories of a payee that suit all rows. */
+  function suitableOf(payee: string) {
+    return categoriesOfPayee(payee, rows, payees, categories).filter(
+      ({ id }) => {
+        const types = typesWith(rows, { ...values, category: id }, categories);
+        return types && "types" in types;
+      },
+    );
+  }
 
   /** Another payee has other categories, so an old suggestion does not stay. */
   function suggestFor(payee: string) {
@@ -102,12 +123,7 @@ export function CorrectForm({
       setValue("category", possible.category);
       return;
     }
-    const suitable = categoriesOfPayee(payee, rows, payees, categories).filter(
-      ({ id }) => {
-        const types = typesWith(rows, { ...values, category: id }, categories);
-        return types && "types" in types;
-      },
-    );
+    const suitable = suitableOf(payee);
     // The category of the bank counts for every payee that gives none.
     if (
       suitable.length === 0 &&
@@ -120,8 +136,13 @@ export function CorrectForm({
     setValue("category", (suitable.length === 1 && first?.id) || "");
   }
 
-  async function save(entered: CorrectionValues) {
-    const decision = asDecision(rows, stillPossible(entered, rows));
+  async function save(entered: CorrectionValues, isNext: boolean) {
+    // Rows that are right as they are only need to be confirmed.
+    const decision =
+      asDecision(rows, stillPossible(entered, rows)) ??
+      (rows.every((row) => row.can_be_confirmed)
+        ? { row_ids: rows.map((row) => row.id), action: "confirm" as const }
+        : null);
     if (rows.length === 0) return;
     if (!decision) {
       setError("root", {
@@ -130,7 +151,10 @@ export function CorrectForm({
       return;
     }
     try {
-      onSaved((await decide.mutateAsync({ decision, revision })).rows);
+      const done = await decide.mutateAsync({ decision, revision });
+      const what =
+        decision.action === "confirm" ? "confirmed" : "corrected and confirmed";
+      await onSaved(`${count(done.rows, "row")} ${what}.`, isNext);
     } catch (error) {
       setError("root", { message: whyNotDecided(error, "form") });
     }
@@ -146,9 +170,20 @@ export function CorrectForm({
       form={form}
       first="payee"
       submit="Confirm"
-      onSave={save}
+      onSave={(values) => save(values, false)}
+      other={
+        hasNext
+          ? { name: "Save and next", onSave: (values) => save(values, true) }
+          : null
+      }
       onCancel={onCancel}
     >
+      {position && (
+        <p className="text-sm text-muted-foreground">
+          Row {position.number.toLocaleString("en")} of{" "}
+          {position.all.toLocaleString("en")} that need review
+        </p>
+      )}
       <ul className="flex flex-col gap-1 text-sm">
         {rows.slice(0, ROWS_LISTED).map((row) => (
           <li key={row.id} className="flex justify-between gap-4">
@@ -261,6 +296,13 @@ export function CorrectForm({
         hint={
           categories.length === 0
             ? "There are no categories yet. Add them on the Categories page."
+            : whatBankSays(rows)
+        }
+        note={
+          archived &&
+          values.category === "" &&
+          suitableOf(values.payee).length === 0
+            ? describeArchived(archived)
             : undefined
         }
         error={errors.category?.message}

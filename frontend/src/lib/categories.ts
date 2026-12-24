@@ -121,6 +121,14 @@ export function pathOf(all: Category[], category: Category): string {
   return main ? `${main.name}: ${category.name}` : category.name;
 }
 
+/** Writes the category with this id for a list of matches. Empty: none. */
+export function nameOf(all: Category[], id: string): string {
+  if (id === "") return "None";
+  const category = all.find((one) => one.id === id);
+  if (!category) return "Not there any more";
+  return `${pathOf(all, category)}${category.is_active ? "" : " (archived)"}`;
+}
+
 /** Counts the payees that have this category. */
 export function countUses(payees: Payee[], { id }: Category): number {
   return payees.filter((one) => one.category_ids.includes(id)).length;

@@ -2061,7 +2061,10 @@
             "title": "Categories Taken"
           },
           "categories_left": {
-            "type": "integer",
+            "items": {
+              "$ref": "#/components/schemas/LeftCategoryAnswer"
+            },
+            "type": "array",
             "title": "Categories Left"
           },
           "categories_unused": {
@@ -3318,6 +3321,30 @@
         "title": "LayoutToAdd",
         "description": "A new layout of the user."
       },
+      "LeftCategoryAnswer": {
+        "properties": {
+          "bank_category": {
+            "type": "string",
+            "title": "Bank Category"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "new_category_id": {
+            "type": "string",
+            "title": "New Category Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bank_category",
+          "category_id",
+          "new_category_id"
+        ],
+        "title": "LeftCategoryAnswer",
+        "description": "A mapped category that stays at the old bank, because the new one has another for it."
+      },
       "LeftTextAnswer": {
         "properties": {
           "payee_name": {
@@ -4351,12 +4378,23 @@
             },
             "type": "array",
             "title": "Candidates"
+          },
+          "archived_match": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "reason",
-          "candidates"
+          "candidates",
+          "archived_match"
         ],
         "title": "RowCategoryAnswer",
         "description": "The category that a row could have and why. A single candidate is the suggestion."
@@ -4436,6 +4474,10 @@
             "type": "integer",
             "title": "Found"
           },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
           "states": {
             "items": {
               "$ref": "#/components/schemas/StateCount"
@@ -4457,6 +4499,7 @@
           "revision",
           "rows",
           "found",
+          "offset",
           "states",
           "confirmed_before_changeover",
           "undo_steps"
@@ -4691,6 +4734,19 @@
             "minimum": 0.0,
             "title": "Offset",
             "default": 0
+          },
+          "from_row_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Row Id"
           },
           "limit": {
             "type": "integer",

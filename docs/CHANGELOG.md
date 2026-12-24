@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+Sixth part of M4-01: "Save and next". M4-01 is done.
+
+- "Save and next" in the form for one row saves it and opens the next row that needs review, in the order and with the filters of the list. The form shows the position, for example "Row 3 of 40 that need review".
+- Complete rows can be confirmed in the form without a change, with both buttons.
+- When the form closes, the list shows the part with that row, with the keyboard focus on it, or on the next one if it left the list.
+- A visit to another page keeps decisions, filters and the place in the list. A filter for something that was deleted there is removed.
+- API: `from_row_id` in the filter of the rows, and `offset` in the answer.
+
+Additions to the fifth part of M4-01, after its review.
+
+- The form to correct rows shows what the bank called the category, for example "Your bank says: Pharmacy.".
+- If a matched category is archived, the review, the correction form and "Match bank categories" say that it is not suggested because of that.
+- "Match bank categories" marks what another tab changed and shows the value that is saved now next to the user's choice.
+- Corrected: after coming back from another tab, saving could overwrite a change there without a refusal, and a choice was lost if the other tab had removed that match.
+- After another bank name, the matches that were not taken along are named, as the texts are.
+- API: `archived_match` in the category of a row. `categories_left` is now a list instead of a number.
+
 Fifth part of M4-01: matching the categories of the banks.
 
 - New on the page Categories: "Match bank categories". The user chooses one of their categories for each category that a bank sends. Nothing is matched by itself.

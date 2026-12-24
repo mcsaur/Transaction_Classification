@@ -1,5 +1,6 @@
 """The open rows as the user reviews them: with state, payee, category and reasons."""
 
+from bisect import bisect_left
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -196,6 +197,16 @@ class Review:
             and bank_category in ("", simple_text(one.transaction.bank_category or ""))
             and (not text or self._contains(one, text))
         ]
+
+    def place_of(self, row_id: str, found: Sequence[ReviewRow]) -> int | None:
+        """Return where the row is among those found, or where the next one after it is.
+
+        A decided row can leave the list, and the user continues behind it. None: it is not open.
+        """
+        order = {one.id: number for number, one in enumerate(self.rows)}
+        if row_id not in order:
+            return None
+        return bisect_left(found, order[row_id], key=lambda one: order[one.id])
 
     def _contains(self, row: ReviewRow, text: str) -> bool:
         transaction = row.transaction

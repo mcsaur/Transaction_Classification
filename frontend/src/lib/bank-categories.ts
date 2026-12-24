@@ -86,6 +86,8 @@ export function banksToMatch(
   open: OpenBankCategories,
   /** The banks of the accounts by their simplified name, as they are written. */
   spelling: Map<string, string>,
+  /** Shown too, even if another tab removed them. */
+  before: BankCategory[] = [],
 ): BankToMatch[] {
   const savedAs = new Map(
     matches.map((one) => [
@@ -95,7 +97,7 @@ export function banksToMatch(
   );
   const found = [
     ...open.found.filter((one) => one.institution !== ""),
-    ...matches.map((one) => ({ ...one, rows: 0 })),
+    ...[...matches, ...before].map((one) => ({ ...one, rows: 0 })),
   ];
   const banks = new Map<string, Map<string, ToMatch>>();
   for (const { institution, bank_category, rows } of found) {
@@ -119,6 +121,25 @@ export function banksToMatch(
       categories: [...known.values()],
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
+}
+
+/** Finds the matches that are saved differently now than when the form was opened. */
+export function changedSince(
+  before: BankCategory[],
+  banks: BankToMatch[],
+): ReadonlySet<string> {
+  const old = new Map(
+    before.map((one) => [
+      keyOf(one.institution, one.bank_category),
+      one.category_id,
+    ]),
+  );
+  return new Set(
+    banks
+      .flatMap((bank) => bank.categories)
+      .filter((one) => one.categoryId !== (old.get(one.key) ?? ""))
+      .map((one) => one.key),
+  );
 }
 
 /** What is saved after these choices, or null if they change nothing. An empty choice is removed. */

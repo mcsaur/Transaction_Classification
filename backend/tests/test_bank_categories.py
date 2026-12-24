@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -20,6 +21,7 @@ from transaction_classification.application.bank_categories import (
     BankCategoryMapping,
     WrongBankCategoryError,
 )
+from transaction_classification.application.bank_names import LeftCategory
 from transaction_classification.application.categories import (
     ArchivedCategoryError,
     CannotMergeError,
@@ -113,7 +115,12 @@ def test_a_mapped_category_is_only_suggested_if_nothing_stronger_applies() -> No
     assert suggest_category(spending, [food, snacks], bank).candidates == ("food", "snacks")
     for possible in (None, [], [pay], [old]):
         assert suggest_category(spending, possible, bank) == from_bank
-        assert suggest_category(spending, possible) == suggest_category(spending, possible, old)
+        # An archived one is not suggested, only named, and only if it would have suited the type.
+        found = suggest_category(spending, possible)
+        assert not found.candidates
+        assert suggest_category(spending, possible, old) == replace(found, archived_match="old")
+        refund = suggest_category(TransactionType.INCOME, possible, old)
+        assert refund.archived_match is None
         # It has to suit the type like any other: a refund never becomes income.
         assert suggest_category(TransactionType.REFUND, possible, pay).category_id is None
         assert suggest_category(TransactionType.UNKNOWN, possible, bank).category_id is None
@@ -258,7 +265,10 @@ def test_mappings_go_along_to_another_bank_name(
     _, rename = settings.change_account_with_texts(account.id, 1, {"institution": "New"})
 
     assert tried == rename
-    assert (rename.categories_taken, rename.categories_left) == (2, 1)
+    assert (rename.categories_taken, rename.categories_left) == (
+        2,
+        (LeftCategory("zoo", food.id, fun.id),),
+    )
     # What the new bank has stays, and nothing is lost silently.
     stays = ["groceries", "same", "zoo"] if is_copied else ["zoo"]
     assert saved(settings) == [
@@ -353,6 +363,7 @@ def test_a_mapped_category_is_suggested_and_never_confirmed(page: TestClient) ->
     assert first["category"] == {
         "reason": "bank_category",
         "candidates": [{"id": food, "name": "Food", "parent_name": None}],
+        "archived_match": None,
     }
     assert (first["state"], first["can_be_confirmed"]) == ("needs_review", False)
     assert second["category"]["reason"] == "no_payee"
@@ -375,6 +386,45 @@ def test_the_payee_is_stronger_than_the_bank(page: TestClient) -> None:
     change(page, shop, category_ids=[fun])
 
     assert find(page)["rows"][0]["category"]["reason"] == "one_possible"
+
+
+def test_an_archived_category_is_named_but_not_suggested(page: TestClient) -> None:
+    """DB-04: archiving is possible while a match uses the category; deleting is not."""
+    food = add_category(page, "Food")
+    open_file(page, ("INVENTED SHOP", "Groceries", "-5.00"))
+    save(page, ("Groceries", food))
+    url, match = f"/api/v1/categories/{food}", {"If-Match": '"1"'}
+
+    refused = page.delete(url, headers=match)
+    assert (refused.status_code, refused.json()["code"]) == (409, "CATEGORY_IN_USE")
+    assert page.patch(url, json={"is_active": False}, headers=match).status_code == 200
+
+    assert find(page)["rows"][0]["category"] == {
+        "reason": "no_payee",
+        "candidates": [],
+        "archived_match": {"id": food, "name": "Food", "parent_name": None},
+    }
+
+
+def test_the_matches_that_stay_are_named(page: TestClient) -> None:
+    food, fun = add_category(page, "Food"), add_category(page, "Fun")
+    account = open_file(page, ("INVENTED SHOP", "Zoo", "-5.00"))
+    body = [
+        {"institution": bank, "bank_category": "Zoo", "category_id": category}
+        for bank, category in ((BANK, food), ("New", fun))
+    ]
+    page.put(MAPPINGS, json={"mappings": body}, headers={"If-Match": '"1"'})
+    left = [{"bank_category": "zoo", "category_id": food, "new_category_id": fun}]
+
+    tried = page.post(f"{ACCOUNTS}/{account}/try-bank", json={"institution": "New"}).json()
+    changed = page.patch(
+        f"{ACCOUNTS}/{account}",
+        json={"institution": "New", "take_texts": True},
+        headers={"If-Match": '"1"'},
+    ).json()
+
+    assert tried["categories_left"] == left
+    assert changed["texts"]["categories_left"] == left
 
 
 def test_a_confirmed_row_keeps_its_category(page: TestClient) -> None:

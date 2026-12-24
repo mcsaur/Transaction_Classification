@@ -459,7 +459,14 @@ describe("something changed", () => {
 
     program.review = program.review.map((one) =>
       one.id === "2"
-        ? { ...one, category: { reason: "one_possible", candidates: [FOOD] } }
+        ? {
+            ...one,
+            category: {
+              reason: "one_possible",
+              candidates: [FOOD],
+              archived_match: null,
+            },
+          }
         : one,
     );
     program.somethingChanged();
@@ -659,7 +666,7 @@ describe("UI-02", () => {
 });
 
 describe("in words", () => {
-  test.each<[ReviewRow["category"], string]>([
+  test.each<[Omit<ReviewRow["category"], "archived_match">, string]>([
     [
       { reason: "one_possible", candidates: [FOOD] },
       "Suggested category: Food. It is the only one of this payee that suits the type.",
@@ -687,7 +694,8 @@ describe("in words", () => {
       { reason: "none_suitable", candidates: [] },
       "No category yet: no possible category of this payee suits the type.",
     ],
-  ])("%o", (category, sentence) => {
+  ])("%o", (found, sentence) => {
+    const category = { ...found, archived_match: null };
     expect(describeCategory(reviewRow("1", { category }))).toBe(sentence);
   });
 

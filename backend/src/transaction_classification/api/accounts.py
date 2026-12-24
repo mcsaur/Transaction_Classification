@@ -73,6 +73,14 @@ class LeftTextAnswer(BaseModel):
     owner_is_active: bool
 
 
+class LeftCategoryAnswer(BaseModel):
+    """A mapped category that stays at the old bank, because the new one has another for it."""
+
+    bank_category: str
+    category_id: str
+    new_category_id: str
+
+
 class BankRenameAnswer(BaseModel):
     """What another bank name means for the texts of the old bank. All zero: nothing."""
 
@@ -85,7 +93,7 @@ class BankRenameAnswer(BaseModel):
     unused: int
     # The same for the mapped categories of the bank. "left" have another category at the new one.
     categories_taken: int
-    categories_left: int
+    categories_left: list[LeftCategoryAnswer]
     categories_unused: int
 
 
@@ -203,6 +211,9 @@ def _rename_answer(rename: BankRename) -> BankRenameAnswer:
         ],
         unused=rename.unused,
         categories_taken=rename.categories_taken,
-        categories_left=rename.categories_left,
+        categories_left=[
+            LeftCategoryAnswer.model_validate(one, from_attributes=True)
+            for one in rename.categories_left
+        ],
         categories_unused=rename.categories_unused,
     )

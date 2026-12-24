@@ -244,7 +244,7 @@ export class FakeProgram {
   private findRows(init?: RequestInit): Promise<Response> {
     const wanted = JSON.parse(init?.body as string) as RowsToFind;
     this.searches.push(wanted);
-    const { offset = 0, limit = 100 } = wanted;
+    const { limit = 100 } = wanted;
     const found = this.review.filter(
       (row) =>
         (wanted.row_ids?.includes(row.id) ?? true) &&
@@ -254,6 +254,14 @@ export class FakeProgram {
         ) &&
         row.original_text.includes(wanted.text ?? ""),
     );
+    let { offset = 0 } = wanted;
+    if (wanted.from_row_id) {
+      const from = this.review.findIndex(
+        (row) => row.id === wanted.from_row_id,
+      );
+      if (from < 0) return Promise.resolve(refuse(404, "NOT_FOUND"));
+      offset = found.filter((row) => this.review.indexOf(row) < from).length;
+    }
     const states = new Map<ReviewRow["state"], number>();
     for (const { state } of this.review)
       states.set(state, (states.get(state) ?? 0) + 1);
@@ -264,6 +272,7 @@ export class FakeProgram {
           revision: this.session.revision,
           rows: found.slice(offset, offset + limit),
           found: found.length,
+          offset,
           states: [...states].map(([state, rows]) => ({ state, rows })),
           confirmed_before_changeover: this.review.filter(
             (row) => row.is_before_changeover && row.state === "confirmed",
@@ -669,7 +678,7 @@ export const NO_TEXTS: BankRename = {
   left: [],
   unused: 0,
   categories_taken: 0,
-  categories_left: 0,
+  categories_left: [],
   categories_unused: 0,
 };
 
@@ -852,6 +861,7 @@ export function reviewRow(
     category: {
       reason: "one_possible",
       candidates: [{ id: "food", name: "Snacks", parent_name: "Food" }],
+      archived_match: null,
     },
     asks_each_time: false,
     is_before_changeover: false,
@@ -884,7 +894,7 @@ export function reviewRow(
 export function incompleteRow(id: string): ReviewRow {
   return reviewRow(id, {
     payee: { reason: "no_match", candidates: [], text: null },
-    category: { reason: "no_payee", candidates: [] },
+    category: { reason: "no_payee", candidates: [], archived_match: null },
     can_be_confirmed: false,
   });
 }

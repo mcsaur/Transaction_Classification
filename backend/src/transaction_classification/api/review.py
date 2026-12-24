@@ -13,7 +13,11 @@ from transaction_classification.api.session import (
     payee_answer,
     transaction_answer,
 )
-from transaction_classification.application.decisions import Action, Correction
+from transaction_classification.application.decisions import (
+    Action,
+    Correction,
+    RowNotFoundError,
+)
 from transaction_classification.application.reading import MAX_ROWS
 from transaction_classification.application.review import (
     ReturnReason,
@@ -57,6 +61,8 @@ class RowsToFind(BaseModel):
     text: SearchText | None = None
     # How many of the rows found are left out at the start.
     offset: Annotated[int, Field(ge=0)] = 0
+    # Start with this row instead, or with the next one that the filter finds after it.
+    from_row_id: Id | None = None
     limit: Annotated[int, Field(ge=1, le=MOST_ROWS)] = 100
 
 
@@ -73,6 +79,8 @@ class RowCategoryAnswer(BaseModel):
 
     reason: CategoryReason
     candidates: list[CategoryCandidate]
+    # The user matched the category of the bank to this one, but it is archived: no suggestion.
+    archived_match: CategoryCandidate | None
 
 
 class DecidedPayee(BaseModel):
@@ -135,6 +143,8 @@ class RowsAnswer(BaseModel):
     rows: list[RowAnswer]
     # How many rows the filter found.
     found: int
+    # How many of them come before the first one that is sent.
+    offset: int
     # All open rows, whatever the filter says.
     states: list[StateCount]
     # How many of the confirmed rows are not exported, because the changeover date was set later.
@@ -204,13 +214,17 @@ def review_routes(session: Session) -> APIRouter:
     def find_rows(wanted: RowsToFind, response: Response) -> RowsAnswer:
         """Return the open rows that the filter describes. Changes nothing."""
         review = session.review()
-        found = review.find(RowFilter(**wanted.model_dump(exclude={"offset", "limit"})))
+        found = review.find(
+            RowFilter(**wanted.model_dump(exclude={"offset", "from_row_id", "limit"}))
+        )
+        offset = _offset(review, wanted, found)
         states = review.states()
         response.headers["ETag"] = revision_out(review.revision)
         return RowsAnswer(
             revision=review.revision,
-            rows=[_row(review, one) for one in found[wanted.offset : wanted.offset + wanted.limit]],
+            rows=[_row(review, one) for one in found[offset : offset + wanted.limit]],
             found=len(found),
+            offset=offset,
             states=[StateCount(state=one, rows=states[one]) for one in RowState if one in states],
             confirmed_before_changeover=review.confirmed_before_changeover(),
             undo_steps=session.undo_steps,
@@ -242,9 +256,19 @@ def review_routes(session: Session) -> APIRouter:
     return routes
 
 
+def _offset(review: Review, wanted: RowsToFind, found: list[ReviewRow]) -> int:
+    if wanted.from_row_id is None:
+        return wanted.offset
+    place = review.place_of(wanted.from_row_id, found)
+    if place is None:
+        raise RowNotFoundError
+    return place
+
+
 def _row(review: Review, row: ReviewRow) -> RowAnswer:
     transaction = row.transaction
     direction = transaction.type_decision.direction
+    archived = row.category.archived_match
     return RowAnswer(
         **dict(transaction_answer(transaction, payee_answer(review.payees, row.payee))),
         id=row.id,
@@ -256,6 +280,7 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         category=RowCategoryAnswer(
             reason=row.category.reason,
             candidates=[_category(review, one) for one in row.category.candidates],
+            archived_match=_category(review, archived) if archived else None,
         ),
         asks_each_time=row.asks_each_time,
         is_before_changeover=row.is_before_changeover,

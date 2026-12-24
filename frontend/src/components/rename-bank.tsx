@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import { Checkbox } from "@/components/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import type { BankRename, LeftText } from "@/lib/api";
+import type { BankRename, LeftCategory, LeftText } from "@/lib/api";
 import { countBankCategories } from "@/lib/bank-categories";
+import { nameOf, useCategories } from "@/lib/categories";
 import { count } from "@/lib/session";
 
 interface RenameBankProps {
@@ -21,7 +22,7 @@ export function concernsTexts(rename: BankRename): boolean {
   return (
     taken + left.length + unused > 0 ||
     rename.categories_taken +
-      rename.categories_left +
+      rename.categories_left.length +
       rename.categories_unused >
       0
   );
@@ -48,7 +49,7 @@ export function RenameBank({
   const [takeTexts, setTakeTexts] = useState(true);
   const { taken, is_copied, left, unused } = rename;
   const texts = taken + left.length;
-  const categories = rename.categories_taken + rename.categories_left;
+  const categories = rename.categories_taken + rename.categories_left.length;
   const canTake = taken + rename.categories_taken > 0;
   return (
     <ConfirmDialog
@@ -91,23 +92,34 @@ export function RenameBank({
   );
 }
 
-/** Says how many matched categories stay, because the new bank has another one for them. */
+/** Names the matched categories that stay, because the new bank has another one for them. */
 export function LeftCategories({
   left,
   oldBank,
   newBank,
 }: {
-  left: number;
+  left: LeftCategory[];
   oldBank: string;
   newBank: string;
 }) {
-  if (left === 0) return null;
+  const { data: categories = [] } = useCategories();
+  if (left.length === 0) return null;
   return (
-    <p className="text-sm font-medium break-words">
-      {countBankCategories(left)} {left === 1 ? "stays" : "stay"} at {oldBank},
-      because you matched {left === 1 ? "it" : "them"} to another category at{" "}
-      {newBank}.
-    </p>
+    <div className="text-sm break-words">
+      <p className="font-medium">
+        {countBankCategories(left.length)}{" "}
+        {left.length === 1 ? "stays" : "stay"} at {oldBank}:
+      </p>
+      <ul className="max-h-48 list-disc overflow-y-auto pl-5">
+        {left.map((one) => (
+          <li key={one.bank_category}>
+            &quot;{one.bank_category}&quot;, matched to{" "}
+            {nameOf(categories, one.category_id)}. At {newBank}, it is matched
+            to {nameOf(categories, one.new_category_id)} already.
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

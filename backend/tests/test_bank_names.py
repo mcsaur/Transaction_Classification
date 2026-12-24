@@ -310,7 +310,7 @@ def test_the_page_can_ask_first_and_then_take_the_texts_along(page: TestClient) 
 
     asked = page.post(f"{path}/try-bank", json={"institution": NEW})
 
-    no_categories = {"categories_taken": 0, "categories_left": 0, "categories_unused": 0}
+    no_categories = {"categories_taken": 0, "categories_left": [], "categories_unused": 0}
     expected = {"taken": 1, "is_copied": False, "left": [], "unused": 0, **no_categories}
     assert (asked.status_code, asked.json()) == (200, expected)
     assert page.post(f"{path}/try-bank", json={"institution": ""}).json() == {

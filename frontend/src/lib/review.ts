@@ -63,6 +63,43 @@ export function useRows(wanted: RowsToFind) {
   });
 }
 
+/**
+ * Finds a row in a list, or the one that follows if it is not in the list any more.
+ * Null: its file was closed, or the program does not answer.
+ */
+export async function findFrom(wanted: RowsToFind, rowId: string) {
+  try {
+    const answer = await findRows({ ...wanted, from_row_id: rowId, limit: 1 });
+    return {
+      /** Null: no other row follows. */
+      row: answer.rows[0] ?? null,
+      number: answer.offset + 1,
+      all: answer.found,
+      revision: answer.revision,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Finds the part of the list that shows a row. Without a row, it is the end of the list. */
+export async function placeOf(wanted: RowsToFind, rowId: string) {
+  const place = await findFrom(wanted, rowId);
+  if (!place) return null;
+  const { row, number } = place;
+  return {
+    offset: Math.floor((number - 1) / PAGE_SIZE) * PAGE_SIZE,
+    rowId: row?.id ?? null,
+  };
+}
+
+/** Says why "Save and next" opens no other row. */
+export function whyNoNext(waiting: number | null): string {
+  if (waiting === null) return "The next row could not be opened.";
+  if (waiting === 0) return "No other row of this list needs review.";
+  return `That was the last row of this list. ${count(waiting, "row")} before it still ${waiting === 1 ? "needs" : "need"} review.`;
+}
+
 export function useDecide() {
   return useRowChange(
     ({ decision, revision }: { decision: Decision; revision: number }) =>
@@ -141,6 +178,19 @@ export function whyNotExported(row: ReviewRow): string | null {
 /** Says which category a row has or could have, and why. */
 export function describeCategory({ decision, category }: ReviewRow): string {
   if (decision) return `Category: ${withParent(decision.category)}.`;
+  const { archived_match: archived, candidates } = category;
+  const found = describeFound(category);
+  return archived && candidates.length === 0
+    ? `${found} ${describeArchived(archived)}`
+    : found;
+}
+
+/** Says why the match of the bank's category gives no suggestion. */
+export function describeArchived(category: RowCategory): string {
+  return `You matched the bank's category to ${withParent(category)}, but it is archived, so it is not suggested.`;
+}
+
+function describeFound(category: ReviewRow["category"]): string {
   const names = category.candidates.map(withParent).join(", ");
   switch (category.reason) {
     case "one_possible":

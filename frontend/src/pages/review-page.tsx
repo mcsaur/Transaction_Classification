@@ -1,15 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CorrectForm } from "@/components/correct-form";
-import {
-  NO_FILTER,
-  ReviewFilter,
-  type FilterValues,
-} from "@/components/review-filter";
+import { ReviewFilter } from "@/components/review-filter";
 import { ReviewRowItem } from "@/components/review-row";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
-import type { FoundRows, ReviewRow, RowsToFind } from "@/lib/api";
+import type { FoundRows, ReviewRow } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import { usePayees } from "@/lib/payees";
 import {
@@ -17,7 +13,9 @@ import {
   canBeCorrected,
   canBeDecided,
   canDo,
+  findFrom,
   PAGE_SIZE,
+  placeOf,
   STATE_NAMES,
   useDecide,
   useRows,
@@ -25,44 +23,65 @@ import {
   useUndo,
   whatWasDone,
   whatWasUndone,
+  whyNoNext,
   whyNotDecided,
   type RowAction,
   type RowState,
 } from "@/lib/review";
+import { inWords, onlyKnown, waitingIn, type Group } from "@/lib/review-filter";
+import { usePlaceKeeper } from "@/lib/review-place";
 import { count } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-/** A group of rows that the user can look at. Rows that are not exported are one of their own. */
-type Group = "all" | "not_exported" | RowState;
+/** The rows in the form. */
+interface Correcting {
+  rows: ReviewRow[];
+  revision: number;
+  /** Where the row is among those that need a review. Null: it is not one of them. */
+  position: { number: number; all: number } | null;
+  /** How many rows "Save and next" has finished since the form was opened. */
+  done: number;
+}
 
 /** Shows the open rows with what the program found and why, and takes the user's decisions. */
 export function ReviewPage() {
-  const [group, setGroup] = useState<Group>("needs_review");
-  const [filter, setFilter] = useState(NO_FILTER);
-  const [offset, setOffset] = useState(0);
+  const keeper = usePlaceKeeper();
+  const [group, setGroup] = useState<Group>(() => keeper.load().group);
+  const [filter, setFilter] = useState(() => keeper.load().filter);
+  const [offset, setOffset] = useState(() => keeper.load().offset);
+  // The row that the user worked with last. The page returns to it after the form or another page.
+  const [lastRow, setLastRow] = useState(() => keeper.load().rowId);
+  const [returnTo, setReturnTo] = useState(() => keeper.load().rowId);
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   // The form replaces the list while it is open.
-  const [correcting, setCorrecting] = useState<ReviewRow[] | null>(null);
+  const [correcting, setCorrecting] = useState<Correcting | null>(null);
   const [message, setMessage] = useState("");
   // Counts the finished decisions, so that the focus is set after the new list is there.
   const [finished, setFinished] = useState(0);
+  // The row that gets the focus as soon as it is shown. Null: the last one of the list.
+  const [goal, setGoal] = useState<{ rowId: string | null } | null>(null);
   const text = useTyped(filter.text);
   const bankCategory = useTyped(filter.bank_category);
 
+  const wanted = useMemo(
+    () => inWords(group, { ...filter, text, bank_category: bankCategory }),
+    [group, filter, text, bankCategory],
+  );
   const { data, isError, isPlaceholderData } = useRows({
-    ...inWords(group, { ...filter, text, bank_category: bankCategory }),
+    ...wanted,
     offset,
     limit: PAGE_SIZE,
   });
-  const { data: accounts = [] } = useAccounts();
-  const { data: payees = [] } = usePayees();
-  const { data: categories = [] } = useCategories();
+  const { data: accounts } = useAccounts();
+  const { data: payees } = usePayees();
+  const { data: categories } = useCategories();
   const decide = useDecide();
   const undo = useUndo();
   const list = useRef<HTMLUListElement>(null);
   const groups = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const place = useRef(0);
+  const reached = useRef<typeof goal>(null);
 
   useEffect(() => {
     // A decided row can leave the list with its button. Continue with the row that follows.
@@ -74,6 +93,45 @@ export function ReviewPage() {
       groups.current?.querySelector<HTMLElement>("[aria-pressed=true]");
     target?.focus();
   }, [finished]);
+
+  const isEmpty = data?.states.length === 0;
+  useEffect(() => {
+    keeper.save(isEmpty ? null : { group, filter, offset, rowId: lastRow });
+  }, [keeper, isEmpty, group, filter, offset, lastRow]);
+
+  useEffect(() => {
+    if (returnTo === null) return;
+    let isOver = false;
+    void placeOf(wanted, returnTo).then((place) => {
+      if (isOver) return;
+      setReturnTo(null);
+      if (place) setOffset(place.offset);
+      setGoal({ rowId: place ? place.rowId : returnTo });
+    });
+    return () => {
+      isOver = true;
+    };
+  }, [returnTo, wanted]);
+
+  useEffect(() => {
+    if (!goal || !data || isPlaceholderData || goal === reached.current) return;
+    reached.current = goal; // only once, not after each new list
+    // Never away from something that the user went to in the meantime.
+    const { activeElement } = document;
+    if (activeElement !== document.body && activeElement?.tagName !== "H1")
+      return;
+    const index = data.rows.findIndex((row) => row.id === goal.rowId);
+    const rows = list.current?.children;
+    const row = goal.rowId === null ? rows?.[rows.length - 1] : rows?.[index];
+    const target =
+      row?.querySelector<HTMLElement>("input, button") ??
+      groups.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    target?.focus();
+  }, [goal, data, isPlaceholderData]);
+
+  // What was deleted on another page would hide every row.
+  const known = onlyKnown(filter, { accounts, payees, categories });
+  if (known !== filter) setFilter(known);
 
   if (!data)
     return isError ? (
@@ -96,9 +154,13 @@ export function ReviewPage() {
   const error = decide.error ?? undo.error;
   const selected = data.rows.filter((row) => selection.has(row.id));
 
+  const waiting = waitingIn(group, filter);
+
   function show(change: () => void) {
     change();
     setOffset(0);
+    setLastRow(null);
+    setReturnTo(null);
     startAnew();
   }
 
@@ -145,15 +207,45 @@ export function ReviewPage() {
     );
   }
 
-  function correct(rows: ReviewRow[]) {
+  async function correct(rows: ReviewRow[]) {
     clearMessages();
-    place.current = data?.rows.findIndex((row) => row === rows[0]) ?? 0;
-    setCorrecting(rows);
+    const [row] = rows;
+    if (!row) return;
+    setLastRow(row.id);
+    setCorrecting({ rows, revision, position: null, done: 0 });
+    if (rows.length > 1 || !waiting) return;
+    const place = await findFrom(waiting, row.id);
+    if (place?.row?.id !== row.id) return;
+    const { number, all } = place;
+    setCorrecting((now) =>
+      now?.rows === rows ? { ...now, position: { number, all } } : now,
+    );
   }
 
   function closeForm() {
     setCorrecting(null);
-    setFinished((before) => before + 1);
+    setReturnTo(lastRow);
+  }
+
+  /** Opens the row that needs a review after the one that was saved. */
+  async function correctNext({ rows, done: before }: Correcting, what: string) {
+    const [saved] = rows;
+    if (!saved || !waiting) return;
+    const place = await findFrom(waiting, saved.id);
+    if (!place?.row) {
+      setMessage(`${what} ${whyNoNext(place?.all ?? null)}`);
+      closeForm();
+      return;
+    }
+    // The rows that are finished still count, so that the numbers go up and the total stays.
+    const done = before + (saved.state === "needs_review" ? 1 : 0);
+    setLastRow(place.row.id);
+    setCorrecting({
+      rows: [place.row],
+      revision: place.revision,
+      position: { number: place.number + done, all: place.all + done },
+      done,
+    });
   }
 
   function undoLast() {
@@ -168,11 +260,18 @@ export function ReviewPage() {
   if (correcting)
     return (
       <CorrectForm
-        rows={correcting}
-        revision={revision}
-        onSaved={(rows) => {
-          select(correcting, false);
-          setMessage(`${count(rows, "row")} corrected and confirmed.`);
+        key={correcting.rows[0]?.id}
+        rows={correcting.rows}
+        revision={correcting.revision}
+        position={correcting.position}
+        hasNext={correcting.rows.length === 1 && waiting !== null}
+        onSaved={async (what, isNext) => {
+          select(correcting.rows, false);
+          if (isNext) {
+            await correctNext(correcting, what);
+            return;
+          }
+          setMessage(what);
           closeForm();
         }}
         onCancel={closeForm}
@@ -221,9 +320,9 @@ export function ReviewPage() {
             setFilter(values);
           });
         }}
-        accounts={accounts}
-        payees={payees}
-        categories={categories}
+        accounts={accounts ?? []}
+        payees={payees ?? []}
+        categories={categories ?? []}
       />
       <Selection
         rows={data.rows}
@@ -234,7 +333,7 @@ export function ReviewPage() {
           decideAbout(selected, action);
         }}
         onCorrect={() => {
-          correct(selected.filter(canBeCorrected));
+          void correct(selected.filter(canBeCorrected));
         }}
       >
         <Button
@@ -278,20 +377,22 @@ export function ReviewPage() {
               key={row.id}
               row={row}
               accountName={
-                accounts.find((one) => one.id === row.account_id)?.name ??
+                accounts?.find((one) => one.id === row.account_id)?.name ??
                 "Unknown account"
               }
               isSelected={selection.has(row.id)}
               onSelect={(isSelected) => {
+                setLastRow(row.id);
                 select([row], isSelected);
               }}
               isBusy={isBusy}
               onDecide={(action) => {
                 place.current = index;
+                setLastRow(row.id);
                 decideAbout([row], action);
               }}
               onCorrect={() => {
-                correct([row]);
+                void correct([row]);
               }}
             />
           ))}
@@ -311,6 +412,7 @@ export function ReviewPage() {
                 focusableWhenDisabled
                 onClick={() => {
                   setOffset(start);
+                  setLastRow(null);
                   startAnew();
                   heading.current?.focus(); // the new part starts there
                 }}
@@ -323,25 +425,6 @@ export function ReviewPage() {
       </section>
     </>
   );
-}
-
-/** Translates what the user chose into what the program understands. */
-function inWords(
-  group: Group,
-  { missing, ...filter }: FilterValues,
-): RowsToFind {
-  const wanted = Object.fromEntries(
-    Object.entries(filter)
-      .map(([name, value]) => [name, value.trim()])
-      .filter(([, value]) => value !== ""),
-  ) as RowsToFind;
-  if (missing === "payee") wanted.has_payee = false;
-  if (missing === "category") wanted.has_category = false;
-  if (group === "not_exported" || group === "confirmed") {
-    wanted.state = "confirmed";
-    wanted.is_before_changeover = group === "not_exported";
-  } else if (group !== "all") wanted.state = group;
-  return wanted;
 }
 
 interface GroupsProps {

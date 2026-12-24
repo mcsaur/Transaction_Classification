@@ -15,6 +15,7 @@ export function Form<Values extends FieldValues>({
   first,
   submit = "Save",
   onSave,
+  other,
   onCancel,
   children,
 }: {
@@ -25,6 +26,11 @@ export function Form<Values extends FieldValues>({
   /** The name of the button that sends the form. */
   submit?: string;
   onSave: (values: Values) => Promise<void> | void;
+  /** Another button that sends the form. */
+  other?: {
+    name: string;
+    onSave: (values: Values) => Promise<void> | void;
+  } | null;
   onCancel: () => void;
   children: React.ReactNode;
 }) {
@@ -57,6 +63,18 @@ export function Form<Values extends FieldValues>({
           <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
             {submit}
           </Button>
+          {other && (
+            <Button
+              variant="outline"
+              disabled={isSubmitting}
+              focusableWhenDisabled
+              onClick={() => {
+                void form.handleSubmit(other.onSave)();
+              }}
+            >
+              {other.name}
+            </Button>
+          )}
           <Button variant="outline" onClick={onCancel}>
             Cancel
           </Button>
