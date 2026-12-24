@@ -1,0 +1,100 @@
+"""Reads, saves, changes and deletes the "always" choices of the user."""
+
+from datetime import date
+from typing import Annotated, TypedDict, cast
+
+from fastapi import APIRouter, Header, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from transaction_classification.api.revisions import revision_in, revision_out
+from transaction_classification.application.payee_defaults import (
+    NewPayeeDefault,
+    PayeeDefault,
+    PayeeDefaultChange,
+)
+from transaction_classification.application.settings import Settings
+from transaction_classification.core.types import Direction, TransactionType
+
+type Revision = Annotated[str, Header()]
+
+
+class PayeeDefaultToSave(BaseModel):
+    """A choice for a payee, money in one direction and one account, or null for all accounts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    payee_id: str
+    direction: Direction
+    # Must be there, so that nobody forgets it by accident.
+    account_id: str | None
+    type: TransactionType
+    category_id: str
+    # The type that the bank's layout gave the row.
+    layout_type: TransactionType
+
+
+class PayeeDefaultToChange(TypedDict, total=False):
+    """What to change. Whatever is left out stays as it is."""
+
+    __pydantic_config__ = ConfigDict(extra="forbid")  # type: ignore[misc]
+
+    type: TransactionType
+    category_id: str
+    is_active: Annotated[bool, Field(strict=True)]
+
+
+class PayeeDefaultAnswer(BaseModel):
+    """A saved choice. A change of it is a change of the payee."""
+
+    id: str
+    payee_id: str
+    direction: Direction
+    account_id: str | None
+    type: TransactionType
+    category_id: str
+    layout_type: TransactionType
+    is_active: bool
+    created_on: date
+    payee_revision: int
+
+
+def payee_defaults_routes(settings: Settings) -> APIRouter:
+    """Return the addresses for the choices of one user."""
+    routes = APIRouter()
+
+    # No "async": reading the file would stop all other requests for that time.
+    @routes.get("/payee-defaults")
+    def get_payee_defaults() -> list[PayeeDefaultAnswer]:
+        return [
+            PayeeDefaultAnswer.model_validate(one, from_attributes=True)
+            for one in settings.payee_defaults()
+        ]
+
+    # If-Match has the revision of the payee, here and below.
+    @routes.post("/payee-defaults", status_code=201)
+    def save_payee_default(
+        default: PayeeDefaultToSave, if_match: Revision, response: Response
+    ) -> PayeeDefaultAnswer:
+        """Save a choice. It replaces the one for the same payee, direction and account."""
+        new = NewPayeeDefault(**dict(default))
+        return _answer(settings.save_payee_default(revision_in(if_match), new), response)
+
+    @routes.patch("/payee-defaults/{default_id}")
+    def change_payee_default(
+        default_id: str, change: PayeeDefaultToChange, if_match: Revision, response: Response
+    ) -> PayeeDefaultAnswer:
+        saved = settings.change_payee_default(
+            default_id, revision_in(if_match), cast("PayeeDefaultChange", change)
+        )
+        return _answer(saved, response)
+
+    @routes.delete("/payee-defaults/{default_id}", status_code=204)
+    def delete_payee_default(default_id: str, if_match: Revision) -> None:
+        settings.delete_payee_default(default_id, revision_in(if_match))
+
+    return routes
+
+
+def _answer(default: PayeeDefault, response: Response) -> PayeeDefaultAnswer:
+    response.headers["ETag"] = revision_out(default.payee_revision)
+    return PayeeDefaultAnswer.model_validate(default, from_attributes=True)

@@ -16,7 +16,6 @@ import {
   mergeCategory,
   type Category,
   type CategoryChange,
-  type Payee,
 } from "@/lib/api";
 import { explain, whyNotDone } from "@/lib/problems";
 
@@ -84,11 +83,12 @@ function useCategoryChange<What, Answer>(
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
-    // Payees have categories, and a merge changes them.
+    // Payees and choices have categories, and a merge changes them.
     onSettled: () =>
       Promise.all([
         client.invalidateQueries(categories),
         client.invalidateQueries({ queryKey: ["payees"] }),
+        client.invalidateQueries({ queryKey: ["payee-defaults"] }),
       ]),
   });
 }
@@ -127,11 +127,6 @@ export function nameOf(all: Category[], id: string): string {
   const category = all.find((one) => one.id === id);
   if (!category) return "Not there any more";
   return `${pathOf(all, category)}${category.is_active ? "" : " (archived)"}`;
-}
-
-/** Counts the payees that have this category. */
-export function countUses(payees: Payee[], { id }: Category): number {
-  return payees.filter((one) => one.category_ids.includes(id)).length;
 }
 
 /** Says what is wrong with a name, or true. The program checks the same. */

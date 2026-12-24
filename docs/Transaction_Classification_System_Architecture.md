@@ -104,6 +104,7 @@ stateDiagram-v2
     NeedsReview --> Confirmed: user decides
     Ready --> Confirmed: user changes it
     Ready --> LeftOut
+    Ready --> MarkedUnknown
     NeedsReview --> LeftOut
     Confirmed --> LeftOut
     LeftOut --> NeedsReview: put back

@@ -138,7 +138,10 @@ def payees_routes(settings: Settings, session: Session) -> APIRouter:
 
     @routes.delete("/payees/{payee_id}", status_code=204)
     def delete_payee(payee_id: str, if_match: Revision) -> None:
-        """Remove the payee and its texts. Copies from before upgrades can still contain them."""
+        """Remove the payee with its texts and choices.
+
+        Copies from before upgrades can still contain them.
+        """
         session.delete_payee(payee_id, revision_in(if_match))
 
     # The revision of a payee also counts the changes of its texts.

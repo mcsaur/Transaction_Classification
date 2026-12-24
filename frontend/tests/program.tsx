@@ -6,6 +6,7 @@ import { App } from "@/app";
 import type {
   Account,
   BankCategories,
+  PayeeDefault,
   BankRename,
   Category,
   Decision,
@@ -32,6 +33,25 @@ import type {
 import { createQueryClient } from "@/lib/query-client";
 
 /** Plays the program for the page. Its answers follow the API Specification. */
+/** An "always" choice for money out, for all accounts. */
+export function payeeDefault(
+  payee_id: string,
+  category_id: string,
+): PayeeDefault {
+  return {
+    id: `${payee_id}-${category_id}`,
+    payee_id,
+    direction: "money_out",
+    account_id: null,
+    type: "expense",
+    category_id,
+    layout_type: "expense",
+    is_active: true,
+    created_on: "2026-12-15",
+    payee_revision: 1,
+  };
+}
+
 export class FakeProgram {
   saved: Preferences = { theme: "harbor", color_mode: "system", revision: 1 };
   /** Every change that the page sent, in this order. */
@@ -42,6 +62,8 @@ export class FakeProgram {
   accounts: Account[] = [];
   payees: Payee[] = [];
   categories: Category[] = [];
+  /** The user's "always" choices. */
+  payeeDefaults: PayeeDefault[] = [];
   /** The user's categories for those of the banks, and what the open files contain. */
   bankCategories: BankCategories = { revision: 1, mappings: [] };
   openBankCategories: OpenBankCategories = {
@@ -148,6 +170,8 @@ export class FakeProgram {
         return this.onReadCategories();
       case "POST /api/v1/categories":
         return this.addCategory(init);
+      case "GET /api/v1/payee-defaults":
+        return Response.json(this.payeeDefaults);
       case "GET /api/v1/bank-category-mappings":
         return Response.json(this.bankCategories);
       case "PUT /api/v1/bank-category-mappings":
@@ -502,6 +526,9 @@ export class FakeProgram {
       return refuse(412, "OLD_REVISION");
     if (init?.method === "DELETE" && textId === undefined) {
       this.payees = this.payees.filter((one) => one !== old);
+      this.payeeDefaults = this.payeeDefaults.filter(
+        (one) => one.payee_id !== id,
+      );
       return new Response(null, { status: 204 });
     }
     const payee = { ...old, revision: old.revision + 1 };
@@ -618,7 +645,17 @@ export class FakeProgram {
           : one,
       ),
     };
-    return Response.json({ payees: concerned.length, bank_categories: moved });
+    const choices = this.payeeDefaults.filter((one) => one.category_id === id);
+    this.payeeDefaults = this.payeeDefaults.map((one) =>
+      choices.includes(one)
+        ? { ...one, category_id: change.into_id ?? "" }
+        : one,
+    );
+    return Response.json({
+      payees: concerned.length,
+      bank_categories: moved,
+      payee_defaults: choices.length,
+    });
   }
 
   /** Changes or deletes a category. Archiving also archives those below it. */

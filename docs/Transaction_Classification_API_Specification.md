@@ -178,7 +178,7 @@ The category has one of these reasons:
 
 **In each row,** `decision` has what the user confirmed, next to what the program finds now. `can_be_confirmed` says whether only an agreement is missing. `type_with_category` gives the type that each kind of category leads to, or `null` if it is refused, so that the page can show it before. If the user chose the type of a confirmed row, it stays, and only categories that suit it are possible. `suitable_types` lists the types that the user can choose with each kind. `fitting_type` is the one type to offer if a category does not suit, or `null`; the page does not offer income for a refund.
 
-**Later.** With `remember` (M4-02), payee, identifying text and choice are saved together, the other open rows are classified again, and the answer says how many became ready. If the text would also match other payees, the request gets `409` with a list, so that the user can choose a longer text. For a payment from or to a person, `correct` can carry `purpose` (M4-03): `repays_purchase`, `between_friends`, `own_share` or `gift` (Taxonomy Design §6.3).
+**Later.** With `remember` (M4-02), payee, identifying text and choice are saved together, the other open rows are classified again, and the answer says how many became ready. `POST /session/try-text` shows before saving if the text would take rows from another payee. Only a text that another payee has already is refused, with `TEXT_TAKEN`, as on the Payees page. For a payment from or to a person, `correct` can carry `purpose` (M4-03): `repays_purchase`, `between_friends`, `own_share` or `gift` (Taxonomy Design §6.3).
 
 ### 3.2 Export
 
@@ -218,7 +218,7 @@ The category has one of these reasons:
 | `/payees`, `/payees/{id}` | GET, POST, PATCH, DELETE | Rules in §4.2. Each payee has its texts in `aliases`; `POST` can save them together with the payee, all or nothing |
 | `/payees/{id}/aliases`, `/payees/{id}/aliases/{alias_id}` | POST, PATCH, DELETE | The answer is the whole payee. `If-Match` has the revision of the payee. `POST /session/try-text` shows before saving what a text would do (§3) |
 | `/settings-copies` | GET, DELETE | The names of the copies from before upgrades. `DELETE` deletes all of them and names those that are still there, because another program is using them |
-| `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time |
+| `/payee-defaults`, `/payee-defaults/{id}` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time. Rules in §4.5 |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | The user's categories for those of the banks. Rules in §4.4 |
 | `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
@@ -280,7 +280,7 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 
 `template_key` shows which category of the starter list it was, and never changes. `GET` returns all of them by kind and name, each main category followed by those below it. `DELETE` is refused with `CATEGORY_IN_USE` if something uses the category. `CATEGORY_NAME_TAKEN_BY_ARCHIVED` says that the category with the name is archived. The meaning of the rules is in Taxonomy Design §6.4.
 
-**Merging.** `POST /categories/{id}/merge` with `into_id` needs the revision of the category that is deleted. The answer says how many `payees` and `bank_categories` changed. Each of these payees has a new revision, and so do the mapped categories of the banks. `CANNOT_MERGE` if there are categories below it, or if the other one is unknown, the same, or of another kind. `ARCHIVED_CATEGORY` if the other one is archived.
+**Merging.** `POST /categories/{id}/merge` with `into_id` needs the revision of the category that is deleted. The answer says how many `payees` had it as a possible category, and how many `bank_categories` and `payee_defaults` changed. Each payee that is concerned has a new revision, and so do the mapped categories of the banks. `CANNOT_MERGE` if there are categories below it, or if the other one is unknown, the same, or of another kind. `ARCHIVED_CATEGORY` if the other one is archived.
 
 ### 4.4 Categories of the banks
 
@@ -289,6 +289,21 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 - Both texts are compared and saved without case and extra spaces. Each needs a value, and a category of a bank can be there only once: `WRONG_BANK_CATEGORY`.
 - `UNKNOWN_CATEGORY` if the user has no such category. `ARCHIVED_CATEGORY` for a new or changed mapping; one that has an archived category already can keep it, but it is not suggested.
 - `GET /session/bank-categories` returns what the banks sent in the open files, with the number of rows, the 200 most frequent. `not_shown` counts the others and `files_not_counted` the files without an account or a layout. An empty `institution` means that the account has no bank name, so nothing can be saved for it.
+
+### 4.5 "Always" choices
+
+`If-Match` always has the revision of the payee, and each choice comes with it as `payee_revision`. So a second tab cannot replace a choice without noticing.
+
+| Field | Rule |
+|---|---|
+| `payee_id`, `direction` | `money_out` or `money_in`. Only when saving |
+| `account_id` | One account that has bank files and is in use (`ACCOUNT_CANNOT_BE_USED`), or `null` for all. Always needed, only when saving |
+| `type`, `category_id` | The category has to suit the type (Engine Design §4.1, `CATEGORY_DOES_NOT_SUIT`). `UNKNOWN_CATEGORY` if it does not exist; `ARCHIVED_CATEGORY` for a new one that is archived |
+| `layout_type` | The type that the bank's layout gave the row (Engine Design §8.1). Only when saving |
+| `is_active` | `false` if it is switched off. Only when changing |
+| `created_on` | The day on which the user chose type and category. The program sets it |
+
+`POST` replaces the choice for the same payee, direction and account.
 
 ## 5. Outside the API path
 

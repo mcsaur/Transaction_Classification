@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from "vitest";
 
 import type { Payee } from "@/lib/api";
 
-import { FakeProgram, openPage, refuse } from "./program";
+import { FakeProgram, openPage, payeeDefault, refuse } from "./program";
 
 const SAM: Payee = {
   id: "sam",
@@ -58,6 +58,19 @@ test("deleting a payee keeps the copies unless the user chooses otherwise", asyn
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Add payee" })).toHaveFocus();
   });
+});
+
+test.each([
+  [0, /^Its texts are deleted too\./],
+  [1, /^Its texts and 1 "always" choice are deleted too\./],
+  [2, /^Its texts and 2 "always" choices are deleted too\./],
+])("the question counts %i choices", async (number, expected) => {
+  program.payeeDefaults = [
+    ...["food", "fun"].slice(0, number).map((one) => payeeDefault("sam", one)),
+    payeeDefault("other", "food"),
+  ];
+  const question = await askToDelete();
+  expect(await question.findByText(expected)).toBeVisible();
 });
 
 test("the copies are deleted too if the user chooses that", async () => {

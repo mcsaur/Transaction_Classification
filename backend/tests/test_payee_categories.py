@@ -178,7 +178,7 @@ def test_a_merge_moves_every_use(
     other = add(settings, "Three", food)
     already = add(settings, "Four", pets)
 
-    assert settings.merge_category(snacks.id, 1, pets.id) == Merged(2, 0)
+    assert settings.merge_category(snacks.id, 1, pets.id) == Merged(2, 0, 0)
 
     assert settings.categories() == [food, pets]
     payees = {payee.id: payee for payee in settings.payees()}
@@ -193,7 +193,7 @@ def test_a_category_can_be_merged_into_the_one_above_it(
 ) -> None:
     settings.change_category(snacks.id, 1, {"is_active": False})  # also an archived one
 
-    assert settings.merge_category(snacks.id, 2, food.id) == Merged(0, 0)
+    assert settings.merge_category(snacks.id, 2, food.id) == Merged(0, 0, 0)
     assert settings.categories() == [food]
 
 
@@ -261,7 +261,7 @@ def test_one_user_neither_sees_nor_changes_what_another_has(
     second.change_payee(store.id, 2, {"category_ids": (food.id,)})
     assert everything(first) == before
     second.change_payee(store.id, 3, {"category_ids": (pets.id,)})
-    assert second.merge_category(pets.id, 1, food.id) == Merged(1, 0)
+    assert second.merge_category(pets.id, 1, food.id) == Merged(1, 0, 0)
     assert everything(first) == before
     second.delete_payee(store.id, 5)
     assert everything(first) == before
@@ -321,7 +321,10 @@ def test_the_page_merges_categories(page: TestClient, ids: dict[str, str]) -> No
         f"{CATEGORIES}/{ids['Pets']}/merge", json={"into_id": ids["Food"]}, headers=revision(1)
     )
 
-    assert (answer.status_code, answer.json()) == (200, {"payees": 1, "bank_categories": 0})
+    assert (answer.status_code, answer.json()) == (
+        200,
+        {"payees": 1, "bank_categories": 0, "payee_defaults": 0},
+    )
     assert [one["name"] for one in page.get(CATEGORIES).json()] == ["Food", "Pay"]
     assert page.get(PAYEES).json()[0]["category_ids"] == [ids["Food"]]
 

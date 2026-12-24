@@ -215,6 +215,19 @@ describe("merging", () => {
     expect(screen.getAllByText("Used by 1 payee")).toHaveLength(3);
   });
 
+  test("says so if nothing has the category any more", async () => {
+    await openMerge();
+    await userEvent.selectOptions(field("Into"), "Toys");
+    program.payees = []; // in another tab
+    await press("Merge");
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Merge",
+      }),
+    );
+    expect(await screen.findByText(/and 0 payees changed\./)).toBeVisible();
+  });
+
   test("asks first, with the number of payees", async () => {
     program.payees.push({ ...STORE, id: "two", name: "Two" });
     program.payees.push({ ...STORE, id: "three", category_ids: ["toys"] });

@@ -214,6 +214,33 @@ def test_categories_of_a_bank_survive_every_upgrade(tmp_path: Path, version: str
     ]
 
 
+@pytest.mark.parametrize(
+    "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0008")
+)
+def test_always_choices_survive_every_upgrade(tmp_path: Path, version: str) -> None:
+    load(tmp_path / FILE_NAME, version)
+
+    opened = open_settings(tmp_path)
+    settings = opened.for_user(opened.local_user_id)
+    names = {one.id: one.name for one in settings.payees()}
+    names |= {one.id: one.name for one in settings.categories()}
+    names |= {one.id: one.name for one in settings.accounts()}
+    saved = settings.payee_defaults()
+
+    assert [
+        (names[one.payee_id], one.direction, one.type, one.layout_type, one.is_active)
+        for one in saved
+    ] == [
+        ("Alex Example", "money_in", "income", "unknown", False),
+        ("Éxample Pets", "money_out", "expense", "expense", True),
+        ("Éxample Pets", "money_out", "fee", "transfer_candidate", True),
+    ]
+    assert [names[one.category_id] for one in saved] == ["Salary", "Éxample Food", "Éxample Food"]
+    in_account = [one.account_id and names[one.account_id] for one in saved]
+    assert in_account == [None, None, "Example Checking"]
+    assert {one.created_on for one in saved} == {date(2026, 12, 15)}
+
+
 @pytest.mark.parametrize("version", sorted(path.stem for path in SAVED.glob("*.sql")))
 def test_an_upgraded_file_protects_the_same_as_a_new_one(tmp_path: Path, version: str) -> None:
     """A migration that replaces a table must create its triggers again."""

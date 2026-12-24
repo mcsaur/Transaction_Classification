@@ -58,8 +58,10 @@ class StarterCategory:
 class Merged:
     """How much a merge changed."""
 
+    # Payees that had it as a possible category.
     payees: int
     bank_categories: int
+    payee_defaults: int
 
 
 class CategoryNotFoundError(Exception):

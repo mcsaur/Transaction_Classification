@@ -11,6 +11,7 @@ from collections.abc import Iterator, Sequence
 import sqlalchemy as sa
 
 from transaction_classification.adapters.bank_category_table import BankCategoryTable
+from transaction_classification.adapters.payee_default_table import PayeeDefaultTable
 from transaction_classification.adapters.tables import categories, payee_categories, payees
 from transaction_classification.application.categories import (
     ArchivedCategoryError,
@@ -144,9 +145,11 @@ class CategoryTable:
                 links.user_id == self._user_id, links.category_id == category_id
             )
         )
+        # Each choice of a payee is for another place, so none of them gets in the way of another.
+        of_defaults = PayeeDefaultTable(self._connection, self._user_id).merge(category_id, into_id)
         self._connection.execute(
             sa.update(payees)
-            .where(payees.c.user_id == self._user_id, payees.c.id.in_(concerned))
+            .where(payees.c.user_id == self._user_id, payees.c.id.in_({*concerned, *of_defaults}))
             .values(revision=payees.c.revision + 1)
         )
         of_banks = BankCategoryTable(self._connection, self._user_id).merge(category_id, into_id)
@@ -154,7 +157,7 @@ class CategoryTable:
             self.delete(category_id, revision)
         except CategoryInUseError:  # there are others below it
             raise CannotMergeError from None
-        return Merged(len(concerned), of_banks)
+        return Merged(len(concerned), of_banks, len(of_defaults))
 
     def of_payees(self) -> dict[str, tuple[str, ...]]:
         """Return the possible categories of each payee that has some, in the usual order."""

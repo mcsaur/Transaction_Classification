@@ -33,6 +33,7 @@ export type Category = components["schemas"]["CategoryAnswer"];
 export type NewCategory = components["schemas"]["CategoryToAdd"];
 export type CategoryChange = components["schemas"]["CategoryToChange"];
 export type Merge = components["schemas"]["MergeAnswer"];
+export type PayeeDefault = components["schemas"]["PayeeDefaultAnswer"];
 export type BankCategories = components["schemas"]["MappingsAnswer"];
 export type BankCategory = BankCategories["mappings"][number];
 export type OpenBankCategories =
@@ -192,6 +193,11 @@ export async function mergeCategory(
   const path = `${categoryPath(id)}/merge` as const;
   const answer = await ask(path, asPost({ into_id: intoId }, revision));
   return (await answer.json()) as Merge;
+}
+
+/** Returns what the user chose with "always for this payee". */
+export async function getPayeeDefaults(): Promise<PayeeDefault[]> {
+  return (await (await ask("/payee-defaults")).json()) as PayeeDefault[];
 }
 
 /** Returns the user's categories for the categories of the banks. */

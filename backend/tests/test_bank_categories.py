@@ -201,13 +201,13 @@ def test_a_merge_moves_the_mappings(settings: UserSettings, food: Category, fun:
     """DB-04. A form that is open in another tab cannot bring the old one back."""
     settings.save_bank_categories(1, [mapping(food), mapping(food, "Zoo"), mapping(fun, "Park")])
 
-    assert settings.merge_category(food.id, 1, fun.id) == Merged(0, 2)
+    assert settings.merge_category(food.id, 1, fun.id) == Merged(0, 2, 0)
 
     assert {category for *_, category in saved(settings)} == {"Fun"}
     assert settings.bank_categories().revision == 3
     # A merge that concerns none leaves the open form alone.
     other = settings.add_category(NewCategory("Other", kind=EXPENSE))
-    assert settings.merge_category(other.id, 1, fun.id) == Merged(0, 0)
+    assert settings.merge_category(other.id, 1, fun.id) == Merged(0, 0, 0)
     assert settings.bank_categories().revision == 3
 
 

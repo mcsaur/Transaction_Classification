@@ -9,7 +9,7 @@ Each record says what was decided, what else was considered and what it costs. A
 | [ADR-003: Background jobs](ADR-003-postgresql-backed-durable-background-jobs.md) | Superseded by ADR-015 |
 | [ADR-004: Login and workspaces](ADR-004-authentication-workspace-isolation.md) | Superseded by ADR-018 |
 | [ADR-005: Import and duplicates](ADR-005-import-deduplication-idempotency.md) | Superseded by ADR-017 |
-| [ADR-006: Order of rules, "always" choices and suggestions](ADR-006-classification-precedence-acceptance-policies.md) | Proposed; M4, M6 |
+| [ADR-006: Order of rules, "always" choices and suggestions](ADR-006-classification-precedence-acceptance-policies.md) | Accepted; the order among rules waits for M6 |
 | [ADR-007: REST and OpenAPI](ADR-007-rest-openapi-contract-governance.md) | Accepted |
 | [ADR-008: Retention and recovery](ADR-008-financial-data-retention-storage-recovery.md) | Superseded by ADR-015 and ADR-016 |
 | [ADR-009: License and shared files](ADR-009-community-pack-licensing-trust.md) | License accepted; sharing proposed for P1 |

@@ -94,7 +94,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M4-01 | **Done.** Review list with filters, reasons, confirm many, leave out, undo, in six parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo (**done**), 3. the page (**done**), 4. the form to correct rows (**done**), 5. matching bank categories (**done**), 6. "Save and next", and the list keeps its place (**done**). See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
-| M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
+| M4-02 | "Always for this payee", in five parts: 1. saving the choices, with merging and deleting (**done**), 2. rows that are ready or filled in, with the reason, 3. saving payee, text and choice with a correction, and undo, 4. the form, 5. the choices on the Payees page. See the notes below | CE-23, CE-28, DB-05, CE-14: next month's rows are ready, or have the default filled in. "A rule still wins" in CE-23 is tested with M6-01. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
@@ -121,9 +121,18 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **Only rows that are shown can be selected** (part 3), at most 100 at once. Another filter or another part of the list ends the selection, so that nobody confirms rows that they do not see.
 - Marked as unknown is a state of its own that nothing automatic changes.
 
-**Note for M4-02** (owner, 2026-12-23): "always for this payee" saves a new payee and its identifying text in the same step ([Engine Design](Transaction_Classification_Engine_Design.md) §8.1), so the user does not have to go to the Payees page. "Just this one" still saves nothing.
+**Notes for M4-02** (owner, 2026-12-23):
 
-**[ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)** is written anew without the wording of the stored-history design. It stays Proposed until the owner approves the text.
+- "Always for this payee" saves a new payee and its identifying text in the same step ([Engine Design](Transaction_Classification_Engine_Design.md) §8.1), so the user does not have to go to the Payees page. "Just this one" still saves nothing.
+- **A new payee needs its kind** (part 4). "Store" is selected at first. For a person or a payment service, "always" becomes "use as default".
+- **The text is shown before saving** (part 4). It starts as the whole cleaned name, and a shared start is offered, as on the Payees page. A saved payee that does not recognize the row yet gets the text in the same step. Cash rows need none.
+- **If the layout gives another type** than the choice was made for (Engine Design §8.1), the choice is only filled in (part 2). "Select all" leaves the row out, the user can still select it, and the row shows both types, for example "Your choice: spending. The bank's text looks like a transfer." A test in which "Select all" and "Confirm many" do not confirm such a row.
+- **The reason** shows the year if it is not the current one (part 2).
+- **Undo** restores the rows at once, then offers to remove the choice or to bring back the one that it replaced (parts 3 and 4). A new payee and its text stay, and the page says so.
+- **Deleting a payee** also deletes its choices, and the question counts them (part 1).
+- Confirmed rows never change because of a new choice.
+
+**[ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)** is accepted by the owner, except for the order among rules (OD-09), which waits for M6.
 
 ## 7. M5 — Export: first useful version
 
@@ -140,7 +149,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M6-01 | Rule conditions, checks and order, with the merchant type of a payee | CE-03, 05 to 07, 10; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07) |
+| M6-01 | Rule conditions, checks and order, with the merchant type of a payee | CE-03, 05 to 07, 10; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07). A rule wins over an "always" choice (the open part of CE-23). To decide with OD-09: may an automatic rule make a row ready for a payee that is asked about each time? |
 | M6-02 | Rule editor with trial run and warning for gaps and overlaps | CE-11; drugstore example |
 | M6-03 | Edit the patterns and the fallback of a saved layout (P0). Warns when the change can move rows to or from `transfer_candidate`, because a linked transfer has another number and would be imported twice (Export Design §3). Columns, dates and amounts follow in M8 | FIN-35; the next file uses the new version |
 
@@ -205,4 +214,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M4-02.
+1. M4-02, part 2.
