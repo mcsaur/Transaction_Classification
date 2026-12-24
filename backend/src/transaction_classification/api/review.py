@@ -27,6 +27,7 @@ from transaction_classification.application.review import (
 )
 from transaction_classification.application.session import Session
 from transaction_classification.core.categories import CategoryKind
+from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.review import CategoryReason, RowState, fitting_type, suits
 from transaction_classification.core.types import TransactionType
 
@@ -83,6 +84,18 @@ class RowCategoryAnswer(BaseModel):
     archived_match: CategoryCandidate | None
 
 
+class RowChoiceAnswer(BaseModel):
+    """What the user chose with "always" for the payee of a row, and what that does to it."""
+
+    id: str
+    type: TransactionType
+    category: CategoryCandidate
+    # Whether the choice is only for the account of the row.
+    is_for_account: bool
+    created_on: date
+    effect: ChoiceEffect
+
+
 class DecidedPayee(BaseModel):
     """The payee of a confirmed row. Without an ID, the name is only for this row."""
 
@@ -110,6 +123,9 @@ class RowAnswer(TransactionAnswer):
     bank_category: str | None
     state: RowState
     category: RowCategoryAnswer
+    # The type and category are filled in, unless the effect says that the choice does nothing.
+    # "type" is still what the bank's layout gave the row.
+    choice: RowChoiceAnswer | None
     # Never confirmed together with others unless the user selected it.
     asks_each_time: bool
     # Older than the changeover date of its account, so it is never exported.
@@ -282,6 +298,7 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
             candidates=[_category(review, one) for one in row.category.candidates],
             archived_match=_category(review, archived) if archived else None,
         ),
+        choice=_choice(review, row),
         asks_each_time=row.asks_each_time,
         is_before_changeover=row.is_before_changeover,
         decision=_decision(review, row) if row.state is RowState.CONFIRMED else None,
@@ -293,6 +310,20 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         },
         fitting_type={kind: fitting_type(kind, direction) for kind in CategoryKind},
         returned_because=row.decision and row.decision.returned_because,
+    )
+
+
+def _choice(review: Review, row: ReviewRow) -> RowChoiceAnswer | None:
+    if row.choice is None:
+        return None
+    default = row.choice.default
+    return RowChoiceAnswer(
+        id=default.id,
+        type=default.type,
+        category=_category(review, default.category_id),
+        is_for_account=default.account_id is not None,
+        created_on=default.created_on,
+        effect=row.choice.effect,
     )
 
 

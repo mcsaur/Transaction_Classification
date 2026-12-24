@@ -14,6 +14,8 @@ import {
   canBeDecided,
   canDo,
   findFrom,
+  isOtherType,
+  needsOwnLook,
   PAGE_SIZE,
   placeOf,
   STATE_NAMES,
@@ -441,6 +443,7 @@ function Groups({ ref, found, current, onChoose }: GroupsProps) {
   const late = found.confirmed_before_changeover;
   const groups: [Group, string, number][] = [
     ["needs_review", STATE_NAMES.needs_review, rowsIn("needs_review")],
+    ["ready", STATE_NAMES.ready, rowsIn("ready")],
     ["confirmed", STATE_NAMES.confirmed, rowsIn("confirmed") - late],
     ["not_exported", "Confirmed, but won't be exported", late],
     ["marked_unknown", STATE_NAMES.marked_unknown, rowsIn("marked_unknown")],
@@ -506,8 +509,9 @@ function Selection({
   children,
 }: SelectionProps) {
   const possible = rows.filter(canBeDecided);
-  const toSelect = possible.filter((row) => !row.asks_each_time);
-  const asked = possible.length - toSelect.length;
+  const toSelect = possible.filter((row) => !needsOwnLook(row));
+  const others = possible.filter(isOtherType).length;
+  const asked = possible.length - toSelect.length - others;
   const correctable = selected.filter(canBeCorrected).length;
   const incomplete = selected.filter((row) => !canDo(row, "confirm")).length;
   const actions = (Object.keys(ACTION_NAMES) as RowAction[]).filter(
@@ -573,7 +577,13 @@ function Selection({
       {incomplete > 0 && (
         <p className="text-sm">
           {count(incomplete, "selected row")} cannot be confirmed: something is
-          missing, or it was decided already.
+          missing, or it is ready or decided already.
+        </p>
+      )}
+      {others > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {count(others, "row")} with another type than you chose for the payee.
+          "Select all" leaves {others === 1 ? "it" : "them"} out.
         </p>
       )}
       {asked > 0 && (

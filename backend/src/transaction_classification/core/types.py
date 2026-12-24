@@ -1,7 +1,7 @@
 """Decides what kind of money movement a transaction is (Engine Design, section 4.1).
 
 The order is: the user's choice, an "always" choice, the first matching pattern of the bank's
-layout, then the layout's fallback. The first two follow with payees and the review (M4).
+layout, then the layout's fallback. Only the last two are here.
 """
 
 import unicodedata

@@ -1,5 +1,6 @@
 import type { Category, Decision, Payee, ReviewRow } from "@/lib/api";
 import { simpleText } from "@/lib/payees";
+import { filledIn } from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
 
@@ -35,8 +36,9 @@ export function categoryOf({ decision, category }: ReviewRow) {
   return (category.candidates.length === 1 && category.candidates[0]) || null;
 }
 
-export function typeOf({ decision, type }: ReviewRow): TransactionType {
-  return decision?.type ?? type;
+/** The type that a row shows: the user's decision or choice, otherwise that of the layout. */
+export function typeOf(row: ReviewRow): TransactionType {
+  return row.decision?.type ?? filledIn(row)?.type ?? row.type;
 }
 
 /** What the form starts with: rows keep what they have, if all of them have it. */

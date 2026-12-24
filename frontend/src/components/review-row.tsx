@@ -1,4 +1,10 @@
-import { Check, CircleAlert, CircleHelp, CircleSlash } from "lucide-react";
+import {
+  Check,
+  CheckCheck,
+  CircleAlert,
+  CircleHelp,
+  CircleSlash,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { ReviewRow } from "@/lib/api";
@@ -8,14 +14,17 @@ import {
   canBeDecided,
   canDo,
   describeCategory,
+  filledIn,
+  isOtherType,
   showSigned,
   STATE_NAMES,
   whyNotExported,
   type RowAction,
   type RowState,
 } from "@/lib/review";
+import { typeOf } from "@/lib/correction";
 import { describePayee } from "@/lib/row-payees";
-import { TYPE_NAMES, whyThisType } from "@/lib/transaction-types";
+import { TYPE_NAMES, whyOtherType, whyThisType } from "@/lib/transaction-types";
 import { cn } from "@/lib/utils";
 
 const ACTIONS = Object.keys(ACTION_NAMES) as RowAction[];
@@ -26,7 +35,8 @@ const LOOKS: Record<RowState, { Icon: typeof Check; colors: string }> = {
     Icon: CircleAlert,
     colors: "bg-review-background text-review",
   },
-  confirmed: { Icon: Check, colors: "bg-ready-background text-ready" },
+  ready: { Icon: Check, colors: "bg-ready-background text-ready" },
+  confirmed: { Icon: CheckCheck, colors: "bg-ready-background text-ready" },
   marked_unknown: {
     Icon: CircleHelp,
     colors: "bg-review-background text-review",
@@ -58,6 +68,7 @@ export function ReviewRowItem({
   const { decision } = row;
   const { Icon, colors } = LOOKS[row.state];
   const notExported = whyNotExported(row);
+  const isOther = !decision && isOtherType(row);
   const actions = ACTIONS.filter((action) => canDo(row, action));
   return (
     <li
@@ -114,11 +125,11 @@ export function ReviewRowItem({
         <ul className="flex flex-col gap-1">
           <li>
             <span className="font-medium">
-              {TYPE_NAMES[decision?.type ?? row.type]}.
+              {isOther
+                ? `Your choice: ${TYPE_NAMES[typeOf(row)].toLowerCase()}.`
+                : `${TYPE_NAMES[typeOf(row)]}.`}
             </span>{" "}
-            {decision
-              ? "You confirmed it."
-              : whyThisType(row.type, row.type_reason)}
+            {whyType(row, isOther)}
           </li>
           <li>
             {decision
@@ -162,4 +173,12 @@ export function ReviewRowItem({
       </div>
     </li>
   );
+}
+
+function whyType(row: ReviewRow, isOther: boolean): string {
+  if (row.decision) return "You confirmed it.";
+  if (isOther) return whyOtherType(row.type, row.type_reason);
+  return filledIn(row)
+    ? "You chose it for this payee."
+    : whyThisType(row.type, row.type_reason);
 }

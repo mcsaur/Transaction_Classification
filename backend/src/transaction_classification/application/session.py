@@ -221,6 +221,7 @@ class Session:
                     self._settings.accounts(),
                     self._settings.categories(),
                     self._settings.bank_categories().mappings,
+                    self._settings.payee_defaults(),
                 )
             return self._review
 
