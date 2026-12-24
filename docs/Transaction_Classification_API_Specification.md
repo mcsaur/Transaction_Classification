@@ -335,7 +335,9 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 
 `POST` replaces the choice for the same payee, direction and account.
 
-`DELETE` answers with `rows_back_to_review`: the open rows that were ready and are not any more. `POST …/bring-back` saves the choice again exactly as it was, with the same `id`, and answers with `became_ready`. The program remembers deleted choices only in memory, until it stops. If their category was merged since then, they get the new one. No `If-Match` is needed, because nothing is ever replaced: `CHOICE_EXISTS` if there is another one for the same payee, direction and account, `UNKNOWN_CATEGORY` if the category was deleted, `NOT_FOUND` if the payee was deleted or the choice is back already.
+`PATCH` also answers with `rows_back_to_review` and `became_ready`: the open rows that are not ready any more, and those that are now.
+
+`DELETE` answers with `rows_back_to_review`: the open rows that were ready and are not any more. `POST …/bring-back` saves the choice again exactly as it was, with the same `id`, and answers with `became_ready`. The program remembers deleted choices only in memory, until it stops or their payee is deleted. If their category was merged since then, they get the new one. No `If-Match` is needed, because nothing is ever replaced: `CHOICE_EXISTS` if there is another one for the same payee, direction and account, `UNKNOWN_CATEGORY` if the category was deleted, `NOT_FOUND` if the payee was deleted or the choice is back already.
 
 ## 5. Outside the API path
 

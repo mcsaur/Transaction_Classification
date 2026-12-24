@@ -35,6 +35,7 @@ export type CategoryChange = components["schemas"]["CategoryToChange"];
 export type Merge = components["schemas"]["MergeAnswer"];
 export type PayeeDefault = components["schemas"]["PayeeDefaultAnswer"];
 export type PayeeDefaultChange = components["schemas"]["PayeeDefaultToChange"];
+type ChangedChoice = components["schemas"]["ChangedChoiceAnswer"];
 type DeletedChoice = components["schemas"]["DeletedChoiceAnswer"];
 type ReturnedChoice = components["schemas"]["ReturnedChoiceAnswer"];
 export type BankCategories = components["schemas"]["MappingsAnswer"];
@@ -213,9 +214,12 @@ export async function getPayeeDefaults(): Promise<PayeeDefault[]> {
 export async function changePayeeDefault(
   { id, payee_revision }: PayeeDefault,
   change: PayeeDefaultChange,
-): Promise<PayeeDefault> {
-  const init = asPatch(change, payee_revision);
-  return (await (await ask(payeeDefaultPath(id), init)).json()) as PayeeDefault;
+): Promise<ChangedChoice> {
+  const answer = await ask(
+    payeeDefaultPath(id),
+    asPatch(change, payee_revision),
+  );
+  return (await answer.json()) as ChangedChoice;
 }
 
 /** Returns how many open rows went back to review. */

@@ -70,6 +70,15 @@ class PayeeDefaultChange(TypedDict, total=False):
     is_active: bool
 
 
+@dataclass(frozen=True)
+class ChangedChoice:
+    """A changed choice, and how many open rows are not ready any more, or are now."""
+
+    choice: PayeeDefault
+    rows_back_to_review: int
+    became_ready: int
+
+
 class PayeeDefaultsInUse:
     """Finds the choice for a row. One for its account is stronger than one for all."""
 

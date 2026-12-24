@@ -620,7 +620,11 @@ export class FakeProgram {
       );
     this.somethingChanged();
     if (init?.method !== "DELETE")
-      return Response.json(this.payeeDefaults.find((one) => one.id === id));
+      return Response.json({
+        ...this.payeeDefaults.find((one) => one.id === id),
+        rows_back_to_review: change.is_active === false ? this.rowsOfChoice : 0,
+        became_ready: change.is_active ? this.rowsOfChoice : 0,
+      });
     this.deletedChoices.push(old);
     return Response.json({ rows_back_to_review: this.rowsOfChoice });
   }

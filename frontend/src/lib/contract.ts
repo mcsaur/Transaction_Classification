@@ -866,6 +866,40 @@ export interface components {
             texts?: components["schemas"]["BankRenameAnswer"] | null;
         };
         /**
+         * ChangedChoiceAnswer
+         * @description A changed choice, and what the change did to the open rows.
+         */
+        ChangedChoiceAnswer: {
+            /** Id */
+            id: string;
+            /** Payee Id */
+            payee_id: string;
+            direction: components["schemas"]["Direction"];
+            /** Account Id */
+            account_id: string | null;
+            type: components["schemas"]["TransactionType"];
+            /** Category Id */
+            category_id: string;
+            layout_type: components["schemas"]["TransactionType"];
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created On
+             * Format: date
+             */
+            created_on: string;
+            /** Payee Revision */
+            payee_revision: number;
+            /** Suitable Types */
+            suitable_types: {
+                [key: string]: components["schemas"]["TransactionType"][];
+            };
+            /** Rows Back To Review */
+            rows_back_to_review: number;
+            /** Became Ready */
+            became_ready: number;
+        };
+        /**
          * ChoiceEffect
          * @description What the choice for a payee does to a row. A code never changes its meaning.
          * @enum {string}
@@ -3491,7 +3525,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PayeeDefaultAnswer"];
+                    "application/json": components["schemas"]["ChangedChoiceAnswer"];
                 };
             };
             /** @description The program refused the request */

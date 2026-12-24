@@ -30,7 +30,9 @@ from transaction_classification.application.decisions import (
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
 from transaction_classification.application.payee_defaults import (
+    ChangedChoice,
     PayeeDefault,
+    PayeeDefaultChange,
     PayeeDefaultNotFoundError,
     SavedChoice,
 )
@@ -369,9 +371,22 @@ class Session:
                 raise ConfirmedRowsUseItError
             self._settings.delete_payee(payee_id, revision)
             self._decisions.forget_payee(payee_id)
+            self._deleted_choices = {
+                one.id: one for one in self._deleted_choices.values() if one.payee_id != payee_id
+            }
             self._review = None
 
     # The session remembers deleted "always" choices, and knows what they did to the rows.
+
+    def change_choice(
+        self, choice_id: str, payee_revision: int, change: PayeeDefaultChange
+    ) -> ChangedChoice:
+        """Change an "always" choice. As Settings.change_payee_default."""
+        with self._lock:
+            before = self._ready_rows()
+            changed = self._settings.change_payee_default(choice_id, payee_revision, change)
+            now = self._ready_rows()
+            return ChangedChoice(changed, len(before - now), len(now - before))
 
     def delete_choice(self, choice_id: str, payee_revision: int) -> int:
         """Delete an "always" choice. Return how many rows are not ready any more.

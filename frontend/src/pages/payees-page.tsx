@@ -12,7 +12,9 @@ import {
   useDeleteChoice,
   usePayeeDefaults,
   whatIsReadyAgain,
+  whatSwitchingDid,
   whatWentBack,
+  whyNotBroughtBack,
   type DeletedChoice,
 } from "@/lib/payee-defaults";
 import { Field } from "@/components/field";
@@ -161,9 +163,9 @@ export function PayeesPage() {
     changeChoice.mutate(
       { choice, change: { is_active } },
       {
-        onSuccess: () => {
+        onSuccess: ({ rows_back_to_review, became_ready }) => {
           setMessage(
-            `The choice for ${payee.name} was switched ${is_active ? "on" : "off"}.`,
+            `The choice for ${payee.name} was switched ${is_active ? "on" : "off"}. ${whatSwitchingDid(is_active, rows_back_to_review, became_ready)}`,
           );
         },
       },
@@ -257,7 +259,6 @@ export function PayeesPage() {
         { error: removePayee.error, what: "The payee was not deleted" },
         { error: changeChoice.error, what: "The choice was not changed" },
         { error: removeChoice.error, what: "The choice was not deleted" },
-        { error: bringBack.error, what: "The choice was not brought back" },
       ].map(
         ({ error, what }) =>
           error && (
@@ -269,6 +270,11 @@ export function PayeesPage() {
               {whyNotDone(error, what)}
             </p>
           ),
+      )}
+      {bringBack.error && (
+        <p role="alert" className="text-sm font-medium text-error">
+          {whyNotBroughtBack(bringBack.error)}
+        </p>
       )}
       {open?.what === "new" && (
         <PayeeForm
