@@ -528,6 +528,7 @@ export function CorrectForm({
         owner={owner}
         problem={whyNotAlways}
         found={needsText && !whyNotAlways ? found : null}
+        rowIds={rows.map((row) => row.id)}
         accountName={
           accounts.find((account) => account.id === accountId)?.name ?? null
         }

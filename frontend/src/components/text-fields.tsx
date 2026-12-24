@@ -61,6 +61,8 @@ interface TextFieldsProps {
   replaced?: PayeeText;
   /** The name in the open files that the text is for. */
   found?: NameWithoutPayee;
+  /** The open rows that the user corrects. Then only the others are counted and listed. */
+  rowIds?: string[];
 }
 
 /**
@@ -72,6 +74,7 @@ export function TextFields({
   payeeId,
   replaced,
   found,
+  rowIds = [],
 }: TextFieldsProps) {
   const {
     register,
@@ -100,6 +103,7 @@ export function TextFields({
           ...textOf({ match, text, bank }),
           ...(payeeId !== undefined && { payee_id: payeeId }),
           ...(replaced && { alias_id: replaced.id }),
+          row_ids: rowIds,
         }
       : null,
   );
@@ -190,7 +194,7 @@ export function TextFields({
         {isError && (
           <p>The open rows cannot be checked. You can still save the text.</p>
         )}
-        {trial && <TrialResult trial={trial} />}
+        {trial && <TrialResult trial={trial} chosen={rowIds.length} />}
         {trial?.shared_start && (
           <>
             <p className="max-w-full break-words">
@@ -227,16 +231,31 @@ function whyNotUsable(match: NewText["match"], text: string): string | null {
   return null;
 }
 
-function TrialResult({ trial }: { trial: Trial }) {
+function TrialResult({
+  trial,
+  chosen,
+}: {
+  trial: Trial;
+  /** How many rows the user corrects. They are not in the counts and the list. */
+  chosen: number;
+}) {
   const { fits, decides, names, names_not_shown, takes_from } = trial;
+  const row = chosen > 0 ? "other open row" : "open row";
   return (
     <>
+      {trial.chosen_not_recognized > 0 && (
+        <p className="font-medium">
+          {chosen === 1
+            ? "The row above would not be recognized by this text."
+            : `${trial.chosen_not_recognized.toLocaleString("en")} of the ${chosen.toLocaleString("en")} rows above would not be recognized by this text.`}
+        </p>
+      )}
       {fits === 0 ? (
-        <p>This text fits no open row.</p>
+        <p>This text fits no {row}.</p>
       ) : (
         <>
           <p>
-            {count(fits, "open row")} {fits === 1 ? "fits" : "fit"}.
+            {count(fits, row)} {fits === 1 ? "fits" : "fit"}.
             {decides < fits &&
               ` ${decides === 0 ? "None" : decides.toLocaleString("en")} of them would get this payee by this text, because another text fits the others as well or better.`}
           </p>
@@ -247,6 +266,12 @@ function TrialResult({ trial }: { trial: Trial }) {
             {names.map((one) => (
               <li key={one.name} className="list-disc">
                 {one.name} ({count(one.rows, "row")})
+                {one.payees.length > 0 && (
+                  <strong className="font-medium">
+                    {" "}
+                    already belongs to {one.payees.join(" or ")}
+                  </strong>
+                )}
               </li>
             ))}
             {names_not_shown > 0 && (

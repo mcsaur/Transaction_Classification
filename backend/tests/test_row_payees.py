@@ -275,9 +275,13 @@ def test_trying_a_text_shows_what_it_would_change_and_saves_nothing(page: TestCl
     assert trial == {
         "fits": 3,
         "decides": 1,  # the exact text of the shop decides the others
-        "names": [{"name": "example pets shop", "rows": 2}, {"name": "example pets", "rows": 1}],
+        "names": [
+            {"name": "example pets shop", "rows": 2, "payees": ["Shop"]},
+            {"name": "example pets", "rows": 1, "payees": ["Pets"]},
+        ],
         "names_not_shown": 0,
         "takes_from": [{"payee_id": pets["id"], "payee_name": "Pets", "rows": 1}],
+        "chosen_not_recognized": 0,
         "shared_start": None,
         "files_not_counted": 1,
     }
@@ -286,12 +290,61 @@ def test_trying_a_text_shows_what_it_would_change_and_saves_nothing(page: TestCl
 
     own = tried(page, {**text("example pets"), "payee_id": pets["id"]})
     assert (own["decides"], own["takes_from"]) == (1, [])
+    assert [one["payees"] for one in own["names"]] == [["Shop"], []]  # not the payee itself
     here = tried(page, text("example", bank=BANK))
     assert (here["fits"], here["decides"]) == (4, 4)
     assert [(one["payee_id"], one["rows"]) for one in here["takes_from"]] == [
         (pets["id"], 2),
         (shop["id"], 2),
     ]
+
+
+def test_the_rows_that_the_user_corrects_are_not_counted(page: TestClient) -> None:
+    """The form to correct rows shows what a start would match besides them."""
+    names = ["EXAMPLE STORE 1", "EXAMPLE STORE 1", "EXAMPLE STORE 2", "EXAMPLE TOYS", "OTHER"]
+    open_rows(page, names, add_account(page))
+    add_payee(page, "Toys", text("example toys", "exact"))
+    rows = page.post("/api/v1/session/rows", json={}).json()["rows"]
+    ids = {row["original_text"]: row["id"] for row in rows}  # one of the two with the same name
+
+    def others(value: str, *chosen: str) -> dict[str, Any]:
+        return tried(page, {**text(value), "row_ids": [ids[one] for one in chosen]})
+
+    trial = others("example", "EXAMPLE STORE 1", "EXAMPLE STORE 2")
+    assert (trial["fits"], trial["decides"], trial["chosen_not_recognized"]) == (2, 1, 0)
+    assert trial["names"] == [
+        {"name": "example store 1", "rows": 1, "payees": []},
+        {"name": "example toys", "rows": 1, "payees": ["Toys"]},
+    ]
+    # A row that does not fit, and one that the text of another payee decides.
+    assert others("example", "OTHER", "EXAMPLE STORE 2")["chosen_not_recognized"] == 1
+    toys = others("example", "EXAMPLE TOYS")
+    assert (toys["chosen_not_recognized"], toys["takes_from"]) == (1, [])
+    # A row that was closed in another tab does not matter.
+    gone = tried(page, {**text("example"), "row_ids": ["closed"]})
+    assert (gone["fits"], gone["chosen_not_recognized"]) == (4, 0)
+
+
+def test_corrected_rows_are_not_taken_from_their_old_payee(page: TestClient) -> None:
+    open_rows(page, ["EXAMPLE STORE", "EXAMPLE STORE"], add_account(page))
+    add_payee(page, "Old", text("example"))
+    (first, second) = page.post("/api/v1/session/rows", json={}).json()["rows"]
+
+    one = tried(page, {**text("example store"), "row_ids": [first["id"]]})
+    both = tried(page, {**text("example store"), "row_ids": [first["id"], second["id"]]})
+
+    assert [taken["rows"] for taken in one["takes_from"]] == [1]
+    assert (both["fits"], both["names"], both["takes_from"]) == (0, [], [])
+
+
+def test_a_name_that_two_payees_share_names_both(page: TestClient) -> None:
+    open_rows(page, ["ABM WITHDRAWAL SAMPLE ST"], add_account(page))
+    for name in ("Purse", "Drawer"):
+        add_payee(page, name, kind="cash")
+
+    (name,) = tried(page, text("abm withdrawal"))["names"]
+
+    assert name["payees"] == ["Drawer", "Purse"]
 
 
 def test_a_text_that_fits_no_row_says_so(page: TestClient) -> None:

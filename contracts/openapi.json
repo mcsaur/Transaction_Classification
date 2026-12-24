@@ -3786,7 +3786,7 @@
         "title": "MergeInto",
         "description": "The category that stays."
       },
-      "NameAnswer": {
+      "NameThatFitsAnswer": {
         "properties": {
           "name": {
             "type": "string",
@@ -3795,15 +3795,23 @@
           "rows": {
             "type": "integer",
             "title": "Rows"
+          },
+          "payees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Payees"
           }
         },
         "type": "object",
         "required": [
           "name",
-          "rows"
+          "rows",
+          "payees"
         ],
-        "title": "NameAnswer",
-        "description": "A cleaned text and how many open rows have it, each transaction once."
+        "title": "NameThatFitsAnswer",
+        "description": "A name that a tried text fits."
       },
       "NameWithoutPayeeAnswer": {
         "properties": {
@@ -5595,6 +5603,18 @@
               }
             ],
             "title": "Alias Id"
+          },
+          "row_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 50000,
+            "uniqueItems": true,
+            "title": "Row Ids",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -5730,7 +5750,7 @@
           },
           "names": {
             "items": {
-              "$ref": "#/components/schemas/NameAnswer"
+              "$ref": "#/components/schemas/NameThatFitsAnswer"
             },
             "type": "array",
             "title": "Names"
@@ -5745,6 +5765,10 @@
             },
             "type": "array",
             "title": "Takes From"
+          },
+          "chosen_not_recognized": {
+            "type": "integer",
+            "title": "Chosen Not Recognized"
           },
           "shared_start": {
             "anyOf": [
@@ -5768,6 +5792,7 @@
           "names",
           "names_not_shown",
           "takes_from",
+          "chosen_not_recognized",
           "shared_start",
           "files_not_counted"
         ],
@@ -6158,6 +6183,19 @@
         "title": "Problem",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "tc_session_{port}",
+        "description": "The program sets this cookie when it opens the page. {port} is the port of the running program. Every change also needs the header `X-TC-Request: 1` and the page's Origin."
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "SessionCookie": []
+    }
+  ]
 }

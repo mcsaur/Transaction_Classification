@@ -51,6 +51,13 @@ class NameCount:
 
 
 @dataclass(frozen=True)
+class NameThatFits(NameCount):
+    """A name that a tried text fits, with the other payees that have it now."""
+
+    payees: tuple[str, ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
 class NameWithoutPayee(NameCount):
     """A name that the user could add, with what helps to do it."""
 
@@ -101,10 +108,13 @@ class TextTrial:
     fits: int
     decides: int
     # The names of all rows that fit.
-    names: tuple[NameCount, ...]
+    names: tuple[NameThatFits, ...]
     names_not_shown: int
     # Rows that would leave another payee, most first.
     takes_from: tuple[TakenRows, ...]
+    # Of the rows that the user corrects, which are not counted above: how many would not get the
+    # payee. Then a choice for them is refused.
+    chosen_not_recognized: int
     # Only for a whole name. The user can use the start instead.
     shared_start: SharedStart | None
     files_not_counted: int
@@ -184,8 +194,12 @@ def try_text(
     payee_id: str | None,
     alias_id: str | None,
     files_not_counted: int,
+    chosen: Mapping[RowGroup, int],
 ) -> TextTrial:
-    """Compare the payees of all rows without and with this text."""
+    """Compare the payees of all rows without and with this text.
+
+    chosen are the rows that the user corrects. They are part of groups, but count separately.
+    """
     owner = payee_id or NEW_PAYEE
     text = IdentifyingText(owner, new.match, new.text, new.institution)
     now = PayeesInUse(payees, accounts)
@@ -193,20 +207,28 @@ def try_text(
     finder = PayeeFinder((*_texts(payees, without=alias_id), text))
     names: Counter[str] = Counter()
     takes_from: Counter[str] = Counter()
+    payees_of: dict[str, set[str]] = {}
     decides = 0
-    for group, rows in groups.items():
+    chosen_not_recognized = 0
+    for group, all_rows in groups.items():
         bank = banks[group.account_id]
-        if not text.fits(group.cleaned_text, bank):
-            continue
-        names[group.cleaned_text] += rows
         then = payee_of_row(
             group.cleaned_text, bank, is_cash=group.is_cash, finder=finder, cash_payees=cash
         )
+        if then.payee_id != owner:
+            chosen_not_recognized += chosen.get(group, 0)
+        rows = all_rows - chosen.get(group, 0)
+        if rows == 0 or not text.fits(group.cleaned_text, bank):
+            continue
+        names[group.cleaned_text] += rows
         if then.payee_id == owner and then.text == text:
             decides += rows
-        before = now.of(group).payee_id
-        if before is not None and before not in (owner, then.payee_id):
-            takes_from[before] += rows
+        before = now.of(group)
+        payees_of.setdefault(group.cleaned_text, set()).update(
+            now.names[one] for one in before.candidates if one != owner
+        )
+        if before.payee_id is not None and before.payee_id not in (owner, then.payee_id):
+            takes_from[before.payee_id] += rows
     shown, not_shown = _most_frequent(names, MATCHED_NAMES_SHOWN)
     taken = [TakenRows(one, now.names[one], rows) for one, rows in takes_from.items()]
     taken.sort(key=lambda one: (-one.rows, one.name))
@@ -219,9 +241,12 @@ def try_text(
     return TextTrial(
         fits=names.total(),
         decides=decides,
-        names=shown,
+        names=tuple(
+            NameThatFits(one.name, one.rows, tuple(sorted(payees_of[one.name]))) for one in shown
+        ),
         names_not_shown=not_shown,
         takes_from=tuple(taken),
+        chosen_not_recognized=chosen_not_recognized,
         shared_start=_shared_start(text, left, finder),
         files_not_counted=files_not_counted,
     )

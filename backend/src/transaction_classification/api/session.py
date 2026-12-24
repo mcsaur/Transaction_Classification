@@ -15,6 +15,7 @@ from transaction_classification.application.bank_rows import Totals
 from transaction_classification.application.mapping import ROWS_SHOWN, Draft, Preview
 from transaction_classification.application.reading import (
     MAX_FILE_BYTES,
+    MAX_ROWS,
     Delimiter,
     Encoding,
     FileProblem,
@@ -22,7 +23,7 @@ from transaction_classification.application.reading import (
     ReadOptions,
     RowProblem,
 )
-from transaction_classification.application.row_payees import NameCount, PayeesInUse, RowGroup
+from transaction_classification.application.row_payees import PayeesInUse, RowGroup
 from transaction_classification.application.session import FileState, Session, SessionState
 from transaction_classification.core.payees import PayeeReason, RowPayee, TextMatch
 from transaction_classification.core.transactions import BankTransaction
@@ -302,6 +303,13 @@ class NameAnswer(BaseModel):
     rows: int
 
 
+class NameThatFitsAnswer(NameAnswer):
+    """A name that a tried text fits."""
+
+    # The names of the other payees that have these rows now. Several: the user decides.
+    payees: list[str]
+
+
 class NameWithoutPayeeAnswer(NameAnswer):
     """A name that the user could add as a payee, or to one."""
 
@@ -338,6 +346,10 @@ class TextToTry(AliasToAdd):
     payee_id: Annotated[str | None, Field(min_length=1, max_length=100)] = None
     # The text of this payee that it would replace.
     alias_id: Annotated[str | None, Field(min_length=1, max_length=100)] = None
+    # The rows that the user corrects. The answer counts only the others.
+    row_ids: Annotated[
+        frozenset[Annotated[str, Field(min_length=1, max_length=100)]], Field(max_length=MAX_ROWS)
+    ] = frozenset()
 
 
 class TakenRows(BaseModel):
@@ -363,9 +375,11 @@ class TrialAnswer(BaseModel):
     # Of those that fit. Another text decides the others, because it is for this bank or longer.
     decides: int
     # The names of all rows that fit, the most frequent first.
-    names: list[NameAnswer]
+    names: list[NameThatFitsAnswer]
     names_not_shown: int
     takes_from: list[TakenRows]
+    # How many of row_ids would not get the payee. Then a choice for them is refused.
+    chosen_not_recognized: int
     # Only for a whole name, and only if other names share its start.
     shared_start: SharedStartAnswer | None
     files_not_counted: int
@@ -469,16 +483,20 @@ def session_routes(session: Session) -> APIRouter:
     @routes.post("/session/try-text")
     def try_text(text: TextToTry) -> TrialAnswer:
         """Say what a text would do to the open rows. Saves and changes nothing."""
-        trial = session.try_text(new_alias(text), text.payee_id, text.alias_id)
+        trial = session.try_text(new_alias(text), text.payee_id, text.alias_id, text.row_ids)
         return TrialAnswer(
             fits=trial.fits,
             decides=trial.decides,
-            names=_names(trial.names),
+            names=[
+                NameThatFitsAnswer(name=one.name, rows=one.rows, payees=list(one.payees))
+                for one in trial.names
+            ],
             names_not_shown=trial.names_not_shown,
             takes_from=[
                 TakenRows(payee_id=one.payee_id, payee_name=one.name, rows=one.rows)
                 for one in trial.takes_from
             ],
+            chosen_not_recognized=trial.chosen_not_recognized,
             shared_start=trial.shared_start
             and SharedStartAnswer(
                 text=trial.shared_start.text, other_names=trial.shared_start.other_names
@@ -583,10 +601,6 @@ def _preview(found: Preview) -> PreviewAnswer:
         ],
         reading=reading,
     )
-
-
-def _names(names: tuple[NameCount, ...]) -> list[NameAnswer]:
-    return [NameAnswer(name=one.name, rows=one.rows) for one in names]
 
 
 def payee_answer(payees: PayeesInUse, found: RowPayee) -> RowPayeeAnswer:

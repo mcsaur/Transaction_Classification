@@ -1325,14 +1325,16 @@ export interface components {
             into_id: string;
         };
         /**
-         * NameAnswer
-         * @description A cleaned text and how many open rows have it, each transaction once.
+         * NameThatFitsAnswer
+         * @description A name that a tried text fits.
          */
-        NameAnswer: {
+        NameThatFitsAnswer: {
             /** Name */
             name: string;
             /** Rows */
             rows: number;
+            /** Payees */
+            payees: string[];
         };
         /**
          * NameWithoutPayeeAnswer
@@ -1997,6 +1999,11 @@ export interface components {
             payee_id?: string | null;
             /** Alias Id */
             alias_id?: string | null;
+            /**
+             * Row Ids
+             * @default []
+             */
+            row_ids: string[];
         };
         /**
          * Theme
@@ -2058,11 +2065,13 @@ export interface components {
             /** Decides */
             decides: number;
             /** Names */
-            names: components["schemas"]["NameAnswer"][];
+            names: components["schemas"]["NameThatFitsAnswer"][];
             /** Names Not Shown */
             names_not_shown: number;
             /** Takes From */
             takes_from: components["schemas"]["TakenRows"][];
+            /** Chosen Not Recognized */
+            chosen_not_recognized: number;
             shared_start: components["schemas"]["SharedStartAnswer"] | null;
             /** Files Not Counted */
             files_not_counted: number;

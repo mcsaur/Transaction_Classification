@@ -13,6 +13,7 @@ import {
 import {
   FakeProgram,
   incompleteRow,
+  NO_ROWS,
   openPage,
   payeeDefault,
   refuse,
@@ -166,12 +167,7 @@ describe("one row", () => {
     program.onTry = () =>
       Promise.resolve(
         Response.json({
-          fits: 1,
-          decides: 1,
-          names: [{ name: "example store", rows: 1 }],
-          names_not_shown: 0,
-          takes_from: [],
-          files_not_counted: 0,
+          ...NO_ROWS,
           shared_start: { text: "example", other_names: 3 },
         }),
       );
@@ -433,6 +429,57 @@ describe("several rows", () => {
     expect(field("Compare")).toHaveDisplayValue("The start of the name");
   });
 
+  test("show which other rows the start would match, before saving", async () => {
+    program.onTry = () =>
+      Promise.resolve(
+        Response.json({
+          ...NO_ROWS,
+          fits: 3,
+          decides: 1,
+          names: [
+            { name: "store 3", rows: 1, payees: [] },
+            { name: "store of books", rows: 2, payees: ["Example Books"] },
+          ],
+        }),
+      );
+    const named = (id: string) => ({
+      ...incompleteRow(id),
+      cleaned_text: `store ${id}`,
+    });
+    await correct(named("1"), named("2"));
+    await newPayee();
+    await always();
+
+    expect(await screen.findByText(/^3 other open rows fit\./)).toBeVisible();
+    const names = within(screen.getByRole("list", { name: "Names that fit" }));
+    expect(
+      names.getAllByRole("listitem").map((one) => one.textContent),
+    ).toEqual([
+      "store 3 (1 row)",
+      "store of books (2 rows) already belongs to Example Books",
+    ]);
+    expect(program.tried.at(-1)).toMatchObject({
+      match: "prefix",
+      text: "store",
+      row_ids: ["1", "2"],
+    });
+    expect(program.decisions).toEqual([]);
+  });
+
+  test("say before saving which would not be recognized", async () => {
+    program.onTry = () =>
+      Promise.resolve(Response.json({ ...NO_ROWS, chosen_not_recognized: 1 }));
+    await correct(incompleteRow("1"), incompleteRow("2"));
+    await newPayee();
+    await always();
+    expect(
+      await screen.findByText(
+        "1 of the 2 rows above would not be recognized by this text.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText("This text fits no other open row.")).toBeVisible();
+  });
+
   test("of two accounts cannot be for one account only", async () => {
     await correct(reviewRow("1"), reviewRow("2", { account_id: "id-2" }));
     await always();
@@ -632,6 +679,20 @@ describe("the text to start with", () => {
     [["shop a", "shop b"], "shop a", false], // too short
     [["store", "store two"], "store", true],
     [["store"], "store", false],
+    // Ends at a whole word. Fewer than five characters are no shared start.
+    [["the bistro", "the body shop"], "the bistro", false],
+    [["sample bistro", "sample body shop"], "sample", true],
+    [["store #12", "store #34"], "store", true],
+    [["sample's", "sample'x"], "sample", true],
+    [["shope\u0301s north", "shope\u0302s south"], "shope\u0301s north", false],
+    // Cut by the bank at 15 characters, beside the complete name, in both orders.
+    [["invented hardwa", "invented hardware"], "invented", true],
+    [["invented hardware", "invented hardwa"], "invented", true],
+    [["sample garden c", "sample garden centre"], "sample garden", true],
+    // Without a whole word that is long enough, there is no shared start.
+    [["my hardwarestor", "my hardwarestore"], "my hardwarestor", false],
+    // The cut is between two words, so the last word is whole.
+    [["invented garden", "invented garden tools"], "invented garden", true],
   ])("of %j is %j", (names, text, isStart) => {
     const { found, isStart: is } = nameToRecognize(named(...names), [CHECKING]);
     expect([found.name, is]).toEqual([text, isStart]);
