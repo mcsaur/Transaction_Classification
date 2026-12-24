@@ -4017,6 +4017,36 @@
             "type": "object",
             "title": "Type With Category"
           },
+          "suitable_types": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/TransactionType"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CategoryKind"
+            },
+            "type": "object",
+            "title": "Suitable Types"
+          },
+          "fitting_type": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TransactionType"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CategoryKind"
+            },
+            "type": "object",
+            "title": "Fitting Type"
+          },
           "returned_because": {
             "anyOf": [
               {
@@ -4051,6 +4081,8 @@
           "decision",
           "can_be_confirmed",
           "type_with_category",
+          "suitable_types",
+          "fitting_type",
           "returned_because"
         ],
         "title": "RowAnswer",
@@ -4241,6 +4273,25 @@
       },
       "RowsToFind": {
         "properties": {
+          "row_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 200,
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Ids"
+          },
           "state": {
             "anyOf": [
               {

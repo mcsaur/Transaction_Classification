@@ -17,7 +17,7 @@ from transaction_classification.application.review import (
     ReviewRow,
 )
 from transaction_classification.core.cleanup import simple_text
-from transaction_classification.core.review import RowState, suits, type_with_category
+from transaction_classification.core.review import RowState, suits
 from transaction_classification.core.same_rows import RowKey
 from transaction_classification.core.types import TransactionType
 
@@ -103,26 +103,19 @@ def _confirmed(review: Review, row: ReviewRow, correction: Correction) -> Decisi
     # A row that has it already can keep it.
     if not category.is_active and category_id != row.category_id:
         raise ArchivedCategoryError
+    row_type = correction.type or row.type_with(category.kind)
+    if row_type is TransactionType.UNKNOWN:
+        raise RowNotCompleteError
     direction = row.transaction.type_decision.direction
-    before = row.decision if row.state is RowState.CONFIRMED else None
-    is_chosen = correction.type is not None or (before is not None and before.type_is_chosen)
-    row_type: TransactionType | None
-    if is_chosen:
-        row_type = correction.type or row.type
-        if row_type is TransactionType.UNKNOWN:
-            raise RowNotCompleteError
-        if not suits(row_type, category.kind, direction):
-            raise CategoryDoesNotSuitError
-    else:
-        # From what the program found, so that another category can give another type again.
-        found = row.transaction.type_decision.type
-        row_type = type_with_category(found, category.kind, direction)
-        if row_type is None:
-            raise CategoryDoesNotSuitError
-        if row_type is TransactionType.UNKNOWN:
-            raise RowNotCompleteError
+    if row_type is None or not suits(row_type, category.kind, direction):
+        raise CategoryDoesNotSuitError
     return Decision(
-        RowState.CONFIRMED, row_type, payee_id, payee_name, category_id, type_is_chosen=is_chosen
+        RowState.CONFIRMED,
+        row_type,
+        payee_id,
+        payee_name,
+        category_id,
+        type_is_chosen=correction.type is not None or row.type_is_chosen,
     )
 
 

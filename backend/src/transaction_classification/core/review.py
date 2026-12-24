@@ -114,6 +114,15 @@ def suits(row_type: TransactionType, kind: CategoryKind, direction: Direction | 
     return kind in SUITABLE_KINDS[row_type]
 
 
+def fitting_type(kind: CategoryKind, direction: Direction | None) -> TransactionType | None:
+    """Return the type to offer if a category of this kind does not suit, or None.
+
+    Only offered: the type of the row changes when the user agrees.
+    """
+    followed = type_with_category(TransactionType.UNKNOWN, kind, direction)
+    return None if followed is TransactionType.UNKNOWN else followed
+
+
 def _type_that_follows(
     row_type: TransactionType, kind: CategoryKind, direction: Direction | None
 ) -> TransactionType:

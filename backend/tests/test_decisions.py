@@ -14,7 +14,7 @@ from transaction_classification.application.decisions import UNDO_STEPS, Action,
 from transaction_classification.application.review import Decision, Review
 from transaction_classification.application.settings import NewAccount, OldRevisionError
 from transaction_classification.core.categories import CategoryKind
-from transaction_classification.core.review import RowState, type_with_category
+from transaction_classification.core.review import RowState, fitting_type, suits, type_with_category
 from transaction_classification.core.types import Direction, TransactionType
 
 from .conftest import new_session
@@ -159,6 +159,54 @@ def test_money_between_friends(page: TestClient) -> None:
     # Another category gives another type again, as long as the user did not choose the type.
     decide(page, [row(page, repaid)], "correct", category_id=friends)
     assert row(page, repaid)["decision"]["type"] == "transfer_candidate"
+
+
+def test_the_type_to_offer_always_suits() -> None:
+    for direction, expected in (
+        (Direction.MONEY_IN, {E: REFUND, IN: INCOME, T: POSSIBLE, N: None}),
+        (Direction.MONEY_OUT, {E: EXPENSE, IN: None, T: POSSIBLE, N: None}),
+        (None, {E: None, IN: None, T: POSSIBLE, N: None}),
+    ):
+        offered = {kind: fitting_type(kind, direction) for kind in expected}
+        assert offered == expected
+        assert all(one is None or suits(one, kind, direction) for kind, one in offered.items())
+
+
+def test_a_row_says_which_types_suit(page: TestClient) -> None:
+    open_amounts(page, ("STORE", "1.00", ""), ("PAY", "", "1.00"))
+    out, into = row(page, "STORE"), row(page, "PAY")
+    assert set(out["suitable_types"]["expense"]) == {"expense", "fee", "refund"}
+    assert out["suitable_types"]["income"] == []
+    assert into["suitable_types"]["income"] == ["income"]
+    assert out["fitting_type"]["transfer"] == "transfer_candidate"
+    assert into["fitting_type"]["expense"] == "refund"
+
+
+def test_a_row_shows_what_its_chosen_type_does(page: TestClient, food: str) -> None:
+    """After the user chose the type, the category no longer gives another one."""
+    transfer = add_category(page, "Between accounts", "transfer")
+    rows = find(page)["rows"][:1]
+    assert rows[0]["type_with_category"]["transfer"] is None
+    decide(page, rows, "correct", type="transfer_candidate", category_id=transfer)
+    after = find(page)["rows"][0]["type_with_category"]
+    assert after == {
+        "expense": None,
+        "income": None,
+        "transfer": "transfer_candidate",
+        "neutral": "transfer_candidate",
+    }
+    assert refused(page, rows, "correct", category_id=food) == "CATEGORY_DOES_NOT_SUIT"
+    # It also stays chosen after another correction.
+    decide(page, rows, "correct", payee={"name": "Someone"})
+    assert find(page)["rows"][0]["type_with_category"] == after
+
+
+def test_rows_can_be_read_by_their_ids(page: TestClient, food: str) -> None:
+    """The form needs its rows, also if they left the list."""
+    first, _, last = find(page)["rows"]
+    wanted = [first["id"], last["id"], "unknown"]
+    assert [one["id"] for one in find(page, row_ids=wanted)["rows"]] == wanted[:2]
+    assert page.post(f"{SESSION}/rows", json={"row_ids": []}).status_code == 422
 
 
 def test_a_chosen_type_stays_with_another_category(page: TestClient, food: str) -> None:

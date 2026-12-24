@@ -1439,6 +1439,14 @@ export interface components {
             type_with_category: {
                 [key: string]: components["schemas"]["TransactionType"] | null;
             };
+            /** Suitable Types */
+            suitable_types: {
+                [key: string]: components["schemas"]["TransactionType"][];
+            };
+            /** Fitting Type */
+            fitting_type: {
+                [key: string]: components["schemas"]["TransactionType"] | null;
+            };
             returned_because: components["schemas"]["ReturnReason"] | null;
         };
         /**
@@ -1508,6 +1516,8 @@ export interface components {
          * @description Which rows to send. Everything that is left out does not matter.
          */
         RowsToFind: {
+            /** Row Ids */
+            row_ids?: string[] | null;
             state?: components["schemas"]["RowState"] | null;
             /** Account Id */
             account_id?: string | null;

@@ -232,6 +232,7 @@ export class FakeProgram {
     const { offset = 0, limit = 100 } = wanted;
     const found = this.review.filter(
       (row) =>
+        (wanted.row_ids?.includes(row.id) ?? true) &&
         [undefined, row.state].includes(wanted.state ?? undefined) &&
         [undefined, row.is_before_changeover].includes(
           wanted.is_before_changeover ?? undefined,
@@ -816,6 +817,18 @@ export function reviewRow(
       income: null,
       transfer: null,
       neutral: "expense",
+    },
+    suitable_types: {
+      expense: ["expense", "fee", "refund"],
+      income: [],
+      transfer: ["transfer_candidate"],
+      neutral: ["expense", "transfer_candidate"],
+    },
+    fitting_type: {
+      expense: "expense",
+      income: null,
+      transfer: "transfer_candidate",
+      neutral: null,
     },
     returned_because: null,
     ...other,

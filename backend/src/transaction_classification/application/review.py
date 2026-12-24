@@ -10,6 +10,7 @@ from transaction_classification.application.categories import Category
 from transaction_classification.application.payees import Payee
 from transaction_classification.application.row_payees import PayeesInUse, RowGroup
 from transaction_classification.application.settings import Account
+from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.payees import RowPayee
 from transaction_classification.core.review import (
@@ -18,6 +19,7 @@ from transaction_classification.core.review import (
     RowState,
     suggest_category,
     suits,
+    type_with_category,
 )
 from transaction_classification.core.transactions import BankTransaction
 from transaction_classification.core.types import TransactionType
@@ -81,6 +83,22 @@ class ReviewRow(OpenRow):
         return (self._confirmed and self._confirmed.type) or found
 
     @property
+    def type_is_chosen(self) -> bool:
+        """Say whether the user chose the type of a confirmed row."""
+        return self._confirmed is not None and self._confirmed.type_is_chosen
+
+    def type_with(self, kind: CategoryKind) -> TransactionType | None:
+        """Return the type of the row with a category of this kind. None: it does not suit.
+
+        A type that the user chose stays. Otherwise it follows from what the program found, so
+        that another category can give another type again.
+        """
+        found = self.transaction.type_decision
+        if self.type_is_chosen:
+            return self.type if suits(self.type, kind, found.direction) else None
+        return type_with_category(found.type, kind, found.direction)
+
+    @property
     def payee_id(self) -> str | None:
         """Return the confirmed payee, otherwise what the program found."""
         return self._confirmed.payee_id if self._confirmed else self.payee.payee_id
@@ -105,6 +123,7 @@ class ReviewRow(OpenRow):
 class RowFilter:
     """Which rows to show. None: this does not matter."""
 
+    row_ids: frozenset[str] | None = None
     state: RowState | None = None
     account_id: str | None = None
     # Both days are included.
@@ -159,7 +178,8 @@ class Review:
         return [
             one
             for one in self.rows
-            if wanted.state in (None, one.state)
+            if (wanted.row_ids is None or one.id in wanted.row_ids)
+            and wanted.state in (None, one.state)
             and wanted.account_id in (None, one.account_id)
             and (wanted.first_date is None or wanted.first_date <= one.transaction.date)
             and (wanted.last_date is None or one.transaction.date <= wanted.last_date)

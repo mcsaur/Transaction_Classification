@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { ReviewRow } from "@/lib/api";
 import {
   ACTION_NAMES,
+  canBeCorrected,
   canBeDecided,
   canDo,
   describeCategory,
@@ -41,6 +42,7 @@ interface ReviewRowItemProps {
   onSelect: (isSelected: boolean) => void;
   isBusy: boolean;
   onDecide: (action: RowAction) => void;
+  onCorrect: () => void;
 }
 
 /** One transaction: what the bank wrote, what the program makes of it and why. */
@@ -51,6 +53,7 @@ export function ReviewRowItem({
   onSelect,
   isBusy,
   onDecide,
+  onCorrect,
 }: ReviewRowItemProps) {
   const { decision } = row;
   const { Icon, colors } = LOOKS[row.state];
@@ -141,6 +144,18 @@ export function ReviewRowItem({
                 {ACTION_NAMES[action]}
               </Button>
             ))}
+            {canBeCorrected(row) && (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={`Correct: ${row.original_text}`}
+                disabled={isBusy}
+                focusableWhenDisabled
+                onClick={onCorrect}
+              >
+                Correct
+              </Button>
+            )}
           </div>
         )}
       </div>
