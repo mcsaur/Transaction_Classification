@@ -94,7 +94,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M4-01 | **Done.** Review list with filters, reasons, confirm many, leave out, undo, in six parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo (**done**), 3. the page (**done**), 4. the form to correct rows (**done**), 5. matching bank categories (**done**), 6. "Save and next", and the list keeps its place (**done**). See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
-| M4-02 | "Always for this payee", in five parts: 1. saving the choices, with merging and deleting (**done**), 2. rows that are ready or filled in, with the reason (**done**), 3. saving payee, text and choice with a correction, and undo (**done**), 4. the form, 5. the choices on the Payees page. See the notes below | CE-23, CE-28, DB-05, CE-14: next month's rows are ready, or have the default filled in. "A rule still wins" in CE-23 is tested with M6-01. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
+| M4-02 | "Always for this payee", in five parts: 1. saving the choices, with merging and deleting (**done**), 2. rows that are ready or filled in, with the reason (**done**), 3. saving payee, text and choice with a correction, and undo (**done**), 4. the form (**done**), 5. the choices on the Payees page. See the notes below | CE-23, CE-28, DB-05, CE-14: next month's rows are ready, or have the default filled in. "A rule still wins" in CE-23 is tested with M6-01. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
@@ -131,7 +131,9 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **Undo** restores the rows at once, then offers to remove the choice or to bring back the one that it replaced (parts 3 and 4). A new payee and its text stay, and the page says so.
 - **A choice that was brought back is exactly as it was** (part 3), also switched off, with its day, its type of the layout and its account. A test with a choice that was switched off (**done**).
 - **A choice that would never do anything is refused** (part 3): the program tries it, and if it would not recognize the payee of each row afterwards, nothing is saved.
-- **Several choices for one payee in a row, in the same tab, never cause a refusal** (parts 3 to 5). The page takes over the new revision of the payee each time, as for the review. Tests in parts 2 and 3 show that the revision in each answer is enough for the next one; the forms get their own.
+- **Several choices for one payee in a row, in the same tab, never cause a refusal** (parts 3 to 5). The page takes over the new revision of the payee each time, as for the review. Tests in parts 2 and 3 show that the revision in each answer is enough for the next one. The form has its own test (part 4); the Payees page gets one in part 5.
+- **After a refusal** (part 4; owner, 2026-12-24) the form keeps everything that was entered, names the rows that would not be recognized, and offers to confirm "just these" without the choice.
+- **Rows with different types from the layout** (part 4; owner, 2026-12-24): before saving, the form says for which type the choice will be, and that later rows of the other types stay in review. The first one in the order of the list counts, whatever the order of the selection. With a test.
 - **Deleting a payee** also deletes its choices, and the question counts them (part 1).
 - Confirmed rows never change because of a new choice.
 
@@ -217,4 +219,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M4-02, part 4.
+1. M4-02, part 5.

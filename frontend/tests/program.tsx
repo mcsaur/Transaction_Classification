@@ -122,6 +122,9 @@ export class FakeProgram {
   undoneChoice: UndoneChoice | null = null;
   choicesTakenBack: (string | null)[] = [];
   onUndoChoice: (() => Response) | null = null;
+  /** Answers a decision instead of the program, for example with a refusal. */
+  onDecide: ((decision: Decision) => Response | undefined) | undefined;
+  becameReady = 0;
   onReadRows: (() => Promise<Response>) | null = null;
   /** The headers and bodies of the opened files. */
   uploads: { name: string | null; type: string | null; body: unknown }[] = [];
@@ -322,6 +325,8 @@ export class FakeProgram {
     const refused = this.refused(headers);
     if (refused) return refused;
     if (revision !== this.revision()) return refuse(412, "OLD_REVISION");
+    const answer = this.onDecide?.(decision);
+    if (answer) return answer;
     this.steps.push(this.review);
     const state = {
       confirm: "confirmed",
@@ -335,7 +340,9 @@ export class FakeProgram {
         ? { ...row, state: state[decision.action], can_be_confirmed: false }
         : row,
     );
-    return this.decided(decision.row_ids.length, { became_ready: 0 });
+    return this.decided(decision.row_ids.length, {
+      became_ready: this.becameReady,
+    });
   }
 
   private undo(init?: RequestInit): Response {
@@ -564,6 +571,7 @@ export class FakeProgram {
         text.id === textId ? savedText({ ...text, ...change }, textId) : text,
       );
     this.payees = this.payees.map((one) => (one === old ? payee : one));
+    this.somethingChanged();
     return Response.json(payee);
   }
 

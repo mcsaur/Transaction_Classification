@@ -211,7 +211,8 @@ A correction offers "just this one" (selected at first; "just these" for several
 - **For:** the payee, money out or money in, and optionally one account. A choice for one account beats a general one.
 - **What:** type and category.
 - **Recognition:** the page shows the payee and the text that identifies it. A new payee, its kind and its text are saved in the same step; otherwise next month's row would not be recognized. The same goes for a saved payee that does not recognize the row yet. Cash rows need no text.
-- **Several rows:** only if they get the same payee and go in the same direction. For one account only, they also need the same account.
+- **Several rows:** only if they get the same payee, type and category and go in the same direction. For one account only, they also need the same account.
+- **If it is refused:** nothing is saved or decided. The page keeps what the user entered, names the rows that would not be recognized, and offers "just these" instead.
 - **Effect:** matching rows are ready without review, in this session at once and in all later ones. The reason reads "You chose Automobile:Gas for Mobil on 15 December". The year is added if it is not the current one: "on 15 December 2026".
 - **Rules win:** with the gas station rule above, CAD 8.75 at Mobil is suggested as snacks and CAD 60.00 is gas.
 - **Changing it:** the payee page lists all choices. A new one for the same payee, direction and account replaces the old one, also one that is switched off.
@@ -219,6 +220,8 @@ A correction offers "just this one" (selected at first; "just these" for several
 - **An archived category:** the choice stays saved but makes nothing ready, and the row says why.
 
 **A choice must not hide something else** (owner decision, 2026-12-23). It remembers which type the bank's layout gave the row for which the user made it. A later row is ready if the layout gives it the same type or the type of the choice, or if its type is only assumed or unknown. Otherwise the choice is filled in, but the row stays in review. So a possible transfer does not become spending because of an older choice for the same store, while a rent paid by e-transfer is ready if the choice was made for such a row. The row shows both types: "Your choice: spending. The bank's text looks like a transfer." "Select all" leaves it out, as for payees that are asked about each time; the user can still select it.
+
+If the user selected rows to which the layout gave different types, the first one in the order of the list counts. An assumed type and the type of the choice are passed over, because they need no exception. The page says so before saving, and that later rows of the other types stay in review (owner decision, 2026-12-24).
 
 For stores that sell everything, the page says that one category may not fit.
 

@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { flushSync } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 
 import {
@@ -7,8 +8,14 @@ import {
 } from "@/components/category-options";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
+import {
+  RememberFields,
+  type RememberValues,
+} from "@/components/remember-fields";
+import { textOf, valuesOfName } from "@/components/text-fields";
 import { Button } from "@/components/ui/button";
-import type { ReviewRow } from "@/lib/api";
+import { useAccounts } from "@/lib/accounts";
+import { ApiError, type Decision, type ReviewRow } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import {
   archivedMatchOf,
@@ -27,7 +34,20 @@ import {
   whatBankSays,
   type CorrectionValues,
 } from "@/lib/correction";
-import { usePayees } from "@/lib/payees";
+import { usePayeeDefaults } from "@/lib/payee-defaults";
+import { usePayees, whyNoText } from "@/lib/payees";
+import {
+  choiceToReplace,
+  describeLayoutTypes,
+  describeReplaced,
+  firstKind,
+  isOnlyDefault,
+  isRecognized,
+  nameToRecognize,
+  ownerOf,
+  whatWasRemembered,
+  whyNotTogether,
+} from "@/lib/remember";
 import {
   canBeCorrected,
   describeArchived,
@@ -43,6 +63,8 @@ import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
 
 /** The other rows are only counted, so that the form stays short. */
 const ROWS_LISTED = 5;
+
+type FormValues = CorrectionValues & RememberValues;
 
 interface CorrectFormProps {
   /** The rows as the user saw them. Keep the same ones while the form is open. */
@@ -82,21 +104,38 @@ export function CorrectForm({
   // As soon as the user chooses a category, another payee does not change it.
   const [isCategoryChosen, setIsCategoryChosen] = useState(false);
 
-  const form = useForm<CorrectionValues>({
-    defaultValues: startValues(before),
+  // Why the "always" choice was refused, and which button was used.
+  const [refused, setRefused] = useState<{
+    rowIds: string[];
+    isNext: boolean;
+  } | null>(null);
+  const { data: accounts = [] } = useAccounts();
+  const { data: defaults = [] } = usePayeeDefaults();
+
+  const form = useForm<FormValues>({
+    defaultValues: {
+      ...startValues(before),
+      remember: "just",
+      kind: firstKind(before),
+      only_this_account: false,
+      match: "exact",
+      text: "",
+      bank: "",
+    },
   });
   const {
     control,
     formState,
     register,
     clearErrors,
+    getValues,
     setError,
     setFocus,
     setValue,
   } = form;
   const { errors } = formState;
-  const entered = useWatch({ control }) as CorrectionValues;
-  const values = stillPossible(entered, rows);
+  const entered = useWatch({ control }) as FormValues;
+  const values = { ...entered, ...stillPossible(entered, rows) };
   const possible = startValues(rows);
   const result = typesWith(rows, values, categories);
   const problem = result && "problem" in result ? result : null;
@@ -104,6 +143,23 @@ export function CorrectForm({
   const ofPayee = categoriesOfPayee(values.payee, rows, payees, categories);
   const [only] = rows.length === 1 ? rows : [];
   const archived = archivedMatchOf(rows);
+
+  const isAlways = values.remember === "always";
+  const owner = ownerOf(rows, values, payees);
+  const types = result && "types" in result ? result.types : [];
+  const whyNotAlways =
+    whyNotTogether(rows, values, types) ??
+    (owner.saved && !owner.saved.is_active
+      ? `${owner.name} is switched off, so the program does not recognize it.`
+      : null);
+  const { found, isStart } = nameToRecognize(rows, accounts);
+  const needsText = !rows.every((row) => isRecognized(row, owner, values.kind));
+  const isDefault = isOnlyDefault(owner, values.kind);
+  const accountIds = new Set(rows.map((row) => row.account_id));
+  const [accountId = null] = accountIds.size === 1 ? accountIds : [];
+  const onlyAccount = values.only_this_account ? accountId : null;
+  const replaced = choiceToReplace(defaults, owner, rows[0], onlyAccount);
+  const [firstType] = types;
 
   /** The categories of a payee that suit all rows. */
   function suitableOf(payee: string) {
@@ -136,9 +192,54 @@ export function CorrectForm({
     setValue("category", (suitable.length === 1 && first?.id) || "");
   }
 
-  async function save(entered: CorrectionValues, isNext: boolean) {
+  /** Fills in the text once. What the user changed stays, also after "just these". */
+  function fillInText() {
+    if (getValues("text") !== "") return;
+    const start = valuesOfName(found);
+    setValue("match", isStart ? "prefix" : start.match);
+    setValue("text", start.text);
+    setValue("bank", start.bank);
+  }
+
+  function asChoice(entered: FormValues): Decision {
+    return {
+      row_ids: rows.map((row) => row.id),
+      action: "correct",
+      ...asDecision(rows, stillPossible(entered, rows)),
+      remember: {
+        kind: owner.saved ? null : entered.kind,
+        text: needsText ? textOf(entered) : null,
+        only_this_account: onlyAccount !== null,
+      },
+    };
+  }
+
+  /** Shows what is wrong with the choice, where the user can change it. */
+  function showRefusal(error: ApiError, entered: FormValues, isNext: boolean) {
+    const text = whyNoText(error, textOf(entered), payees);
+    if (text) setError("text", { message: text }, { shouldFocus: true });
+    const message = text ? null : CHOICE_REFUSED[error.code];
+    if (message) setError("root", { message });
+    if (!text && !message) return false;
+    setRefused({ rowIds: error.rowIds, isNext });
+    return true;
+  }
+
+  /** The same correction without the choice. */
+  async function saveJust(isNext: boolean) {
+    // At once, so that the inputs of the choice are not checked any more.
+    flushSync(() => {
+      setValue("remember", "just");
+    });
+    await form.handleSubmit((values) => save(values, isNext))();
+  }
+
+  async function save(entered: FormValues, isNext: boolean) {
+    setRefused(null);
+    const isChoice = entered.remember === "always";
     // Rows that are right as they are only need to be confirmed.
     const decision =
+      (isChoice ? asChoice(entered) : null) ??
       asDecision(rows, stillPossible(entered, rows)) ??
       (rows.every((row) => row.can_be_confirmed)
         ? { row_ids: rows.map((row) => row.id), action: "confirm" as const }
@@ -154,8 +255,20 @@ export function CorrectForm({
       const done = await decide.mutateAsync({ decision, revision });
       const what =
         decision.action === "confirm" ? "confirmed" : "corrected and confirmed";
-      await onSaved(`${count(done.rows, "row")} ${what}.`, isNext);
+      const decided = `${count(done.rows, "row")} ${what}.`;
+      await onSaved(
+        isChoice
+          ? `${decided} ${whatWasRemembered(owner.name, isDefault, done.became_ready)}`
+          : decided,
+        isNext,
+      );
     } catch (error) {
+      if (
+        isChoice &&
+        error instanceof ApiError &&
+        showRefusal(error, entered, isNext)
+      )
+        return;
       setError("root", { message: whyNotDecided(error, "form") });
     }
   }
@@ -233,7 +346,9 @@ export function CorrectForm({
               shown={only && payeeOf(only)?.name}
             />
             <Deleted id={values.payee} known={[KEEP, OTHER, ...payees]} />
-            <option value={OTHER}>Another name, only for this</option>
+            <option value={OTHER}>
+              {isAlways ? "A new payee" : "Another name, only for this"}
+            </option>
             {payees.map((one) => (
               <option key={one.id} value={one.id}>
                 {one.name}
@@ -248,7 +363,11 @@ export function CorrectForm({
           <div className="w-full">
             <Field
               label="Name"
-              hint="This name is not saved, so next month the program does not know it."
+              hint={
+                isAlways
+                  ? "This name is saved as a new payee."
+                  : "This name is not saved, so next month the program does not know it."
+              }
               error={errors.name?.message}
             >
               {(input) => (
@@ -402,7 +521,82 @@ export function CorrectForm({
           </Button>
         )}
       </div>
+      <RememberFields
+        isAlways={isAlways}
+        isSeveral={rows.length !== 1}
+        isDefault={isDefault}
+        owner={owner}
+        problem={whyNotAlways}
+        found={needsText && !whyNotAlways ? found : null}
+        accountName={
+          accounts.find((account) => account.id === accountId)?.name ?? null
+        }
+        notes={
+          whyNotAlways
+            ? []
+            : [
+                // A default never makes a row ready, so all types are alike.
+                !isDefault && firstType
+                  ? describeLayoutTypes(rows, firstType)
+                  : null,
+                replaced && describeReplaced(replaced, categories),
+              ]
+        }
+        onAlways={fillInText}
+      />
+      {isAlways && (refused ?? whyNotAlways) && (
+        <div className="flex flex-col items-start gap-2 text-sm">
+          {refused && refused.rowIds.length > 0 && (
+            <NotRecognized
+              rows={rows.filter((row) => refused.rowIds.includes(row.id))}
+            />
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={formState.isSubmitting}
+            focusableWhenDisabled
+            onClick={() => {
+              void saveJust(refused?.isNext ?? false);
+            }}
+          >
+            {rows.length === 1
+              ? "Confirm just this one instead"
+              : "Confirm just these instead"}
+          </Button>
+        </div>
+      )}
     </Form>
+  );
+}
+
+/** Why the program refused the choice. Nothing was changed, and the form keeps everything. */
+const CHOICE_REFUSED: Partial<Record<ApiError["code"], string>> = {
+  PAYEE_NOT_RECOGNIZED:
+    "Nothing was changed. The program would not recognize the payee of some rows next time. Change the text, or do not save the choice.",
+  ROWS_NOT_ALIKE:
+    "Nothing was changed. One choice cannot stand for all of these rows.",
+  ACCOUNT_CANNOT_BE_USED:
+    "Nothing was changed. This account is switched off, so the choice cannot be only for it.",
+};
+
+function NotRecognized({ rows }: { rows: ReviewRow[] }) {
+  return (
+    <>
+      <p className="font-medium">
+        {count(rows.length, "row")} would not be recognized:
+      </p>
+      <ul
+        aria-label="Rows that would not be recognized"
+        className="max-h-48 max-w-full overflow-y-auto pl-5 break-words"
+      >
+        {rows.map((row) => (
+          <li key={row.id} className="list-disc">
+            {row.date} {row.original_text}. Cleaned up: {row.cleaned_text}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

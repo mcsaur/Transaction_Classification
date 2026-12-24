@@ -128,6 +128,8 @@ function usePayeeChange<What, Answer>(change: (what: What) => Promise<Answer>) {
           names,
           { queryKey: ["try-text"] },
           { queryKey: ["categories"] },
+          { queryKey: ["payee-defaults"] },
+          { queryKey: ["rows"] }, // with the new revision, also in an open form
         ].map((one) => client.invalidateQueries(one)),
       ),
   });

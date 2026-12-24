@@ -31,6 +31,11 @@ class PayeeKindMissingError(Exception):
 class PayeeNotRecognizedError(Exception):
     """The program would not find the payee of these rows next time."""
 
+    def __init__(self, row_ids: Sequence[str]) -> None:
+        """Keep which rows it is about. Their IDs say nothing about them."""
+        super().__init__()
+        self.row_ids = tuple(row_ids)
+
 
 @dataclass(frozen=True)
 class Remember:
@@ -50,6 +55,8 @@ def choice_to_save(
     accounts: Sequence[Account],
 ) -> ChoiceToSave:
     """Return what to save for these rows and what the user decided about them. Saves nothing.
+
+    The rows are in the order of the list, because the first ones can count more.
 
     Raise RowsNotAlikeError, PayeeKindMissingError, PayeeNotFoundError, PayeeNotRecognizedError,
     AliasTakenError or WrongIdentifyingTextError.
@@ -127,20 +134,19 @@ def _check_recognized(
         revision=payee.revision,
     )
     then = PayeesInUse([*(one for one in payees if one.id != payee.id), with_text], accounts)
-    for row in rows:
-        found = then.of(RowGroup.of(row.account_id, row.transaction))
-        if found.payee_id == payee.id:
-            continue
-        if found.reason is PayeeReason.SEVERAL_TEXTS:
-            raise AliasTakenError
-        raise PayeeNotRecognizedError
+    found = {row.id: then.of(RowGroup.of(row.account_id, row.transaction)) for row in rows}
+    if any(one.reason is PayeeReason.SEVERAL_TEXTS for one in found.values()):
+        raise AliasTakenError
+    missing = [row_id for row_id, one in found.items() if one.payee_id != payee.id]
+    if missing:
+        raise PayeeNotRecognizedError(missing)
 
 
 def _layout_type(rows: Sequence[ReviewRow], chosen: TransactionType) -> TransactionType:
     """Return what the layout said about the rows, for the check of later ones.
 
     An assumed type says nothing, and the chosen one needs no exception. If several are left, the
-    first one counts, and later rows like the others stay in review.
+    first one in the list counts, and later rows like the others stay in review.
     """
     found = [row.transaction.type_decision for row in rows]
     said = (one.type for one in found if not one.is_assumed and one.type is not chosen)

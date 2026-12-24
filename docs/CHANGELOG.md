@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Fourth part of M4-02: the form to correct rows offers "Always for this payee".
+
+- "Just this one" is selected at first and saves nothing. "Always for this payee", or "Use as default" for a payee that is asked about each time, saves the choice. A new payee gets its kind and its text in the same step.
+- After a refusal, the form keeps what was entered, names the rows that would not be recognized, and offers "just these" instead. New in the API: `row_ids` in an error.
+- If the layout gave the selected rows different types, the first one in the order of the list counts, and the form says so before saving.
+- The page tests no longer write a warning about a missing canvas.
+
 Third part of M4-02: a correction can save the choice, and undo can take it back. The form follows in part 4.
 
 - Payee, identifying text and "always" choice are saved together with the correction, or not at all (DB-05). The other open rows are ready at once.

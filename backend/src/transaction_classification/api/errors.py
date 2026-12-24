@@ -147,6 +147,8 @@ class Problem(BaseModel):
     code: Code
     detail: str
     errors: list[FieldProblem] = []
+    # The open rows that are the reason, if it is not about all of them.
+    row_ids: list[str] = []
 
 
 # For the contract: every address can answer with a problem.
@@ -322,6 +324,7 @@ def problem(
     detail: str,
     errors: Sequence[FieldProblem] = (),
     headers: Mapping[str, str] | None = None,
+    row_ids: Sequence[str] = (),
 ) -> Response:
     """Return an error. detail is a fixed text for the user."""
     content = Problem(
@@ -331,6 +334,7 @@ def problem(
         code=code,
         detail=detail,
         errors=list(errors),
+        row_ids=list(row_ids),
     ).model_dump(mode="json", exclude_defaults=True)
     return JSONResponse(content, status, headers, media_type="application/problem+json")
 
@@ -400,7 +404,8 @@ async def _invalid(_: Request, error: RequestValidationError) -> Response:
 
 
 async def _not_done(_: Request, error: Exception) -> Response:
-    return problem(*_OF_THE_PROGRAM[type(error)])
+    row_ids = error.row_ids if isinstance(error, PayeeNotRecognizedError) else ()
+    return problem(*_OF_THE_PROGRAM[type(error)], row_ids=row_ids)
 
 
 async def _file_refused(_: Request, error: FileRefusedError) -> Response:

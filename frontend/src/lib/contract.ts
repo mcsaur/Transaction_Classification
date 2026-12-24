@@ -2198,6 +2198,11 @@ export interface components {
              * @default []
              */
             errors: components["schemas"]["FieldProblem"][];
+            /**
+             * Row Ids
+             * @default []
+             */
+            row_ids: string[];
         };
     };
     responses: never;

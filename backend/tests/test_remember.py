@@ -253,6 +253,51 @@ def test_only_what_the_layout_really_said_counts(page: TestClient, food: str, ch
     assert saved(page)[1][0]["layout_type"] == "transfer_candidate"
 
 
+@pytest.mark.parametrize("backwards", [False, True])
+def test_the_type_does_not_depend_on_the_order_of_the_selection(
+    page: TestClient, food: str, *, backwards: bool
+) -> None:
+    """The first one in the list counts (owner, 2026-12-24)."""
+    open_amounts(
+        page,
+        ("INTERAC E-TRANSFER SEND STORE", "5.00", ""),
+        ("NSF FEE", "3.00", ""),
+        ("NSF FEE", "4.00", ""),
+    )
+    transfer, fee, later = rows(page)
+    texts = {one["cleaned_text"] for one in (transfer, fee)}
+    store = add_payee(page, "Store", *(text(one, "exact") for one in sorted(texts)))
+    values = {"payee": {"id": store["id"]}, "category_id": food, "type": "expense"}
+    selected = [fee, transfer] if backwards else [transfer, fee]
+
+    decide(page, selected, "correct", remember={}, **values)
+
+    assert saved(page)[1][0]["layout_type"] == "transfer_candidate"
+    # As the page says before saving: later rows of the other type stay in review.
+    found = next(one for one in rows(page) if one["id"] == later["id"])
+    assert shown(found) == ("needs_review", "other_type")
+
+
+def test_the_refusal_names_the_rows_that_would_not_be_recognized(
+    page: TestClient, food: str
+) -> None:
+    open_amounts(page, *((one, "5.00", "") for one in ("OTHER 1", "STORE 1", "ELSEWHERE 1")))
+    other, store, elsewhere = rows(page)
+    answer = send(
+        page,
+        "decisions",
+        {
+            "row_ids": [elsewhere["id"], store["id"], other["id"]],
+            "action": "correct",
+            **new_store(food),
+        },
+    )
+    assert (answer.status_code, answer.json()["code"]) == (409, "PAYEE_NOT_RECOGNIZED")
+    assert answer.json()["row_ids"] == [other["id"], elsewhere["id"]]
+    assert "OTHER" not in answer.text
+    assert (saved(page), set(states(page))) == (([], []), {"needs_review"})
+
+
 def test_only_rows_that_were_not_ready_before_are_counted(page: TestClient, food: str) -> None:
     open_amounts(page, *((one, "5.00", "") for one in ("STORE 1", "STORE 2", "OTHER 1", "OTHER 2")))
     decide(page, rows(page)[:1], "correct", **new_store(food))

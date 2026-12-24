@@ -197,10 +197,10 @@ Filled in means that confirming the row without changes takes the type and the c
 | Field of `remember` | Rule |
 |---|---|
 | `kind` | The kind of a payee that is not saved yet; without it, `PAYEE_KIND_MISSING`. Ignored for a saved payee |
-| `text` | `match`, `text` and `institution`, as on the Payees page. Needed if the program would not recognize the payee of each row without it: `PAYEE_NOT_RECOGNIZED` |
+| `text` | `match`, `text` and `institution`, as on the Payees page. Needed if the program would not recognize the payee of each row without it: `PAYEE_NOT_RECOGNIZED`, with `row_ids` in the error for the rows that would not be recognized |
 | `only_this_account` | `true` for the account of the rows only. Otherwise for all |
 
-Several rows need the same payee, direction, type and category, and the same account if it is only for one: `ROWS_NOT_ALIKE`. It also stands for a row in which no money moved. `layout_type` of the choice comes from the rows; an assumed type counts only if there is no other. If the layout gave the rows several types, the first one counts, and later rows like the others stay in review.
+Several rows need the same payee, direction, type and category, and the same account if it is only for one: `ROWS_NOT_ALIKE`. It also stands for a row in which no money moved. `layout_type` of the choice comes from the rows; an assumed type counts only if there is no other. If the layout gave the rows several types, the first one in the order of the list counts, whatever the order of `row_ids`, and later rows like the others stay in review.
 
 **Taking a choice back.** `POST /session/undo` restores the rows at once. If the step saved a choice that still exists, the answer describes it in `choice`, with the one that it `replaced`; `is_new_payee` and `has_new_text` say what stays in any case. `POST /session/undo-choice` then removes it. The replaced one comes back exactly as it was, also switched off, with its day and `id`; after a merge with the category that stays, and not at all if its category was deleted. The offer ends with the next decision, the next undo, or a change of the open files.
 
