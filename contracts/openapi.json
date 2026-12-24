@@ -1512,7 +1512,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PayeeDefaultAnswer"
+                  "$ref": "#/components/schemas/ChangedChoiceAnswer"
                 }
               }
             }
@@ -3140,6 +3140,94 @@
         ],
         "title": "ChangedAccountAnswer",
         "description": "An account after a change."
+      },
+      "ChangedChoiceAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "payee_id": {
+            "type": "string",
+            "title": "Payee Id"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "layout_type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "created_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Created On"
+          },
+          "payee_revision": {
+            "type": "integer",
+            "title": "Payee Revision"
+          },
+          "suitable_types": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/TransactionType"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CategoryKind"
+            },
+            "type": "object",
+            "title": "Suitable Types"
+          },
+          "rows_back_to_review": {
+            "type": "integer",
+            "title": "Rows Back To Review"
+          },
+          "became_ready": {
+            "type": "integer",
+            "title": "Became Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "payee_id",
+          "direction",
+          "account_id",
+          "type",
+          "category_id",
+          "layout_type",
+          "is_active",
+          "created_on",
+          "payee_revision",
+          "suitable_types",
+          "rows_back_to_review",
+          "became_ready"
+        ],
+        "title": "ChangedChoiceAnswer",
+        "description": "A changed choice, and what the change did to the open rows."
       },
       "ChoiceEffect": {
         "type": "string",

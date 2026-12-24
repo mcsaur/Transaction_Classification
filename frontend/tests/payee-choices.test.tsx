@@ -4,6 +4,7 @@ import axe from "axe-core";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Account, Category, Payee, PayeeDefault } from "@/lib/api";
+import { whatSwitchingDid } from "@/lib/payee-defaults";
 
 import { FakeProgram, openPage, payeeDefault, refuse } from "./program";
 
@@ -218,17 +219,44 @@ describe("changing a choice", () => {
   });
 });
 
+test("switching says how many open rows it changed", async () => {
+  program.rowsOfChoice = 3;
+  await open();
+  await press(`Switch off choice: ${GENERAL}`);
+  expect(
+    await screen.findByText(
+      "The choice for Example Store was switched off. 3 open rows went back to review.",
+    ),
+  ).toBeVisible();
+  await press(`Switch on choice: ${GENERAL}`);
+  expect(
+    await screen.findByText(
+      "The choice for Example Store was switched on. 3 open rows became ready.",
+    ),
+  ).toBeVisible();
+  expect(whatSwitchingDid(false, 0, 0)).toBe(
+    "No open rows went back to review.",
+  );
+  expect(whatSwitchingDid(true, 0, 0)).toBe("No open rows became ready.");
+  expect(whatSwitchingDid(true, 1, 0)).toBe(
+    "1 open row went back to review. No open rows became ready.",
+  );
+  expect(whatSwitchingDid(false, 0, 1)).toBe(
+    "No open rows went back to review. 1 open row became ready.",
+  );
+});
+
 test("a choice is switched off and on again", async () => {
   await open();
   await press(`Switch off choice: ${GENERAL}`);
   expect(
-    await screen.findByText("The choice for Example Store was switched off."),
+    await screen.findByText(/^The choice for Example Store was switched off\./),
   ).toBeVisible();
   expect(choices()[0]).toContain("Switched off.");
   expect(choices()[0]).not.toContain("Also for rows");
   expect(button(`Switch on choice: ${GENERAL}`)).toHaveFocus();
   await press(`Switch on choice: ${GENERAL}`);
-  await screen.findByText("The choice for Example Store was switched on.");
+  await screen.findByText(/^The choice for Example Store was switched on\./);
   expect(program.changes.map((one) => one.change)).toEqual([
     { is_active: false },
     { is_active: true },
@@ -287,7 +315,7 @@ describe("bringing back a deleted choice", () => {
     await press(`Delete choice: ${GENERAL}`);
     await screen.findByText(/No open rows went back to review\.$/);
     await press(`Switch off choice: ${refund}`);
-    await screen.findByText("The choice for Example Store was switched off.");
+    await screen.findByText(/^The choice for Example Store was switched off\./);
     await press(`Delete choice: ${refund}`);
     await press(back);
     await screen.findByText("The choice for Example Store is back as it was.");
@@ -298,7 +326,7 @@ describe("bringing back a deleted choice", () => {
     expect(screen.queryByText(/^Deleted: /)).toBeNull();
     // The page has the new revision each time.
     await press(`Switch off choice: ${GENERAL}`);
-    await screen.findByText("The choice for Example Store was switched off.");
+    await screen.findByText(/^The choice for Example Store was switched off\./);
   });
 
   test("never overwrites a newer choice, and says so", async () => {
@@ -328,6 +356,22 @@ describe("bringing back a deleted choice", () => {
         "The choice was not brought back, because its category was deleted.",
       ),
     ).toBeVisible();
+  });
+
+  test("says if the payee no longer exists", async () => {
+    await open();
+    await press(`Delete choice: ${GENERAL}`);
+    await screen.findByRole("button", { name: back });
+    program.payees = program.payees.filter((one) => one.id !== "store");
+    await press(back);
+    expect(
+      await screen.findByText(
+        "The choice was not brought back, because the payee no longer exists.",
+      ),
+    ).toHaveAttribute("role", "alert");
+    await waitFor(() => {
+      expect(screen.queryByText("Example Store")).toBeNull();
+    });
   });
 
   test("ends when the user leaves the page", async () => {
@@ -367,7 +411,7 @@ test("a change in another tab is not overwritten", async () => {
 
   // The next change takes the message away.
   await press("Switch off choice: Money out, all accounts: Spending, Fun");
-  await screen.findByText("The choice for Example Store was switched off.");
+  await screen.findByText(/^The choice for Example Store was switched off\./);
   expect(refusal).not.toBeInTheDocument();
 });
 
@@ -377,7 +421,7 @@ test("several changes of one payee in a row are never refused", async () => {
   const refund = "Money in, only Checking: Refund, Food";
 
   await press(`Switch off choice: ${GENERAL}`);
-  await screen.findByText("The choice for Example Store was switched off.");
+  await screen.findByText(/^The choice for Example Store was switched off\./);
   await press(`Change choice: ${refund}`);
   await userEvent.selectOptions(field("Category"), "Fun");
   await press("Save");

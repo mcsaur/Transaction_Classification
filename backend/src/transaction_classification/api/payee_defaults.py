@@ -64,6 +64,14 @@ class PayeeDefaultAnswer(BaseModel):
     suitable_types: dict[CategoryKind, list[TransactionType]]
 
 
+class ChangedChoiceAnswer(PayeeDefaultAnswer):
+    """A changed choice, and what the change did to the open rows."""
+
+    # Rows that were ready and are not any more, and the other way round.
+    rows_back_to_review: int
+    became_ready: int
+
+
 class DeletedChoiceAnswer(BaseModel):
     """What deleting a choice did to the open rows."""
 
@@ -98,11 +106,15 @@ def payee_defaults_routes(settings: Settings, session: Session) -> APIRouter:
     @routes.patch("/payee-defaults/{default_id}")
     def change_payee_default(
         default_id: str, change: PayeeDefaultToChange, if_match: Revision, response: Response
-    ) -> PayeeDefaultAnswer:
-        saved = settings.change_payee_default(
+    ) -> ChangedChoiceAnswer:
+        changed = session.change_choice(
             default_id, revision_in(if_match), cast("PayeeDefaultChange", change)
         )
-        return _answer(saved, response)
+        return ChangedChoiceAnswer(
+            **dict(_answer(changed.choice, response)),
+            rows_back_to_review=changed.rows_back_to_review,
+            became_ready=changed.became_ready,
+        )
 
     @routes.delete("/payee-defaults/{default_id}")
     def delete_payee_default(default_id: str, if_match: Revision) -> DeletedChoiceAnswer:

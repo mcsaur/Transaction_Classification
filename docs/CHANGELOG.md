@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+More about the "always" choices on the Payees page (M4-02).
+
+- Switching a choice off or on says how many open rows went back to review or became ready. `PATCH /payee-defaults/{id}` answers with both numbers.
+- Deleting a payee also removes its deleted choices from memory. "Bring back" then says that the payee no longer exists.
+
 Addition to part 5 of M4-02: bringing back a deleted "always" choice.
 
 - After deleting a choice, the Payees page says how many open rows went back to review, and offers "Bring back" until the user leaves the page. The choice returns exactly as it was. A newer one for the same payee, direction and account is not overwritten.

@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { nameOf } from "@/lib/categories";
 import { usePayeeChange } from "@/lib/payees";
+import { whyNotDone } from "@/lib/problems";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
 
@@ -59,6 +60,33 @@ export function whatWentBack(rows: number): string {
   return rows === 0
     ? "No open rows went back to review."
     : `${count(rows, "open row")} went back to review.`;
+}
+
+/** Says what switching a choice off or on did to the open rows. */
+export function whatSwitchingDid(
+  isActive: boolean,
+  back: number,
+  ready: number,
+): string {
+  const nowReady =
+    ready === 0
+      ? "No open rows became ready."
+      : `${count(ready, "open row")} became ready.`;
+  // Seldom the other way round: a choice for one account is stronger than one for all.
+  return [
+    (!isActive || back > 0) && whatWentBack(back),
+    (isActive || ready > 0) && nowReady,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Says why a deleted choice is still gone. Only the page that deleted it can ask for it. */
+export function whyNotBroughtBack(error: unknown): string {
+  const what = "The choice was not brought back";
+  return error instanceof ApiError && error.code === "NOT_FOUND"
+    ? `${what}, because the payee no longer exists.`
+    : whyNotDone(error, what);
 }
 
 /** Says what bringing back a choice did to the open rows, or nothing. */

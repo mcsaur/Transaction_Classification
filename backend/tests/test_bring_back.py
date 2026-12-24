@@ -6,7 +6,17 @@ import pytest
 from fastapi.testclient import TestClient
 
 from transaction_classification.adapters import payee_default_table
+from transaction_classification.adapters.settings_file import UserSettings
+from transaction_classification.application.categories import NewCategory
+from transaction_classification.application.payee_defaults import (
+    NewPayeeDefault,
+    PayeeDefaultNotFoundError,
+)
+from transaction_classification.application.payees import NewPayee, PayeeKind
+from transaction_classification.core.categories import CategoryKind
+from transaction_classification.core.types import Direction, TransactionType
 
+from .conftest import new_session
 from .test_always import DEFAULTS, choose
 from .test_decisions import decide, delete, open_amounts, row, states
 from .test_review import add_category
@@ -167,6 +177,63 @@ def test_a_deleted_payee_takes_its_deleted_choices_along(
     assert delete(page, f"payees/{store['id']}", payee_revision(page)).is_success
 
     assert bring_back(page, choice) == (404, "NOT_FOUND")
+
+
+def test_a_deleted_payee_leaves_no_choice_in_memory(local_settings: UserSettings) -> None:
+    """Only those of this payee are forgotten."""
+    session = new_session(local_settings)
+    food = local_settings.add_category(NewCategory("Food", kind=CategoryKind.EXPENSE))
+    saved = []
+    for name in ("Store", "Other"):
+        payee = local_settings.add_payee(NewPayee(name, PayeeKind.MERCHANT))
+        out, spending = Direction.MONEY_OUT, TransactionType.EXPENSE
+        new = NewPayeeDefault(payee.id, out, None, spending, food.id, spending)
+        saved.append(local_settings.save_payee_default(1, new))
+        session.delete_choice(saved[-1].id, 2)
+    store, other = saved
+    assert store.id in str(vars(session))
+
+    session.delete_payee(store.payee_id, 3)
+
+    assert store.id not in str(vars(session))
+    assert store.payee_id not in str(vars(session))
+    with pytest.raises(PayeeDefaultNotFoundError):
+        session.bring_back_choice(store.id)
+    session.bring_back_choice(other.id)
+    assert [one.id for one in local_settings.payee_defaults()] == [other.id]
+
+
+def switch(page: TestClient, choice: dict[str, Any], *, is_active: bool) -> tuple[int, int]:
+    """Return how many rows went back to review, and how many are ready now."""
+    match = {"If-Match": f'"{payee_revision(page)}"'}
+    path = f"{DEFAULTS}/{choice['id']}"
+    answer = page.patch(path, json={"is_active": is_active}, headers=match).json()
+    return answer["rows_back_to_review"], answer["became_ready"]
+
+
+def test_switching_counts_the_rows(page: TestClient, store: dict[str, Any], food: str) -> None:
+    open_amounts(page, *ROWS, ("STORE 4", "8.00", ""))
+    choice = choose(page, store, food)
+    decide(page, [row(page, "STORE 1")], "correct", category_id=food)
+
+    assert switch(page, choice, is_active=False) == (2, 0)
+    assert switch(page, choice, is_active=False) == (0, 0)
+    assert switch(page, choice, is_active=True) == (0, 2)
+
+
+def test_switching_on_can_send_rows_back(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    """The one for the account is stronger than the one for all, also if it makes nothing ready."""
+    open_amounts(page, *ROWS)
+    choose(page, store, food)
+    fun = add_category(page, "Fun")
+    only = choose(page, store, fun, account_id=row(page, "STORE 1")["account_id"])
+    path = f"/api/v1/categories/{fun}"
+    assert page.patch(path, json={"is_active": False}, headers={"If-Match": '"1"'}).is_success
+
+    assert switch(page, only, is_active=False) == (0, 2)
+    assert switch(page, only, is_active=True) == (2, 0)
 
 
 def test_a_refused_deletion_offers_nothing(

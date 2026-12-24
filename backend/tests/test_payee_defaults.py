@@ -491,6 +491,8 @@ def test_the_page_saves_changes_and_deletes_a_choice(page: TestClient) -> None:
         "category_id": fun,
         "is_active": False,
         "payee_revision": 3,
+        "rows_back_to_review": 0,
+        "became_ready": 0,
     }
     for wrong in ({"is_active": 1}, {"direction": "money_in"}, {"account_id": None}):
         assert page.patch(path, json=wrong, headers=match(3)).status_code == 422
