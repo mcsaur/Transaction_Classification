@@ -197,14 +197,24 @@ export function filledIn({ choice }: ReviewRow) {
   return choice?.effect === "archived" ? null : choice;
 }
 
+/** The type that the choice gives the row. If a purchase is stronger, the row is a refund. */
+export function filledInType(row: ReviewRow) {
+  return isOtherPurchase(row) ? "refund" : filledIn(row)?.type;
+}
+
 /** Whether "Select all" leaves the row out. The user can still select it. */
 export function needsOwnLook(row: ReviewRow): boolean {
-  return row.asks_each_time || isOtherType(row);
+  return row.asks_each_time || isOtherType(row) || isOtherPurchase(row);
 }
 
 /** Whether the bank's layout says that the row is something else than the user chose. */
 export function isOtherType({ choice }: ReviewRow): boolean {
   return choice?.effect === "other_type";
+}
+
+/** Whether the row pays back a purchase with another category than the user chose. */
+export function isOtherPurchase({ choice }: ReviewRow): boolean {
+  return choice?.effect === "other_purchase";
 }
 
 /** Says what the user chose for the payee and when. */
@@ -223,12 +233,16 @@ export function describeCategory(row: ReviewRow): string {
   if (decision) return `Category: ${withParent(decision.category)}.`;
   if (choice?.effect === "archived")
     return `${describeFound(category)} You ${describeChoice(choice, row)}, but it is archived, so your choice is not used.`;
+  if (choice && isOtherPurchase(row))
+    return `${describeFound(category)} Your choice is different: you ${describeChoice(choice, row)}.`;
   if (choice)
     return choice.effect === "ready"
       ? `You ${describeChoice(choice, row)}.`
       : `Filled in: you ${describeChoice(choice, row)}.`;
   const { archived_match: archived, candidates } = category;
-  const found = describeFound(category);
+  const found = [describeFound(category), describeAsRefund(row)]
+    .filter(Boolean)
+    .join(" ");
   return archived && candidates.length === 0
     ? `${found} ${describeArchived(archived)}`
     : found;
@@ -248,6 +262,11 @@ function describeFound(category: ReviewRow["category"]): string {
       return `Category: ${names}.`;
     case "bank_category":
       return `Suggested category: ${names}. You matched it to the bank's category.`;
+    case "same_purchase":
+    case "purchase_choice":
+      return `Suggested category: ${names}. ${whyOriginal(category)}`;
+    case "several_purchases":
+      return `No category yet: you bought something for the same amount here in several categories (${names}).`;
     case "several_possible":
       return `No category yet: several of this payee suit the type (${names}).`;
     case "no_payee":
@@ -258,6 +277,29 @@ function describeFound(category: ReviewRow["category"]): string {
       return "No category yet: this payee has no possible categories.";
     case "none_suitable":
       return "No category yet: no possible category of this payee suits the type.";
+  }
+}
+
+/** Says what the row would be as a refund, or nothing. Its type stays unknown until then. */
+function describeAsRefund({ as_refund: refund }: ReviewRow): string {
+  const category = refund?.candidates[0];
+  return refund && category
+    ? `If it is a refund: ${withParent(category)}. ${whyOriginal(refund)}`
+    : "";
+}
+
+/** Says why a refund could belong to this category. */
+export function whyOriginal({ reason, day }: ReviewRow["category"]): string {
+  const on = day === null ? "" : ` on ${showDay(day)}`;
+  switch (reason) {
+    case "same_purchase":
+      return `You bought something for the same amount here${on}.`;
+    case "purchase_choice":
+      return `You chose it for purchases here${on}.`;
+    case "bank_category":
+      return "You matched it to the bank's category.";
+    default:
+      return "It is the only one of this payee that suits a refund.";
   }
 }
 

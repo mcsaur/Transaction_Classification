@@ -9,6 +9,7 @@ from datetime import date
 from typing import TypedDict
 
 from transaction_classification.application.payees import NewAlias, NewPayee
+from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.types import Direction, TransactionType
 
 
@@ -76,6 +77,8 @@ class RowChanges:
 
     rows_back_to_review: int
     became_ready: int
+    # What a choice does now to the rows that went back. Empty: none is left for them.
+    back_because: tuple[ChoiceEffect, ...] = ()
 
 
 class PayeeDefaultsInUse:

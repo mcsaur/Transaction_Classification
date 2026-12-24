@@ -379,6 +379,7 @@ describe("several rows", () => {
       reason: "one_possible" as const,
       candidates: [{ id: "fun", name: "Fun", parent_name: null }],
       archived_match: null,
+      day: null,
     };
     await correct(
       reviewRow("1"),

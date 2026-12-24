@@ -15,6 +15,7 @@ import {
   canDo,
   describeCategory,
   filledIn,
+  isOtherPurchase,
   isOtherType,
   showSigned,
   STATE_NAMES,
@@ -178,7 +179,9 @@ export function ReviewRowItem({
 function whyType(row: ReviewRow, isOther: boolean): string {
   if (row.decision) return "You confirmed it.";
   if (isOther) return whyOtherType(row.type, row.type_reason);
-  return filledIn(row)
+  // The type that the bank gave a refund is the reason, whatever the user chose for the payee.
+  const isFound = typeOf(row) === row.type && row.type === "refund";
+  return filledIn(row) && !(isFound && isOtherPurchase(row))
     ? "You chose it for this payee."
     : whyThisType(row.type, row.type_reason);
 }

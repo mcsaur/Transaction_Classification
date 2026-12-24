@@ -75,7 +75,11 @@ export class FakeProgram {
   payeeDefaults: PayeeDefault[] = [];
   /** The deleted ones, and what each change of a choice does to the open rows. */
   deletedChoices: PayeeDefault[] = [];
-  rowChanges: RowChanges = { rows_back_to_review: 0, became_ready: 0 };
+  rowChanges: RowChanges = {
+    rows_back_to_review: 0,
+    became_ready: 0,
+    back_because: [],
+  };
   /** Answers the change of a choice instead of the program. */
   onChangeChoice: (() => Response) | null = null;
   /** The user's categories for those of the banks, and what the open files contain. */
@@ -1011,7 +1015,9 @@ export function reviewRow(
       reason: "one_possible",
       candidates: [{ id: "food", name: "Snacks", parent_name: "Food" }],
       archived_match: null,
+      day: null,
     },
+    as_refund: null,
     choice: null,
     asks_each_time: false,
     is_before_changeover: false,
@@ -1064,6 +1070,7 @@ export function chosenRow(
       reason: effect === "archived" ? "one_possible" : "payee_default",
       candidates: [category],
       archived_match: null,
+      day: null,
     },
     ...other,
   });
@@ -1073,7 +1080,12 @@ export function chosenRow(
 export function incompleteRow(id: string): ReviewRow {
   return reviewRow(id, {
     payee: { reason: "no_match", candidates: [], text: null },
-    category: { reason: "no_payee", candidates: [], archived_match: null },
+    category: {
+      reason: "no_payee",
+      candidates: [],
+      archived_match: null,
+      day: null,
+    },
     can_be_confirmed: false,
   });
 }

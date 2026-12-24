@@ -128,7 +128,7 @@ Existing category kinds (`expense`, `income`, `transfer`, `neutral`) remain unch
 
 ### 6.2 Refunds
 
-A refund goes back to the category of the original purchase, not to income. Returning a 60.00 shirt lowers Personal:Clothing by 60.00, so the budget shows what was really spent. If the original purchase is unknown, suggest the category last used for that payee and leave the row in review.
+A refund goes back to the category of the original purchase, not to income. Returning a 60.00 shirt lowers Personal:Clothing by 60.00, so the budget shows what was really spent. If the original purchase is not in the open files, the program suggests what the user chose for purchases from this payee, or a possible category of the payee (Engine Design §8.2). The row stays in review until the user agrees. Nothing is remembered about earlier purchases, because transactions are not stored.
 
 ### 6.3 Money between friends
 

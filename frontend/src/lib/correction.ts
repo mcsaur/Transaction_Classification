@@ -1,6 +1,6 @@
 import type { Category, Decision, Payee, ReviewRow } from "@/lib/api";
 import { simpleText } from "@/lib/payees";
-import { filledIn } from "@/lib/review";
+import { filledInType, whyOriginal } from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
 
@@ -38,7 +38,7 @@ export function categoryOf({ decision, category }: ReviewRow) {
 
 /** The type that a row shows: the user's decision or choice, otherwise that of the layout. */
 export function typeOf(row: ReviewRow): TransactionType {
-  return row.decision?.type ?? filledIn(row)?.type ?? row.type;
+  return row.decision?.type ?? filledInType(row) ?? row.type;
 }
 
 /** What the form starts with: rows keep what they have, if all of them have it. */
@@ -207,6 +207,20 @@ export function archivedMatchOf(rows: ReviewRow[]) {
   const archived = first?.category.archived_match ?? null;
   return rows.every((row) => row.category.archived_match?.id === archived?.id)
     ? archived
+    : null;
+}
+
+/** The category that all these rows would get as refunds, with the reason, or null. */
+export function refundOf(rows: ReviewRow[]) {
+  const [first] = rows;
+  const refund = first?.as_refund ?? null;
+  const [category] = refund?.candidates ?? [];
+  if (!refund || !category) return null;
+  const isForAll = rows.every(
+    (row) => row.as_refund?.candidates[0]?.id === category.id,
+  );
+  return isForAll
+    ? { category, why: rows.length === 1 ? whyOriginal(refund) : null }
     : null;
 }
 

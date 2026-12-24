@@ -33,6 +33,7 @@ import {
   typesWith,
   whatBankSays,
   type CorrectionValues,
+  refundOf,
 } from "@/lib/correction";
 import { usePayeeDefaults } from "@/lib/payee-defaults";
 import { usePayees, whyNoText } from "@/lib/payees";
@@ -145,6 +146,12 @@ export function CorrectForm({
   const ofPayee = categoriesOfPayee(values.payee, rows, payees, categories);
   const [only] = rows.length === 1 ? rows : [];
   const archived = archivedMatchOf(rows);
+
+  // Only offered: the bank does not say that these rows are refunds.
+  const refund =
+    values.payee === KEEP && values.category === "" && values.type === KEEP
+      ? refundOf(rows)
+      : null;
 
   const isAlways = values.remember === "always";
   const owner = ownerOf(rows, values, payees);
@@ -481,6 +488,23 @@ export function CorrectForm({
           </select>
         )}
       </Field>
+      {refund && (
+        <div className="flex flex-col items-start gap-2 text-sm">
+          {refund.why && <p>{refund.why}</p>}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setValue("category", refund.category.id);
+              setIsCategoryChosen(true);
+              clearErrors("category");
+              setFocus("category"); // this button disappears
+            }}
+          >
+            Refund to {withParent(refund.category)}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-col items-start gap-2">
         <div className="w-full">
           <Field label="Type" error={undefined}>

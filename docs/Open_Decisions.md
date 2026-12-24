@@ -1,6 +1,6 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-23. Numbers are permanent. Nothing blocks M4-02.
+Updated 2026-12-24. Numbers are permanent. Nothing blocks M4-03.
 
 ## 1. Before transaction numbers were coded (M2-05, done)
 
@@ -11,7 +11,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner ap
 | ID | What is open | Needed at | Working answer |
 |---|---|---|---|
 | OD-33 | Looking up an unknown store | M4 for the button, P1 for the rest | Proposed: a button opens a web search for the store name only. Later an offline list of known brands. Nothing is looked up automatically (Engine Design §8.3) |
-| OD-09 | Order of rules and limits for conditions. Also whether an automatic rule may make a row ready for a payee that is asked about each time | M6 | Account before general, then priority; a tie goes to review |
+| OD-09 | Order of rules and limits for conditions. Also whether an automatic rule may make a row ready for a payee that is asked about each time, and whether the purchase that a refund pays back comes before or after a rule | M6 | Account before general, then priority; a tie goes to review |
 
 ## 3. Before the first release
 

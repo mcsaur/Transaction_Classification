@@ -809,7 +809,7 @@ export interface components {
          * @description Why a row has a suggested category, or why it has none. A code never changes its meaning.
          * @enum {string}
          */
-        CategoryReason: "payee_default" | "one_possible" | "bank_category" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
+        CategoryReason: "payee_default" | "one_possible" | "bank_category" | "same_purchase" | "purchase_choice" | "several_purchases" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
         /**
          * CategoryToAdd
          * @description A new category. Either a kind, or the parent, which has a kind already.
@@ -874,6 +874,8 @@ export interface components {
             rows_back_to_review: number;
             /** Became Ready */
             became_ready: number;
+            /** Back Because */
+            back_because: components["schemas"]["ChoiceEffect"][];
             /** Id */
             id: string;
             /** Payee Id */
@@ -904,7 +906,7 @@ export interface components {
          * @description What the choice for a payee does to a row. A code never changes its meaning.
          * @enum {string}
          */
-        ChoiceEffect: "ready" | "other_type" | "asks_each_time" | "archived";
+        ChoiceEffect: "ready" | "other_type" | "asks_each_time" | "other_purchase" | "archived";
         /**
          * ChoiceTakenBack
          * @description The revision after an "always" choice was taken back.
@@ -1757,6 +1759,7 @@ export interface components {
             bank_category: string | null;
             state: components["schemas"]["RowState"];
             category: components["schemas"]["RowCategoryAnswer"];
+            as_refund: components["schemas"]["RowCategoryAnswer"] | null;
             choice: components["schemas"]["RowChoiceAnswer"] | null;
             /** Asks Each Time */
             asks_each_time: boolean;
@@ -1788,6 +1791,8 @@ export interface components {
             /** Candidates */
             candidates: components["schemas"]["CategoryCandidate"][];
             archived_match: components["schemas"]["CategoryCandidate"] | null;
+            /** Day */
+            day: string | null;
         };
         /**
          * RowChangesAnswer
@@ -1798,6 +1803,8 @@ export interface components {
             rows_back_to_review: number;
             /** Became Ready */
             became_ready: number;
+            /** Back Because */
+            back_because: components["schemas"]["ChoiceEffect"][];
         };
         /**
          * RowChoiceAnswer

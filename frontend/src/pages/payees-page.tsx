@@ -42,7 +42,7 @@ import {
   useRemoveText,
 } from "@/lib/payees";
 import { whyNotDone } from "@/lib/problems";
-import { pathOf, useCategories, useNewestCategories } from "@/lib/categories";
+import { pathOf, useCategories } from "@/lib/categories";
 import { useSession } from "@/lib/session";
 
 /** What is open. `found` is the name in the open files for which it was opened. */
@@ -71,7 +71,6 @@ export function PayeesPage() {
   const { data: currentPayees, isError } = usePayees();
   const { data: accounts = [] } = useAccounts();
   const { data: categories = [] } = useCategories();
-  const newestCategories = useNewestCategories();
   const { data: session } = useSession();
   const { data: currentNames, isError: noNames } = useNamesWithoutPayee(
     (session?.files.length ?? 0) > 0,
@@ -164,7 +163,7 @@ export function PayeesPage() {
       {
         onSuccess: (switched) => {
           const action = is_active ? "switch_on" : "switch_off";
-          setMessage(whatWasDone(action, payee, switched, newestCategories()));
+          setMessage(whatWasDone(action, payee, switched));
         },
       },
     );
@@ -175,7 +174,7 @@ export function PayeesPage() {
     removeChoice.mutate(choice, {
       onSuccess: (rows) => {
         setDeleted((others) => [...others, { choice, rows }]);
-        setMessage(whatWasDone("delete", payee, rows, newestCategories()));
+        setMessage(whatWasDone("delete", payee, rows));
         document.getElementById(addTextId(payee))?.focus(); // its button is gone
       },
     });
@@ -186,7 +185,7 @@ export function PayeesPage() {
     bringBack.mutate(choice.id, {
       onSuccess: (back) => {
         setDeleted((all) => all.filter((one) => one.choice.id !== choice.id));
-        setMessage(whatWasDone("bring_back", payee, back, newestCategories()));
+        setMessage(whatWasDone("bring_back", payee, back));
         document.getElementById(addTextId(payee))?.focus(); // its button is gone
       },
     });

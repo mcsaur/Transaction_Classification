@@ -73,39 +73,38 @@ export function whatWasDone(
   action: keyof typeof DONE,
   { name }: Payee,
   answer: RowChanges & Partial<PayeeDefault>,
-  categories: Category[],
 ): string {
   const done = `The choice for ${name} ${DONE[action]}.`;
-  return [done, whatRowsDid(answer, categories)].filter(Boolean).join(" ");
+  return [done, whatRowsDid(answer)].filter(Boolean).join(" ");
 }
 
 /** Says how many open rows changed and why, or nothing. After deleting, there is no choice. */
-export function whatRowsDid(
-  {
-    rows_back_to_review: back,
-    became_ready: ready,
-    is_active,
-    category_id,
-  }: RowChanges & Partial<PayeeDefault>,
-  categories: Category[],
-): string {
+export function whatRowsDid({
+  rows_back_to_review: back,
+  became_ready: ready,
+  back_because: effects,
+  is_active,
+}: RowChanges & Partial<PayeeDefault>): string {
   const sentences = [];
   if (ready > 0) sentences.push(`${count(ready, "open row")} became ready.`);
   if (back > 0) {
-    let why = "."; // the choice is gone or switched off, as the user wanted
-    if (is_active) {
-      // Only two things keep a choice in use from making a row ready (core/choices.py). For a
-      // payee that asks each time, no row was ready before.
-      const them = back === 1 ? "it" : "them";
-      const category = categories.find((one) => one.id === category_id);
-      why =
-        category?.is_active === false
-          ? `, because the category of this choice is archived. Choose another category to make ${them} ready.`
-          : `, because the bank's layout gives ${them} another type than this choice.`;
-    }
-    sentences.push(`${count(back, "open row")} went back to review${why}`);
+    // If the choice is gone or switched off, that is the reason, as the user wanted.
+    const why = is_active ? whyBack(effects, back === 1 ? "it" : "them") : "";
+    sentences.push(`${count(back, "open row")} went back to review${why}.`);
   }
   return sentences.join(" ");
+}
+
+function whyBack(effects: RowChanges["back_because"], them: string): string {
+  if (effects.includes("archived"))
+    return `, because the category of this choice is archived. Choose another category to make ${them} ready`;
+  const reasons = [
+    effects.includes("other_type") &&
+      `the bank's layout gives ${them} another type than this choice`,
+    effects.includes("other_purchase") &&
+      "you bought something for the same amount in another category",
+  ].filter(Boolean);
+  return reasons.length === 0 ? "" : `, because ${reasons.join(", or ")}`;
 }
 
 /** Says why a deleted choice is still gone. Only the page that deleted it can ask for it. */

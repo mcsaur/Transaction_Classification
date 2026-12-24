@@ -34,6 +34,7 @@ from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.review import (
     CategoryReason,
+    RowCategory,
     RowState,
     fitting_type,
     suitable_types,
@@ -91,6 +92,8 @@ class RowCategoryAnswer(BaseModel):
     candidates: list[CategoryCandidate]
     # The user matched the category of the bank to this one, but it is archived: no suggestion.
     archived_match: CategoryCandidate | None
+    # For the reasons same_purchase and purchase_choice: the day of the purchase or of the choice.
+    day: date | None
 
 
 class RowChoiceAnswer(BaseModel):
@@ -132,6 +135,8 @@ class RowAnswer(TransactionAnswer):
     bank_category: str | None
     state: RowState
     category: RowCategoryAnswer
+    # The suggestion if the row is a refund, for money in of an unknown type. The user has to agree.
+    as_refund: RowCategoryAnswer | None
     # The type and category are filled in, unless the effect says that the choice does nothing.
     # "type" is still what the bank's layout gave the row.
     choice: RowChoiceAnswer | None
@@ -387,7 +392,6 @@ def _offset(review: Review, wanted: RowsToFind, found: list[ReviewRow]) -> int:
 def _row(review: Review, row: ReviewRow) -> RowAnswer:
     transaction = row.transaction
     direction = transaction.type_decision.direction
-    archived = row.category.archived_match
     return RowAnswer(
         **dict(transaction_answer(transaction, payee_answer(review.payees, row.payee))),
         id=row.id,
@@ -396,11 +400,8 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         bank_payee=transaction.bank_payee,
         bank_category=transaction.bank_category,
         state=row.state,
-        category=RowCategoryAnswer(
-            reason=row.category.reason,
-            candidates=[_category(review, one) for one in row.category.candidates],
-            archived_match=_category(review, archived) if archived else None,
-        ),
+        category=_row_category(review, row.category),
+        as_refund=row.as_refund and _row_category(review, row.as_refund),
         choice=_choice(review, row),
         asks_each_time=row.asks_each_time,
         is_before_changeover=row.is_before_changeover,
@@ -410,6 +411,16 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         suitable_types=suitable_types(direction),
         fitting_type={kind: fitting_type(kind, direction) for kind in CategoryKind},
         returned_because=row.decision and row.decision.returned_because,
+    )
+
+
+def _row_category(review: Review, found: RowCategory) -> RowCategoryAnswer:
+    archived = found.archived_match
+    return RowCategoryAnswer(
+        reason=found.reason,
+        candidates=[_category(review, one) for one in found.candidates],
+        archived_match=_category(review, archived) if archived else None,
+        day=found.day,
     )
 
 

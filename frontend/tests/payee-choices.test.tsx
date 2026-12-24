@@ -4,6 +4,7 @@ import axe from "axe-core";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Account, Category, Payee, PayeeDefault } from "@/lib/api";
+import type { RowChanges } from "@/lib/api";
 import { whatRowsDid } from "@/lib/payee-defaults";
 
 import { FakeProgram, openPage, payeeDefault, refuse } from "./program";
@@ -225,8 +226,16 @@ describe("what a change did to the open rows", () => {
     "3 open rows went back to review, because the category of this choice is archived. Choose another category to make them ready.";
   const OTHER_TYPE =
     "3 open rows went back to review, because the bank's layout gives them another type than this choice.";
-  const does = (back: number, ready: number) => {
-    program.rowChanges = { rows_back_to_review: back, became_ready: ready };
+  const does = (
+    back: number,
+    ready: number,
+    ...because: RowChanges["back_because"]
+  ) => {
+    program.rowChanges = {
+      rows_back_to_review: back,
+      became_ready: ready,
+      back_because: because,
+    };
   };
 
   /** Does something with the choice for one account, and returns the message. */
@@ -286,16 +295,14 @@ describe("what a change did to the open rows", () => {
 
   test.each(inUse)("%s: says that the layout differs", async (done) => {
     await prepare(done);
-    does(3, 0);
+    does(3, 0, "other_type");
     await ACTIONS[done]();
     expect(await said(done, ` ${OTHER_TYPE}`)).toBeVisible();
   });
 
   test.each(inUse)("%s: says that the category is archived", async (done) => {
     await prepare(done);
-    does(3, 0);
-    // A moment ago, in another tab. This page still shows the category as it was.
-    program.categories = [{ ...FOOD, is_active: false }];
+    does(3, 0, "archived");
     await ACTIONS[done]();
     expect(await said(done, ` ${ARCHIVED}`)).toBeVisible();
   });
@@ -312,11 +319,18 @@ describe("what a change did to the open rows", () => {
     ).toBeVisible();
   });
 
-  test("one row is not several", () => {
-    const rows = { rows_back_to_review: 1, became_ready: 0 };
-    const choice = { is_active: true, category_id: "food" };
-    expect(whatRowsDid({ ...rows, ...choice }, [FOOD])).toBe(
+  test("one row is not several, and there can be two reasons", () => {
+    const rows = { rows_back_to_review: 1, became_ready: 0, is_active: true };
+    expect(whatRowsDid({ ...rows, back_because: ["other_type"] })).toBe(
       "1 open row went back to review, because the bank's layout gives it another type than this choice.",
+    );
+    expect(
+      whatRowsDid({ ...rows, back_because: ["other_type", "other_purchase"] }),
+    ).toBe(
+      "1 open row went back to review, because the bank's layout gives it another type than this choice, or you bought something for the same amount in another category.",
+    );
+    expect(whatRowsDid({ ...rows, back_because: [] })).toBe(
+      "1 open row went back to review.",
     );
   });
 });
@@ -354,7 +368,11 @@ describe("bringing back a deleted choice", () => {
   const OFF = "2025-12-15";
 
   test("restores it, and says what happened to the rows", async () => {
-    program.rowChanges = { rows_back_to_review: 3, became_ready: 0 };
+    program.rowChanges = {
+      rows_back_to_review: 3,
+      became_ready: 0,
+      back_because: [],
+    };
     program.payeeDefaults = [
       { ...payeeDefault("store", "food"), is_active: false, created_on: OFF },
     ];
@@ -372,7 +390,11 @@ describe("bringing back a deleted choice", () => {
       `Deleted: ${GENERAL}It was switched off. 3 open rows went back to review. You can bring it back until you leave this page.`,
     );
 
-    program.rowChanges = { rows_back_to_review: 0, became_ready: 3 };
+    program.rowChanges = {
+      rows_back_to_review: 0,
+      became_ready: 3,
+      back_because: [],
+    };
     await press(back);
     expect(
       await screen.findByText(

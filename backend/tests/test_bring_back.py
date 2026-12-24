@@ -104,7 +104,7 @@ def test_the_answers_count_the_rows(page: TestClient, store: dict[str, Any], foo
     decide(page, [row(page, "STORE 1")], "correct", category_id=food)
     assert states(page) == ["confirmed", "ready", "needs_review", "ready"]
 
-    assert remove(page, choice) == {"rows_back_to_review": 2, "became_ready": 0}
+    assert remove(page, choice) == {"rows_back_to_review": 2, "became_ready": 0, "back_because": []}
     assert states(page) == ["confirmed", "needs_review", "needs_review", "needs_review"]
 
     status, back = bring_back(page, choice)
@@ -121,7 +121,7 @@ def test_rows_that_another_choice_keeps_ready_do_not_count(
     account = row(page, "STORE 1")["account_id"]
     only = choose(page, store, add_category(page, "Fun"), account_id=account)
 
-    assert remove(page, only) == {"rows_back_to_review": 0, "became_ready": 0}
+    assert remove(page, only) == {"rows_back_to_review": 0, "became_ready": 0, "back_because": []}
     assert row(page, "STORE 1")["choice"]["category"]["name"] == "Food"
 
 
@@ -239,9 +239,10 @@ def test_switching_on_can_send_rows_back(
     assert row(page, "STORE 1")["choice"]["effect"] == "archived"
 
     # The same for deleting it and bringing it back.
-    assert remove(page, only) == {"rows_back_to_review": 0, "became_ready": 2}
+    assert remove(page, only) == {"rows_back_to_review": 0, "became_ready": 2, "back_because": []}
     back = bring_back(page, only)[1]
     assert (back["rows_back_to_review"], back["became_ready"]) == (2, 0)
+    assert back["back_because"] == ["archived"]
 
 
 def test_another_type_can_send_rows_back_too(
