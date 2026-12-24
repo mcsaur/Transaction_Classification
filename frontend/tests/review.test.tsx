@@ -424,6 +424,26 @@ describe("decisions", () => {
     expect(isDisabled(button("Undo"))).toBe(true);
   });
 
+  test("a decision and undoing say which refunds go back to review", async () => {
+    const program = programWith(reviewRow("1"));
+    program.refundsBack = 1;
+    openPage(program, "#/review");
+    await screen.findByText("EXAMPLE STORE 1");
+    await userEvent.click(button("Confirm: EXAMPLE STORE 1"));
+    expect(
+      await screen.findByText(
+        "1 row confirmed. 1 refund goes back to review, because its purchase now has another category than your choice.",
+      ),
+    ).toBeVisible();
+    program.refundsBack = 2;
+    await userEvent.click(button("Undo"));
+    expect(
+      await screen.findByText(
+        "Undone for 1 row. 2 refunds go back to review, because their purchases now have another category than your choice.",
+      ),
+    ).toBeVisible();
+  });
+
   test("nothing can be decided twice while the program works", async () => {
     const program = programWith(reviewRow("1"), reviewRow("2"));
     openPage(program, "#/review");

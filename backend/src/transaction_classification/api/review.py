@@ -123,6 +123,17 @@ class DecisionAnswer(BaseModel):
     category: CategoryCandidate
 
 
+class EarlierPurchase(BaseModel):
+    """A purchase that a refund could pay back."""
+
+    row_id: str
+    account_id: str
+    date: date
+    amount: str
+    currency_code: str
+    category: CategoryCandidate
+
+
 class RowAnswer(TransactionAnswer):
     """An open row with everything that the program found out about it."""
 
@@ -137,6 +148,9 @@ class RowAnswer(TransactionAnswer):
     category: RowCategoryAnswer
     # The suggestion if the row is a refund, for money in of an unknown type. The user has to agree.
     as_refund: RowCategoryAnswer | None
+    # Only for a refund, or what could be one, without a purchase of the same amount. The newest
+    # first. The user chooses.
+    earlier_purchases: list[EarlierPurchase]
     # The type and category are filled in, unless the effect says that the choice does nothing.
     # "type" is still what the bank's layout gave the row.
     choice: RowChoiceAnswer | None
@@ -240,6 +254,8 @@ class ChangedRows(BaseModel):
     revision: int
     rows: int
     undo_steps: int
+    # Refunds that were ready, but what they pay back has another category than the choice now.
+    refunds_back: int
 
 
 class DecidedRows(ChangedRows):
@@ -330,6 +346,7 @@ def review_routes(session: Session) -> APIRouter:
             rows=done.rows,
             undo_steps=done.undo_steps,
             became_ready=done.became_ready,
+            refunds_back=done.refunds_back,
         )
 
     @routes.post("/session/undo")
@@ -342,6 +359,7 @@ def review_routes(session: Session) -> APIRouter:
             rows=done.rows,
             undo_steps=done.undo_steps,
             returned=done.returned,
+            refunds_back=done.refunds_back,
             choice=done.undone_choice and _undone_choice(session.review(), done.undone_choice),
         )
 
@@ -402,6 +420,7 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         state=row.state,
         category=_row_category(review, row.category),
         as_refund=row.as_refund and _row_category(review, row.as_refund),
+        earlier_purchases=[_purchase(review, one) for one in row.earlier_purchases],
         choice=_choice(review, row),
         asks_each_time=row.asks_each_time,
         is_before_changeover=row.is_before_changeover,
@@ -411,6 +430,18 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         suitable_types=suitable_types(direction),
         fitting_type={kind: fitting_type(kind, direction) for kind in CategoryKind},
         returned_because=row.decision and row.decision.returned_because,
+    )
+
+
+def _purchase(review: Review, row: ReviewRow) -> EarlierPurchase:
+    transaction = row.transaction
+    return EarlierPurchase(
+        row_id=row.id,
+        account_id=row.account_id,
+        date=transaction.date,
+        amount=str(transaction.amount),
+        currency_code=transaction.currency_code,
+        category=_category(review, row.category_id or ""),
     )
 
 

@@ -75,6 +75,7 @@ export class FakeProgram {
   payeeDefaults: PayeeDefault[] = [];
   /** The deleted ones, and what each change of a choice does to the open rows. */
   deletedChoices: PayeeDefault[] = [];
+  refundsBack = 0;
   rowChanges: RowChanges = {
     rows_back_to_review: 0,
     became_ready: 0,
@@ -394,6 +395,7 @@ export class FakeProgram {
       revision: this.session.revision,
       rows,
       undo_steps: this.steps.length,
+      refunds_back: this.refundsBack,
       ...more,
     });
   }
@@ -1018,6 +1020,7 @@ export function reviewRow(
       day: null,
     },
     as_refund: null,
+    earlier_purchases: [],
     choice: null,
     asks_each_time: false,
     is_before_changeover: false,

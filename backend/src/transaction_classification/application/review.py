@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from itertools import islice
 
 from transaction_classification.application.bank_categories import (
     BankCategoriesInUse,
@@ -62,6 +63,10 @@ class Decision:
     returned_because: ReturnReason | None = None
 
 
+# How many earlier purchases a refund offers (owner, 2026-12-24).
+MOST_PURCHASES = 3
+
+
 @dataclass(frozen=True)
 class OpenRow:
     """A transaction of the open files. The number is only for this session and says nothing."""
@@ -96,6 +101,8 @@ class ReviewRow(OpenRow):
     choice: RowChoice | None
     # The category if the row turns out to be a refund. Only for money in of an unknown type.
     as_refund: RowCategory | None = None
+    # Only for a refund, or what could be one, without a purchase of the same amount.
+    earlier_purchases: tuple[ReviewRow, ...] = field(default=(), repr=False)
 
     @property
     def _filled_in(self) -> TransactionType | None:
@@ -334,7 +341,9 @@ def _with_refunds(
     possible: Mapping[str, Sequence[PossibleCategory]],
     of_bank: BankCategoriesInUse,
 ) -> list[ReviewRow]:
-    """Add what refunds pay back. It never makes a row ready, and can keep one from being ready.
+    """Add what refunds pay back, or purchases to choose from.
+
+    It never makes a row ready, and can keep one from being ready.
 
     For this, all other rows must be known. Only purchases that the user decided, or ordered with
     an "always" choice, count.
@@ -350,6 +359,7 @@ def _with_refunds(
         )
 
     purchases: dict[tuple[str, str, Decimal], list[Purchase]] = {}
+    of_payee: dict[str, list[ReviewRow]] = {}
     for row in rows:
         bought = row.transaction
         if (
@@ -361,6 +371,26 @@ def _with_refunds(
         ):
             place = (row.payee_id, row.account_id, -bought.amount)
             purchases.setdefault(place, []).append(Purchase(row.category_id, bought.date))
+            of_payee.setdefault(row.payee_id, []).append(row)
+    for bought_there in of_payee.values():
+        bought_there.sort(key=lambda one: one.transaction.date, reverse=True)
+
+    def with_earlier(row: ReviewRow) -> ReviewRow:
+        """Add purchases of another amount. They can be from another account, such as a card."""
+        transaction, payee_id = row.transaction, row.payee_id
+        if (
+            payee_id is None
+            or transaction.type_decision.direction is not Direction.MONEY_IN
+            or row.type not in (TransactionType.REFUND, TransactionType.UNKNOWN)
+        ):
+            return row
+        same_amount = purchases.get((payee_id, row.account_id, transaction.amount), ())
+        if purchase_paid_back(transaction.date, same_amount):
+            return row
+        earlier = (
+            one for one in of_payee.get(payee_id, ()) if one.transaction.date <= transaction.date
+        )
+        return replace(row, earlier_purchases=tuple(islice(earlier, MOST_PURCHASES)))
 
     def with_refund(row: ReviewRow) -> ReviewRow:
         transaction, payee_id = row.transaction, row.payee.payee_id
@@ -407,7 +437,7 @@ def _with_refunds(
             CategoryReason.PURCHASE_CHOICE, (choice.category_id,), day=choice.created_on
         )
 
-    return [with_refund(row) for row in rows]
+    return [with_earlier(with_refund(row)) for row in rows]
 
 
 def _state(row: OpenRow, *, is_before_changeover: bool, is_ready: bool) -> RowState:

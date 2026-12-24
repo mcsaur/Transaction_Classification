@@ -425,6 +425,100 @@ describe("a refund of an unknown type", () => {
   });
 });
 
+describe("earlier purchases of another amount", () => {
+  const CARD = {
+    reference_key: "example-card",
+    institution: "",
+    currency_code: "CAD",
+    changeover_date: null,
+    is_imported: false,
+    is_active: true,
+    revision: 1,
+  };
+  const purchase = (
+    id: string,
+    amount: string,
+    category: string,
+    account_id = reviewRow("1").account_id,
+  ) => ({
+    row_id: id,
+    account_id,
+    date: "2025-10-02",
+    amount,
+    currency_code: "CAD",
+    category: { id: category.toLowerCase(), name: category, parent_name: null },
+  });
+  const refund = (id = "1"): ReviewRow => ({
+    ...moneyIn(id),
+    type: "unknown",
+    payee: reviewRow(id).payee,
+    earlier_purchases: [
+      purchase("a", "-60.00", "Food"),
+      purchase("b", "-20.00", "Fun", "other-account"),
+    ],
+  });
+
+  test("FIN-28: one click takes the category, and the user still confirms", async () => {
+    program.accounts = [
+      { ...CARD, id: reviewRow("1").account_id, name: "Example Checking" },
+      { ...CARD, id: "other-account", name: "Example Card" },
+    ];
+    await correct(refund());
+    const list = screen.getByRole("list", {
+      name: "If this is a refund, which purchase was it for? None in this account has the same amount.",
+    });
+    const [first, second] = within(list).getAllByRole("listitem");
+    expect(first).toHaveTextContent("2 October 2025, -60.00 CAD, Food");
+    expect(first).not.toHaveTextContent("(");
+    expect(second).toHaveTextContent("-20.00 CAD, Fun (Example Card)");
+    await userEvent.click(button("Use Fun from 2 October 2025, -20.00 CAD"));
+    expect(chosen("Category")).toBe("Fun");
+    expect(field("Category")).toHaveFocus();
+    expect(
+      screen.getByText("The category sets the type: Refund."),
+    ).toBeVisible();
+    // The list stays, so that the user can take another one.
+    expect(list).toBeVisible();
+    expect(sent()).toEqual([]);
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    await confirm();
+    await screen.findByText("1 row corrected and confirmed.");
+    expect(sent()).toEqual([
+      { row_ids: ["1"], action: "correct", category_id: "fun" },
+    ]);
+  });
+
+  test("another payee has other purchases", async () => {
+    await correct(refund());
+    await choose("Payee", "Another name, only for this");
+    expect(screen.queryByText(/which purchase/)).toBeNull();
+  });
+
+  test("a row that the bank calls a refund is not doubted", async () => {
+    await correct({ ...refund(), type: "refund" });
+    expect(
+      screen.getByText(/^Which purchase was this refund for\?/),
+    ).toBeVisible();
+  });
+
+  test("several rows show none", async () => {
+    await correct(refund("1"), refund("2"));
+    expect(screen.queryByText(/which purchase/)).toBeNull();
+  });
+});
+
+test("the form says that refunds go back to review", async () => {
+  program.refundsBack = 1;
+  await correct(moneyIn("1", { payee: reviewRow("1").payee }));
+  await choose("Category", "Food");
+  await confirm();
+  expect(
+    await screen.findByText(
+      "1 row corrected and confirmed. 1 refund goes back to review, because its purchase now has another category than your choice.",
+    ),
+  ).toBeVisible();
+});
+
 describe("the type", () => {
   test("FIN-27: a repayment becomes a refund, and the form says so before", async () => {
     await correct(moneyIn("1"));

@@ -95,7 +95,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 |---|---|---|
 | M4-01 | **Done.** Review list with filters, reasons, confirm many, leave out, undo, in six parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo (**done**), 3. the page (**done**), 4. the form to correct rows (**done**), 5. matching bank categories (**done**), 6. "Save and next", and the list keeps its place (**done**). See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
 | M4-02 | "Always for this payee", in five parts: 1. saving the choices, with merging and deleting (**done**), 2. rows that are ready or filled in, with the reason (**done**), 3. saving payee, text and choice with a correction, and undo (**done**), 4. the form (**done**), 5. the choices on the Payees page (**done**). **Done.** See the notes below | CE-23, CE-28, DB-05, CE-14: next month's rows are ready, or have the default filled in. "A rule still wins" in CE-23 is tested with M6-01. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
-| M4-03 | People and refunds, in three parts: 1. the original category of a refund (**done**), then the earlier purchases to choose from, 2. the question what a payment from or to a person was for, 3. layouts that say "ask each time", for checks deposited by phone | FIN-27, FIN-28 |
+| M4-03 | People and refunds, in three parts: 1. the original category of a refund (**done**), then the earlier purchases to choose from (**done**), 2. the question what a payment from or to a person was for, 3. layouts that say "ask each time", for checks deposited by phone | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
 | M4-05 | Look up a store: a button that opens a web search | SEC-13 |
 
@@ -142,7 +142,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 **Notes for M4-03** (owner, 2026-12-24):
 
-- **A refund of another amount** gets no suggestion. As its own small pull request after part 1, the form shows up to three earlier purchases from the same payee in the open files, the newest first, with date, amount and category. One click takes over the category, and the user still confirms the row. In the owner's files (counts only), 2 of 11 refunds match a purchase exactly, 7 have the store with another amount, and 2 have no purchase.
+- **A refund of another amount** gets no suggestion. Instead, the form shows up to three earlier purchases from the same payee in the open files, the newest first, with date, amount and category. One click takes over the category, and the user still confirms the row. In the owner's files (counts only), 2 of 11 refunds match a purchase exactly, 7 have the store with another amount, and 2 have no purchase.
 - **The purchase comes before the "always" choice,** with the rules in ADR-006 and Engine Design §8.2 (**done**).
 
 **[ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)** is accepted by the owner, except for the order among rules (OD-09), which waits for M6.

@@ -3504,6 +3504,10 @@
             "type": "integer",
             "title": "Undo Steps"
           },
+          "refunds_back": {
+            "type": "integer",
+            "title": "Refunds Back"
+          },
           "became_ready": {
             "type": "integer",
             "title": "Became Ready"
@@ -3514,6 +3518,7 @@
           "revision",
           "rows",
           "undo_steps",
+          "refunds_back",
           "became_ready"
         ],
         "title": "DecidedRows",
@@ -3548,6 +3553,45 @@
         ],
         "title": "Direction",
         "description": "Which way the money moved. Money out is negative."
+      },
+      "EarlierPurchase": {
+        "properties": {
+          "row_id": {
+            "type": "string",
+            "title": "Row Id"
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryCandidate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_id",
+          "account_id",
+          "date",
+          "amount",
+          "currency_code",
+          "category"
+        ],
+        "title": "EarlierPurchase",
+        "description": "A purchase that a refund could pay back."
       },
       "EndWordsEntry": {
         "properties": {
@@ -5345,6 +5389,13 @@
               }
             ]
           },
+          "earlier_purchases": {
+            "items": {
+              "$ref": "#/components/schemas/EarlierPurchase"
+            },
+            "type": "array",
+            "title": "Earlier Purchases"
+          },
           "choice": {
             "anyOf": [
               {
@@ -5454,6 +5505,7 @@
           "state",
           "category",
           "as_refund",
+          "earlier_purchases",
           "choice",
           "asks_each_time",
           "is_before_changeover",
@@ -6709,6 +6761,10 @@
             "type": "integer",
             "title": "Undo Steps"
           },
+          "refunds_back": {
+            "type": "integer",
+            "title": "Refunds Back"
+          },
           "returned": {
             "type": "integer",
             "title": "Returned"
@@ -6729,6 +6785,7 @@
           "revision",
           "rows",
           "undo_steps",
+          "refunds_back",
           "returned",
           "choice"
         ],
