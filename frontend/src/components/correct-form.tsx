@@ -43,6 +43,7 @@ import {
   answerOf,
   answersFor,
   isMissing,
+  maySuggest,
   valuesFor,
   type Purpose,
 } from "@/lib/purpose";
@@ -214,12 +215,16 @@ export function CorrectForm({
 
   /** The categories of a payee that suit all rows. */
   function suitableOf(payee: string) {
-    return categoriesOfPayee(payee, rows, payees, categories).filter(
-      ({ id }) => {
-        const types = typesWith(rows, { ...values, category: id }, categories);
-        return types && "types" in types;
-      },
-    );
+    const owner = ownerOf(rows, { ...values, payee }, payees);
+    return categoriesOfPayee(payee, rows, payees, categories).filter((one) => {
+      if (!maySuggest(one, rows, owner)) return false;
+      const types = typesWith(
+        rows,
+        { ...values, category: one.id },
+        categories,
+      );
+      return types && "types" in types;
+    });
   }
 
   /** Another payee has other categories, so an old suggestion does not stay. */
@@ -234,7 +239,12 @@ export function CorrectForm({
     // The category of the bank counts for every payee that gives none.
     if (
       suitable.length === 0 &&
-      rows.every((row) => row.category.reason === "bank_category")
+      rows.every((row) => row.category.reason === "bank_category") &&
+      rows.every((row) => {
+        const shown = categories.find((one) => one.id === categoryOf(row)?.id);
+        const owner = ownerOf(rows, { ...values, payee }, payees);
+        return !shown || maySuggest(shown, rows, owner);
+      })
     ) {
       setValue("category", possible.category);
       return;

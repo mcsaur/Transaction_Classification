@@ -575,3 +575,71 @@ def test_a_payment_service_is_not_a_person(page: TestClient, food: str) -> None:
     open_unknown(page, ("INVENTED PAY 1", "-20.00"), ("INVENTED PAY 2", "20.00"))
     decide(page, [row(page, "INVENTED PAY 1")], "correct", category_id=food)
     assert row(page, "INVENTED PAY 2")["as_refund"]["reason"] == "same_purchase"
+
+
+@pytest.fixture
+def gifts(page: TestClient) -> str:
+    """The gift category of the starter list, with another name. Its key stays."""
+    assert page.post("/api/v1/starter-categories").status_code == 201
+    below = [one for one in page.get("/api/v1/categories").json() if one["parent_id"]]
+    (found,) = [one for one in below if one["template_key"] == "gifts.gifts"]
+    match = {"If-Match": f'"{found["revision"]}"'}
+    renamed = page.patch(
+        f"/api/v1/categories/{found['id']}", json={"name": "Presents"}, headers=match
+    )
+    assert renamed.is_success
+    return str(found["id"])
+
+
+def test_the_gift_category_is_never_suggested_for_money_from_a_friend(
+    page: TestClient, gifts: str, friend: dict[str, Any]
+) -> None:
+    change(page, friend, category_ids=[gifts])
+    open_unknown(page, (SENT, "-20.00"), (REPAID, "20.00"))
+    # For money that the user sent, it is fine.
+    assert suggested(row(page, SENT)) == ("one_possible", ["Presents"])
+    assert row(page, REPAID)["as_refund"] is None
+
+    # The user can still choose it, also as a default.
+    assert decide(page, [row(page, REPAID)], "correct", category_id=gifts)["rows"] == 1
+    undo(page)
+    choose(page, friend, gifts, direction="money_in", type="refund", layout_type="unknown")
+    assert suggested(row(page, REPAID)) == ("payee_default", ["Presents"])
+
+
+def test_another_possible_category_of_a_friend_is_still_suggested(
+    page: TestClient, gifts: str, friend: dict[str, Any]
+) -> None:
+    outings, trips = add_category(page, "Outings"), add_category(page, "Trips")
+    change(page, friend, category_ids=[gifts, outings])
+    open_unknown(page, (SENT, "-20.00"), (REPAID, "20.00"))
+    refund = row(page, REPAID)["as_refund"]
+    assert (refund["reason"], refund["candidates"][0]["id"]) == ("one_possible", outings)
+
+    (friend,) = [one for one in page.get("/api/v1/payees").json() if one["id"] == friend["id"]]
+    change(page, friend, category_ids=[gifts, outings, trips])
+    assert row(page, REPAID)["as_refund"] is None
+
+
+def test_a_refund_from_a_friend_names_the_other_categories_only(
+    page: TestClient, gifts: str, friend: dict[str, Any]
+) -> None:
+    change(page, friend, category_ids=[gifts])
+    open_amounts(page, (f"POS REFUND {REPAID}", "", "20.00"))
+    assert suggested(row(page, f"POS REFUND {REPAID}")) == ("none_suitable", [])
+
+
+def test_the_bank_does_not_bring_the_gift_category_back(
+    page: TestClient, gifts: str, friend: dict[str, Any]
+) -> None:
+    mapping = {"institution": "USAA", "bank_category": "Gift", "category_id": gifts}
+    match = {"If-Match": page.get(MAPPINGS).headers["etag"]}
+    assert page.put(MAPPINGS, json={"mappings": [mapping]}, headers=match).is_success
+    open_unknown(page, (SENT, "-20.00"), (REPAID, "20.00"), bank_category="Gift")
+    assert suggested(row(page, SENT)) == ("bank_category", ["Presents"])
+    repaid = row(page, REPAID)
+    # Nor is it called archived.
+    assert (repaid["as_refund"], repaid["category"]["archived_match"]) == (None, None)
+
+    change(page, friend, ask_each_time=False)
+    assert row(page, REPAID)["as_refund"]["reason"] == "bank_category"

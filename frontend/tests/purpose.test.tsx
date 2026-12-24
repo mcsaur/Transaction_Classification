@@ -284,6 +284,46 @@ test("only a person who is asked about gets the question", async () => {
   expect(screen.queryByRole("group", { name: QUESTION })).toBeNull();
 });
 
+test.each([
+  ["money_in", ["Presents"], "Choose"],
+  ["money_in", ["Presents", "Food"], "Food"],
+  ["money_out", ["Presents"], "Presents"],
+] as const)(
+  "choosing the friend for %s with the categories %s suggests: %s",
+  async (direction, category_ids, suggested) => {
+    program.payees = [{ ...FRIEND, category_ids: [...category_ids] }, STORE];
+    await correct(payment(direction, { payee: incompleteRow("1").payee }));
+    await choose("Payee", "Example Friend");
+    expect(chosen("Category")).toBe(suggested);
+    // The user can choose it.
+    await choose("Category", "Presents");
+    expect(chosen("Category")).toBe("Presents");
+  },
+);
+
+test.each([
+  ["Presents", "Choose"],
+  ["Food", "As shown: Food"],
+])(
+  "the bank's category %s becomes this for money from the friend: %s",
+  async (name, shown) => {
+    await correct(
+      payment("money_in", {
+        payee: incompleteRow("1").payee,
+        type: "refund",
+        category: {
+          reason: "bank_category",
+          candidates: [{ id: name, name, parent_name: null }],
+          archived_match: null,
+          day: null,
+        },
+      }),
+    );
+    await choose("Payee", "Example Friend");
+    expect(chosen("Category")).toBe(shown);
+  },
+);
+
 test("switched off for the person, it does not come up", async () => {
   program.payees = [{ ...FRIEND, ask_each_time: false }];
   await correct(payment("money_in"));

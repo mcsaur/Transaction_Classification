@@ -15,6 +15,9 @@ interface Answer {
   key: string | null;
 }
 
+/** The key of the category for gifts to others in the starter list. */
+const GIFTS = "gifts.gifts";
+
 const FRIENDS: Answer = {
   purpose: "friends",
   label: "Help or a loan, or paying it back",
@@ -55,7 +58,7 @@ const ANSWERS: Record<"money_in" | "money_out", Answer[]> = {
       label: "A gift",
       hint: "Counts as spending.",
       type: "expense",
-      key: "gifts.gifts",
+      key: GIFTS,
     },
   ],
 };
@@ -74,6 +77,20 @@ export function answersFor(
   const [direction] = directions;
   if (!isAsked || directions.size !== 1 || !direction) return [];
   return ANSWERS[direction];
+}
+
+/**
+ * Whether the program may suggest the category. A person who is asked about repays something, and
+ * that was no gift. The user can still choose it.
+ */
+export function maySuggest(
+  { template_key }: Category,
+  rows: ReviewRow[],
+  owner: ChoiceOwner,
+): boolean {
+  const isIn = rows.some((row) => row.type_reason.direction === "money_in");
+  const isAsked = answersFor(rows, owner, null).length > 0;
+  return !(isIn && isAsked && template_key === GIFTS);
 }
 
 function inUse(categories: Category[], key: string | null) {
@@ -145,7 +162,7 @@ export function valuesFor(
     key === null &&
     now?.is_active &&
     now.kind === "expense" &&
-    now.template_key !== "gifts.gifts";
+    now.template_key !== GIFTS;
   return { type, category: canStay ? values.category : "" };
 }
 
