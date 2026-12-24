@@ -412,9 +412,9 @@ def test_a_row_shows_which_pattern_decided_its_type(page: TestClient) -> None:
             "pattern": {
                 "field": "original_description",
                 "op": "starts_with",
-                "value": "INTERAC E-TRANSFER",
+                "value": "INTERAC E-TRANSFER RECEIVE",
                 "direction": None,
-                "ask_each_time": False,
+                "ask_each_time": True,
             },
         },
     )

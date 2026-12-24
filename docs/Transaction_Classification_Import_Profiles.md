@@ -96,7 +96,7 @@ Type patterns, first match wins:
 | `NSF FEE` | `fee` |
 | `INTERNET BILL PAYMENT MASTERCARD`, `INTERNET BILL PAYMENT VISA` | `transfer_candidate` (card payment). Other bill payments stay spending |
 | `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate`, payee of the kind `cash` (see §6) |
-| `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named; the user says what it was for ([Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3) |
+| `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named. `INTERAC E-TRANSFER RECEIVE` and `INTERAC E-TRANSFER SEND` suggest to ask each time (owner decision, 2026-12-24); the user says what it was for ([Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3) |
 | `INTEREST` | `income` |
 
 Fallback, set by the owner: **money out is `expense`, money in is `income`**. Both are shown as assumed. E-transfers have their own pattern, because money between friends is usually neither income nor spending. Type alone does not choose a category, so these rows still go to review.

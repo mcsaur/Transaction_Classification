@@ -391,7 +391,10 @@ def test_the_shipped_layouts_know_which_rows_to_ask_about() -> None:
         for profile in SHIPPED
     }
 
-    assert asks == {"simplii-bank-csv": [], "usaa-bank-csv": ["Zelle", "DEPOSIT@MOBILE"]}
+    assert asks == {
+        "simplii-bank-csv": ["INTERAC E-TRANSFER RECEIVE", "INTERAC E-TRANSFER SEND"],
+        "usaa-bank-csv": ["Zelle", "DEPOSIT@MOBILE"],
+    }
 
 
 def test_the_shipped_layouts_know_which_rows_are_about_cash() -> None:

@@ -296,10 +296,13 @@ def test_a_store_at_two_banks_gets_a_text_for_each(page: TestClient, food: str) 
 
 def test_the_choice_keeps_what_the_layout_said(page: TestClient, food: str) -> None:
     """Rent by e-transfer: the next one is ready, because this choice was made for such a row."""
+    wish = new_store(food)
+    # The layout suggests to ask each time, but this payee is a store.
+    wish["remember"]["ask_each_time"] = False
     names = [f"INTERAC E-TRANSFER SEND STORE {number}" for number in (1, 2)]
     open_amounts(page, ("STORE 0", "4.00", ""), *((one, "5.00", "") for one in names))
     assumed, first, second = rows(page)
-    values = {**new_store(food), "type": "expense"}
+    values = {**wish, "type": "expense"}
 
     # The assumed type of the other row says nothing, although it comes first.
     decide(page, [assumed, first], "correct", **values)
