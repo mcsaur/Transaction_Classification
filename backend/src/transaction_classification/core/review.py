@@ -144,6 +144,14 @@ def suits(row_type: TransactionType, kind: CategoryKind, direction: Direction | 
     return kind in SUITABLE_KINDS[row_type]
 
 
+def suitable_types(direction: Direction | None) -> dict[CategoryKind, list[TransactionType]]:
+    """Return the types that the user can choose with a category of each kind."""
+    return {
+        kind: [one for one in TransactionType if suits(one, kind, direction)]
+        for kind in CategoryKind
+    }
+
+
 def fitting_type(kind: CategoryKind, direction: Direction | None) -> TransactionType | None:
     """Return the type to offer if a category of this kind does not suit, or None.
 

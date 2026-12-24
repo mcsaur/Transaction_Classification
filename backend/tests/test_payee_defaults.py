@@ -463,7 +463,13 @@ def test_the_page_saves_changes_and_deletes_a_choice(page: TestClient) -> None:
 
     assert (saved.status_code, saved.headers["ETag"]) == (201, '"2"')
     more = {"is_active": True, "created_on": "2026-12-15", "payee_revision": 2}
-    assert choice == {**new, "id": choice["id"], **more}
+    types = {
+        "expense": ["expense", "fee", "refund"],
+        "income": [],  # money went out
+        "transfer": ["transfer_candidate"],
+        "neutral": ["expense", "transfer_candidate"],
+    }
+    assert choice == {**new, "id": choice["id"], **more, "suitable_types": types}
     assert page.get(DEFAULTS).json() == [choice]
 
     without_account = {name: value for name, value in new.items() if name != "account_id"}

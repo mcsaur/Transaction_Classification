@@ -117,7 +117,9 @@ export function useRemoveText() {
 }
 
 /** Asks for the list again after each change, also a failed one: another tab may be the reason. */
-function usePayeeChange<What, Answer>(change: (what: What) => Promise<Answer>) {
+export function usePayeeChange<What, Answer>(
+  change: (what: What) => Promise<Answer>,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,

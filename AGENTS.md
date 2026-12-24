@@ -1,6 +1,6 @@
 # AGENTS.md — Transaction Classification
 
-Instructions for human and AI contributors. **Design baseline:** v0.9. **Code status:** M0 to M3 are done, and M4-01; next is M4-02, part 5 ([Roadmap](docs/Transaction_Classification_Development_Roadmap.md) §14).
+Instructions for human and AI contributors. **Design baseline:** v0.9. **Code status:** M0 to M3 are done, and M4-01 and M4-02; next is M4-03 ([Roadmap](docs/Transaction_Classification_Development_Roadmap.md) §14).
 
 Build a program for one person's own computer that reads raw bank CSV files and writes a clean file for a budget program, so that nothing needs editing after the import. Money Manager Ex (MMEX) is the first supported program, not the only one. It cleans and forgets: transactions are never stored. It is a personal tool first, then an open-source project and a portfolio piece; do not add technology for show.
 
@@ -48,7 +48,7 @@ If documents conflict, stop on that point, name the conflict, propose a fix and 
 
 ## Engineering
 
-- Stack: Python 3.14, uv, FastAPI, Pydantic v2, SQLite, SQLAlchemy 2, Alembic; React, strict TypeScript, Vite, Tailwind CSS 4, shadcn/ui on Base UI, TanStack Query, React Hook Form. Add a dependency only after checking need, maintenance, license and security.
+- Stack: Python 3.14, uv, FastAPI, Pydantic v2, SQLite, SQLAlchemy 2, Alembic; React, strict TypeScript, Vite, Tailwind CSS 4, shadcn/ui on Base UI, TanStack Query, React Hook Form. Add a dependency only after checking need, maintenance, license and security, and only in a version that is at least seven days old.
 - `core` imports no FastAPI, SQLAlchemy, Pydantic or file handling. Interfaces only where a second implementation is expected.
 - REST with OpenAPI 3.1, RFC 9457 errors, `If-Match` for changes. Commit the contract and the generated types.
 - Colors come only from `frontend/src/theme.css`. Run `uv run scripts/check.py` before reporting; everything must pass.

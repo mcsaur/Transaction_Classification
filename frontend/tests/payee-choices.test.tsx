@@ -1,0 +1,309 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { beforeEach, describe, expect, test } from "vitest";
+
+import type { Account, Category, Payee, PayeeDefault } from "@/lib/api";
+
+import { FakeProgram, openPage, payeeDefault, refuse } from "./program";
+
+const CHECKING: Account = {
+  id: "id-1",
+  reference_key: "example-checking",
+  name: "Checking",
+  institution: "Example Bank",
+  currency_code: "CAD",
+  changeover_date: null,
+  is_imported: true,
+  is_active: true,
+  revision: 1,
+};
+const STORE: Payee = {
+  id: "store",
+  name: "Example Store",
+  kind: "merchant",
+  ask_each_time: false,
+  is_active: true,
+  revision: 1,
+  aliases: [],
+  category_ids: [],
+};
+const FOOD: Category = {
+  id: "food",
+  name: "Food",
+  kind: "expense",
+  description: "",
+  parent_id: null,
+  template_key: null,
+  is_active: true,
+  revision: 1,
+};
+const GENERAL = "Money out, all accounts: Spending, Food";
+const REFUND: PayeeDefault = {
+  ...payeeDefault("store", "food"),
+  id: "refund",
+  direction: "money_in",
+  account_id: "id-1",
+  type: "refund",
+  suitable_types: {
+    expense: ["expense", "fee", "refund"],
+    income: ["income"],
+    transfer: ["transfer_candidate"],
+    neutral: ["expense", "transfer_candidate"],
+  },
+};
+
+let program: FakeProgram;
+
+beforeEach(() => {
+  program = new FakeProgram();
+  program.accounts = [CHECKING];
+  program.payees = [STORE, { ...STORE, id: "other", name: "Other Store" }];
+  program.categories = [
+    FOOD,
+    { ...FOOD, id: "fun", name: "Fun" },
+    { ...FOOD, id: "pay", name: "Salary", kind: "income" },
+    { ...FOOD, id: "move", name: "Savings", kind: "transfer" },
+    { ...FOOD, id: "old", name: "Old", is_active: false },
+  ];
+  program.payeeDefaults = [payeeDefault("store", "food")];
+});
+
+const field = (name: string) => screen.getByLabelText(name);
+const button = (name: string) => screen.getByRole("button", { name });
+const press = async (name: string) =>
+  userEvent.click(await screen.findByRole("button", { name }));
+const choices = (name = "Always for this payee") =>
+  within(screen.getByRole("list", { name }))
+    .getAllByRole("listitem")
+    .map((one) => one.textContent);
+const options = (name: string) =>
+  within(field(name))
+    .getAllByRole("option")
+    .map((one) => one.textContent);
+
+async function open() {
+  openPage(program, "#/payees");
+  await screen.findByRole("button", { name: `Change choice: ${GENERAL}` });
+}
+
+describe("the list", () => {
+  test("shows each choice with its place, day and exception", async () => {
+    program.payeeDefaults = [
+      {
+        ...payeeDefault("store", "food"),
+        layout_type: "transfer_candidate",
+        created_on: "2025-12-15",
+      },
+      { ...REFUND, is_active: false, created_on: "2025-12-15" },
+    ];
+    await open();
+    const [first, second, ...others] = choices();
+    expect(first).toContain(
+      `${GENERAL}Chosen on 15 December 2025. Also for rows that the bank's layout calls "Possible transfer".`,
+    );
+    expect(second).toContain(
+      "Money in, only Checking: Refund, FoodChosen on 15 December 2025.",
+    );
+    expect(second).toContain("Switched off.");
+    expect(others).toEqual([]);
+    // The other payee has none.
+    expect(screen.getAllByText("Always for this payee")).toHaveLength(1);
+  });
+
+  test("of a payee that asks each time says that rows are only filled in", async () => {
+    program.payees = [{ ...STORE, ask_each_time: true }];
+    await open();
+    expect(choices("Filled in, and you check each row")).toHaveLength(1);
+    expect(screen.queryByText("Always for this payee")).toBeNull();
+  });
+
+  test("says why a choice with an archived category does nothing", async () => {
+    program.payeeDefaults = [
+      payeeDefault("store", "food"),
+      { ...REFUND, category_id: "old" },
+    ];
+    await open();
+    expect(screen.getAllByText(/Its category is archived/)).toHaveLength(1);
+    expect(choices()[1]).toContain("Refund, Old (archived)");
+  });
+});
+
+describe("changing a choice", () => {
+  test("saves another category and type", async () => {
+    await open();
+    await press(`Change choice: ${GENERAL}`);
+    expect(field("Category")).toHaveFocus();
+    expect(screen.getByText(/Rows that you confirmed do not/)).toBeVisible();
+    await userEvent.selectOptions(field("Category"), "Fun");
+    await userEvent.selectOptions(field("Type"), "Fee");
+    await press("Save");
+
+    expect(
+      await screen.findByText("The choice for Example Store was saved."),
+    ).toBeVisible();
+    expect(program.changes).toEqual([
+      { change: { category_id: "fun", type: "fee" }, revision: '"1"' },
+    ]);
+    const changed = "Money out, all accounts: Fee, Fun";
+    expect(choices()[0]).toContain(changed);
+  });
+
+  test("offers only what suits the direction and the category", async () => {
+    await open();
+    await press(`Change choice: ${GENERAL}`);
+    // No income for money out, and nothing that is archived.
+    expect(options("Category")).toEqual(["Food", "Fun", "Savings"]);
+    expect(options("Type")).toEqual(["Spending", "Fee", "Refund"]);
+  });
+
+  test("never changes the type by itself", async () => {
+    program.payeeDefaults = [payeeDefault("store", "food"), REFUND];
+    await open();
+    await press("Change choice: Money in, only Checking: Refund, Food");
+    await userEvent.selectOptions(field("Category"), "Salary");
+    expect(field("Type")).toHaveDisplayValue("Choose");
+    await press("Save");
+    expect(await screen.findByText("Choose the type.")).toBeVisible();
+    expect(program.changes).toEqual([]);
+
+    await userEvent.selectOptions(field("Type"), "Income");
+    await press("Save");
+    await screen.findByText("The choice for Example Store was saved.");
+    expect(program.changes[0]?.change).toEqual({
+      category_id: "pay",
+      type: "income",
+    });
+  });
+
+  test("keeps an archived category until the user chooses another one", async () => {
+    program.payeeDefaults = [
+      payeeDefault("store", "food"),
+      { ...REFUND, category_id: "old" },
+    ];
+    await open();
+    await press(
+      "Change choice: Money in, only Checking: Refund, Old (archived)",
+    );
+    expect(field("Category")).toHaveDisplayValue("Old (archived)");
+    expect(field("Type")).toHaveDisplayValue("Refund");
+    await userEvent.selectOptions(field("Category"), "Food");
+    expect(options("Category")).not.toContain("Old (archived)");
+  });
+
+  test("shows a refusal at the category, and keeps the form", async () => {
+    await open();
+    await press(`Change choice: ${GENERAL}`);
+    await userEvent.selectOptions(field("Category"), "Fun");
+    program.onChangeChoice = () => refuse(409, "ARCHIVED_CATEGORY");
+    await press("Save");
+    expect(
+      await screen.findByText(/deleted or archived in another tab/),
+    ).toBeVisible();
+    expect(field("Category")).toHaveDisplayValue("Fun");
+  });
+
+  test("stays open if another tab deleted the choice", async () => {
+    await open();
+    await press(`Change choice: ${GENERAL}`);
+    program.payeeDefaults = [];
+    await press("Save");
+    expect(
+      await screen.findByText(/because it was deleted in another tab/),
+    ).toBeVisible();
+    await press("Cancel");
+    await waitFor(() => {
+      expect(screen.queryByText("Always for this payee")).toBeNull();
+    });
+  });
+});
+
+test("a choice is switched off and on again", async () => {
+  await open();
+  await press(`Switch off choice: ${GENERAL}`);
+  expect(
+    await screen.findByText("The choice for Example Store was switched off."),
+  ).toBeVisible();
+  expect(choices()[0]).toContain("Switched off.");
+  expect(choices()[0]).not.toContain("Also for rows");
+  expect(button(`Switch on choice: ${GENERAL}`)).toHaveFocus();
+  await press(`Switch on choice: ${GENERAL}`);
+  await screen.findByText("The choice for Example Store was switched on.");
+  expect(program.changes.map((one) => one.change)).toEqual([
+    { is_active: false },
+    { is_active: true },
+  ]);
+});
+
+test("a deleted choice is gone, and the payee stays", async () => {
+  await open();
+  await press(`Delete choice: ${GENERAL}`);
+  expect(
+    await screen.findByText("The choice for Example Store was deleted."),
+  ).toBeVisible();
+  expect(screen.queryByText("Always for this payee")).toBeNull();
+  expect(button("Add text to Example Store")).toHaveFocus();
+  expect(program.payees).toHaveLength(2);
+});
+
+test("a change in another tab is not overwritten", async () => {
+  await open();
+  program.payees = program.payees.map((one) => ({ ...one, revision: 7 }));
+  program.payeeDefaults = [
+    { ...payeeDefault("store", "fun"), payee_revision: 7 },
+  ];
+  await press(`Delete choice: ${GENERAL}`);
+  const refusal = await screen.findByText(
+    "The choice was not deleted, because the payee was changed in another tab. The list shows the current state.",
+  );
+  expect(refusal).toHaveAttribute("role", "alert");
+  expect(choices()[0]).toContain("Spending, Fun");
+
+  // The next change takes the message away.
+  await press("Switch off choice: Money out, all accounts: Spending, Fun");
+  await screen.findByText("The choice for Example Store was switched off.");
+  expect(refusal).not.toBeInTheDocument();
+});
+
+test("several changes of one payee in a row are never refused", async () => {
+  program.payeeDefaults = [payeeDefault("store", "food"), REFUND];
+  await open();
+  const refund = "Money in, only Checking: Refund, Food";
+
+  await press(`Switch off choice: ${GENERAL}`);
+  await screen.findByText("The choice for Example Store was switched off.");
+  await press(`Change choice: ${refund}`);
+  await userEvent.selectOptions(field("Category"), "Fun");
+  await press("Save");
+  await screen.findByText("The choice for Example Store was saved.");
+  await press(`Delete choice: ${GENERAL}`);
+  await screen.findByText("The choice for Example Store was deleted.");
+  await press("Change Example Store");
+  await userEvent.click(field("Ask each time"));
+  await press("Save");
+  await screen.findByText("Example Store was saved.");
+  await press("Delete choice: Money in, only Checking: Refund, Fun");
+  await screen.findByText("The choice for Example Store was deleted.");
+
+  expect(program.changes.map((one) => one.revision)).toEqual([
+    '"1"',
+    '"2"',
+    '"3"',
+    '"4"',
+    '"5"',
+  ]);
+  expect(screen.queryByText(/changed in another tab/)).toBeNull();
+});
+
+test("axe-core finds no problem in the list and the form", async () => {
+  program.payeeDefaults = [
+    payeeDefault("store", "food"),
+    { ...REFUND, category_id: "old" },
+  ];
+  await open();
+  await press(`Change choice: ${GENERAL}`);
+  const { violations } = await axe.run(document, {
+    rules: { "color-contrast": { enabled: false } }, // needs a real browser
+  });
+  expect(violations.map(({ id, nodes }) => [id, nodes[0]?.html])).toEqual([]);
+});

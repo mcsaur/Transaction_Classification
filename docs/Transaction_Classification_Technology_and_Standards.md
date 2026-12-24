@@ -144,7 +144,7 @@ The values above were checked by calculation on 2026-12-16: text reaches at leas
 
 - Short branches and pull requests into `main`; Conventional Commits (`feat:`, `fix:`, `docs:`).
 - Checks on every pull request: format, lint, types, tests, contract (also with the Redocly rules), build, secret scan, dependency scan. `uv run scripts/check.py` runs the same checks locally, except for the two scans. `--fix` also renews the contract and the page's types (`frontend/src/lib/contract.ts`); both are generated and never edited by hand.
-- Actions are pinned to an exact commit. Dependabot proposes updates once a month, for versions that are at least seven days old.
+- Actions are pinned to an exact commit. Dependabot proposes updates once a month, for versions that are at least seven days old. The same wait counts for packages that are added by hand, because bad releases are usually found within days (owner decision, 2026-12-24).
 - Semantic versions, starting with 0.1.0. The version of the documents is separate.
 - A release contains the program with the built page, checksums, a component list and notes.
 - **Installing:** the first releases use `uv tool install`, which brings its own Python. A single Windows `.exe` is evaluated in M7, including how Windows reacts to an unsigned program.

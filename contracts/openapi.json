@@ -4605,6 +4605,19 @@
           "payee_revision": {
             "type": "integer",
             "title": "Payee Revision"
+          },
+          "suitable_types": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/TransactionType"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CategoryKind"
+            },
+            "type": "object",
+            "title": "Suitable Types"
           }
         },
         "type": "object",
@@ -4618,7 +4631,8 @@
           "layout_type",
           "is_active",
           "created_on",
-          "payee_revision"
+          "payee_revision",
+          "suitable_types"
         ],
         "title": "PayeeDefaultAnswer",
         "description": "A saved choice. A change of it is a change of the payee."

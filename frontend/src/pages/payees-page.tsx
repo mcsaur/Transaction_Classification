@@ -1,14 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 
 import { DeletePayee } from "@/components/delete-payee";
-import { usePayeeDefaults } from "@/lib/payee-defaults";
+import { ChoiceForm, ChoiceList } from "@/components/payee-choices";
+import {
+  useChangeChoice,
+  useDeleteChoice,
+  usePayeeDefaults,
+} from "@/lib/payee-defaults";
 import { Field } from "@/components/field";
 import { NamesWithoutPayee } from "@/components/names-without-payee";
 import { PayeeForm, TextForm } from "@/components/payee-form";
 import { SettingsCopies } from "@/components/settings-copies";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
-import type { Names, NameWithoutPayee, Payee, PayeeText } from "@/lib/api";
+import type {
+  Account,
+  Names,
+  NameWithoutPayee,
+  Payee,
+  PayeeDefault,
+  PayeeText,
+} from "@/lib/api";
 import {
   banksOf,
   describeText,
@@ -30,6 +42,7 @@ type OpenForm =
   | { what: "new"; found?: NameWithoutPayee; isCash?: boolean }
   | { what: "payee"; payee: Payee }
   | { what: "text"; payee: Payee; text?: PayeeText; found?: NameWithoutPayee }
+  | { what: "choice"; payee: Payee; choice: PayeeDefault }
   | { what: "search"; found: NameWithoutPayee };
 
 /**
@@ -39,10 +52,11 @@ type OpenForm =
 interface Lists {
   payees: Payee[] | undefined;
   names: Names | undefined;
+  defaults: PayeeDefault[];
 }
 
 /**
- * Lists the payees with their texts, and the names that need one. Adds, changes and deletes them.
+ * Lists the payees with their texts and "always" choices, and the names that need one. Adds, changes and deletes them.
  * One form is open at a time.
  */
 export function PayeesPage() {
@@ -54,8 +68,10 @@ export function PayeesPage() {
     (session?.files.length ?? 0) > 0,
   );
   const { data: copies } = useCopies();
-  const { data: defaults = [] } = usePayeeDefaults();
+  const { data: currentDefaults = [] } = usePayeeDefaults();
   const remove = useRemoveText();
+  const changeChoice = useChangeChoice();
+  const removeChoice = useDeleteChoice();
   const removePayee = useDeletePayee();
   const removeCopies = useDeleteCopies();
   const [deleting, setDeleting] = useState<Payee | null>(null);
@@ -65,12 +81,14 @@ export function PayeesPage() {
   const [search, setSearch] = useState("");
   const opener = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const { payees, names } = lists ?? {
+  const { payees, names, defaults } = lists ?? {
     payees: currentPayees,
     names: currentNames,
+    defaults: currentDefaults,
   };
   const banks = banksOf(accounts);
-  const isBusy = open !== null || remove.isPending || removePayee.isPending;
+  const changes = [remove, removePayee, changeChoice, removeChoice];
+  const isBusy = open !== null || changes.some((one) => one.isPending);
   const openPayee = open && "payee" in open ? open.payee : null;
 
   useEffect(() => {
@@ -80,12 +98,20 @@ export function PayeesPage() {
     opener.current = null;
   }, [open]);
 
+  /** Takes away what was said about the change before. */
+  function startAgain() {
+    setMessage("");
+    for (const one of changes) one.reset();
+  }
+
   function openForm(what: OpenForm, button: HTMLElement) {
     opener.current = button;
-    setMessage("");
-    remove.reset();
-    removePayee.reset();
-    setLists({ payees: currentPayees, names: currentNames });
+    startAgain();
+    setLists({
+      payees: currentPayees,
+      names: currentNames,
+      defaults: currentDefaults,
+    });
     setOpen(what);
   }
 
@@ -105,7 +131,7 @@ export function PayeesPage() {
   };
 
   function removeText(payee: Payee, text: PayeeText) {
-    setMessage("");
+    startAgain();
     remove.mutate(
       { payee, text },
       {
@@ -118,10 +144,34 @@ export function PayeesPage() {
     );
   }
 
+  function switchChoice(payee: Payee, choice: PayeeDefault) {
+    startAgain();
+    const is_active = !choice.is_active;
+    changeChoice.mutate(
+      { choice, change: { is_active } },
+      {
+        onSuccess: () => {
+          setMessage(
+            `The choice for ${payee.name} was switched ${is_active ? "on" : "off"}.`,
+          );
+        },
+      },
+    );
+  }
+
+  function deleteChoice(payee: Payee, choice: PayeeDefault) {
+    startAgain();
+    removeChoice.mutate(choice, {
+      onSuccess: () => {
+        setMessage(`The choice for ${payee.name} was deleted.`);
+        document.getElementById(addTextId(payee))?.focus(); // its button is gone
+      },
+    });
+  }
+
   async function deletePayee(payee: Payee, withCopies: boolean) {
     setDeleting(null);
-    setMessage("");
-    remove.reset();
+    startAgain();
     try {
       await removePayee.mutateAsync(payee);
     } catch {
@@ -175,12 +225,22 @@ export function PayeesPage() {
           {message}
         </p>
       </div>
-      {(remove.error ?? removePayee.error) && (
-        <p role="alert" className="text-sm font-medium text-error">
-          {remove.error
-            ? whyNotDone(remove.error, "The text was not removed")
-            : whyNotDone(removePayee.error, "The payee was not deleted")}
-        </p>
+      {[
+        { error: remove.error, what: "The text was not removed" },
+        { error: removePayee.error, what: "The payee was not deleted" },
+        { error: changeChoice.error, what: "The choice was not changed" },
+        { error: removeChoice.error, what: "The choice was not deleted" },
+      ].map(
+        ({ error, what }) =>
+          error && (
+            <p
+              key={what}
+              role="alert"
+              className="text-sm font-medium text-error"
+            >
+              {whyNotDone(error, what)}
+            </p>
+          ),
       )}
       {open?.what === "new" && (
         <PayeeForm
@@ -252,6 +312,8 @@ export function PayeesPage() {
                     .filter((one) => payee.category_ids.includes(one.id))
                     .map((one) => pathOf(categories, one))}
                   banks={banks}
+                  choices={defaults.filter((one) => one.payee_id === payee.id)}
+                  accounts={accounts}
                   isBusy={isBusy}
                   onOpen={openForm}
                   onDelete={() => {
@@ -260,7 +322,21 @@ export function PayeesPage() {
                   onRemove={(text) => {
                     removeText(payee, text);
                   }}
+                  onSwitchChoice={(choice) => {
+                    switchChoice(payee, choice);
+                  }}
+                  onDeleteChoice={(choice) => {
+                    deleteChoice(payee, choice);
+                  }}
                 />
+                {open?.what === "choice" && open.payee.id === payee.id && (
+                  <ChoiceForm
+                    payee={open.payee}
+                    choice={open.choice}
+                    accounts={accounts}
+                    {...form}
+                  />
+                )}
                 {open?.what === "payee" && open.payee.id === payee.id && (
                   <PayeeForm payee={open.payee} {...form} />
                 )}
@@ -273,6 +349,7 @@ export function PayeesPage() {
                       setOpen({ ...open, payee: changed });
                       setLists({
                         names,
+                        defaults,
                         payees: payees.map((one) =>
                           one.id === changed.id ? changed : one,
                         ),
@@ -320,20 +397,28 @@ interface PayeeCardProps {
   /** The names of its possible categories. */
   categories: string[];
   banks: Map<string, string>;
+  choices: PayeeDefault[];
+  accounts: Account[];
   isBusy: boolean;
   onOpen: (form: OpenForm, button: HTMLElement) => void;
   onDelete: () => void;
   onRemove: (text: PayeeText) => void;
+  onSwitchChoice: (choice: PayeeDefault) => void;
+  onDeleteChoice: (choice: PayeeDefault) => void;
 }
 
 function PayeeCard({
   payee,
   categories,
   banks,
+  choices,
+  accounts,
   isBusy,
   onOpen,
   onDelete,
   onRemove,
+  onSwitchChoice,
+  onDeleteChoice,
 }: PayeeCardProps) {
   const notes = [
     KIND_NAMES[payee.kind],
@@ -429,6 +514,19 @@ function PayeeCard({
       >
         Add text
       </Button>
+      {choices.length > 0 && (
+        <ChoiceList
+          payee={payee}
+          choices={choices}
+          accounts={accounts}
+          isBusy={isBusy}
+          onOpen={(choice, button) => {
+            onOpen({ what: "choice", payee, choice }, button);
+          }}
+          onSwitch={onSwitchChoice}
+          onDelete={onDeleteChoice}
+        />
+      )}
     </div>
   );
 }

@@ -32,7 +32,12 @@ from transaction_classification.application.review import (
 from transaction_classification.application.session import Session
 from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.choices import ChoiceEffect
-from transaction_classification.core.review import CategoryReason, RowState, fitting_type, suits
+from transaction_classification.core.review import (
+    CategoryReason,
+    RowState,
+    fitting_type,
+    suitable_types,
+)
 from transaction_classification.core.types import TransactionType
 
 MOST_ROWS = 200
@@ -402,10 +407,7 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         decision=_decision(review, row) if row.state is RowState.CONFIRMED else None,
         can_be_confirmed=review.can_be_confirmed(row),
         type_with_category={kind: row.type_with(kind) for kind in CategoryKind},
-        suitable_types={
-            kind: [one for one in TransactionType if suits(one, kind, direction)]
-            for kind in CategoryKind
-        },
+        suitable_types=suitable_types(direction),
         fitting_type={kind: fitting_type(kind, direction) for kind in CategoryKind},
         returned_because=row.decision and row.decision.returned_because,
     )

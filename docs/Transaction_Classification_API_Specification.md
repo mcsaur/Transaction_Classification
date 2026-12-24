@@ -330,6 +330,7 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 | `layout_type` | The type that the bank's layout gave the row (Engine Design §8.1). Only when saving |
 | `is_active` | `false` if it is switched off. Only when changing |
 | `created_on` | The day on which the user chose type and category. The program sets it |
+| `suitable_types` | Only in answers: the types that can be chosen with a category of each kind, for money in this direction |
 
 `POST` replaces the choice for the same payee, direction and account.
 

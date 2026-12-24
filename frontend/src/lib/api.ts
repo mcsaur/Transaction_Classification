@@ -34,6 +34,7 @@ export type NewCategory = components["schemas"]["CategoryToAdd"];
 export type CategoryChange = components["schemas"]["CategoryToChange"];
 export type Merge = components["schemas"]["MergeAnswer"];
 export type PayeeDefault = components["schemas"]["PayeeDefaultAnswer"];
+export type PayeeDefaultChange = components["schemas"]["PayeeDefaultToChange"];
 export type BankCategories = components["schemas"]["MappingsAnswer"];
 export type BankCategory = BankCategories["mappings"][number];
 export type OpenBankCategories =
@@ -71,6 +72,7 @@ type Address =
   | Exclude<keyof paths, `${string}{${string}`>
   | `/accounts/${string}`
   | `/payees/${string}`
+  | `/payee-defaults/${string}`
   | `/categories/${string}`
   | `/session/files/${string}`;
 
@@ -203,6 +205,22 @@ export async function mergeCategory(
 /** Returns what the user chose with "always for this payee". */
 export async function getPayeeDefaults(): Promise<PayeeDefault[]> {
   return (await (await ask("/payee-defaults")).json()) as PayeeDefault[];
+}
+
+/** Changes only what is in the change. The revision is that of the payee. */
+export async function changePayeeDefault(
+  { id, payee_revision }: PayeeDefault,
+  change: PayeeDefaultChange,
+): Promise<PayeeDefault> {
+  const init = asPatch(change, payee_revision);
+  return (await (await ask(payeeDefaultPath(id), init)).json()) as PayeeDefault;
+}
+
+export async function deletePayeeDefault({
+  id,
+  payee_revision,
+}: PayeeDefault): Promise<void> {
+  await ask(payeeDefaultPath(id), asDelete(payee_revision));
 }
 
 /** Returns the user's categories for the categories of the banks. */
@@ -414,6 +432,10 @@ function filePath(id: string) {
 
 function payeePath(id: string) {
   return `/payees/${encodeURIComponent(id)}` as const;
+}
+
+function payeeDefaultPath(id: string) {
+  return `/payee-defaults/${encodeURIComponent(id)}` as const;
 }
 
 function categoryPath(id: string) {
