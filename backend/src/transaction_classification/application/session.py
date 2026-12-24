@@ -29,7 +29,11 @@ from transaction_classification.application.decisions import (
 )
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
-from transaction_classification.application.payee_defaults import SavedChoice
+from transaction_classification.application.payee_defaults import (
+    PayeeDefault,
+    PayeeDefaultNotFoundError,
+    SavedChoice,
+)
 from transaction_classification.application.payees import NewAlias, PayeeNotFoundError
 from transaction_classification.application.profiles import ImportProfile, matching_profiles
 from transaction_classification.application.reading import (
@@ -165,6 +169,8 @@ class Session:
         # What the page calls each open row. Kept as long as an open file contains the row.
         self._row_ids: dict[Place, str] = {}
         self._decisions = Decisions()
+        # By ID, until the program stops. The page can bring them back.
+        self._deleted_choices: dict[str, PayeeDefault] = {}
         # Until something changes, because the page asks for one part after another.
         self._review: Review | None = None
         self._lock = threading.RLock()
@@ -334,6 +340,10 @@ class Session:
         with self._lock:
             changed = self._settings.merge_category(category_id, revision, into_id)
             self._decisions.merge(category_id, into_id)
+            self._deleted_choices = {
+                one.id: replace(one, category_id=into_id) if one.category_id == category_id else one
+                for one in self._deleted_choices.values()
+            }
             self._review = None
             return changed
 
@@ -360,6 +370,37 @@ class Session:
             self._settings.delete_payee(payee_id, revision)
             self._decisions.forget_payee(payee_id)
             self._review = None
+
+    # The session remembers deleted "always" choices, and knows what they did to the rows.
+
+    def delete_choice(self, choice_id: str, payee_revision: int) -> int:
+        """Delete an "always" choice. Return how many rows are not ready any more.
+
+        Raise PayeeDefaultNotFoundError or OldRevisionError.
+        """
+        with self._lock:
+            before = self._ready_rows()
+            choices = {one.id: one for one in self._settings.payee_defaults()}
+            self._settings.delete_payee_default(choice_id, payee_revision)
+            self._deleted_choices[choice_id] = choices[choice_id]
+            # Another choice, for all accounts, can keep rows ready.
+            return len(before - self._ready_rows())
+
+    def bring_back_choice(self, choice_id: str) -> int:
+        """Save a deleted choice again exactly as it was. Return how many more rows are ready.
+
+        Raise PayeeDefaultNotFoundError, or the errors of Settings.bring_back_payee_default().
+        """
+        with self._lock:
+            if (deleted := self._deleted_choices.get(choice_id)) is None:
+                raise PayeeDefaultNotFoundError
+            before = self._ready_rows()
+            self._settings.bring_back_payee_default(deleted)
+            del self._deleted_choices[choice_id]
+            return len(self._ready_rows() - before)
+
+    def _ready_rows(self) -> set[str]:
+        return {one.id for one in self.review().rows if one.state is RowState.READY}
 
     def payees_in_use(self) -> PayeesInUse:
         """Return what decides the payee of a row now.

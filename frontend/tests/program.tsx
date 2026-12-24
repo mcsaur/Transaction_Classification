@@ -72,6 +72,9 @@ export class FakeProgram {
   categories: Category[] = [];
   /** The user's "always" choices. */
   payeeDefaults: PayeeDefault[] = [];
+  /** The deleted ones, and how many rows each of them made ready. */
+  deletedChoices: PayeeDefault[] = [];
+  rowsOfChoice = 0;
   /** Answers the change of a choice instead of the program. */
   onChangeChoice: (() => Response) | null = null;
   /** The user's categories for those of the banks, and what the open files contain. */
@@ -251,7 +254,9 @@ export class FakeProgram {
         if (path.startsWith("/api/v1/categories/"))
           return this.changeCategory(path.split("/").at(-1), init);
         if (path.startsWith("/api/v1/payee-defaults/"))
-          return this.changeChoice(path.split("/").at(-1), init);
+          return path.endsWith("/bring-back")
+            ? this.bringBackChoice(path.split("/").at(-2), init)
+            : this.changeChoice(path.split("/").at(-1), init);
         if (path.startsWith("/api/v1/payees/"))
           return this.changePayee(path.split("/").slice(4), init);
         if (request.startsWith("POST /api/v1/session/files/"))
@@ -614,9 +619,37 @@ export class FakeProgram {
         one.payee_id === payee.id ? { ...one, payee_revision: next } : one,
       );
     this.somethingChanged();
-    return init?.method === "DELETE"
-      ? new Response(null, { status: 204 })
-      : Response.json(this.payeeDefaults.find((one) => one.id === id));
+    if (init?.method !== "DELETE")
+      return Response.json(this.payeeDefaults.find((one) => one.id === id));
+    this.deletedChoices.push(old);
+    return Response.json({ rows_back_to_review: this.rowsOfChoice });
+  }
+
+  private async bringBackChoice(
+    id: string | undefined,
+    init?: RequestInit,
+  ): Promise<Response> {
+    const { refused } = this.receive(init);
+    if (refused) return refused;
+    const old = this.deletedChoices.find((one) => one.id === id);
+    const payee = this.payees.find((one) => one.id === old?.payee_id);
+    if (!old || !payee) return refuse(404, "NOT_FOUND");
+    if (!this.categories.some((one) => one.id === old.category_id))
+      return refuse(409, "UNKNOWN_CATEGORY");
+    const place = (one: PayeeDefault) =>
+      [one.payee_id, one.direction, one.account_id].join();
+    if (this.payeeDefaults.some((one) => place(one) === place(old)))
+      return refuse(409, "CHOICE_EXISTS");
+    const next = payee.revision + 1;
+    this.payees = this.payees.map((one) =>
+      one === payee ? { ...one, revision: next } : one,
+    );
+    this.payeeDefaults = [...this.payeeDefaults, old].map((one) =>
+      one.payee_id === payee.id ? { ...one, payee_revision: next } : one,
+    );
+    this.deletedChoices = this.deletedChoices.filter((one) => one !== old);
+    this.somethingChanged();
+    return Response.json({ became_ready: this.rowsOfChoice });
   }
 
   private async addCategory(init?: RequestInit): Promise<Response> {

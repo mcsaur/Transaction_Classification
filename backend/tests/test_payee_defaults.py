@@ -497,7 +497,8 @@ def test_the_page_saves_changes_and_deletes_a_choice(page: TestClient) -> None:
     merged = page.post(f"/api/v1/categories/{fun}/merge", json={"into_id": food}, headers=match(1))
     assert merged.json() == {"payees": 0, "bank_categories": 0, "payee_defaults": 1}
 
-    assert page.delete(path, headers=match(4)).status_code == 204
+    deleted = page.delete(path, headers=match(4))
+    assert (deleted.status_code, deleted.json()) == (200, {"rows_back_to_review": 0})
     assert page.get(DEFAULTS).json() == []
     again = page.delete(path, headers=match(5))
     assert (again.status_code, again.json()["code"]) == (404, "NOT_FOUND")

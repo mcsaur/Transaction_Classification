@@ -70,7 +70,7 @@ Codes so far. An existing code never changes its meaning.
 | `CATEGORY_NAME_TAKEN`, `CATEGORY_NAME_TAKEN_BY_ARCHIVED`, `WRONG_PARENT`, `ARCHIVED_PARENT`, `CATEGORY_IN_USE`, `CATEGORIES_EXIST` | 409 |
 | `UNKNOWN_CATEGORY`, `ARCHIVED_CATEGORY`, `CANNOT_MERGE` | 409 |
 | `WRONG_BANK_CATEGORY` | 422 |
-| `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT`, `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING`, `PAYEE_NOT_RECOGNIZED` | 409 |
+| `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT`, `CHOICE_EXISTS`, `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING`, `PAYEE_NOT_RECOGNIZED` | 409 |
 | `FILES_ARE_OPEN` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
@@ -247,6 +247,7 @@ Several rows need the same payee, direction, type and category, and the same acc
 | `/payees/{id}/aliases`, `/payees/{id}/aliases/{alias_id}` | POST, PATCH, DELETE | The answer is the whole payee. `If-Match` has the revision of the payee. `POST /session/try-text` shows before saving what a text would do (§3) |
 | `/settings-copies` | GET, DELETE | The names of the copies from before upgrades. `DELETE` deletes all of them and names those that are still there, because another program is using them |
 | `/payee-defaults`, `/payee-defaults/{id}` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time. Rules in §4.5 |
+| `/payee-defaults/{id}/bring-back` | POST | Saves a deleted choice again. Rules in §4.5 |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | The user's categories for those of the banks. Rules in §4.4 |
 | `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
@@ -333,6 +334,8 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 | `suitable_types` | Only in answers: the types that can be chosen with a category of each kind, for money in this direction |
 
 `POST` replaces the choice for the same payee, direction and account.
+
+`DELETE` answers with `rows_back_to_review`: the open rows that were ready and are not any more. `POST …/bring-back` saves the choice again exactly as it was, with the same `id`, and answers with `became_ready`. The program remembers deleted choices only in memory, until it stops. If their category was merged since then, they get the new one. No `If-Match` is needed, because nothing is ever replaced: `CHOICE_EXISTS` if there is another one for the same payee, direction and account, `UNKNOWN_CATEGORY` if the category was deleted, `NOT_FOUND` if the payee was deleted or the choice is back already.
 
 ## 5. Outside the API path
 

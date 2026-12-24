@@ -1563,8 +1563,65 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Successful Response"
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedChoiceAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payee-defaults/{default_id}/bring-back": {
+      "post": {
+        "summary": "Bring Back Payee Default",
+        "description": "Save a choice again that was deleted since the program started, exactly as it was.",
+        "operationId": "bring_back_payee_default",
+        "parameters": [
+          {
+            "name": "default_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Default Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnedChoiceAnswer"
+                }
+              }
+            }
           },
           "4XX": {
             "description": "The program refused the request",
@@ -3383,6 +3440,20 @@
         "title": "DecisionAnswer",
         "description": "What the user confirmed. It is shown instead of what the program found."
       },
+      "DeletedChoiceAnswer": {
+        "properties": {
+          "rows_back_to_review": {
+            "type": "integer",
+            "title": "Rows Back To Review"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows_back_to_review"
+        ],
+        "title": "DeletedChoiceAnswer",
+        "description": "What deleting a choice did to the open rows."
+      },
       "Direction": {
         "type": "string",
         "enum": [
@@ -5095,6 +5166,20 @@
         "title": "ReturnReason",
         "description": "Why undoing did not bring back a decision. A code never changes its meaning."
       },
+      "ReturnedChoiceAnswer": {
+        "properties": {
+          "became_ready": {
+            "type": "integer",
+            "title": "Became Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "became_ready"
+        ],
+        "title": "ReturnedChoiceAnswer",
+        "description": "What bringing back a choice did to the open rows."
+      },
       "RowAnswer": {
         "properties": {
           "line": {
@@ -6567,6 +6652,7 @@
           "CATEGORY_DOES_NOT_SUIT",
           "NOTHING_TO_UNDO",
           "CONFIRMED_ROWS_USE_IT",
+          "CHOICE_EXISTS",
           "ROWS_NOT_ALIKE",
           "PAYEE_KIND_MISSING",
           "PAYEE_NOT_RECOGNIZED",

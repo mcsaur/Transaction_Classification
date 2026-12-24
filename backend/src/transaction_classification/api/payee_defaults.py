@@ -13,6 +13,7 @@ from transaction_classification.application.payee_defaults import (
     PayeeDefault,
     PayeeDefaultChange,
 )
+from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
 from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.review import suitable_types
@@ -63,7 +64,20 @@ class PayeeDefaultAnswer(BaseModel):
     suitable_types: dict[CategoryKind, list[TransactionType]]
 
 
-def payee_defaults_routes(settings: Settings) -> APIRouter:
+class DeletedChoiceAnswer(BaseModel):
+    """What deleting a choice did to the open rows."""
+
+    # Rows that were ready and are not any more.
+    rows_back_to_review: int
+
+
+class ReturnedChoiceAnswer(BaseModel):
+    """What bringing back a choice did to the open rows."""
+
+    became_ready: int
+
+
+def payee_defaults_routes(settings: Settings, session: Session) -> APIRouter:
     """Return the addresses for the choices of one user."""
     routes = APIRouter()
 
@@ -90,9 +104,16 @@ def payee_defaults_routes(settings: Settings) -> APIRouter:
         )
         return _answer(saved, response)
 
-    @routes.delete("/payee-defaults/{default_id}", status_code=204)
-    def delete_payee_default(default_id: str, if_match: Revision) -> None:
-        settings.delete_payee_default(default_id, revision_in(if_match))
+    @routes.delete("/payee-defaults/{default_id}")
+    def delete_payee_default(default_id: str, if_match: Revision) -> DeletedChoiceAnswer:
+        rows = session.delete_choice(default_id, revision_in(if_match))
+        return DeletedChoiceAnswer(rows_back_to_review=rows)
+
+    # Without If-Match, because it never replaces anything.
+    @routes.post("/payee-defaults/{default_id}/bring-back")
+    def bring_back_payee_default(default_id: str) -> ReturnedChoiceAnswer:
+        """Save a choice again that was deleted since the program started, exactly as it was."""
+        return ReturnedChoiceAnswer(became_ready=session.bring_back_choice(default_id))
 
     return routes
 

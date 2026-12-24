@@ -661,6 +661,18 @@ class UserSettings:
             self._change_payee(connection, table.find(default_id).payee_id, payee_revision, {})
             table.delete(default_id)
 
+    def bring_back_payee_default(self, deleted: PayeeDefault) -> None:
+        """Save a deleted choice again exactly as it was.
+
+        Raise PayeeNotFoundError, UnknownCategoryError or PayeeDefaultExistsError.
+        """
+        with self._changing_rows() as connection:
+            payee = next(iter(self._payees(connection, deleted.payee_id)), None)
+            if payee is None:
+                raise PayeeNotFoundError
+            self._change_payee(connection, payee.id, payee.revision, {})
+            PayeeDefaultTable(connection, self._user_id).bring_back(deleted)
+
     def categories(self) -> list[Category]:
         """Return all categories by kind and name, each main one followed by those below it."""
         with self._engine.begin() as connection:

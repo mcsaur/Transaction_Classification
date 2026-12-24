@@ -13,7 +13,9 @@ import {
   typesFor,
   useChangeChoice,
   whyNotThisCategory,
+  whatWentBack,
   whyNotUsed,
+  type DeletedChoice,
 } from "@/lib/payee-defaults";
 import { whyNotSaved } from "@/lib/payees";
 import { showDay } from "@/lib/session";
@@ -106,6 +108,60 @@ export function ChoiceList({
         })}
       </ul>
     </div>
+  );
+}
+
+/** What the user deleted since the page was opened, and could want back. */
+export function DeletedChoices({
+  payee,
+  deleted,
+  accounts,
+  isBusy,
+  onBringBack,
+}: {
+  payee: Payee;
+  deleted: DeletedChoice[];
+  accounts: Account[];
+  isBusy: boolean;
+  onBringBack: (choice: PayeeDefault) => void;
+}) {
+  const { data: categories = [] } = useCategories();
+  return (
+    <ul
+      aria-label={`Deleted choices for ${payee.name}`}
+      className="flex flex-col gap-2"
+    >
+      {deleted.map(({ choice, rowsBackToReview }) => {
+        const described = describeChoice(choice, accounts, categories);
+        return (
+          <li
+            key={choice.id}
+            className="flex flex-wrap items-center justify-between gap-2 text-sm"
+          >
+            <div className="min-w-0 break-words">
+              <p>Deleted: {described}</p>
+              <p className="text-muted-foreground">
+                {!choice.is_active && "It was switched off. "}
+                {whatWentBack(rowsBackToReview)} You can bring it back until you
+                leave this page.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              focusableWhenDisabled
+              aria-label={`Bring back choice: ${described}`}
+              onClick={() => {
+                onBringBack(choice);
+              }}
+            >
+              Bring back
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

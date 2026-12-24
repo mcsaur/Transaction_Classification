@@ -16,6 +16,7 @@ from transaction_classification.application.payee_defaults import (
     NewPayeeDefault,
     PayeeDefault,
     PayeeDefaultChange,
+    PayeeDefaultExistsError,
     PayeeDefaultNotFoundError,
 )
 from transaction_classification.application.session import AccountCannotBeUsedError
@@ -78,7 +79,14 @@ class PayeeDefaultTable:
         )
 
     def bring_back(self, old: PayeeDefault) -> None:
-        """Save a choice again as it was, also if its category is archived by now."""
+        """Save a choice again as it was, also if its category is archived by now.
+
+        Raise UnknownCategoryError, or PayeeDefaultExistsError if there is one for its place.
+        """
+        # Its category can have been deleted, but its kind, and so what suits it, never changes.
+        self._check_category(old.type, old.category_id, old.direction, kept=old.category_id)
+        if self.at_place_of(old) is not None:
+            raise PayeeDefaultExistsError
         self._insert(old, old.id, old.created_on.isoformat(), is_active=old.is_active)
 
     def _insert(

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Addition to part 5 of M4-02: bringing back a deleted "always" choice.
+
+- After deleting a choice, the Payees page says how many open rows went back to review, and offers "Bring back" until the user leaves the page. The choice returns exactly as it was. A newer one for the same payee, direction and account is not overwritten.
+- New in the API: `POST /payee-defaults/{id}/bring-back` and the code `CHOICE_EXISTS`. `DELETE /payee-defaults/{id}` now answers with `rows_back_to_review` instead of `204`.
+
 Fifth part of M4-02: the "always" choices on the Payees page. M4-02 is done.
 
 - The page lists the choices of each payee. The user can change category and type, switch a choice off or on, and delete it. A choice with an archived category says why it does nothing.

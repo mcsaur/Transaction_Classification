@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import {
   ApiError,
+  bringBackPayeeDefault,
   changePayeeDefault,
   deletePayeeDefault,
   getPayeeDefaults,
@@ -40,6 +41,29 @@ export function useChangeChoice() {
 
 export function useDeleteChoice() {
   return usePayeeChange(deletePayeeDefault);
+}
+
+/** Saves a deleted choice again. It takes its ID. */
+export function useBringBack() {
+  return usePayeeChange(bringBackPayeeDefault);
+}
+
+/** A choice that the user deleted since the page was opened, and what that did. */
+export interface DeletedChoice {
+  choice: PayeeDefault;
+  rowsBackToReview: number;
+}
+
+/** Says what deleting a choice did to the open rows. */
+export function whatWentBack(rows: number): string {
+  return rows === 0
+    ? "No open rows went back to review."
+    : `${count(rows, "open row")} went back to review.`;
+}
+
+/** Says what bringing back a choice did to the open rows, or nothing. */
+export function whatIsReadyAgain(rows: number): string {
+  return rows === 0 ? "" : ` ${count(rows, "open row")} ready again.`;
 }
 
 export function countChoices(number: number): string {

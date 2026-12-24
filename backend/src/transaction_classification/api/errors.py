@@ -41,7 +41,10 @@ from transaction_classification.application.decisions import (
     RowNotFoundError,
 )
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
-from transaction_classification.application.payee_defaults import PayeeDefaultNotFoundError
+from transaction_classification.application.payee_defaults import (
+    PayeeDefaultExistsError,
+    PayeeDefaultNotFoundError,
+)
 from transaction_classification.application.payees import (
     AliasTakenBySwitchedOffError,
     AliasTakenError,
@@ -107,6 +110,7 @@ class Code(StrEnum):
     CATEGORY_DOES_NOT_SUIT = "CATEGORY_DOES_NOT_SUIT"
     NOTHING_TO_UNDO = "NOTHING_TO_UNDO"
     CONFIRMED_ROWS_USE_IT = "CONFIRMED_ROWS_USE_IT"
+    CHOICE_EXISTS = "CHOICE_EXISTS"
     ROWS_NOT_ALIKE = "ROWS_NOT_ALIKE"
     PAYEE_KIND_MISSING = "PAYEE_KIND_MISSING"
     PAYEE_NOT_RECOGNIZED = "PAYEE_NOT_RECOGNIZED"
@@ -179,6 +183,11 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         412,
         Code.OLD_REVISION,
         "This was changed in the meantime, for example in another tab. Nothing was saved.",
+    ),
+    PayeeDefaultExistsError: (
+        409,
+        Code.CHOICE_EXISTS,
+        "There is another choice for the same payee, direction and account. Nothing was changed.",
     ),
     PayeeDefaultNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
     PayeeNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),

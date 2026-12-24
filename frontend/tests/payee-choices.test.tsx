@@ -239,11 +239,117 @@ test("a deleted choice is gone, and the payee stays", async () => {
   await open();
   await press(`Delete choice: ${GENERAL}`);
   expect(
-    await screen.findByText("The choice for Example Store was deleted."),
+    await screen.findByText(/^The choice for Example Store was deleted\./),
   ).toBeVisible();
   expect(screen.queryByText("Always for this payee")).toBeNull();
   expect(button("Add text to Example Store")).toHaveFocus();
   expect(program.payees).toHaveLength(2);
+});
+
+describe("bringing back a deleted choice", () => {
+  const back = `Bring back choice: ${GENERAL}`;
+  const OFF = "2025-12-15";
+
+  test("restores it, and says what happened to the rows", async () => {
+    program.rowsOfChoice = 3;
+    program.payeeDefaults = [
+      { ...payeeDefault("store", "food"), is_active: false, created_on: OFF },
+    ];
+    await open();
+    await press(`Delete choice: ${GENERAL}`);
+    expect(
+      await screen.findByText(
+        "The choice for Example Store was deleted. 3 open rows went back to review.",
+      ),
+    ).toBeVisible();
+    const offer = screen.getByRole("list", {
+      name: "Deleted choices for Example Store",
+    });
+    expect(offer).toHaveTextContent(
+      `Deleted: ${GENERAL}It was switched off. 3 open rows went back to review. You can bring it back until you leave this page.`,
+    );
+
+    await press(back);
+    expect(
+      await screen.findByText(
+        "The choice for Example Store is back as it was. 3 open rows ready again.",
+      ),
+    ).toBeVisible();
+    expect(choices()[0]).toContain("Chosen on 15 December 2025. Switched off.");
+    expect(offer).not.toBeInTheDocument();
+    expect(button("Add text to Example Store")).toHaveFocus();
+  });
+
+  test("stays possible after other changes, for each of several", async () => {
+    program.payeeDefaults = [payeeDefault("store", "food"), REFUND];
+    await open();
+    const refund = "Money in, only Checking: Refund, Food";
+    await press(`Delete choice: ${GENERAL}`);
+    await screen.findByText(/No open rows went back to review\.$/);
+    await press(`Switch off choice: ${refund}`);
+    await screen.findByText("The choice for Example Store was switched off.");
+    await press(`Delete choice: ${refund}`);
+    await press(back);
+    await screen.findByText("The choice for Example Store is back as it was.");
+    await press(`Bring back choice: ${refund}`);
+    await waitFor(() => {
+      expect(choices()).toHaveLength(2);
+    });
+    expect(screen.queryByText(/^Deleted: /)).toBeNull();
+    // The page has the new revision each time.
+    await press(`Switch off choice: ${GENERAL}`);
+    await screen.findByText("The choice for Example Store was switched off.");
+  });
+
+  test("never overwrites a newer choice, and says so", async () => {
+    await open();
+    await press(`Delete choice: ${GENERAL}`);
+    await screen.findByRole("button", { name: back });
+    program.payeeDefaults = [payeeDefault("store", "fun")];
+    await press(back);
+    expect(
+      await screen.findByText(
+        "The choice was not brought back, because there is a newer choice for the same payee, direction and account. The newer one was not changed.",
+      ),
+    ).toHaveAttribute("role", "alert");
+    expect(choices()).toHaveLength(1);
+    expect(choices()[0]).toContain("Spending, Fun");
+    expect(button(back)).toBeVisible();
+  });
+
+  test("says if the category was deleted", async () => {
+    await open();
+    await press(`Delete choice: ${GENERAL}`);
+    await screen.findByRole("button", { name: back });
+    program.categories = [];
+    await press(back);
+    expect(
+      await screen.findByText(
+        "The choice was not brought back, because its category was deleted.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("ends when the user leaves the page", async () => {
+    await open();
+    await press(`Delete choice: ${GENERAL}`);
+    await screen.findByRole("button", { name: back });
+    await userEvent.click(screen.getByRole("link", { name: "Categories" }));
+    await screen.findByRole("heading", { name: "Categories", level: 1 });
+    await userEvent.click(screen.getByRole("link", { name: "Payees" }));
+    await screen.findByText("Example Store");
+    expect(screen.queryByRole("button", { name: back })).toBeNull();
+  });
+
+  test("has no problem for axe-core", async () => {
+    await open();
+    await press(`Delete choice: ${GENERAL}`);
+    await screen.findByRole("button", { name: back });
+    const { violations } = await axe.run(document, {
+      rules: { "color-contrast": { enabled: false } }, // needs a real browser
+    });
+    expect(violations.map(({ id }) => id)).toEqual([]);
+  });
 });
 
 test("a change in another tab is not overwritten", async () => {
@@ -277,13 +383,13 @@ test("several changes of one payee in a row are never refused", async () => {
   await press("Save");
   await screen.findByText("The choice for Example Store was saved.");
   await press(`Delete choice: ${GENERAL}`);
-  await screen.findByText("The choice for Example Store was deleted.");
+  await screen.findByText(/^The choice for Example Store was deleted\./);
   await press("Change Example Store");
   await userEvent.click(field("Ask each time"));
   await press("Save");
   await screen.findByText("Example Store was saved.");
   await press("Delete choice: Money in, only Checking: Refund, Fun");
-  await screen.findByText("The choice for Example Store was deleted.");
+  await screen.findByText(/^The choice for Example Store was deleted\./);
 
   expect(program.changes.map((one) => one.revision)).toEqual([
     '"1"',

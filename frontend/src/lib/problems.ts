@@ -36,6 +36,10 @@ export function whyNotDone(
     case "OLD_REVISION":
     case "NOT_FOUND":
       return `${what}, because the ${changed} was changed in another tab. The list shows the current state.`;
+    case "CHOICE_EXISTS":
+      return `${what}, because there is a newer choice for the same payee, direction and account. The newer one was not changed.`;
+    case "UNKNOWN_CATEGORY":
+      return `${what}, because its category was deleted.`;
     case "CONFIRMED_ROWS_USE_IT":
       return `${what}, because a row that you confirmed has it. Undo or change that decision on the page Review first.`;
     default:

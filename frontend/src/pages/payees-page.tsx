@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 
 import { DeletePayee } from "@/components/delete-payee";
-import { ChoiceForm, ChoiceList } from "@/components/payee-choices";
 import {
+  ChoiceForm,
+  ChoiceList,
+  DeletedChoices,
+} from "@/components/payee-choices";
+import {
+  useBringBack,
   useChangeChoice,
   useDeleteChoice,
   usePayeeDefaults,
+  whatIsReadyAgain,
+  whatWentBack,
+  type DeletedChoice,
 } from "@/lib/payee-defaults";
 import { Field } from "@/components/field";
 import { NamesWithoutPayee } from "@/components/names-without-payee";
@@ -72,6 +80,9 @@ export function PayeesPage() {
   const remove = useRemoveText();
   const changeChoice = useChangeChoice();
   const removeChoice = useDeleteChoice();
+  const bringBack = useBringBack();
+  // Several can wait here. Leaving or reloading the page ends the offers.
+  const [deleted, setDeleted] = useState<DeletedChoice[]>([]);
   const removePayee = useDeletePayee();
   const removeCopies = useDeleteCopies();
   const [deleting, setDeleting] = useState<Payee | null>(null);
@@ -87,7 +98,7 @@ export function PayeesPage() {
     defaults: currentDefaults,
   };
   const banks = banksOf(accounts);
-  const changes = [remove, removePayee, changeChoice, removeChoice];
+  const changes = [remove, removePayee, changeChoice, removeChoice, bringBack];
   const isBusy = open !== null || changes.some((one) => one.isPending);
   const openPayee = open && "payee" in open ? open.payee : null;
 
@@ -162,8 +173,24 @@ export function PayeesPage() {
   function deleteChoice(payee: Payee, choice: PayeeDefault) {
     startAgain();
     removeChoice.mutate(choice, {
-      onSuccess: () => {
-        setMessage(`The choice for ${payee.name} was deleted.`);
+      onSuccess: ({ rows_back_to_review: rowsBackToReview }) => {
+        setDeleted((others) => [...others, { choice, rowsBackToReview }]);
+        setMessage(
+          `The choice for ${payee.name} was deleted. ${whatWentBack(rowsBackToReview)}`,
+        );
+        document.getElementById(addTextId(payee))?.focus(); // its button is gone
+      },
+    });
+  }
+
+  function bringBackChoice(payee: Payee, choice: PayeeDefault) {
+    startAgain();
+    bringBack.mutate(choice.id, {
+      onSuccess: ({ became_ready }) => {
+        setDeleted((all) => all.filter((one) => one.choice.id !== choice.id));
+        setMessage(
+          `The choice for ${payee.name} is back as it was.${whatIsReadyAgain(became_ready)}`,
+        );
         document.getElementById(addTextId(payee))?.focus(); // its button is gone
       },
     });
@@ -230,6 +257,7 @@ export function PayeesPage() {
         { error: removePayee.error, what: "The payee was not deleted" },
         { error: changeChoice.error, what: "The choice was not changed" },
         { error: removeChoice.error, what: "The choice was not deleted" },
+        { error: bringBack.error, what: "The choice was not brought back" },
       ].map(
         ({ error, what }) =>
           error && (
@@ -313,6 +341,9 @@ export function PayeesPage() {
                     .map((one) => pathOf(categories, one))}
                   banks={banks}
                   choices={defaults.filter((one) => one.payee_id === payee.id)}
+                  deleted={deleted.filter(
+                    (one) => one.choice.payee_id === payee.id,
+                  )}
                   accounts={accounts}
                   isBusy={isBusy}
                   onOpen={openForm}
@@ -327,6 +358,9 @@ export function PayeesPage() {
                   }}
                   onDeleteChoice={(choice) => {
                     deleteChoice(payee, choice);
+                  }}
+                  onBringBack={(choice) => {
+                    bringBackChoice(payee, choice);
                   }}
                 />
                 {open?.what === "choice" && open.payee.id === payee.id && (
@@ -398,6 +432,7 @@ interface PayeeCardProps {
   categories: string[];
   banks: Map<string, string>;
   choices: PayeeDefault[];
+  deleted: DeletedChoice[];
   accounts: Account[];
   isBusy: boolean;
   onOpen: (form: OpenForm, button: HTMLElement) => void;
@@ -405,6 +440,7 @@ interface PayeeCardProps {
   onRemove: (text: PayeeText) => void;
   onSwitchChoice: (choice: PayeeDefault) => void;
   onDeleteChoice: (choice: PayeeDefault) => void;
+  onBringBack: (choice: PayeeDefault) => void;
 }
 
 function PayeeCard({
@@ -412,6 +448,7 @@ function PayeeCard({
   categories,
   banks,
   choices,
+  deleted,
   accounts,
   isBusy,
   onOpen,
@@ -419,6 +456,7 @@ function PayeeCard({
   onRemove,
   onSwitchChoice,
   onDeleteChoice,
+  onBringBack,
 }: PayeeCardProps) {
   const notes = [
     KIND_NAMES[payee.kind],
@@ -525,6 +563,15 @@ function PayeeCard({
           }}
           onSwitch={onSwitchChoice}
           onDelete={onDeleteChoice}
+        />
+      )}
+      {deleted.length > 0 && (
+        <DeletedChoices
+          payee={payee}
+          deleted={deleted}
+          accounts={accounts}
+          isBusy={isBusy}
+          onBringBack={onBringBack}
         />
       )}
     </div>

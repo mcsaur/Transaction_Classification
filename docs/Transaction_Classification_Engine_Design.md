@@ -218,6 +218,7 @@ A correction offers "just this one" (selected at first; "just these" for several
 - **Effect:** matching rows are ready without review, in this session at once and in all later ones. The reason reads "You chose Automobile:Gas for Mobil on 15 December". The year is added if it is not the current one: "on 15 December 2026".
 - **Rules win:** with the gas station rule above, CAD 8.75 at Mobil is suggested as snacks and CAD 60.00 is gas.
 - **Changing it:** the payee page lists all choices. The user can choose another category or type, switch a choice off, or delete it. The page offers only what suits the direction, and never changes the type by itself. A new one for the same payee, direction and account replaces the old one, also one that is switched off.
+- **Deleting it:** the program does not ask first. It says how many open rows went back to review, and offers to bring the choice back exactly as it was, also with its day, the layout's type, and switched off. The offer ends when the user leaves or reloads the page. A newer choice for the same payee, direction and account is never overwritten.
 - **Undo:** the rows are as before at once. Then the page offers to remove the choice, or to bring back the one that it replaced. A new payee and its text stay, and the page says so.
 - **An archived category:** the choice stays saved but makes nothing ready, and the row says why.
 

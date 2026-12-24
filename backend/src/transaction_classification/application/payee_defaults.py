@@ -90,5 +90,9 @@ class PayeeDefaultsInUse:
         )
 
 
+class PayeeDefaultExistsError(Exception):
+    """There is a choice for the same payee, direction and account. It is not overwritten."""
+
+
 class PayeeDefaultNotFoundError(Exception):
     """The user has no such choice."""

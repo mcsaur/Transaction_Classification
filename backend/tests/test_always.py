@@ -147,7 +147,7 @@ def test_a_choice_can_be_switched_off(page: TestClient, store: dict[str, Any], f
         match = {"If-Match": f'"{number}"'}
         assert page.patch(path, json={"is_active": is_active}, headers=match).is_success
         seen.append(states(page))
-    assert delete(page, f"payee-defaults/{choice['id']}", 4).status_code == 204
+    assert delete(page, f"payee-defaults/{choice['id']}", 4).json() == {"rows_back_to_review": 1}
     assert [*seen, states(page)] == [["needs_review"], ["ready"], ["needs_review"]]
 
 

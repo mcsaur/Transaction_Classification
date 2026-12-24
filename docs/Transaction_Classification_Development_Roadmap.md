@@ -136,7 +136,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **Several choices for one payee in a row, in the same tab, never cause a refusal** (parts 3 to 5). The page takes over the new revision of the payee each time, as for the review. Tests in parts 2 and 3 show that the revision in each answer is enough for the next one. The form has its own test (part 4); so does the Payees page (part 5).
 - **After a refusal** (part 4; owner, 2026-12-24) the form keeps everything that was entered, names the rows that would not be recognized, and offers to confirm "just these" without the choice.
 - **Rows with different types from the layout** (part 4; owner, 2026-12-24): before saving, the form says for which type the choice will be, and that later rows of the other types stay in review. The first one in the order of the list counts, whatever the order of the selection. With a test.
-- **The Payees page** (part 5) lists the choices of each payee with their place, day and exception. It changes category and type, switches a choice off or on, and deletes it. Direction and account cannot be changed: for another place, there is another choice.
+- **The Payees page** (part 5) lists the choices of each payee with their place, day and exception. It changes category and type, switches a choice off or on, and deletes it. Direction and account cannot be changed: for another place, there is another choice. A deleted choice can be brought back exactly as it was until the user leaves the page.
 - **Deleting a payee** also deletes its choices, and the question counts them (part 1).
 - Confirmed rows never change because of a new choice.
 
