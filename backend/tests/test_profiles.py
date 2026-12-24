@@ -384,6 +384,19 @@ def test_a_usaa_row_gets_its_type(
     assert types("usaa-bank-csv", row) == [(expected, source)]
 
 
+def test_the_shipped_layouts_know_which_rows_to_ask_about() -> None:
+    """OD-37 and FIN-27. A pattern says so only if its layout does."""
+    asks = {
+        profile.key: [one.value for one in profile.patterns if one.asks_each_time]
+        for profile in SHIPPED
+    }
+
+    assert asks == {
+        "simplii-bank-csv": ["INTERAC E-TRANSFER RECEIVE", "INTERAC E-TRANSFER SEND"],
+        "usaa-bank-csv": ["Zelle", "DEPOSIT@MOBILE"],
+    }
+
+
 def test_the_shipped_layouts_know_which_rows_are_about_cash() -> None:
     cash = {
         profile.key: [one.value for one in profile.patterns if one.is_cash] for profile in SHIPPED
@@ -545,6 +558,10 @@ WRONG = {
     "pattern for another payee than cash": (
         {**SIGNED, "type_patterns": [{**pattern(), "payee_kind": "person"}]},
         "payee_kind",
+    ),
+    "ask each time is no yes or no": (
+        {**SIGNED, "type_patterns": [{**pattern(), "ask_each_time": "yes"}]},
+        "ask_each_time",
     ),
     "pattern on a missing category": (
         {**SIGNED, "type_patterns": [pattern("bank_category", "eq", "Cash")]},

@@ -44,9 +44,20 @@ export const KIND_NAMES: Record<Payee["kind"], string> = {
   other: "Other, for example a bank or an employer",
 };
 
-/** Whether a new payee of this kind is asked about each time, unless the user decides. */
-export function asksEachTime(kind: Payee["kind"]): boolean {
-  return kind === "person" || kind === "payment_service";
+/** Says why "ask each time" is selected already, or what it is for. */
+export function whyAskEachTime(layoutAsks: boolean): string {
+  return layoutAsks
+    ? "Suggested by the bank's layout: such a payment can be for something else each time."
+    : "Every payment can be for something else, for example with friends.";
+}
+
+/** Whether a new payee starts with "ask each time". The user can change it. */
+export function asksEachTime(
+  kind: Payee["kind"],
+  /** Whether the bank's layout suggests it for its rows. */
+  layoutAsks: boolean,
+): boolean {
+  return layoutAsks || kind === "person" || kind === "payment_service";
 }
 
 const payees = queryOptions({ queryKey: ["payees"], queryFn: getPayees });

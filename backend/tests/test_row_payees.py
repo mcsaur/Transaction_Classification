@@ -183,6 +183,7 @@ def test_a_name_comes_with_its_banks_and_possible_transfers(page: TestClient) ->
         "institutions": [None, "Another Bank", "Example Bank"],
         "bank_payee": None,
         "possible_transfers": 0,
+        "ask_each_time": False,
     }
     assert (sam["rows"], sam["institutions"], sam["possible_transfers"]) == (2, ["Example Bank"], 1)
 
@@ -216,6 +217,16 @@ def test_the_name_that_a_bank_gives_most_often_is_suggested(page: TestClient) ->
     assert names == {"example a": "The usual", "example b": "First", "example c": None}
 
 
+def test_a_name_says_if_the_layout_suggests_to_ask(page: TestClient) -> None:
+    """OD-37: a deposited check can be for anything. One such row is enough."""
+    rows = ["DEPOSIT@MOBILE", "Zelle: Sam Sample", "SAM SAMPLE", "EXAMPLE STORE"]
+    open_described(page, [(one, "", "") for one in rows], add_account(page))
+
+    names = {one["name"]: one["ask_each_time"] for one in page.get(NAMES).json()["names"]}
+
+    assert names == {"deposit@mobile": True, "sam sample": True, "example store": False}
+
+
 def test_cash_rows_with_the_same_text_do_not_describe_a_name(page: TestClient) -> None:
     open_described(page, [("EXAMPLE PLACE", "Machine", "Cash")], add_account(page))
     there = add_account(page, "two", "Another Bank")
@@ -228,6 +239,7 @@ def test_cash_rows_with_the_same_text_do_not_describe_a_name(page: TestClient) -
             "institutions": ["Another Bank"],
             "bank_payee": "Store",
             "possible_transfers": 0,
+            "ask_each_time": False,
         }
     ]
 

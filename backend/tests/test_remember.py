@@ -14,6 +14,7 @@ from transaction_classification.core.payees import TextMatch
 
 from .test_always import DEFAULTS, choose, rows, shown
 from .test_decisions import decide, delete, open_amounts, refused, row, send, states, undo
+from .test_refunds import open_unknown
 from .test_review import CATEGORIES, SESSION, add_category, find, revision
 from .test_row_payees import PAYEES, add_account, add_payee, change, open_rows, text
 
@@ -101,6 +102,59 @@ def test_a_new_person_gets_only_a_default(page: TestClient, food: str) -> None:
     done = decide(page, rows(page)[:1], "correct", **new_store(food, kind="person"))
     assert done["became_ready"] == 0
     assert shown(row(page, "STORE 2")) == ("needs_review", "asks_each_time")
+
+
+@pytest.mark.parametrize(
+    ("kind", "wish", "asks"),
+    [
+        ("other", {}, True),
+        ("other", {"ask_each_time": False}, False),
+        ("person", {"ask_each_time": False}, False),
+        ("merchant", {"ask_each_time": True}, True),
+    ],
+)
+def test_the_layout_suggests_to_ask_and_the_user_decides(
+    page: TestClient, food: str, kind: str, wish: dict[str, bool], *, asks: bool
+) -> None:
+    """OD-37: checks deposited by phone. The later one is ready only if the user turned it off."""
+    open_unknown(page, ("DEPOSIT@MOBILE", "20.00"), ("DEPOSIT@MOBILE", "30.00"))
+    remember = {"kind": kind, "text": text("deposit@mobile"), **wish}
+    done = decide(
+        page,
+        rows(page)[:1],
+        "correct",
+        payee={"name": "Checks"},
+        type="refund",
+        category_id=food,
+        remember=remember,
+    )
+    ((payee,), _) = saved(page)
+    assert (payee["ask_each_time"], done["became_ready"]) == (asks, 0 if asks else 1)
+
+
+def test_one_row_that_the_layout_asks_about_is_enough(page: TestClient, food: str) -> None:
+    """Whatever the order of the rows."""
+    open_unknown(page, ("SAM SAMPLE", "-5.00"), ("Zelle: SAM SAMPLE", "-6.00"))
+    decide(
+        page,
+        rows(page),
+        "correct",
+        payee={"name": "Sam"},
+        type="expense",
+        category_id=food,
+        remember={"kind": "merchant", "text": text("sam sample")},
+    )
+    assert saved(page)[0][0]["ask_each_time"] is True
+
+
+def test_a_saved_payee_does_not_follow_the_layout(page: TestClient, food: str) -> None:
+    checks = add_payee(page, "Checks", text("deposit@mobile"))
+    open_unknown(page, ("DEPOSIT@MOBILE", "20.00"), ("DEPOSIT@MOBILE", "30.00"))
+    wish = {"ask_each_time": True}  # ignored, as the kind is
+    done = decide(page, rows(page)[:1], "correct", type="refund", category_id=food, remember=wish)
+    (payee,), _ = saved(page)
+    assert (payee["id"], payee["ask_each_time"]) == (checks["id"], False)
+    assert done["became_ready"] == 1
 
 
 def test_a_saved_payee_gets_the_text_that_it_lacks(page: TestClient, food: str) -> None:
@@ -242,10 +296,13 @@ def test_a_store_at_two_banks_gets_a_text_for_each(page: TestClient, food: str) 
 
 def test_the_choice_keeps_what_the_layout_said(page: TestClient, food: str) -> None:
     """Rent by e-transfer: the next one is ready, because this choice was made for such a row."""
+    wish = new_store(food)
+    # The layout suggests to ask each time, but this payee is a store.
+    wish["remember"]["ask_each_time"] = False
     names = [f"INTERAC E-TRANSFER SEND STORE {number}" for number in (1, 2)]
     open_amounts(page, ("STORE 0", "4.00", ""), *((one, "5.00", "") for one in names))
     assumed, first, second = rows(page)
-    values = {**new_store(food), "type": "expense"}
+    values = {**wish, "type": "expense"}
 
     # The assumed type of the other row says nothing, although it comes first.
     decide(page, [assumed, first], "correct", **values)

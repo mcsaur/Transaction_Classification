@@ -232,6 +232,7 @@ describe("an open file", () => {
               op: "starts_with",
               value: "<b>EXAMPLE</b>",
               direction: null,
+              ask_each_time: false,
             },
           },
           payee: {

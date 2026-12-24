@@ -19,6 +19,8 @@
     { "field": "original_description", "op": "starts_with", "value": "INTERNET BILL PAYMENT VISA", "type": "transfer_candidate" },
     { "field": "original_description", "op": "starts_with", "value": "ABM DEPOSIT", "type": "transfer_candidate", "payee_kind": "cash" },
     { "field": "original_description", "op": "starts_with", "value": "ABM WITHDRAWAL", "type": "transfer_candidate", "payee_kind": "cash" },
+    { "field": "original_description", "op": "starts_with", "value": "INTERAC E-TRANSFER RECEIVE", "type": "transfer_candidate", "ask_each_time": true },
+    { "field": "original_description", "op": "starts_with", "value": "INTERAC E-TRANSFER SEND", "type": "transfer_candidate", "ask_each_time": true },
     { "field": "original_description", "op": "starts_with", "value": "INTERAC E-TRANSFER", "type": "transfer_candidate" },
     { "field": "original_description", "op": "starts_with", "value": "INTEREST", "type": "income" }
   ],

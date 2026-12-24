@@ -3292,6 +3292,17 @@
             "type": "boolean",
             "title": "Only This Account",
             "default": false
+          },
+          "ask_each_time": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Each Time"
           }
         },
         "additionalProperties": false,
@@ -4516,6 +4527,10 @@
           "possible_transfers": {
             "type": "integer",
             "title": "Possible Transfers"
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "title": "Ask Each Time"
           }
         },
         "type": "object",
@@ -4524,7 +4539,8 @@
           "rows",
           "institutions",
           "bank_payee",
-          "possible_transfers"
+          "possible_transfers",
+          "ask_each_time"
         ],
         "title": "NameWithoutPayeeAnswer",
         "description": "A name that the user could add as a payee, or to one."
@@ -6604,6 +6620,10 @@
                 "type": "null"
               }
             ]
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "title": "Ask Each Time"
           }
         },
         "type": "object",
@@ -6611,7 +6631,8 @@
           "field",
           "op",
           "value",
-          "direction"
+          "direction",
+          "ask_each_time"
         ],
         "title": "TypePatternAnswer",
         "description": "The pattern of the layout that decided the type. It contains no text of the row."
@@ -6654,6 +6675,17 @@
               }
             ],
             "title": "Payee Kind"
+          },
+          "ask_each_time": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Each Time"
           }
         },
         "additionalProperties": false,

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Third part of M4-03: bank layouts that say "ask each time" (OD-37).
+
+- New: a pattern of a bank layout can suggest that a new payee is asked about each time (`ask_each_time`). The USAA layout uses it for checks deposited by phone and for Zelle, the Simplii layout for money sent and received by Interac e-Transfer.
+- Owner decision (roadmap): layouts will also suggest the kind of a new payee (M4-03, part 4). The mapping screen offers both settings with M6-03.
+- "Ask each time" is then selected when such a payee is first saved, on the Payees page and in the form of the review. The user can turn it off. Saved payees do not change.
+- The form of the review now shows "Ask each time" for every new payee. Before, only the kind decided.
+- New in the API: `ask_each_time` in `remember`, in the names without a payee and in the pattern of `type_reason`.
+
 Second part of M4-03: the question what a payment from or to a person was for (FIN-27).
 
 - For a person who is asked about each time, the form asks "What was this for?". The answer sets type and category, and the user still confirms. Choosing a category without an answer stays possible.
