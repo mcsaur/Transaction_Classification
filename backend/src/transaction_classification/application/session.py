@@ -56,6 +56,7 @@ from transaction_classification.application.row_payees import (
     try_text,
 )
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
+from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.numbers import row_number
 from transaction_classification.core.review import RowState
 from transaction_classification.core.same_rows import RowKey, row_keys
@@ -142,6 +143,8 @@ class Done:
     returned: int = 0
     # Other rows that a new "always" choice made ready.
     became_ready: int = 0
+    # Refunds that were ready, but what they pay back has another category than the choice now.
+    refunds_back: int = 0
     # After undoing: the choice that was saved with the step and is still there.
     undone_choice: SavedChoice | None = None
 
@@ -295,12 +298,30 @@ class Session:
                     one.state is RowState.READY and rows[one.id].state is not RowState.READY
                     for one in self.review().rows
                 )
-            return Done(self._current(), changed, self._decisions.steps, became_ready=became_ready)
+            return Done(
+                self._current(),
+                changed,
+                self._decisions.steps,
+                became_ready=became_ready,
+                refunds_back=self._refunds_back(review),
+            )
+
+    def _refunds_back(self, before: Review) -> int:
+        """Count the refunds that were ready and are not any more, because of a purchase."""
+        ready = {one.id for one in before.rows if one.state is RowState.READY}
+        return sum(
+            one.id in ready
+            and one.state is RowState.NEEDS_REVIEW
+            and one.choice is not None
+            and one.choice.effect is ChoiceEffect.OTHER_PURCHASE
+            for one in self.review().rows
+        )
 
     def undo(self, revision: int) -> Done:
         """Take back the latest step. Raise NothingToUndoError or OldRevisionError."""
         with self._lock:
             self._check(revision)
+            before = self.review()
             places = self._decisions.undo()
             self._decided()
             decisions = [self._decisions.of(place) for place in places]
@@ -317,6 +338,7 @@ class Session:
                 len(places),
                 self._decisions.steps,
                 returned,
+                refunds_back=self._refunds_back(before),
                 undone_choice=choice,
             )
 

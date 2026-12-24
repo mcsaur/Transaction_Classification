@@ -1006,6 +1006,8 @@ export interface components {
             rows: number;
             /** Undo Steps */
             undo_steps: number;
+            /** Refunds Back */
+            refunds_back: number;
             /** Became Ready */
             became_ready: number;
         };
@@ -1024,6 +1026,26 @@ export interface components {
          * @enum {string}
          */
         Direction: "money_out" | "money_in";
+        /**
+         * EarlierPurchase
+         * @description A purchase that a refund could pay back.
+         */
+        EarlierPurchase: {
+            /** Row Id */
+            row_id: string;
+            /** Account Id */
+            account_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Currency Code */
+            currency_code: string;
+            category: components["schemas"]["CategoryCandidate"];
+        };
         /**
          * EndWordsEntry
          * @description Words to remove at the end of texts with one of these beginnings.
@@ -1760,6 +1782,8 @@ export interface components {
             state: components["schemas"]["RowState"];
             category: components["schemas"]["RowCategoryAnswer"];
             as_refund: components["schemas"]["RowCategoryAnswer"] | null;
+            /** Earlier Purchases */
+            earlier_purchases: components["schemas"]["EarlierPurchase"][];
             choice: components["schemas"]["RowChoiceAnswer"] | null;
             /** Asks Each Time */
             asks_each_time: boolean;
@@ -2237,6 +2261,8 @@ export interface components {
             rows: number;
             /** Undo Steps */
             undo_steps: number;
+            /** Refunds Back */
+            refunds_back: number;
             /** Returned */
             returned: number;
             choice: components["schemas"]["UndoneChoice"] | null;

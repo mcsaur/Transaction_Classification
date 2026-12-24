@@ -33,6 +33,7 @@ import {
   useUndoChoice,
   whatWasDone,
   whatWasUndone,
+  whatWentBack,
   whyNoNext,
   whyNotDecided,
   type RowAction,
@@ -217,7 +218,9 @@ export function ReviewPage() {
       {
         onSuccess: (done) => {
           select(concerned, false);
-          setMessage(whatWasDone(action, done.rows));
+          setMessage(
+            whatWasDone(action, done.rows) + whatWentBack(done.refunds_back),
+          );
         },
         onSettled: () => {
           setFinished((before) => before + 1);
@@ -271,7 +274,10 @@ export function ReviewPage() {
     clearMessages();
     undo.mutate(revision, {
       onSuccess: (done) => {
-        setMessage(whatWasUndone(done.rows, done.returned));
+        setMessage(
+          whatWasUndone(done.rows, done.returned) +
+            whatWentBack(done.refunds_back),
+        );
         setUndone(done.choice);
       },
     });

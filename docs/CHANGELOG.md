@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Addition to the first part of M4-03: earlier purchases to choose from.
+
+- For a refund of another amount, the form shows up to three earlier purchases from the same payee. One click takes over the category, and the user still confirms.
+- If a decision or undoing sends refunds back to review, the message says how many and why.
+- Owner decision (ADR-006): for a refund, the "always" choice for purchases comes before the possible categories. The step for the purchase now also says "same account".
+- New in the API: `earlier_purchases` and `refunds_back`.
+
 First part of M4-03: the original category of a refund (FIN-28).
 
 - A refund gets the category of an earlier purchase from the same payee for the same amount, if that is confirmed or ready. Otherwise the "always" choice for purchases or the possible categories of the payee count. The row says why.

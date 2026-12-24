@@ -151,6 +151,8 @@ The category has one of these reasons:
 
 `as_refund` has the same form as `category`. It says what the row would get as a refund, if money came in, the type is unknown and exactly one category fits. Otherwise it is null. It is never used by itself: choosing its category makes the row a refund.
 
+`earlier_purchases` has up to three purchases that the user can choose from, the newest first, each with `row_id`, `account_id`, `date`, `amount`, `currency_code` and `category` (Engine Design §8.2). It is empty if a purchase has the same amount, or if the row cannot be a refund.
+
 `choice` is the "always" choice or default for the payee, the direction and the account of the row, or null. One for the account is stronger than one for all. It has `id`, `type`, `category`, `is_for_account`, `created_on` and its `effect` (Engine Design §8.1):
 
 | `effect` | Meaning |
@@ -185,7 +187,7 @@ Filled in means that confirming the row without changes takes the type and the c
 | `leave_out` | Do not export |
 | `put_back` | Undo `leave_out`. The row goes back to review |
 
-`POST /session/decisions` and `POST /session/undo` need `If-Match` with the revision of the session. All rows are decided as one step, or none. The answer has the new `revision`, the number of `rows` that changed and the `undo_steps` that are left. After undoing, `returned` counts the rows that went back to review because their payee or category was deleted; `returned_because` of the row says which.
+`POST /session/decisions` and `POST /session/undo` need `If-Match` with the revision of the session. All rows are decided as one step, or none. The answer has the new `revision`, the number of `rows` that changed and the `undo_steps` that are left. After undoing, `returned` counts the rows that went back to review because their payee or category was deleted; `returned_because` of the row says which. `refunds_back` counts the refunds that were ready and need a review now, because what they pay back has another category than the "always" choice.
 
 | Code | When |
 |---|---|

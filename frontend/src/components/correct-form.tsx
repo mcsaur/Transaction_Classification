@@ -8,6 +8,7 @@ import {
 } from "@/components/category-options";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
+import { EarlierPurchases } from "@/components/earlier-purchases";
 import {
   RememberFields,
   type RememberValues,
@@ -58,6 +59,7 @@ import {
   showSigned,
   useDecide,
   useRows,
+  whatWentBack,
   whyNotDecided,
   withParent,
 } from "@/lib/review";
@@ -152,6 +154,19 @@ export function CorrectForm({
     values.payee === KEEP && values.category === "" && values.type === KEEP
       ? refundOf(rows)
       : null;
+
+  // Of another amount, so the program suggests nothing. The user can choose one of them.
+  const purchases =
+    only && values.payee === KEEP && values.type === KEEP
+      ? only.earlier_purchases
+      : [];
+
+  function chooseCategory(id: string) {
+    setValue("category", id);
+    setIsCategoryChosen(true);
+    clearErrors("category");
+    setFocus("category"); // the button can disappear, and here the user sees what changed
+  }
 
   const isAlways = values.remember === "always";
   const owner = ownerOf(rows, values, payees);
@@ -274,10 +289,11 @@ export function CorrectForm({
       const what =
         decision.action === "confirm" ? "confirmed" : "corrected and confirmed";
       const decided = `${count(done.rows, "row")} ${what}.`;
+      const remembered = isChoice
+        ? ` ${whatWasRemembered(owner.name, isDefault, done.became_ready)}`
+        : "";
       await onSaved(
-        isChoice
-          ? `${decided} ${whatWasRemembered(owner.name, isDefault, done.became_ready)}`
-          : decided,
+        decided + remembered + whatWentBack(done.refunds_back),
         isNext,
       );
     } catch (error) {
@@ -495,15 +511,19 @@ export function CorrectForm({
             size="sm"
             variant="outline"
             onClick={() => {
-              setValue("category", refund.category.id);
-              setIsCategoryChosen(true);
-              clearErrors("category");
-              setFocus("category"); // this button disappears
+              chooseCategory(refund.category.id);
             }}
           >
             Refund to {withParent(refund.category)}
           </Button>
         </div>
+      )}
+      {only && purchases.length > 0 && (
+        <EarlierPurchases
+          row={only}
+          purchases={purchases}
+          onChoose={chooseCategory}
+        />
       )}
       <div className="flex flex-col items-start gap-2">
         <div className="w-full">

@@ -334,13 +334,26 @@ export function withParent({ name, parent_name }: RowCategory): string {
 }
 
 /** Writes the amount of a row. Money in has a plus sign. */
-export function showSigned({ amount, currency_code }: ReviewRow): string {
+export function showSigned({
+  amount,
+  currency_code,
+}: Pick<ReviewRow, "amount" | "currency_code">): string {
   const isIn = !amount.startsWith("-") && /[1-9]/.test(amount);
   return `${isIn ? "+" : ""}${showAmount(amount, currency_code)}`;
 }
 
 export function whatWasDone(action: RowAction, rows: number): string {
   return `${count(rows, "row")} ${DONE[action]}.`;
+}
+
+/** Says after a decision which refunds need a look again, or nothing. */
+export function whatWentBack(refunds: number): string {
+  if (refunds === 0) return "";
+  const [go, purchase] =
+    refunds === 1
+      ? ["goes", "its purchase now has"]
+      : ["go", "their purchases now have"];
+  return ` ${count(refunds, "refund")} ${go} back to review, because ${purchase} another category than your choice.`;
 }
 
 /** Says what undoing did, also for rows that could not get their decision back. */

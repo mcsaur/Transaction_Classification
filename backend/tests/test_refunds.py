@@ -255,11 +255,16 @@ def test_a_transfer_or_unallocated_cash_is_no_purchase(
 USAA = "Date,Description,Original Description,Category,Amount,Status"
 
 
-def open_unknown(page: TestClient, *rows: tuple[str, str], bank_category: str = "") -> None:
-    """Open a file of a bank that does not say what money in is."""
+def open_unknown(
+    page: TestClient, *rows: tuple[str, str], bank_category: str = "", each_day: bool = False
+) -> None:
+    """Open a file of a bank that does not say what money in is. With each_day, one row a day."""
     body = {"reference_key": "two", "name": "Two", "institution": "USAA", "currency_code": "USD"}
     account = page.post("/api/v1/accounts", json=body).json()["id"]
-    lines = [f"2026-10-02,Name,{one},{bank_category},{amount},Posted" for one, amount in rows]
+    lines = [
+        f"2026-10-{2 + day * each_day:02},Name,{one},{bank_category},{amount},Posted"
+        for day, (one, amount) in enumerate(rows)
+    ]
     state = page.post(
         "/api/v1/session/files",
         content="\n".join((USAA, *lines)),
@@ -321,3 +326,128 @@ def test_a_choice_for_refunds_counts_for_an_unknown_row_too(
     decide(page, [refund], "confirm")
     decision = row(page, "STORE 2")["decision"]
     assert (decision["type"], decision["category"]["id"]) == ("refund", food)
+
+
+# --- Refunds that go back to review
+
+
+def test_deciding_says_how_many_refunds_go_back(
+    page: TestClient, store: dict[str, Any], food: str, fun: str
+) -> None:
+    choose_refund(page, store, fun)
+    more = REFUND + " 2"
+    open_amounts(page, (BUY, "5.00", ""), (REFUND, "", "5.00"), (more, "", "3.00"))
+    bought = row(page, BUY)
+
+    assert decide(page, [bought], "correct", category_id=food)["refunds_back"] == 1
+    assert row(page, more)["state"] == "ready"
+    # It is in review already, so there is nothing new to say.
+    pets = add_category(page, "Pets")
+    assert decide(page, [bought], "correct", category_id=pets)["refunds_back"] == 0
+    # Now it has the category of the choice. Undoing sends the refund back again.
+    assert decide(page, [bought], "correct", category_id=fun)["refunds_back"] == 0
+    assert row(page, REFUND)["state"] == "ready"
+    assert undo(page)["refunds_back"] == 1
+
+
+def test_a_refund_that_is_decided_in_the_same_step_does_not_go_back(
+    page: TestClient, store: dict[str, Any], food: str, fun: str
+) -> None:
+    choose_refund(page, store, fun)
+    open_amounts(page, (BUY, "5.00", ""), (REFUND, "", "5.00"))
+    both = [row(page, BUY), row(page, REFUND)]
+    assert decide(page, both, "correct", category_id=food)["refunds_back"] == 0
+    assert row(page, REFUND)["state"] == "confirmed"
+
+
+# --- Earlier purchases to choose from (owner, 2026-12-24)
+
+
+def earlier(one: dict[str, Any]) -> list[tuple[str, str, str]]:
+    return [
+        (each["date"], each["amount"], each["category"]["name"])
+        for each in one["earlier_purchases"]
+    ]
+
+
+def test_a_refund_of_another_amount_offers_the_latest_three_purchases(
+    page: TestClient, store: dict[str, Any], food: str, fun: str
+) -> None:
+    prices = ["-1.00", "-2.00", "-3.00", "-4.00"]
+    open_unknown(
+        page,
+        *[(f"STORE {price}", price) for price in prices],
+        ("STORE BACK", "2.50"),
+        each_day=True,
+    )
+    # A suggestion does not count.
+    assert row(page, "STORE BACK")["earlier_purchases"] == []
+    for number, price in enumerate(prices):
+        one = row(page, f"STORE {price}")
+        decide(page, [one], "correct", category_id=fun if number == 3 else food)
+
+    refund = row(page, "STORE BACK")
+    days = {price: row(page, f"STORE {price}")["date"] for price in prices}
+    assert earlier(refund) == [
+        (days["-4.00"], "-4.00", "Fun"),
+        (days["-3.00"], "-3.00", "Food"),
+        (days["-2.00"], "-2.00", "Food"),
+    ]
+    assert (refund["state"], refund["as_refund"]) == ("needs_review", None)
+
+
+def test_the_same_amount_or_another_payee_offers_none(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    add_payee(page, "Bakery", text("invented bakery"))
+    open_unknown(
+        page,
+        ("STORE 1", "-5.00"),
+        ("STORE 2", "5.00"),
+        ("INVENTED BAKERY 3", "4.00"),
+        each_day=True,
+    )
+    decide(page, [row(page, "STORE 1")], "correct", category_id=food)
+    assert row(page, "STORE 2")["as_refund"]["reason"] == "same_purchase"
+    assert row(page, "STORE 2")["earlier_purchases"] == []
+    assert row(page, "INVENTED BAKERY 3")["earlier_purchases"] == []
+
+
+def test_a_later_purchase_is_not_offered(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    open_unknown(page, ("STORE 1", "5.00"), ("STORE 2", "-4.00"), each_day=True)
+    decide(page, [row(page, "STORE 2")], "correct", category_id=food)
+    assert row(page, "STORE 1")["date"] < row(page, "STORE 2")["date"]
+    assert row(page, "STORE 1")["earlier_purchases"] == []
+
+
+def test_a_ready_refund_offers_purchases_and_income_does_not(
+    page: TestClient, store: dict[str, Any], food: str, fun: str
+) -> None:
+    choose_refund(page, store, fun)
+    open_amounts(page, (BUY, "5.00", ""), (REFUND, "", "3.00"), ("STORE", "", "3.00"))
+    decide(page, [row(page, BUY)], "correct", category_id=food)
+    refund = row(page, REFUND)
+    assert refund["state"] == "ready"
+    assert [name for _, _, name in earlier(refund)] == ["Food"]
+
+    pay = add_category(page, "Pay", "income")
+    decide(page, [row(page, "STORE")], "correct", category_id=pay)
+    assert row(page, "STORE")["decision"]["type"] == "income"
+    assert row(page, "STORE")["earlier_purchases"] == []
+
+
+def test_a_purchase_from_another_account_is_offered_but_never_suggested(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    """A refund can arrive on another card. Even the same amount is only offered then."""
+    open_amounts(page, (BUY, "5.00", ""))
+    decide(page, [row(page, BUY)], "correct", category_id=food)
+    open_unknown(page, ("STORE 9", "5.00"))
+    refund, bought = row(page, "STORE 9"), row(page, BUY)
+    assert refund["account_id"] != bought["account_id"]
+    (found,) = refund["earlier_purchases"]
+    assert (found["row_id"], found["account_id"]) == (bought["id"], bought["account_id"])
+    assert found["currency_code"] == "CAD"
+    assert refund["as_refund"] is None

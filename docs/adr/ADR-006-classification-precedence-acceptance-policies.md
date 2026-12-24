@@ -23,7 +23,7 @@ A store can sell several kinds of goods, so one category per store is not enough
 
 1. the user's choice for this row,
 2. a rule for the account, then a general rule, each by priority,
-3. for a refund, the purchase with the same payee and amount (owner, 2026-12-24),
+3. for a refund, the purchase with the same payee, account and amount (owner, 2026-12-24),
 4. an "always" choice, for one account before all accounts. A default for a payee that is asked about each time has the same place, but only fills in the row,
 5. the possible categories of the payee,
 6. the bank's category, if the user matched it to one of their own,
@@ -40,6 +40,7 @@ Rules of equal rank with different results go to review. A condition about somet
 - Only an earlier purchase that is confirmed or ready counts, never one that only has a suggestion.
 - Several such purchases with different categories give no suggestion. The user chooses.
 - By itself, the match only fills in the row. An "always" choice for refunds makes the row ready only if it has the same category as the purchase, or if no purchase matches. If they differ, the row stays in review and shows both.
+- For a refund, the category of the "always" choice for purchases from the same payee comes before the payee's possible categories. It only fills in the row and never makes it ready. An "always" choice made for refunds comes before it.
 - The place of this step relative to rules is decided in M6, with OD-09.
 
 **What the program may suggest** depends on the type. A transfer never becomes spending by itself, and a refund never becomes income.
@@ -82,3 +83,4 @@ Test results are recorded here before the gate counts as passed. The owner appro
 - 2026-12-21: Type when nothing matches decided (OD-23): Simplii money in is income, USAA money in stays unknown. Owner decision. The rest waits for M4 and M6.
 - 2026-12-23: Text written anew without the wording for stored decisions (workspaces, stale workers, append-only history, locks, training labels). OD-08 decided by the owner and added. Still Proposed: the owner approves the new text separately.
 - 2026-12-23: Accepted by the owner, except for the order among rules (OD-09). Added: what an "always" choice does if the layout gives another type, the place of a default, and undo of a step that saved a choice.
+- 2026-12-24: Approved by the owner: what a refund pays back. The purchase with the same payee, account and amount comes before an "always" choice for refunds. The "always" choice for purchases from the same payee comes before the payee's possible categories, and never makes a refund ready.
