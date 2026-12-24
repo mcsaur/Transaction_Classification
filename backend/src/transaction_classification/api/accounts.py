@@ -5,7 +5,14 @@ from datetime import date
 from typing import Annotated, TypedDict, cast
 
 from fastapi import APIRouter, Header, Response
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    WithJsonSchema,
+)
 from pydantic import StringConstraints as Text
 from pydantic_core import PydanticCustomError
 
@@ -45,7 +52,14 @@ ReferenceKey = Annotated[
     Text(min_length=3, max_length=60, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$"),
     AfterValidator(_no_account_number),
 ]
-ChangeoverDate = Annotated[date, BeforeValidator(_only_a_day), Field(ge=date(EARLIEST_YEAR, 1, 1))]
+EARLIEST_DAY = date(EARLIEST_YEAR, 1, 1)
+ChangeoverDate = Annotated[
+    date,
+    BeforeValidator(_only_a_day),
+    Field(ge=EARLIEST_DAY),
+    # JSON Schema has no smallest date, and Pydantic would write "ge", which is not part of it.
+    WithJsonSchema({"type": "string", "format": "date", "description": f"{EARLIEST_DAY} or later"}),
+]
 
 
 class AccountAnswer(BaseModel):

@@ -151,14 +151,11 @@ class Problem(BaseModel):
     row_ids: list[str] = []
 
 
-# For the contract: every address can answer with a problem.
+_PROBLEM = {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+# For the contract: every address can answer with a problem, at least if the cookie is missing.
 PROBLEM_ANSWERS: dict[int | str, dict[str, object]] = {
-    "default": {
-        "description": "Any error",
-        "content": {
-            "application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}
-        },
-    }
+    "4XX": {"description": "The program refused the request", "content": _PROBLEM},
+    "default": {"description": "Any other error", "content": _PROBLEM},
 }
 
 # Errors that the framework raises itself.

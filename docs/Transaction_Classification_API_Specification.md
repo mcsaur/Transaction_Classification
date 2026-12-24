@@ -18,7 +18,7 @@ There are two groups: the **session** (open files, in memory) and the **settings
 | Amounts | Decimal text with `currency_code` beside it, for example `"-41.23"`. Never a JSON number |
 | Dates | `YYYY-MM-DD` |
 | Unknown fields | Refused in requests |
-| Errors | RFC 9457 problem details with a stable `code` |
+| Errors | RFC 9457 problem details with a stable `code`. In the contract, every address has `4XX` for a refused request and `default` for any other error |
 | Caching | `Cache-Control: no-store` on every answer |
 | Access | Session cookie from the start key, the right Host and Origin, and the header `X-TC-Request: 1` on every change ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4) |
 
@@ -365,7 +365,7 @@ sequenceDiagram
 
 | ID | Check |
 |---|---|
-| API-01 | The committed contract matches the code; the generated types compile |
+| API-01 | The committed contract matches the code; the generated types compile; the schemas use only words of JSON Schema, and every address says that it can refuse |
 | API-02 | Every error has the documented shape and code, and no row content appears in a log |
 | API-03 | Old and missing revisions are refused; nothing changes |
 | API-04 | A decision for several rows is applied completely or not at all |

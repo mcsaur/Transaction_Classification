@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Corrections to the API contract, found with the Redocly linter. The program itself behaves as before.
+
+- The earliest changeover date was written as `ge`, which is not part of JSON Schema. It is now in the description of the field.
+- Every address has `4XX` for a refused request, beside `default` for any other error. The contract names the license.
+
 The API contract now says that every address needs the session cookie. The program already checked this; nothing changes in how it works.
 
 Addition to part 4 of M4-02: what a text would match besides the corrected rows.

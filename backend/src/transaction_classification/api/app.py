@@ -77,6 +77,7 @@ def create_api(
     api = FastAPI(
         title="Transaction Classification",
         version="1",  # of the contract, not of the program
+        license_info={"name": "Apache License 2.0", "identifier": "Apache-2.0"},
         servers=[{"url": API_PATH}],
         responses=PROBLEM_ANSWERS,
         generate_unique_id_function=lambda route: route.name,
