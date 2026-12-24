@@ -769,7 +769,7 @@ export interface components {
          * @description Why a row has a suggested category, or why it has none. A code never changes its meaning.
          * @enum {string}
          */
-        CategoryReason: "one_possible" | "bank_category" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
+        CategoryReason: "payee_default" | "one_possible" | "bank_category" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
         /**
          * CategoryToAdd
          * @description A new category. Either a kind, or the parent, which has a kind already.
@@ -837,6 +837,12 @@ export interface components {
             /** Undo Steps */
             undo_steps: number;
         };
+        /**
+         * ChoiceEffect
+         * @description What the choice for a payee does to a row. A code never changes its meaning.
+         * @enum {string}
+         */
+        ChoiceEffect: "ready" | "other_type" | "asks_each_time" | "archived";
         /**
          * ColorMode
          * @description Light, dark or the same as the computer.
@@ -1638,6 +1644,7 @@ export interface components {
             bank_category: string | null;
             state: components["schemas"]["RowState"];
             category: components["schemas"]["RowCategoryAnswer"];
+            choice: components["schemas"]["RowChoiceAnswer"] | null;
             /** Asks Each Time */
             asks_each_time: boolean;
             /** Is Before Changeover */
@@ -1670,6 +1677,24 @@ export interface components {
             archived_match: components["schemas"]["CategoryCandidate"] | null;
         };
         /**
+         * RowChoiceAnswer
+         * @description What the user chose with "always" for the payee of a row, and what that does to it.
+         */
+        RowChoiceAnswer: {
+            /** Id */
+            id: string;
+            type: components["schemas"]["TransactionType"];
+            category: components["schemas"]["CategoryCandidate"];
+            /** Is For Account */
+            is_for_account: boolean;
+            /**
+             * Created On
+             * Format: date
+             */
+            created_on: string;
+            effect: components["schemas"]["ChoiceEffect"];
+        };
+        /**
          * RowPayeeAnswer
          * @description The payee of a row and why. The page writes the reason as a sentence.
          */
@@ -1690,7 +1715,7 @@ export interface components {
          * @description What happens to a row next. A code never changes its meaning.
          * @enum {string}
          */
-        RowState: "needs_review" | "before_changeover" | "confirmed" | "marked_unknown" | "left_out";
+        RowState: "needs_review" | "ready" | "before_changeover" | "confirmed" | "marked_unknown" | "left_out";
         /**
          * RowsAnswer
          * @description A part of the rows that were found, by date.

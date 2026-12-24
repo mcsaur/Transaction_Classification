@@ -12,13 +12,19 @@ from transaction_classification.application.bank_categories import (
     BankCategoryMapping,
 )
 from transaction_classification.application.categories import Category
+from transaction_classification.application.payee_defaults import (
+    PayeeDefault,
+    PayeeDefaultsInUse,
+)
 from transaction_classification.application.payees import Payee
 from transaction_classification.application.row_payees import PayeesInUse, RowGroup
 from transaction_classification.application.settings import Account
 from transaction_classification.core.categories import CategoryKind
+from transaction_classification.core.choices import ChoiceEffect, effect_of_choice
 from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.payees import RowPayee
 from transaction_classification.core.review import (
+    CategoryReason,
     PossibleCategory,
     RowCategory,
     RowState,
@@ -66,6 +72,14 @@ class OpenRow:
 
 
 @dataclass(frozen=True)
+class RowChoice:
+    """What the user chose with "always" for the payee of a row, and what that does to it."""
+
+    default: PayeeDefault
+    effect: ChoiceEffect
+
+
+@dataclass(frozen=True)
 class ReviewRow(OpenRow):
     """An open row with what the program found out about it."""
 
@@ -76,6 +90,14 @@ class ReviewRow(OpenRow):
     asks_each_time: bool
     # Never exported, even if the user confirmed it before the date was set.
     is_before_changeover: bool
+    choice: RowChoice | None
+
+    @property
+    def _filled_in(self) -> TransactionType | None:
+        """Return the type of the choice for the payee, if it counts."""
+        if self.choice is None or self.choice.effect is ChoiceEffect.ARCHIVED:
+            return None
+        return self.choice.default.type
 
     @property
     def _confirmed(self) -> Decision | None:
@@ -83,9 +105,9 @@ class ReviewRow(OpenRow):
 
     @property
     def type(self) -> TransactionType:
-        """Return the type that the user confirmed, otherwise what the program found."""
+        """Return the type that the user confirmed or chose for the payee, or what was found."""
         found = self.transaction.type_decision.type
-        return (self._confirmed and self._confirmed.type) or found
+        return (self._confirmed and self._confirmed.type) or self._filled_in or found
 
     @property
     def type_is_chosen(self) -> bool:
@@ -95,12 +117,15 @@ class ReviewRow(OpenRow):
     def type_with(self, kind: CategoryKind) -> TransactionType | None:
         """Return the type of the row with a category of this kind. None: it does not suit.
 
-        A type that the user chose stays. Otherwise it follows from what the program found, so
+        A type that the user chose for the row stays. One that was chosen for the payee stays as
+        long as the category suits it. Otherwise it follows from what the program found, so
         that another category can give another type again.
         """
         found = self.transaction.type_decision
         if self.type_is_chosen:
             return self.type if suits(self.type, kind, found.direction) else None
+        if self._filled_in and suits(self._filled_in, kind, found.direction):
+            return self._filled_in
         return type_with_category(found.type, kind, found.direction)
 
     @property
@@ -227,6 +252,7 @@ def review(
     accounts: Sequence[Account],
     categories: Sequence[Category],
     bank_categories: Sequence[BankCategoryMapping] = (),
+    defaults: Sequence[PayeeDefault] = (),
 ) -> Review:
     """Find out everything about the rows. The same rows and settings give the same result."""
     in_use = PayeesInUse(payees, accounts)
@@ -238,6 +264,7 @@ def review(
         for payee in payees
     }
     of_bank = BankCategoriesInUse(bank_categories, accounts)
+    chosen = PayeeDefaultsInUse(defaults)
     asks = {one.id for one in payees if one.ask_each_time}
     changeover = {one.id: one.changeover_date for one in accounts}
     # Many rows have the same payee, so each question is answered once.
@@ -251,6 +278,27 @@ def review(
         payee = payee_of[group]
         start = changeover[row.account_id]
         is_before = start is not None and transaction.date < start
+        found_type = transaction.type_decision
+        choice = None
+        default = chosen.of(payee.payee_id, found_type.direction, row.account_id)
+        if default is not None and default.category_id in usable:
+            effect = effect_of_choice(
+                found_type,
+                default.type,
+                default.layout_type,
+                is_archived=not usable[default.category_id].is_active,
+                asks_each_time=payee.payee_id in asks,
+            )
+            choice = RowChoice(default, effect)
+        if choice is not None and choice.effect is not ChoiceEffect.ARCHIVED:
+            category = RowCategory(CategoryReason.PAYEE_DEFAULT, (choice.default.category_id,))
+        else:
+            category = suggest_category(
+                found_type.type,
+                None if payee.payee_id is None else possible[payee.payee_id],
+                usable.get(of_bank.of(row.account_id, transaction) or ""),
+            )
+        is_ready = choice is not None and choice.effect is ChoiceEffect.READY
         found.append(
             ReviewRow(
                 row.id,
@@ -258,15 +306,12 @@ def review(
                 row.account_id,
                 transaction,
                 row.decision,
-                state=_state(row, is_before_changeover=is_before),
+                state=_state(row, is_before_changeover=is_before, is_ready=is_ready),
                 payee=payee,
-                category=suggest_category(
-                    transaction.type_decision.type,
-                    None if payee.payee_id is None else possible[payee.payee_id],
-                    usable.get(of_bank.of(row.account_id, transaction) or ""),
-                ),
+                category=category,
                 asks_each_time=payee.payee_id in asks,
                 is_before_changeover=is_before,
+                choice=choice,
             )
         )
     # Rows of one day stay in the order of the files.
@@ -274,8 +319,12 @@ def review(
     return Review(revision, tuple(found), in_use, category_of)
 
 
-def _state(row: OpenRow, *, is_before_changeover: bool) -> RowState:
-    """Return what the user decided. Another changeover date does not change that."""
+def _state(row: OpenRow, *, is_before_changeover: bool, is_ready: bool) -> RowState:
+    """Return what the user decided. Another changeover date or choice does not change that."""
     if row.decision and row.decision.state is not RowState.NEEDS_REVIEW:
         return row.decision.state
-    return RowState.BEFORE_CHANGEOVER if is_before_changeover else RowState.NEEDS_REVIEW
+    if is_before_changeover:
+        return RowState.BEFORE_CHANGEOVER
+    # Undoing could not bring back what the user had decided, so the user has to see the row.
+    is_returned = row.decision is not None and row.decision.returned_because is not None
+    return RowState.READY if is_ready and not is_returned else RowState.NEEDS_REVIEW

@@ -15,7 +15,7 @@ import {
   type ReviewRow,
   type RowsToFind,
 } from "@/lib/api";
-import { count, forgetSession, showAmount } from "@/lib/session";
+import { count, forgetSession, showAmount, showDay } from "@/lib/session";
 
 export type RowState = ReviewRow["state"];
 /** The decisions that need no values. */
@@ -30,6 +30,7 @@ const TYPING_PAUSE_MS = 300;
 /** What the page calls each state. A new state without a name does not compile. */
 export const STATE_NAMES: Record<RowState, string> = {
   needs_review: "Needs review",
+  ready: "Ready",
   confirmed: "Confirmed",
   marked_unknown: "Marked as unknown",
   left_out: "Left out",
@@ -152,7 +153,7 @@ export function canDo(row: ReviewRow, action: RowAction): boolean {
     case "put_back":
       return row.state === "left_out";
     case "unknown":
-      return row.state === "needs_review" || row.state === "confirmed";
+      return ["needs_review", "ready", "confirmed"].includes(row.state);
     case "leave_out":
       return canBeDecided(row) && row.state !== "left_out";
   }
@@ -175,9 +176,41 @@ export function whyNotExported(row: ReviewRow): string | null {
     : null;
 }
 
+/** The "always" choice that filled in the row, or null. An archived category does nothing. */
+export function filledIn({ choice }: ReviewRow) {
+  return choice?.effect === "archived" ? null : choice;
+}
+
+/** Whether "Select all" leaves the row out. The user can still select it. */
+export function needsOwnLook(row: ReviewRow): boolean {
+  return row.asks_each_time || isOtherType(row);
+}
+
+/** Whether the bank's layout says that the row is something else than the user chose. */
+export function isOtherType({ choice }: ReviewRow): boolean {
+  return choice?.effect === "other_type";
+}
+
+/** Says what the user chose for the payee and when. */
+function describeChoice(
+  { category, is_for_account, created_on }: NonNullable<ReviewRow["choice"]>,
+  { payee }: ReviewRow,
+): string {
+  const name = payee?.candidates[0]?.name ?? "this payee";
+  const where = is_for_account ? " in this account" : "";
+  return `chose ${withParent(category)} for ${name}${where} on ${showDay(created_on)}`;
+}
+
 /** Says which category a row has or could have, and why. */
-export function describeCategory({ decision, category }: ReviewRow): string {
+export function describeCategory(row: ReviewRow): string {
+  const { decision, category, choice } = row;
   if (decision) return `Category: ${withParent(decision.category)}.`;
+  if (choice?.effect === "archived")
+    return `${describeFound(category)} You ${describeChoice(choice, row)}, but it is archived, so your choice is not used.`;
+  if (choice)
+    return choice.effect === "ready"
+      ? `You ${describeChoice(choice, row)}.`
+      : `Filled in: you ${describeChoice(choice, row)}.`;
   const { archived_match: archived, candidates } = category;
   const found = describeFound(category);
   return archived && candidates.length === 0
@@ -195,6 +228,8 @@ function describeFound(category: ReviewRow["category"]): string {
   switch (category.reason) {
     case "one_possible":
       return `Suggested category: ${names}. It is the only one of this payee that suits the type.`;
+    case "payee_default":
+      return `Category: ${names}.`;
     case "bank_category":
       return `Suggested category: ${names}. You matched it to the bank's category.`;
     case "several_possible":

@@ -900,6 +900,7 @@ export function reviewRow(
       candidates: [{ id: "food", name: "Snacks", parent_name: "Food" }],
       archived_match: null,
     },
+    choice: null,
     asks_each_time: false,
     is_before_changeover: false,
     decision: null,
@@ -925,6 +926,35 @@ export function reviewRow(
     returned_because: null,
     ...other,
   };
+}
+
+/** A row that an "always" choice filled in: ready, unless it says something else. */
+export function chosenRow(
+  id: string,
+  choice: Partial<NonNullable<ReviewRow["choice"]>> = {},
+  other: Partial<ReviewRow> = {},
+): ReviewRow {
+  const { effect = "ready" } = choice;
+  const category = { id: "food", name: "Snacks", parent_name: "Food" };
+  return reviewRow(id, {
+    state: effect === "ready" ? "ready" : "needs_review",
+    can_be_confirmed: effect !== "ready",
+    choice: {
+      id: "choice-1",
+      type: "expense",
+      category,
+      is_for_account: false,
+      created_on: "2026-12-15",
+      effect,
+      ...choice,
+    },
+    category: {
+      reason: effect === "archived" ? "one_possible" : "payee_default",
+      candidates: [category],
+      archived_match: null,
+    },
+    ...other,
+  });
 }
 
 /** A row that lacks a payee, so it cannot be confirmed yet. */

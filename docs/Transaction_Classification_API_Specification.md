@@ -127,6 +127,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 | `state` | Meaning |
 |---|---|
 | `needs_review` | The user decides |
+| `ready` | An "always" choice filled in the row, and nothing is left to ask. The user can still correct it, leave it out or mark it as unknown |
 | `before_changeover` | Older than the changeover date of the account; never exported |
 | `confirmed`, `marked_unknown`, `left_out` | The user decided (§3.1) |
 
@@ -134,6 +135,7 @@ The category has one of these reasons:
 
 | `reason` | Meaning |
 |---|---|
+| `payee_default` | The user chose it for this payee with "always" or as default. `choice` says more |
 | `one_possible` | One possible category of the payee suits the type. It is suggested |
 | `bank_category` | The payee gives no category, but the user mapped the category of the bank. It is suggested |
 | `several_possible` | Several do. `candidates` lists them, and the user chooses |
@@ -142,6 +144,17 @@ The category has one of these reasons:
 | `none_suitable` | They are archived or do not suit the type (Engine Design §4.1) |
 
 `archived_match` is the category that the user mapped to the category of the bank, if it suits the type but is archived. It is never a suggestion, and the page uses it to say why there is none.
+
+`choice` is the "always" choice or default for the payee, the direction and the account of the row, or null. One for the account is stronger than one for all. It has `id`, `type`, `category`, `is_for_account`, `created_on` and its `effect` (Engine Design §8.1):
+
+| `effect` | Meaning |
+|---|---|
+| `ready` | The row is ready |
+| `other_type` | Filled in, but the layout says that the row is something else. `type` of the row is still that of the layout, so that the page can show both. "Select all" leaves the row out |
+| `asks_each_time` | Filled in, because the payee is asked about each time |
+| `archived` | The category is archived. The choice does nothing, and the row is treated as if it had none |
+
+Filled in means that confirming the row without changes takes the type and the category of the choice. The filters `type` and `category_id` use them too.
 
 **Counting names.** Each transaction counts once, also if several open files contain it. Lists have the most frequent name first, then by name, and `names_not_shown` says how many are missing. `files_not_counted` says how many open files have no account or no layout yet, so that their rows are not counted.
 

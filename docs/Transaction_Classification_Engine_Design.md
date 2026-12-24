@@ -254,7 +254,7 @@ Once the user has chosen "always", the answer is saved with the payee, and nobod
 | User confirmed or corrected | Confirmed; never changed automatically, except after a merge that the user started |
 | User marked it as unknown, or left it out | Marked as unknown, or left out; never changed automatically |
 | Automatic rule | Ready |
-| "Always" choice | Ready |
+| "Always" choice | Ready, unless undoing could not bring back what the user had decided about the row: then it needs review |
 | "Always" choice, but the layout gives another type (§8.1); default of a payee that is asked about each time | Needs review, filled in |
 | Rule with `suggest`, hint or bank category | Needs review, with a suggestion |
 | Rules disagree | Needs review, with both results |

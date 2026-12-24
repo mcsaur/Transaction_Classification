@@ -3,6 +3,7 @@
 For a payee that is asked about each time, the same choice is only filled in.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from typing import TypedDict
@@ -43,6 +44,26 @@ class PayeeDefaultChange(TypedDict, total=False):
     type: TransactionType
     category_id: str
     is_active: bool
+
+
+class PayeeDefaultsInUse:
+    """Finds the choice for a row. One for its account is stronger than one for all."""
+
+    def __init__(self, defaults: Iterable[PayeeDefault]) -> None:
+        """Ignore choices that are switched off."""
+        self._of = {
+            (one.payee_id, one.direction, one.account_id): one for one in defaults if one.is_active
+        }
+
+    def of(
+        self, payee_id: str | None, direction: Direction | None, account_id: str
+    ) -> PayeeDefault | None:
+        """Return the choice. A row without a payee or without money has none."""
+        if payee_id is None or direction is None:
+            return None
+        return self._of.get((payee_id, direction, account_id)) or self._of.get(
+            (payee_id, direction, None)
+        )
 
 
 class PayeeDefaultNotFoundError(Exception):

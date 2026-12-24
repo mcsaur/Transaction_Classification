@@ -22,6 +22,15 @@ const SO: Record<TransactionType, string> = {
   unknown: "its type is unknown",
 };
 
+const LOOKS_LIKE: Record<TransactionType, string> = {
+  expense: "spending",
+  fee: "a fee",
+  refund: "a refund",
+  income: "income",
+  transfer_candidate: "a transfer",
+  unknown: "something unknown",
+};
+
 const ASSUMED: Record<TransactionType, string> = {
   expense: "Assumed to be spending",
   fee: "Assumed to be a fee",
@@ -32,6 +41,18 @@ const ASSUMED: Record<TransactionType, string> = {
 };
 
 const MOVED = { money_out: "money went out", money_in: "money came in" };
+
+/** Says that the bank's layout finds something else than the user chose for the payee. */
+export function whyOtherType(
+  type: TransactionType,
+  { pattern }: TypeReason,
+): string {
+  const what =
+    pattern?.field === "bank_category"
+      ? "The bank's category"
+      : "The bank's text";
+  return `${what} looks like ${LOOKS_LIKE[type]}.`;
+}
 
 /**
  * Says in one sentence why a row has its type (Engine Design §10), for example "The text starts

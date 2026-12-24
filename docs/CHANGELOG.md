@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M4-02: "always" choices work on open rows.
+
+- A row whose payee has a choice is ready, with the reason and its day. If the bank's layout gives another type, or the payee is asked about each time, the row is only filled in and stays in review. "Select all" leaves both out.
+- A choice with an archived category does nothing, and the row says so.
+- A row for which undoing could not bring back the user's decision stays in review, even if a choice would make it ready.
+- New in the API: the state `ready`, the reason `payee_default`, and `choice` for each row.
+- Roadmap, notes for M4-02: a choice that undo brings back is exactly as it was, and several choices in a row never cause a refusal.
+
 First part of M4-02: saving "always" choices. The form and the rows do not use them yet.
 
 - A choice has a payee, money out or money in, all accounts or one, a type and a category. A new one for the same place replaces the old one.

@@ -2414,6 +2414,7 @@
       "CategoryReason": {
         "type": "string",
         "enum": [
+          "payee_default",
           "one_possible",
           "bank_category",
           "several_possible",
@@ -2602,6 +2603,17 @@
         ],
         "title": "ChangedRows",
         "description": "What a decision did."
+      },
+      "ChoiceEffect": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "other_type",
+          "asks_each_time",
+          "archived"
+        ],
+        "title": "ChoiceEffect",
+        "description": "What the choice for a payee does to a row. A code never changes its meaning."
       },
       "ColorMode": {
         "type": "string",
@@ -4566,6 +4578,16 @@
           "category": {
             "$ref": "#/components/schemas/RowCategoryAnswer"
           },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowChoiceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "asks_each_time": {
             "type": "boolean",
             "title": "Asks Each Time"
@@ -4664,6 +4686,7 @@
           "bank_category",
           "state",
           "category",
+          "choice",
           "asks_each_time",
           "is_before_changeover",
           "decision",
@@ -4707,6 +4730,43 @@
         ],
         "title": "RowCategoryAnswer",
         "description": "The category that a row could have and why. A single candidate is the suggestion."
+      },
+      "RowChoiceAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransactionType"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryCandidate"
+          },
+          "is_for_account": {
+            "type": "boolean",
+            "title": "Is For Account"
+          },
+          "created_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Created On"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/ChoiceEffect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "category",
+          "is_for_account",
+          "created_on",
+          "effect"
+        ],
+        "title": "RowChoiceAnswer",
+        "description": "What the user chose with \"always\" for the payee of a row, and what that does to it."
       },
       "RowPayeeAnswer": {
         "properties": {
@@ -4758,6 +4818,7 @@
         "type": "string",
         "enum": [
           "needs_review",
+          "ready",
           "before_changeover",
           "confirmed",
           "marked_unknown",

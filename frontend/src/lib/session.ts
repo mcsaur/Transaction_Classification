@@ -197,6 +197,17 @@ export function showAmount(amount: string, currency: string): string {
   return `${decimals === undefined ? grouped : `${grouped}.${decimals}`} ${currency}`;
 }
 
+/** Writes a day, for example "15 December". The year is only there if it is not this one. */
+export function showDay(day: string): string {
+  const date = new Date(`${day}T00:00`); // without a time, it would be the day in London
+  const isThisYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: isThisYear ? undefined : "numeric",
+  });
+}
+
 /** Writes a number of things, for example "1 file" or "1,200 files". */
 export function count(
   number: number,
