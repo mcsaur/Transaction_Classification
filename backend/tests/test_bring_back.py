@@ -41,8 +41,8 @@ def food(page: TestClient) -> str:
 
 @pytest.fixture
 def store(page: TestClient) -> dict[str, Any]:
-    """A payee."""
-    return add_payee(page, "Store", text("store"))
+    """A payee with two kinds of rows, among them one that looks like a transfer."""
+    return add_payee(page, "Store", text("store"), text("interac e-transfer send store"))
 
 
 def choices(page: TestClient) -> list[dict[str, Any]]:
@@ -234,6 +234,22 @@ def test_switching_on_can_send_rows_back(
 
     assert switch(page, only, is_active=False) == (0, 2)
     assert switch(page, only, is_active=True) == (2, 0)
+    assert row(page, "STORE 1")["choice"]["effect"] == "archived"
+
+
+def test_another_type_can_send_rows_back_too(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    """The page names these two reasons. There is no third one."""
+    transfer = "INTERAC E-TRANSFER SEND STORE"
+    open_amounts(page, *ROWS, (transfer, "9.00", ""))
+    choose(page, store, food, layout_type="transfer_candidate")
+    account = row(page, "STORE 1")["account_id"]
+    only = choose(page, store, food, account_id=account)
+
+    assert switch(page, only, is_active=False) == (0, 1)
+    assert switch(page, only, is_active=True) == (1, 0)
+    assert row(page, transfer)["choice"]["effect"] == "other_type"
 
 
 def test_a_refused_deletion_offers_nothing(

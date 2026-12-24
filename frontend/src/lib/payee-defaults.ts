@@ -62,24 +62,38 @@ export function whatWentBack(rows: number): string {
     : `${count(rows, "open row")} went back to review.`;
 }
 
-/** Says what switching a choice off or on did to the open rows. */
+/** Says what switching a choice off or on did to the open rows, and why. */
 export function whatSwitchingDid(
-  isActive: boolean,
-  back: number,
-  ready: number,
+  {
+    is_active,
+    category_id,
+    rows_back_to_review: back,
+    became_ready: ready,
+  }: SwitchedChoice,
+  categories: Category[],
 ): string {
-  const nowReady =
-    ready === 0
-      ? "No open rows became ready."
-      : `${count(ready, "open row")} became ready.`;
-  // Seldom the other way round: a choice for one account is stronger than one for all.
-  return [
-    (!isActive || back > 0) && whatWentBack(back),
-    (isActive || ready > 0) && nowReady,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const nowReady = `${count(ready, "open row")} became ready.`;
+  if (!is_active)
+    return ready === 0
+      ? whatWentBack(back)
+      : `${whatWentBack(back)} ${nowReady}`;
+  if (back === 0) return ready === 0 ? "No open rows became ready." : nowReady;
+  // Seldom: a choice for one account is stronger than the one for all that made these rows ready.
+  // Only two things keep it from doing the same (core/choices.py).
+  const them = back === 1 ? "it" : "them";
+  const category = categories.find((one) => one.id === category_id);
+  const why =
+    category?.is_active === false
+      ? `because the category of this choice is archived. Choose another category to make ${them} ready.`
+      : `because the bank's layout gives ${them} another type than this choice.`;
+  const wentBack = `${count(back, "open row")} went back to review, ${why}`;
+  return ready === 0 ? wentBack : `${nowReady} ${wentBack}`;
 }
+
+type SwitchedChoice = Pick<
+  Awaited<ReturnType<typeof changePayeeDefault>>,
+  "is_active" | "category_id" | "rows_back_to_review" | "became_ready"
+>;
 
 /** Says why a deleted choice is still gone. Only the page that deleted it can ask for it. */
 export function whyNotBroughtBack(error: unknown): string {

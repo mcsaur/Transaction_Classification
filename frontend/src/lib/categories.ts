@@ -39,6 +39,12 @@ export function useCategories() {
   return useQuery(categories);
 }
 
+/** Returns a function for the newest categories, for an answer that comes after a change. */
+export function useNewestCategories(): () => Category[] {
+  const client = useQueryClient();
+  return () => client.getQueryData(categories.queryKey) ?? [];
+}
+
 /** Returns the list that comes with the program, as long as the user has no categories. */
 export function useStarterCategories(isNeeded: boolean) {
   return useQuery({

@@ -75,6 +75,8 @@ export class FakeProgram {
   /** The deleted ones, and how many rows each of them made ready. */
   deletedChoices: PayeeDefault[] = [];
   rowsOfChoice = 0;
+  /** Switching on sends them back: the choice is stronger, but makes nothing ready. */
+  isSwitchingOnWorse = false;
   /** Answers the change of a choice instead of the program. */
   onChangeChoice: (() => Response) | null = null;
   /** The user's categories for those of the banks, and what the open files contain. */
@@ -622,8 +624,10 @@ export class FakeProgram {
     if (init?.method !== "DELETE")
       return Response.json({
         ...this.payeeDefaults.find((one) => one.id === id),
-        rows_back_to_review: change.is_active === false ? this.rowsOfChoice : 0,
-        became_ready: change.is_active ? this.rowsOfChoice : 0,
+        rows_back_to_review:
+          change.is_active === this.isSwitchingOnWorse ? this.rowsOfChoice : 0,
+        became_ready:
+          change.is_active === !this.isSwitchingOnWorse ? this.rowsOfChoice : 0,
       });
     this.deletedChoices.push(old);
     return Response.json({ rows_back_to_review: this.rowsOfChoice });

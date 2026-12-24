@@ -44,7 +44,7 @@ import {
   useRemoveText,
 } from "@/lib/payees";
 import { whyNotDone } from "@/lib/problems";
-import { pathOf, useCategories } from "@/lib/categories";
+import { pathOf, useCategories, useNewestCategories } from "@/lib/categories";
 import { useSession } from "@/lib/session";
 
 /** What is open. `found` is the name in the open files for which it was opened. */
@@ -73,6 +73,7 @@ export function PayeesPage() {
   const { data: currentPayees, isError } = usePayees();
   const { data: accounts = [] } = useAccounts();
   const { data: categories = [] } = useCategories();
+  const newestCategories = useNewestCategories();
   const { data: session } = useSession();
   const { data: currentNames, isError: noNames } = useNamesWithoutPayee(
     (session?.files.length ?? 0) > 0,
@@ -163,9 +164,9 @@ export function PayeesPage() {
     changeChoice.mutate(
       { choice, change: { is_active } },
       {
-        onSuccess: ({ rows_back_to_review, became_ready }) => {
+        onSuccess: (switched) => {
           setMessage(
-            `The choice for ${payee.name} was switched ${is_active ? "on" : "off"}. ${whatSwitchingDid(is_active, rows_back_to_review, became_ready)}`,
+            `The choice for ${payee.name} was switched ${is_active ? "on" : "off"}. ${whatSwitchingDid(switched, newestCategories())}`,
           );
         },
       },

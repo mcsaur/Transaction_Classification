@@ -234,16 +234,60 @@ test("switching says how many open rows it changed", async () => {
       "The choice for Example Store was switched on. 3 open rows became ready.",
     ),
   ).toBeVisible();
-  expect(whatSwitchingDid(false, 0, 0)).toBe(
-    "No open rows went back to review.",
-  );
-  expect(whatSwitchingDid(true, 0, 0)).toBe("No open rows became ready.");
-  expect(whatSwitchingDid(true, 1, 0)).toBe(
-    "1 open row went back to review. No open rows became ready.",
-  );
-  expect(whatSwitchingDid(false, 0, 1)).toBe(
+  const said = (is_active: boolean, back: number, ready: number) =>
+    whatSwitchingDid(
+      {
+        is_active,
+        category_id: "food",
+        rows_back_to_review: back,
+        became_ready: ready,
+      },
+      [FOOD],
+    );
+  expect(said(false, 0, 0)).toBe("No open rows went back to review.");
+  expect(said(true, 0, 0)).toBe("No open rows became ready.");
+  expect(said(false, 0, 1)).toBe(
     "No open rows went back to review. 1 open row became ready.",
   );
+  expect(said(true, 1, 2)).toBe(
+    "2 open rows became ready. 1 open row went back to review, because the bank's layout gives it another type than this choice.",
+  );
+});
+
+describe("switching on a stronger choice that makes nothing ready", () => {
+  const refund = "Money in, only Checking: Refund, Food";
+
+  async function switchOn() {
+    program.rowsOfChoice = 3;
+    program.isSwitchingOnWorse = true;
+    program.payeeDefaults = [
+      payeeDefault("store", "food"),
+      { ...REFUND, is_active: false },
+    ];
+    await open();
+  }
+
+  test("says that its category is archived, also since a moment ago", async () => {
+    await switchOn();
+    // In another tab. This page still shows the category as it was.
+    program.categories = [{ ...FOOD, is_active: false }];
+    await press(`Switch on choice: ${refund}`);
+    expect(
+      await screen.findByText(
+        "The choice for Example Store was switched on. 3 open rows went back to review, because the category of this choice is archived. Choose another category to make them ready.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("says that the bank's layout gives another type", async () => {
+    await switchOn();
+    await press(`Switch on choice: ${refund}`);
+    expect(
+      await screen.findByText(
+        "The choice for Example Store was switched on. 3 open rows went back to review, because the bank's layout gives them another type than this choice.",
+      ),
+    ).toBeVisible();
+  });
 });
 
 test("a choice is switched off and on again", async () => {
