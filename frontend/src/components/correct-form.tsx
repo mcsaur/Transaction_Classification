@@ -60,6 +60,7 @@ import {
   useDecide,
   useRows,
   whatWentBack,
+  whyNoPurchases,
   whyNotDecided,
   withParent,
 } from "@/lib/review";
@@ -156,10 +157,9 @@ export function CorrectForm({
       : null;
 
   // Of another amount, so the program suggests nothing. The user can choose one of them.
-  const purchases =
-    only && values.payee === KEEP && values.type === KEEP
-      ? only.earlier_purchases
-      : [];
+  const isAsShown = values.payee === KEEP && values.type === KEEP;
+  const purchases = isAsShown ? (only?.earlier_purchases ?? []) : [];
+  const noPurchases = isAsShown && only ? whyNoPurchases(only) : null;
 
   function chooseCategory(id: string) {
     setValue("category", id);
@@ -518,6 +518,7 @@ export function CorrectForm({
           </Button>
         </div>
       )}
+      {noPurchases && <p className="text-sm">{noPurchases}</p>}
       {only && purchases.length > 0 && (
         <EarlierPurchases
           row={only}

@@ -151,7 +151,7 @@ The category has one of these reasons:
 
 `as_refund` has the same form as `category`. It says what the row would get as a refund, if money came in, the type is unknown and exactly one category fits. Otherwise it is null. It is never used by itself: choosing its category makes the row a refund.
 
-`earlier_purchases` has up to three purchases that the user can choose from, the newest first, each with `row_id`, `account_id`, `date`, `amount`, `currency_code` and `category` (Engine Design §8.2). It is empty if a purchase has the same amount, or if the row cannot be a refund.
+`earlier_purchases` has up to three purchases that the user can choose from, the newest first, each with `row_id`, `account_id`, `date`, `amount`, `currency_code` and `category` (Engine Design §8.2). It is empty if a purchase has the same amount, or if the row cannot be a refund. If there is none to choose from, `purchases_in_review` says how many earlier purchases from the payee still need a review; otherwise it is null.
 
 `choice` is the "always" choice or default for the payee, the direction and the account of the row, or null. One for the account is stronger than one for all. It has `id`, `type`, `category`, `is_for_account`, `created_on` and its `effect` (Engine Design §8.1):
 

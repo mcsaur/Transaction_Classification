@@ -103,6 +103,8 @@ class ReviewRow(OpenRow):
     as_refund: RowCategory | None = None
     # Only for a refund, or what could be one, without a purchase of the same amount.
     earlier_purchases: tuple[ReviewRow, ...] = field(default=(), repr=False)
+    # Only if that would be useful but is empty: how many earlier purchases still need a review.
+    purchases_in_review: int | None = None
 
     @property
     def _filled_in(self) -> TransactionType | None:
@@ -360,6 +362,7 @@ def _with_refunds(
 
     purchases: dict[tuple[str, str, Decimal], list[Purchase]] = {}
     of_payee: dict[str, list[ReviewRow]] = {}
+    in_review: dict[str, list[date]] = {}
     for row in rows:
         bought = row.transaction
         if (
@@ -372,6 +375,13 @@ def _with_refunds(
             place = (row.payee_id, row.account_id, -bought.amount)
             purchases.setdefault(place, []).append(Purchase(row.category_id, bought.date))
             of_payee.setdefault(row.payee_id, []).append(row)
+        elif (
+            row.state is RowState.NEEDS_REVIEW
+            and bought.type_decision.direction is Direction.MONEY_OUT
+            and row.payee_id
+            and row.type in (TransactionType.EXPENSE, TransactionType.FEE)
+        ):
+            in_review.setdefault(row.payee_id, []).append(bought.date)
     for bought_there in of_payee.values():
         bought_there.sort(key=lambda one: one.transaction.date, reverse=True)
 
@@ -390,7 +400,10 @@ def _with_refunds(
         earlier = (
             one for one in of_payee.get(payee_id, ()) if one.transaction.date <= transaction.date
         )
-        return replace(row, earlier_purchases=tuple(islice(earlier, MOST_PURCHASES)))
+        if found := tuple(islice(earlier, MOST_PURCHASES)):
+            return replace(row, earlier_purchases=found)
+        waiting = sum(day <= transaction.date for day in in_review.get(payee_id, ()))
+        return replace(row, purchases_in_review=waiting)
 
     def with_refund(row: ReviewRow) -> ReviewRow:
         transaction, payee_id = row.transaction, row.payee.payee_id

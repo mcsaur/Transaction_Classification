@@ -451,3 +451,47 @@ def test_a_purchase_from_another_account_is_offered_but_never_suggested(
     assert (found["row_id"], found["account_id"]) == (bought["id"], bought["account_id"])
     assert found["currency_code"] == "CAD"
     assert refund["as_refund"] is None
+
+
+def test_purchases_that_still_need_a_review_are_counted(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    """Otherwise the user would not know why there is nothing to choose from."""
+    add_payee(page, "Bakery", text("invented bakery"))
+    bought = [("STORE 1", "-5.00"), ("STORE 2", "-4.00"), ("INVENTED BAKERY 3", "-1.00")]
+    open_unknown(page, *bought, ("STORE 4", "3.00"), ("STORE 5", "-2.00"), each_day=True)
+    # Neither another payee nor a later purchase counts.
+    assert row(page, "STORE 4")["purchases_in_review"] == 2
+    assert row(page, "STORE 1")["purchases_in_review"] is None
+
+    decide(page, [row(page, "STORE 1")], "leave_out")
+    assert row(page, "STORE 4")["purchases_in_review"] == 1
+    transfer = add_category(page, "Friends", "transfer")
+    decide(page, [row(page, "STORE 2")], "correct", type="transfer_candidate", category_id=transfer)
+    assert row(page, "STORE 4")["purchases_in_review"] == 0
+
+    # There is one to choose from, so the question does not come up.
+    decide(page, [row(page, "STORE 2")], "correct", type="expense", category_id=food)
+    refund = row(page, "STORE 4")
+    assert (len(refund["earlier_purchases"]), refund["purchases_in_review"]) == (1, None)
+
+
+def test_a_purchase_of_the_same_amount_leaves_no_question(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    open_unknown(page, ("STORE 1", "-5.00"), ("STORE 2", "5.00"), each_day=True)
+    assert row(page, "STORE 2")["purchases_in_review"] == 1
+    decide(page, [row(page, "STORE 1")], "correct", category_id=food)
+    assert row(page, "STORE 2")["purchases_in_review"] is None
+
+
+def test_a_possible_transfer_in_review_is_no_purchase(
+    page: TestClient, store: dict[str, Any]
+) -> None:
+    transfer = add_category(page, "Friends", "transfer")
+    change(page, store, ask_each_time=True)
+    choose(page, store, transfer, type="transfer_candidate")
+    open_unknown(page, ("STORE 1", "-5.00"), ("STORE 2", "3.00"))
+    waiting = row(page, "STORE 1")
+    assert (waiting["state"], waiting["choice"]["type"]) == ("needs_review", "transfer_candidate")
+    assert row(page, "STORE 2")["purchases_in_review"] == 0

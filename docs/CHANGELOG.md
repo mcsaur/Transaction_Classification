@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Small addition to M4-03, wished by the owner: if a refund has no earlier purchase to choose from, the form says how many from the payee still need review, or that there are none. New in the API: `purchases_in_review`.
+
 Addition to the first part of M4-03: earlier purchases to choose from.
 
 - For a refund of another amount, the form shows up to three earlier purchases from the same payee. One click takes over the category, and the user still confirms.

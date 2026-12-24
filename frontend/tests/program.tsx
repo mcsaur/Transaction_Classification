@@ -1021,6 +1021,7 @@ export function reviewRow(
     },
     as_refund: null,
     earlier_purchases: [],
+    purchases_in_review: null,
     choice: null,
     asks_each_time: false,
     is_before_changeover: false,

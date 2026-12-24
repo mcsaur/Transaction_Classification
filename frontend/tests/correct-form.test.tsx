@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Category, Payee, ReviewRow } from "@/lib/api";
 import { KEEP, refundOf, startValues, typesWith } from "@/lib/correction";
+import { whyNoPurchases } from "@/lib/review";
 
 import { FakeProgram, incompleteRow, openPage, reviewRow } from "./program";
 
@@ -465,7 +466,7 @@ describe("earlier purchases of another amount", () => {
     ];
     await correct(refund());
     const list = screen.getByRole("list", {
-      name: "If this is a refund, which purchase was it for? None in this account has the same amount.",
+      name: "If this is a refund, which purchase was it for? No confirmed or ready purchase in this account has the same amount.",
     });
     const [first, second] = within(list).getAllByRole("listitem");
     expect(first).toHaveTextContent("2 October 2025, -60.00 CAD, Food");
@@ -499,6 +500,26 @@ describe("earlier purchases of another amount", () => {
     expect(
       screen.getByText(/^Which purchase was this refund for\?/),
     ).toBeVisible();
+  });
+
+  test("without any, the form says why", async () => {
+    const waiting = { earlier_purchases: [], purchases_in_review: 2 };
+    await correct({ ...refund(), ...waiting });
+    const why =
+      "If this is a refund: 2 purchases from this payee still need review.";
+    expect(screen.getByText(why)).toBeVisible();
+    await choose("Payee", "Another name, only for this");
+    expect(screen.queryByText(why)).toBeNull();
+  });
+
+  test("a single one and none are said in words", () => {
+    const said = (purchases_in_review: number | null) =>
+      whyNoPurchases({ ...refund(), type: "refund", purchases_in_review });
+    expect(said(1)).toBe("1 purchase from this payee still needs review.");
+    expect(said(0)).toBe(
+      "The open files have no earlier purchase from this payee to choose from.",
+    );
+    expect(said(null)).toBeNull();
   });
 
   test("several rows show none", async () => {

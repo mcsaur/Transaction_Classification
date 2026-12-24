@@ -346,6 +346,19 @@ export function whatWasDone(action: RowAction, rows: number): string {
   return `${count(rows, "row")} ${DONE[action]}.`;
 }
 
+/** Says why a refund has no purchases to choose from, or null. */
+export function whyNoPurchases({
+  type,
+  purchases_in_review: waiting,
+}: ReviewRow): string | null {
+  if (waiting === null) return null;
+  const why =
+    waiting === 0
+      ? "The open files have no earlier purchase from this payee to choose from."
+      : `${count(waiting, "purchase")} from this payee still ${waiting === 1 ? "needs" : "need"} review.`;
+  return type === "refund" ? why : `If this is a refund: ${why}`;
+}
+
 /** Says after a decision which refunds need a look again, or nothing. */
 export function whatWentBack(refunds: number): string {
   if (refunds === 0) return "";
