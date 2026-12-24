@@ -103,8 +103,8 @@ There is nothing to use yet. To start the program, look at its first page and ru
 | M0 | Open questions answered, project set up | Done |
 | M1 | Program starts and saves settings | Done |
 | M2 | Open bank files | Done |
-| M3 | Payees and categories | Planned |
-| M4 | Review and remembered corrections | Planned |
+| M3 | Payees and categories | Done |
+| M4 | Review and remembered corrections | In progress |
 | M5 | Export: **first useful version** | Planned |
 | M6 | Rules based on amount, account and more | Planned |
 | M7 | First public release | Planned |

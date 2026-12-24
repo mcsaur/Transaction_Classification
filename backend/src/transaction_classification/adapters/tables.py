@@ -16,7 +16,10 @@ users = sa.Table(
     sa.Column("id", sa.Text, primary_key=True, nullable=False),
     # One revision for all preferences of the user in app_settings.
     sa.Column("preferences_revision", sa.Integer, nullable=False, server_default=sa.text("1")),
+    # Another one for everything in bank_category_mappings.
+    sa.Column("bank_categories_revision", sa.Integer, nullable=False, server_default=sa.text("1")),
     sa.CheckConstraint("preferences_revision >= 1"),
+    sa.CheckConstraint("bank_categories_revision >= 1"),
     sqlite_strict=True,
 )
 
@@ -186,6 +189,20 @@ payee_categories = sa.Table(
     sa.Column("category_id", sa.Text, primary_key=True, nullable=False),
     sa.ForeignKeyConstraint(["user_id", "payee_id"], ["payees.user_id", "payees.id"]),
     sa.ForeignKeyConstraint(["user_id", "category_id"], ["categories.user_id", "categories.id"]),
+    sqlite_strict=True,
+)
+
+# The user's own category for a category of a bank. Both texts are saved as they are compared.
+bank_category_mappings = sa.Table(
+    "bank_category_mappings",
+    metadata,
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id"), primary_key=True, nullable=False),
+    sa.Column("institution", sa.Text, primary_key=True, nullable=False),
+    sa.Column("bank_category", sa.Text, primary_key=True, nullable=False),
+    sa.Column("category_id", sa.Text, nullable=False),
+    sa.ForeignKeyConstraint(["user_id", "category_id"], ["categories.user_id", "categories.id"]),
+    sa.CheckConstraint("institution <> '' AND institution = trim(institution)"),
+    sa.CheckConstraint("bank_category <> '' AND bank_category = trim(bank_category)"),
     sqlite_strict=True,
 )
 

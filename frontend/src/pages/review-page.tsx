@@ -198,6 +198,10 @@ export function ReviewPage() {
         <a href="#/payees" className="font-medium text-primary underline">
           Payees
         </a>
+        . If your bank sends categories, you can match them to yours on the page{" "}
+        <a href="#/categories" className="font-medium text-primary underline">
+          Categories
+        </a>
         . Your decisions are kept only in memory, until the files are closed.
       </p>
       <Groups

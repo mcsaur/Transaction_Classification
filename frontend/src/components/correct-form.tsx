@@ -1,11 +1,15 @@
 import { useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
+import {
+  CategoriesByKind,
+  CategoryOptions,
+} from "@/components/category-options";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
-import type { Category, ReviewRow } from "@/lib/api";
-import { KIND_NAMES, KINDS, pathOf, useCategories } from "@/lib/categories";
+import type { ReviewRow } from "@/lib/api";
+import { useCategories } from "@/lib/categories";
 import {
   asDecision,
   categoriesOfPayee,
@@ -104,6 +108,14 @@ export function CorrectForm({
         return types && "types" in types;
       },
     );
+    // The category of the bank counts for every payee that gives none.
+    if (
+      suitable.length === 0 &&
+      rows.every((row) => row.category.reason === "bank_category")
+    ) {
+      setValue("category", possible.category);
+      return;
+    }
     const [first] = suitable;
     setValue("category", (suitable.length === 1 && first?.id) || "");
   }
@@ -291,19 +303,7 @@ export function CorrectForm({
               some={ofPayee}
               all={categories}
             />
-            {KINDS.map((kind) => (
-              <CategoryOptions
-                key={kind}
-                label={KIND_NAMES[kind]}
-                some={categories.filter(
-                  (one) =>
-                    one.kind === kind &&
-                    one.is_active &&
-                    !ofPayee.includes(one),
-                )}
-                all={categories}
-              />
-            ))}
+            <CategoriesByKind all={categories} without={ofPayee} />
           </select>
         )}
       </Field>
@@ -405,25 +405,4 @@ function Deleted({
     id === "" ||
     known.some((one) => (typeof one === "string" ? one : one.id) === id);
   return isKnown ? null : <option value={id}>Not there any more</option>;
-}
-
-function CategoryOptions({
-  label,
-  some,
-  all,
-}: {
-  label: string;
-  some: Category[];
-  all: Category[];
-}) {
-  if (some.length === 0) return null;
-  return (
-    <optgroup label={label}>
-      {some.map((one) => (
-        <option key={one.id} value={one.id}>
-          {pathOf(all, one)}
-        </option>
-      ))}
-    </optgroup>
-  );
 }

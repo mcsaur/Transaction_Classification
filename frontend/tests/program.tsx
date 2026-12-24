@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { App } from "@/app";
 import type {
   Account,
+  BankCategories,
   BankRename,
   Category,
   Decision,
@@ -16,6 +17,7 @@ import type {
   NewCategory,
   NewPayee,
   NewText,
+  OpenBankCategories,
   OpenFile,
   Payee,
   Preferences,
@@ -40,6 +42,13 @@ export class FakeProgram {
   accounts: Account[] = [];
   payees: Payee[] = [];
   categories: Category[] = [];
+  /** The user's categories for those of the banks, and what the open files contain. */
+  bankCategories: BankCategories = { revision: 1, mappings: [] };
+  openBankCategories: OpenBankCategories = {
+    found: [],
+    not_shown: 0,
+    files_not_counted: 0,
+  };
   starter: StarterCategory[] = [];
   /** The names in the open files. Those that a payee has are left out, as in the program. */
   names: Names = {
@@ -139,6 +148,12 @@ export class FakeProgram {
         return this.onReadCategories();
       case "POST /api/v1/categories":
         return this.addCategory(init);
+      case "GET /api/v1/bank-category-mappings":
+        return Response.json(this.bankCategories);
+      case "PUT /api/v1/bank-category-mappings":
+        return this.saveBankCategories(init);
+      case "GET /api/v1/session/bank-categories":
+        return Response.json(this.openBankCategories);
       case "GET /api/v1/starter-categories":
         return Response.json(this.starter);
       case "POST /api/v1/starter-categories":
@@ -535,6 +550,23 @@ export class FakeProgram {
     return Response.json(this.categories, { status: 201 });
   }
 
+  /** Replaces all of them, with the texts in lower case as in the program. */
+  private saveBankCategories(init?: RequestInit): Response | Promise<Response> {
+    const { change, revision, refused } = this.receive<BankCategories>(init);
+    if (refused) return refused;
+    if (revision !== `"${String(this.bankCategories.revision)}"`)
+      return refuse(412, "OLD_REVISION");
+    this.bankCategories = {
+      revision: this.bankCategories.revision + 1,
+      mappings: (change.mappings ?? []).map((one) => ({
+        ...one,
+        institution: one.institution.toLowerCase(),
+        bank_category: one.bank_category.toLowerCase(),
+      })),
+    };
+    return Response.json(this.bankCategories);
+  }
+
   /** Gives the payees another category and deletes the old one. */
   private async mergeCategory(
     id: string | undefined,
@@ -567,7 +599,17 @@ export class FakeProgram {
         : one,
     );
     this.categories = this.categories.filter((one) => one !== old);
-    return Response.json({ payees: concerned.length });
+    const { mappings, revision: before } = this.bankCategories;
+    const moved = mappings.filter((one) => one.category_id === id).length;
+    this.bankCategories = {
+      revision: before + (moved > 0 ? 1 : 0),
+      mappings: mappings.map((one) =>
+        one.category_id === id
+          ? { ...one, category_id: change.into_id ?? "" }
+          : one,
+      ),
+    };
+    return Response.json({ payees: concerned.length, bank_categories: moved });
   }
 
   /** Changes or deletes a category. Archiving also archives those below it. */
@@ -626,6 +668,9 @@ export const NO_TEXTS: BankRename = {
   is_copied: false,
   left: [],
   unused: 0,
+  categories_taken: 0,
+  categories_left: 0,
+  categories_unused: 0,
 };
 
 /** A text that fits nothing in the open files. */

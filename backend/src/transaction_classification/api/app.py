@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from transaction_classification.api.access import START_PATH, Access, AccessMiddleware
 from transaction_classification.api.accounts import accounts_routes
+from transaction_classification.api.bank_categories import bank_categories_routes
 from transaction_classification.api.categories import categories_routes
 from transaction_classification.api.errors import (
     API_PATH,
@@ -86,6 +87,7 @@ def create_api(
     answer_errors(api)
     api.include_router(accounts_routes(settings))
     api.include_router(categories_routes(settings, session, starter))
+    api.include_router(bank_categories_routes(settings, session))
     api.include_router(layouts_routes(layouts))
     api.include_router(payees_routes(settings, session))
     api.include_router(preferences_routes(settings))

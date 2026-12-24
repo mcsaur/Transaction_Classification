@@ -145,6 +145,8 @@ export function describeCategory({ decision, category }: ReviewRow): string {
   switch (category.reason) {
     case "one_possible":
       return `Suggested category: ${names}. It is the only one of this payee that suits the type.`;
+    case "bank_category":
+      return `Suggested category: ${names}. You matched it to the bank's category.`;
     case "several_possible":
       return `No category yet: several of this payee suit the type (${names}).`;
     case "no_payee":

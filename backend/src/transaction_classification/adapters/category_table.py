@@ -10,6 +10,7 @@ from collections.abc import Iterator, Sequence
 
 import sqlalchemy as sa
 
+from transaction_classification.adapters.bank_category_table import BankCategoryTable
 from transaction_classification.adapters.tables import categories, payee_categories, payees
 from transaction_classification.application.categories import (
     ArchivedCategoryError,
@@ -22,6 +23,7 @@ from transaction_classification.application.categories import (
     CategoryNameTakenByArchivedError,
     CategoryNameTakenError,
     CategoryNotFoundError,
+    Merged,
     NewCategory,
     StarterCategory,
     UnknownCategoryError,
@@ -112,10 +114,10 @@ class CategoryTable:
         if not is_deleted:
             raise self._not_changed(category_id)
 
-    def merge(self, category_id: str, revision: int, into_id: str) -> int:
+    def merge(self, category_id: str, revision: int, into_id: str) -> Merged:
         """Give everything that uses a category another one, and delete it.
 
-        Return how many payees changed. Later settings that use categories belong here too.
+        Later settings that use categories belong here too.
         """
         old, into = self._find(category_id), self._find(into_id)
         if old is None:
@@ -147,11 +149,12 @@ class CategoryTable:
             .where(payees.c.user_id == self._user_id, payees.c.id.in_(concerned))
             .values(revision=payees.c.revision + 1)
         )
+        of_banks = BankCategoryTable(self._connection, self._user_id).merge(category_id, into_id)
         try:
             self.delete(category_id, revision)
         except CategoryInUseError:  # there are others below it
             raise CannotMergeError from None
-        return len(concerned)
+        return Merged(len(concerned), of_banks)
 
     def of_payees(self) -> dict[str, tuple[str, ...]]:
         """Return the possible categories of each payee that has some, in the usual order."""

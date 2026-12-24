@@ -83,6 +83,10 @@ class BankRenameAnswer(BaseModel):
     left: list[LeftTextAnswer]
     # Texts that the account loses, because it has no bank any more. They cannot be taken along.
     unused: int
+    # The same for the mapped categories of the bank. "left" have another category at the new one.
+    categories_taken: int
+    categories_left: int
+    categories_unused: int
 
 
 class ChangedAccountAnswer(AccountAnswer):
@@ -123,7 +127,7 @@ class AccountToChange(TypedDict, total=False):
     changeover_date: ChangeoverDate | None
     is_imported: Annotated[bool, Field(strict=True)]
     is_active: Annotated[bool, Field(strict=True)]
-    # Also give the texts of the old bank to the new one.
+    # Also give the texts and the mapped categories of the old bank to the new one.
     take_texts: Annotated[bool, Field(strict=True)]
 
 
@@ -198,4 +202,7 @@ def _rename_answer(rename: BankRename) -> BankRenameAnswer:
             for one in rename.left
         ],
         unused=rename.unused,
+        categories_taken=rename.categories_taken,
+        categories_left=rename.categories_left,
+        categories_unused=rename.categories_unused,
     )

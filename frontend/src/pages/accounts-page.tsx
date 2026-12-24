@@ -5,7 +5,7 @@ import {
   NewAccountForm,
   type SavedAccount,
 } from "@/components/account-form";
-import { LeftTexts } from "@/components/rename-bank";
+import { LeftCategories, LeftTexts, textsAnd } from "@/components/rename-bank";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
 import type { Account } from "@/lib/api";
@@ -58,7 +58,13 @@ export function AccountsPage() {
         </p>
       </div>
       {saved?.moved && (
-        <LeftTexts {...saved.moved} left={saved.moved.texts.left} />
+        <>
+          <LeftTexts {...saved.moved} left={saved.moved.texts.left} />
+          <LeftCategories
+            {...saved.moved}
+            left={saved.moved.texts.categories_left}
+          />
+        </>
       )}
       {open === "new" && <NewAccountForm {...form} />}
       {!accounts && isError && (
@@ -98,11 +104,13 @@ export function AccountsPage() {
 }
 
 function describeSaved({ name, moved }: SavedAccount): string {
-  const taken = moved?.texts.taken ?? 0;
+  const { taken = 0, categories_taken: categories = 0 } = moved?.texts ?? {};
   const left = moved?.texts.left.length ?? 0;
   return [
     `${name} was saved.`,
-    moved && taken > 0 && `${count(taken, "text")} taken to ${moved.newBank}.`,
+    moved &&
+      taken + categories > 0 &&
+      `${textsAnd(taken, categories)} taken to ${moved.newBank}.`,
     moved && left > 0 && `${count(left, "text")} left at ${moved.oldBank}.`,
   ]
     .filter(Boolean)

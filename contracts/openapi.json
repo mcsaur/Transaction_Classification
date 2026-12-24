@@ -476,6 +476,111 @@
         }
       }
     },
+    "/bank-category-mappings": {
+      "get": {
+        "summary": "Get Bank Category Mappings",
+        "operationId": "get_bank_category_mappings",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingsAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save Bank Category Mappings",
+        "description": "Save these mappings instead of all others, or nothing.",
+        "operationId": "save_bank_category_mappings",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingsToSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingsAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/bank-categories": {
+      "get": {
+        "summary": "Get Open Bank Categories",
+        "description": "Return the categories that the banks sent in the open files. Saves nothing.",
+        "operationId": "get_open_bank_categories",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenBankCategoriesAnswer"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/import-profiles": {
       "get": {
         "summary": "Get Layouts",
@@ -1919,6 +2024,17 @@
         "title": "AliasToChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "BankCategoryName": {
+        "type": "string",
+        "maxLength": 2000,
+        "minLength": 1
+      },
+      "BankName": {
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+      },
       "BankRenameAnswer": {
         "properties": {
           "taken": {
@@ -1939,6 +2055,18 @@
           "unused": {
             "type": "integer",
             "title": "Unused"
+          },
+          "categories_taken": {
+            "type": "integer",
+            "title": "Categories Taken"
+          },
+          "categories_left": {
+            "type": "integer",
+            "title": "Categories Left"
+          },
+          "categories_unused": {
+            "type": "integer",
+            "title": "Categories Unused"
           }
         },
         "type": "object",
@@ -1946,7 +2074,10 @@
           "taken",
           "is_copied",
           "left",
-          "unused"
+          "unused",
+          "categories_taken",
+          "categories_left",
+          "categories_unused"
         ],
         "title": "BankRenameAnswer",
         "description": "What another bank name means for the texts of the old bank. All zero: nothing."
@@ -2104,6 +2235,7 @@
         "type": "string",
         "enum": [
           "one_possible",
+          "bank_category",
           "several_possible",
           "no_payee",
           "type_unknown",
@@ -3219,6 +3351,70 @@
         "title": "LeftTextAnswer",
         "description": "A text that stays at the old bank, because another payee has it at the new one."
       },
+      "Mapping": {
+        "properties": {
+          "institution": {
+            "$ref": "#/components/schemas/BankName"
+          },
+          "bank_category": {
+            "$ref": "#/components/schemas/BankCategoryName"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "institution",
+          "bank_category",
+          "category_id"
+        ],
+        "title": "Mapping",
+        "description": "One of the user's categories for a category of a bank. Capitals do not matter."
+      },
+      "MappingsAnswer": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/SavedMapping"
+            },
+            "type": "array",
+            "title": "Mappings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "mappings"
+        ],
+        "title": "MappingsAnswer",
+        "description": "All mappings, sorted by bank."
+      },
+      "MappingsToSave": {
+        "properties": {
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/Mapping"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Mappings"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mappings"
+        ],
+        "title": "MappingsToSave",
+        "description": "All mappings that there should be. Whatever is left out is removed."
+      },
       "MarkerEntry": {
         "properties": {
           "position": {
@@ -3248,11 +3444,16 @@
           "payees": {
             "type": "integer",
             "title": "Payees"
+          },
+          "bank_categories": {
+            "type": "integer",
+            "title": "Bank Categories"
           }
         },
         "type": "object",
         "required": [
-          "payees"
+          "payees",
+          "bank_categories"
         ],
         "title": "MergeAnswer",
         "description": "What a merge did."
@@ -3376,6 +3577,57 @@
         ],
         "title": "NamesAnswer",
         "description": "The names in the open files that no payee has, the most frequent first."
+      },
+      "OpenBankCategoriesAnswer": {
+        "properties": {
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/OpenBankCategoryAnswer"
+            },
+            "type": "array",
+            "title": "Found"
+          },
+          "not_shown": {
+            "type": "integer",
+            "title": "Not Shown"
+          },
+          "files_not_counted": {
+            "type": "integer",
+            "title": "Files Not Counted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "found",
+          "not_shown",
+          "files_not_counted"
+        ],
+        "title": "OpenBankCategoriesAnswer",
+        "description": "The categories of the banks in the open files, by bank and the most frequent first."
+      },
+      "OpenBankCategoryAnswer": {
+        "properties": {
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "bank_category": {
+            "type": "string",
+            "title": "Bank Category"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "institution",
+          "bank_category",
+          "rows"
+        ],
+        "title": "OpenBankCategoryAnswer",
+        "description": "A category that a bank sent in the open files."
       },
       "PatternField": {
         "type": "string",
@@ -4453,6 +4705,30 @@
         "title": "RowsToFind",
         "description": "Which rows to send. Everything that is left out does not matter."
       },
+      "SavedMapping": {
+        "properties": {
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "bank_category": {
+            "type": "string",
+            "title": "Bank Category"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "institution",
+          "bank_category",
+          "category_id"
+        ],
+        "title": "SavedMapping",
+        "description": "A saved mapping, with the texts as they are compared."
+      },
       "SessionAnswer": {
         "properties": {
           "revision": {
@@ -5174,6 +5450,7 @@
           "UNKNOWN_CATEGORY",
           "ARCHIVED_CATEGORY",
           "CANNOT_MERGE",
+          "WRONG_BANK_CATEGORY",
           "ROW_NOT_COMPLETE",
           "ROW_CANNOT_BE_DECIDED",
           "CATEGORY_DOES_NOT_SUIT",

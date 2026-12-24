@@ -41,7 +41,7 @@ erDiagram
 
 | Table | Columns | Rules |
 |---|---|---|
-| `users` | id, preferences_revision | One local user. No name, address or password. `preferences_revision` is one revision for all preferences in `app_settings` |
+| `users` | id, preferences_revision, bank_categories_revision | One local user. No name, address or password. `preferences_revision` is one revision for all preferences in `app_settings`, and `bank_categories_revision` one for everything in `bank_category_mappings` |
 | `accounts` | id, reference_key, name, institution, currency_code, import_profile_id?, changeover_date?, is_imported, is_active, revision | `reference_key` and `name` unique. The database refuses to change a `reference_key`. `revision` grows with every change (API Specification §2); other tables that the page can edit get one too. `import_profile_id` follows in M2. `name` is the exact name in the budget program. `is_imported` is false for accounts that exist only there, such as a credit card paid from here |
 | `import_profiles` | key, name, is_active, revision | The user's own bank layouts. Key and name unique; the key never changes. Switched off, never deleted. Layouts that come with the program are files in `packs/` and are not stored here; they cannot be changed, only copied |
 | `import_profile_versions` | key, version, definition | Every saved version of a layout, as its checked JSON document (Import Profiles §7). A version never changes; a change adds the next one, and the newest is used |
@@ -52,7 +52,7 @@ erDiagram
 | `payee_categories` | payee_id, category_id | Possible categories of a payee; used as suggestions. All columns together are the key, so there is no order. The links refuse to delete a category that a payee has. The revision of the payee counts changes |
 | `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, enabled, created_on | "Always for this payee", or the default that is only filled in if the payee has `ask_each_time`. One enabled choice per payee, direction and account |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |
-| `bank_category_mappings` | institution, bank_category, category_id | Unique institution and bank category, ignoring case |
+| `bank_category_mappings` | institution, bank_category, category_id | Institution and bank category together are the key. Both are saved as they are compared: in lower case and with single spaces. Neither can be empty, so an account without a bank name has none |
 | `app_settings` | key, value | The preferred target profile, `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default. |
 
 IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one place only, as limits inside rule conditions, and are stored as decimal text, never as floating-point numbers.
@@ -64,13 +64,13 @@ IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one plac
 ## 3. Integrity
 
 - Foreign keys are switched on for every connection, and tables are `STRICT`, so that SQLite refuses a value of the wrong type.
-- A category that is in use can be archived or merged into another one, not deleted. Merging moves everything that uses it, raises the revision of each payee that changes, and deletes the category, in one transaction: all or nothing. So far this concerns `payee_categories`; choices, rules and mappings follow with their tables.
+- A category that is in use can be archived or merged into another one, not deleted. Merging moves everything that uses it, raises the revision of each payee that changes, and deletes the category, in one transaction: all or nothing. So far this concerns `payee_categories` and `bank_category_mappings`; choices and rules follow with their tables.
 - An archived category cannot be chosen for a payee, but a payee that has it already keeps it.
 - A payee default or rule must use an active category. Saving a choice together with a new payee and its identifying text is one transaction: all or nothing.
 - A rule's account, payee and category are stored by ID and checked when the rule is saved.
 - `secure_delete` is switched on for every connection, so that deleted and replaced values are overwritten in the file (Security §7). The default depends on how SQLite was built.
 - A payee can be switched off, or deleted together with its texts.
-- If an account gets another bank name and takes its texts along, the account, the texts and the new revisions of their payees are saved in one transaction: all or nothing. A text that another payee has at the new bank stays where it is; that is not an error.
+- If an account gets another bank name and takes its texts along, the account, the texts, the mapped categories of the bank and the new revisions are saved in one transaction: all or nothing. A text that another payee has at the new bank stays where it is, and so does a mapped category for which the new bank has another one; that is not an error.
 - One program instance uses the file at a time.
 - A new file gets its name only when it is complete, so a start that was cut off leaves no half file.
 - If the file cannot be used, the program does not start. Starting with empty settings would look as if everything were lost.

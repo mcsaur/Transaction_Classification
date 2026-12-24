@@ -6,12 +6,17 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
+from transaction_classification.application.bank_categories import (
+    OpenBankCategories,
+    count_bank_categories,
+)
 from transaction_classification.application.bank_rows import (
     BankFile,
     Totals,
     add_up,
     to_transactions,
 )
+from transaction_classification.application.categories import Merged
 from transaction_classification.application.decisions import (
     Action,
     ConfirmedRowsUseItError,
@@ -215,6 +220,7 @@ class Session:
                     self._settings.payees(),
                     self._settings.accounts(),
                     self._settings.categories(),
+                    self._settings.bank_categories().mappings,
                 )
             return self._review
 
@@ -257,7 +263,7 @@ class Session:
 
     # Decisions name payees and categories, so these changes of the settings go through the session.
 
-    def merge_category(self, category_id: str, revision: int, into_id: str) -> int:
+    def merge_category(self, category_id: str, revision: int, into_id: str) -> Merged:
         """Merge a category, also in the decisions. As Settings.merge_category."""
         with self._lock:
             changed = self._settings.merge_category(category_id, revision, into_id)
@@ -302,6 +308,13 @@ class Session:
         accounts = self._settings.accounts()
         payees = PayeesInUse(self._settings.payees(), accounts)
         return names_without_payee(rows, payees, accounts, files_not_counted)
+
+    def bank_categories(self) -> OpenBankCategories:
+        """Return the categories that the banks sent in the open files, and how often."""
+        with self._lock:
+            rows = [(place[0], row) for place, (_, row) in self._rows_once().items()]
+            not_counted = sum(file.content is None for file in self._files.values())
+        return count_bank_categories(rows, self._settings.accounts(), not_counted)
 
     def try_text(
         self, new: NewAlias, payee_id: str | None = None, alias_id: str | None = None

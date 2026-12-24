@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 
+import { BankCategoriesForm } from "@/components/bank-categories-form";
 import { CategoryForm } from "@/components/category-form";
 import { MergeForm } from "@/components/merge-form";
 import { StarterList } from "@/components/starter-list";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Category } from "@/lib/api";
+import {
+  countMatches,
+  describeUses,
+  useBankCategories,
+} from "@/lib/bank-categories";
 import {
   childrenOf,
   countUses,
@@ -20,7 +26,6 @@ import {
   whyNotDeleted,
 } from "@/lib/categories";
 import { usePayees } from "@/lib/payees";
-import { count } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,6 +37,8 @@ interface OpenForm {
   /** The category that is merged into another one. */
   merging?: Category;
   parent?: Category;
+  /** Matching the categories of the banks. */
+  isMatching?: boolean;
   list: Category[];
 }
 
@@ -40,6 +47,7 @@ export function CategoriesPage() {
   const { data: current, isError } = useCategories();
   const { data: starter } = useStarterCategories(current?.length === 0);
   const { data: payees = [] } = usePayees();
+  const { data: matched } = useBankCategories();
   const addStarter = useAddStarterCategories();
   const remove = useDeleteCategory();
   const [open, setOpen] = useState<OpenForm | null>(null);
@@ -106,7 +114,11 @@ export function CategoriesPage() {
       openForm({ merging }, `change-${merging.id}`);
     },
     onDelete: setDeleting,
-    uses: (category: Category) => countUses(payees, category),
+    uses: (category: Category) => {
+      const used = countUses(payees, category);
+      const matches = countMatches(matched?.mappings ?? [], category);
+      return used + matches > 0 ? describeUses(used, matches) : null;
+    },
   };
 
   /** The form that belongs below this category, if it is open. */
@@ -143,7 +155,7 @@ export function CategoriesPage() {
             "sticky top-0 z-10 border-b bg-background py-3",
         )}
       >
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <Button
             ref={addButton}
             id="add-category"
@@ -156,6 +168,20 @@ export function CategoriesPage() {
           >
             Add category
           </Button>
+          {all && all.length > 0 && (
+            <Button
+              id="match-bank-categories"
+              variant="outline"
+              className="shrink-0"
+              disabled={isBusy}
+              focusableWhenDisabled
+              onClick={() => {
+                openForm({ isMatching: true }, "match-bank-categories");
+              }}
+            >
+              Match bank categories
+            </Button>
+          )}
           <p role="status" className="min-w-0 text-sm break-words">
             {message}
           </p>
@@ -168,9 +194,12 @@ export function CategoriesPage() {
           </p>
         )}
       </div>
-      {open && !open.category && !open.parent && !open.merging && (
-        <CategoryForm {...form} />
-      )}
+      {open?.isMatching && <BankCategoriesForm {...form} />}
+      {open &&
+        !open.category &&
+        !open.parent &&
+        !open.merging &&
+        !open.isMatching && <CategoryForm {...form} />}
       {!all && isError && (
         <p role="alert">
           The categories cannot be shown. The program may have stopped.
@@ -253,8 +282,8 @@ export function CategoriesPage() {
 
 interface Actions {
   isBusy: boolean;
-  /** How many payees have the category. */
-  uses: (category: Category) => number;
+  /** Says what uses the category, or null. */
+  uses: (category: Category) => string | null;
   onChange: (category: Category) => void;
   onMerge: (category: Category) => void;
   onDelete: (category: Category) => void;
@@ -342,7 +371,7 @@ function CategoryRow({
   const used = uses(category);
   const notes = [
     category.description,
-    used > 0 && `Used by ${count(used, "payee")}`,
+    used && `Used by ${used}`,
     !category.is_active && "Archived",
   ];
   return (
@@ -367,7 +396,7 @@ function CategoryRow({
           Change
         </Button>
         {/* The program refuses to delete a category that is used. */}
-        {canGo && used > 0 && (
+        {canGo && used && (
           <Button
             {...button}
             aria-label={`Merge ${path}`}
@@ -378,7 +407,7 @@ function CategoryRow({
             Merge
           </Button>
         )}
-        {canGo && used === 0 && (
+        {canGo && !used && (
           <Button
             {...button}
             aria-label={`Delete ${path}`}

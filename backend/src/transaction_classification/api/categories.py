@@ -51,6 +51,8 @@ class MergeAnswer(BaseModel):
     """What a merge did."""
 
     payees: int
+    # Categories of a bank that have the other category now.
+    bank_categories: int
 
 
 class StarterCategoryAnswer(BaseModel):
@@ -134,7 +136,7 @@ def categories_routes(
     def merge_category(category_id: str, target: MergeInto, if_match: Revision) -> MergeAnswer:
         """Give everything that uses this category the other one, and delete it."""
         changed = session.merge_category(category_id, revision_in(if_match), target.into_id)
-        return MergeAnswer(payees=changed)
+        return MergeAnswer(payees=changed.payees, bank_categories=changed.bank_categories)
 
     @routes.get("/starter-categories")
     def get_starter_categories() -> list[StarterCategoryAnswer]:

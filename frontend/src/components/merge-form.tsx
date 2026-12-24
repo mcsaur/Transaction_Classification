@@ -6,6 +6,11 @@ import { Form } from "@/components/form";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Category } from "@/lib/api";
 import {
+  countMatches,
+  describeUses,
+  useBankCategories,
+} from "@/lib/bank-categories";
+import {
   countUses,
   pathOf,
   useCategories,
@@ -13,7 +18,6 @@ import {
   whyNotMerged,
 } from "@/lib/categories";
 import { usePayees } from "@/lib/payees";
-import { count } from "@/lib/session";
 
 interface MergeFormProps {
   /** The category that is deleted. Keep the same one while the form is open. */
@@ -26,6 +30,7 @@ interface MergeFormProps {
 export function MergeForm({ category, onMerged, onCancel }: MergeFormProps) {
   const { data: all = [] } = useCategories();
   const { data: payees = [] } = usePayees();
+  const { data: matched } = useBankCategories();
   const { mutateAsync: merge } = useMergeCategory();
   const [asksFor, setAsksFor] = useState<Category | null>(null);
   const form = useForm({ defaultValues: { into: "" } });
@@ -37,9 +42,9 @@ export function MergeForm({ category, onMerged, onCancel }: MergeFormProps) {
 
   async function save(into: Category) {
     try {
-      const { payees: changed } = await merge({ category, intoId: into.id });
+      const changed = await merge({ category, intoId: into.id });
       onMerged(
-        `${category.name} was merged into ${pathOf(all, into)}, and ${count(changed, "payee")} changed. If your budget program has ${category.name}, merge it there too. Otherwise earlier transactions keep it.`,
+        `${category.name} was merged into ${pathOf(all, into)}, and ${describeUses(changed.payees, changed.bank_categories)} changed. If your budget program has ${category.name}, merge it there too. Otherwise earlier transactions keep it.`,
         into,
       );
     } catch (error) {
@@ -99,9 +104,12 @@ export function MergeForm({ category, onMerged, onCancel }: MergeFormProps) {
             setAsksFor(null);
           }}
         >
-          {count(countUses(payees, category), "payee")} will have{" "}
-          {pathOf(all, asksFor)} instead, and {category.name} is deleted. This
-          cannot be undone.
+          {describeUses(
+            countUses(payees, category),
+            countMatches(matched?.mappings ?? [], category),
+          )}{" "}
+          will have {pathOf(all, asksFor)} instead, and {category.name} is
+          deleted. This cannot be undone.
         </ConfirmDialog>
       )}
     </>

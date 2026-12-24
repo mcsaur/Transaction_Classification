@@ -54,6 +54,14 @@ class StarterCategory:
     children: tuple[StarterCategory, ...] = ()
 
 
+@dataclass(frozen=True)
+class Merged:
+    """How much a merge changed."""
+
+    payees: int
+    bank_categories: int
+
+
 class CategoryNotFoundError(Exception):
     """The user has no such category."""
 

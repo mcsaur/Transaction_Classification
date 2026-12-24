@@ -1,9 +1,10 @@
-"""What happens to the identifying texts of a bank when an account gets another bank name."""
+"""What happens to the texts and mapped categories of a bank when an account gets another one."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from transaction_classification.application.bank_categories import BankCategoryMapping
 from transaction_classification.application.payees import Alias, Payee
 from transaction_classification.core.cleanup import simple_text
 
@@ -35,10 +36,19 @@ class BankRename:
     left: tuple[LeftText, ...] = ()
     # Texts that this account loses because it has no bank any more. They never change.
     unused: int = 0
+    # The same for the mapped categories of the bank: those that are at the new bank afterwards,
+    # those that stay because it has another category there, and those that the account loses.
+    categories_taken: int = 0
+    categories_left: int = 0
+    categories_unused: int = 0
 
 
 def plan_rename(
-    account: Account, institution: str, accounts: Sequence[Account], payees: Sequence[Payee]
+    account: Account,
+    institution: str,
+    accounts: Sequence[Account],
+    payees: Sequence[Payee],
+    mappings: Sequence[BankCategoryMapping] = (),
 ) -> BankRename:
     """Say what happens to the texts if the account gets this bank name. Changes nothing.
 
@@ -49,8 +59,13 @@ def plan_rename(
     if not old or new == old:
         return BankRename(new)
     texts = [(payee, one) for payee in payees for one in payee.aliases if one.institution == old]
+    categories = [one for one in mappings if one.institution == old]
     if not new:
-        return BankRename(new, unused=len(texts))
+        return BankRename(new, unused=len(texts), categories_unused=len(categories))
+    there = {one.bank_category: one.category_id for one in mappings if one.institution == new}
+    categories_left = sum(
+        there.get(one.bank_category, one.category_id) != one.category_id for one in categories
+    )
     owners = {
         (one.match, one.text): payee
         for payee in payees
@@ -71,4 +86,12 @@ def plan_rename(
     is_copied = any(
         other.id != account.id and simple_text(other.institution) == old for other in accounts
     )
-    return BankRename(new, is_copied, tuple(taken), tuple(doubles), tuple(left))
+    return BankRename(
+        new,
+        is_copied,
+        tuple(taken),
+        tuple(doubles),
+        tuple(left),
+        categories_taken=len(categories) - categories_left,
+        categories_left=categories_left,
+    )

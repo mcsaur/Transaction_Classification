@@ -228,7 +228,7 @@ For stores that sell everything, the page says that one category may not fit.
 ### 8.2 Suggestions
 
 1. The payee's possible categories that are in use and suit the type (§4.1). One is suggested; several are shown as a choice.
-2. The bank's category, if the user mapped it to one of their own. Good for confirming many rows at once, but never automatic, because banks are sometimes wrong.
+2. The bank's category, if the user mapped it to one of their own, and if the payee gives none that suits. It has to suit the type too. If several of the payee suit, the user chooses among them. Good for confirming many rows at once, but never automatic, because banks are sometimes wrong.
 
 ### 8.3 Looking up a store
 

@@ -93,7 +93,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M4-01 | Review list with filters, reasons, confirm many, leave out, undo, in five parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo (**done**), 3. the page (**done**), 4. the form to correct rows (**done**), 5. matching bank categories. See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
+| M4-01 | Review list with filters, reasons, confirm many, leave out, undo, in six parts: 1. the rows with state, suggestion and reason (**done**), 2. decisions and undo (**done**), 3. the page (**done**), 4. the form to correct rows (**done**), 5. matching bank categories (**done**), 6. "Save and next", and the list keeps its place. See the notes below | CE-12, 14, 25; API-03, 04; UI-02; FIN-27 for choosing a category; usable with the keyboard only. Changing a payee, its texts or its possible categories, merging categories, or changing the bank name of an account gives the session a new revision, with a test; a decision based on the old state is refused with `412` |
 | M4-02 | "Always for this payee" | CE-23, CE-28, DB-05: next month's rows are ready, or have the default filled in. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
 | M4-03 | People and refunds | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget | CE-26, 27; FIN-22 |
@@ -115,8 +115,13 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **A confirmed row before the changeover date** (part 3) shows "Won't be exported: before the changeover date". The counts on the page list these rows separately.
 - **Another payee in the form** (part 4) takes away the old suggested category. If exactly one possible category of the new payee suits, it is chosen, and the user sees it before confirming. A category that the user chose or confirmed stays.
 - **A typed name that a saved payee has** (part 4): the form offers to use that payee, and says so if it is switched off.
+- **"Save and next"** (part 6, before M4-02): saves the correction and opens the next row that needs review, in the order and with the filters of the list. The form shows the position, for example "3 of 40".
+- **The list keeps its place** (part 6): when the form closes, the list is where it was, with the keyboard focus on that row, or on the next one if it left the list. After a visit to another page, such as Payees, the decisions, the filters and the place are still there. All this is kept only in memory.
+- **Bank categories** (part 5) are matched on the page Categories, for each bank name. They go along if an account gets another bank name, and a merge moves them; the question before both counts them.
 - **Only rows that are shown can be selected** (part 3), at most 100 at once. Another filter or another part of the list ends the selection, so that nobody confirms rows that they do not see.
 - Marked as unknown is a state of its own that nothing automatic changes.
+
+**Note for M4-02** (owner, 2026-12-23): "always for this payee" saves a new payee and its identifying text in the same step ([Engine Design](Transaction_Classification_Engine_Design.md) §8.1), so the user does not have to go to the Payees page. "Just this one" still saves nothing.
 
 **[ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)** is written anew without the wording of the stored-history design. It stays Proposed until the owner approves the text.
 
@@ -200,4 +205,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M4-01, part 5: matching bank categories.
+1. M4-01, part 6: "Save and next", and the list keeps its place.

@@ -69,6 +69,7 @@ Codes so far. An existing code never changes its meaning.
 | `PAYEE_NAME_TAKEN`, `TEXT_TAKEN`, `TEXT_TAKEN_BY_SWITCHED_OFF` | 409 |
 | `CATEGORY_NAME_TAKEN`, `CATEGORY_NAME_TAKEN_BY_ARCHIVED`, `WRONG_PARENT`, `ARCHIVED_PARENT`, `CATEGORY_IN_USE`, `CATEGORIES_EXIST` | 409 |
 | `UNKNOWN_CATEGORY`, `ARCHIVED_CATEGORY`, `CANNOT_MERGE` | 409 |
+| `WRONG_BANK_CATEGORY` | 422 |
 | `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT` | 409 |
 | `FILES_ARE_OPEN` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
@@ -134,6 +135,7 @@ The category has one of these reasons:
 | `reason` | Meaning |
 |---|---|
 | `one_possible` | One possible category of the payee suits the type. It is suggested |
+| `bank_category` | The payee gives no category, but the user mapped the category of the bank. It is suggested |
 | `several_possible` | Several do. `candidates` lists them, and the user chooses |
 | `no_payee`, `type_unknown` | The payee or the type is not known |
 | `none_chosen` | The payee has no possible categories |
@@ -216,7 +218,7 @@ The category has one of these reasons:
 | `/settings-copies` | GET, DELETE | The names of the copies from before upgrades. `DELETE` deletes all of them and names those that are still there, because another program is using them |
 | `/payee-defaults` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
-| `/bank-category-mappings` | GET, PUT | Per institution |
+| `/bank-category-mappings` | GET, PUT | The user's categories for those of the banks. Rules in §4.4 |
 | `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
@@ -244,8 +246,9 @@ The page suggests a reference key from the bank and the name, and checks the sam
 | `is_copied` | `true` if they also stay at the old bank, because another account uses it, also one that is switched off |
 | `left` | Texts that stay at the old bank, because another payee has them at the new one. Each with both payees |
 | `unused` | How many texts the account loses because the new name is empty. They cannot be taken along |
+| `categories_taken`, `categories_left`, `categories_unused` | The same for the mapped categories of the bank (§4.4), as numbers. `categories_left` stay because the new bank has another category for them |
 
-All of it is empty if the old name was empty or only case and spaces change. `take_texts: true` in the `PATCH` takes the texts along. The program looks at the texts again at that moment, saves everything or nothing (Database Design §3), and returns under `texts` what it did. A text in `left` is not an error; the rest is saved.
+All of it is empty if the old name was empty or only case and spaces change. `take_texts: true` in the `PATCH` takes the texts and the mapped categories along. The program looks at the texts again at that moment, saves everything or nothing (Database Design §3), and returns under `texts` what it did. A text in `left` is not an error; the rest is saved.
 
 ### 4.2 Payees
 
@@ -275,7 +278,15 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 
 `template_key` shows which category of the starter list it was, and never changes. `GET` returns all of them by kind and name, each main category followed by those below it. `DELETE` is refused with `CATEGORY_IN_USE` if something uses the category. `CATEGORY_NAME_TAKEN_BY_ARCHIVED` says that the category with the name is archived. The meaning of the rules is in Taxonomy Design §6.4.
 
-**Merging.** `POST /categories/{id}/merge` with `into_id` needs the revision of the category that is deleted. The answer says how many `payees` changed; each of them has a new revision. `CANNOT_MERGE` if there are categories below it, or if the other one is unknown, the same, or of another kind. `ARCHIVED_CATEGORY` if the other one is archived.
+**Merging.** `POST /categories/{id}/merge` with `into_id` needs the revision of the category that is deleted. The answer says how many `payees` and `bank_categories` changed. Each of these payees has a new revision, and so do the mapped categories of the banks. `CANNOT_MERGE` if there are categories below it, or if the other one is unknown, the same, or of another kind. `ARCHIVED_CATEGORY` if the other one is archived.
+
+### 4.4 Categories of the banks
+
+`GET /bank-category-mappings` returns `mappings`, each with `institution`, `bank_category` and `category_id`, and one `revision` for all of them. `PUT` replaces all of them, or saves nothing, and needs that revision. So a second tab cannot undo a change without noticing.
+
+- Both texts are compared and saved without case and extra spaces. Each needs a value, and a category of a bank can be there only once: `WRONG_BANK_CATEGORY`.
+- `UNKNOWN_CATEGORY` if the user has no such category. `ARCHIVED_CATEGORY` for a new or changed mapping; one that has an archived category already can keep it, but it is not suggested.
+- `GET /session/bank-categories` returns what the banks sent in the open files, with the number of rows, the 200 most frequent. `not_shown` counts the others and `files_not_counted` the files without an account or a layout. An empty `institution` means that the account has no bank name, so nothing can be saved for it.
 
 ## 5. Outside the API path
 
