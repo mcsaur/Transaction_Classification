@@ -39,15 +39,28 @@ target-version = "py314"
 select = [
     "A",    # names that hide built-in ones
     "ANN",  # type hints
+    "ASYNC", # waiting inside async functions
     "B",    # likely mistakes
     "BLE",  # catching every error
+    "C4",   # lists, sets and dictionaries
     "DTZ",  # dates without a time zone
     "E",
+    "ERA",  # code that is commented out
     "F",
+    "FURB", # simpler ways of current Python
+    "G",    # log messages
     "I",    # order of imports
+    "ISC",  # texts that are joined by accident
+    "LOG",  # use of logging
     "N",    # naming
+    "PERF", # slow loops
+    "PIE",  # unneeded code
+    "PLC",  # Pylint: conventions, errors and warnings
+    "PLE",
+    "PLW",
     "PT",   # pytest style
     "PTH",  # pathlib
+    "RET",  # return statements
     "RUF",
     "S",    # security
     "SIM",

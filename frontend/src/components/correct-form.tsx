@@ -46,6 +46,8 @@ import {
   nameToRecognize,
   ownerOf,
   whatWasRemembered,
+  type ChoiceOwner,
+  whyNotOneText,
   whyNotTogether,
 } from "@/lib/remember";
 import {
@@ -151,15 +153,20 @@ export function CorrectForm({
     whyNotTogether(rows, values, types) ??
     (owner.saved && !owner.saved.is_active
       ? `${owner.name} is switched off, so the program does not recognize it.`
-      : null);
-  const { found, isStart } = nameToRecognize(rows, accounts);
-  const needsText = !rows.every((row) => isRecognized(row, owner, values.kind));
+      : null) ??
+    whyNotOneText(withoutText(owner), accounts);
+  const needsText = withoutText(owner).length > 0;
   const isDefault = isOnlyDefault(owner, values.kind);
   const accountIds = new Set(rows.map((row) => row.account_id));
   const [accountId = null] = accountIds.size === 1 ? accountIds : [];
   const onlyAccount = values.only_this_account ? accountId : null;
   const replaced = choiceToReplace(defaults, owner, rows[0], onlyAccount);
   const [firstType] = types;
+
+  /** The rows that this payee does not recognize yet. Only they need a text. */
+  function withoutText(owner: ChoiceOwner) {
+    return rows.filter((row) => !isRecognized(row, owner, values.kind));
+  }
 
   /** The categories of a payee that suit all rows. */
   function suitableOf(payee: string) {
@@ -193,8 +200,12 @@ export function CorrectForm({
   }
 
   /** Fills in the text once. What the user changed stays, also after "just these". */
-  function fillInText() {
-    if (getValues("text") !== "") return;
+  function fillInText(payee = values.payee) {
+    const unknown = withoutText(ownerOf(rows, { ...values, payee }, payees));
+    // If none needs a text now, another kind of payee can still need one.
+    const missing = unknown.length > 0 ? unknown : rows;
+    if (getValues("text") !== "" || whyNotOneText(missing, accounts)) return;
+    const { found, isStart } = nameToRecognize(missing, accounts);
     const start = valuesOfName(found);
     setValue("match", isStart ? "prefix" : start.match);
     setValue("text", start.text);
@@ -337,6 +348,7 @@ export function CorrectForm({
               },
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
                 suggestFor(event.target.value);
+                if (isAlways) fillInText(event.target.value);
               },
             })}
           >
@@ -402,6 +414,7 @@ export function CorrectForm({
                 setValue("payee", saved.id);
                 clearErrors(["payee", "name"]);
                 suggestFor(saved.id);
+                if (isAlways) fillInText(saved.id);
                 setFocus("payee"); // this button disappears
               }}
             >
@@ -527,7 +540,11 @@ export function CorrectForm({
         isDefault={isDefault}
         owner={owner}
         problem={whyNotAlways}
-        found={needsText && !whyNotAlways ? found : null}
+        found={
+          needsText && !whyNotAlways
+            ? nameToRecognize(withoutText(owner), accounts).found
+            : null
+        }
         rowIds={rows.map((row) => row.id)}
         accountName={
           accounts.find((account) => account.id === accountId)?.name ?? null
@@ -543,7 +560,9 @@ export function CorrectForm({
                 replaced && describeReplaced(replaced, categories),
               ]
         }
-        onAlways={fillInText}
+        onAlways={() => {
+          fillInText();
+        }}
       />
       {isAlways && (refused ?? whyNotAlways) && (
         <div className="flex flex-col items-start gap-2 text-sm">

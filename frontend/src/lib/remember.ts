@@ -90,13 +90,11 @@ export function firstKind(rows: ReviewRow[]): Payee["kind"] {
     : "merchant";
 }
 
-/** What the inputs for the text start with: the whole name, or the start that all names share. */
-export function nameToRecognize(
+/** The banks of the rows, each once. Null stands for accounts without a bank name. */
+function banksOfRows(
   rows: ReviewRow[],
   accounts: Account[],
-): { found: NameWithoutPayee; isStart: boolean } {
-  const names = [...new Set(rows.map((row) => row.cleaned_text))];
-  const start = names.length > 1 ? sharedStart(names) : null;
+): (string | null)[] {
   const banks = new Map<string, string | null>();
   for (const { account_id } of rows) {
     const bank =
@@ -104,11 +102,36 @@ export function nameToRecognize(
     const simple = simpleText(bank);
     if (!banks.has(simple)) banks.set(simple, simple === "" ? null : bank);
   }
+  return [...banks.values()];
+}
+
+/**
+ * Says why one text cannot be for all of these rows, or null if it can. Banks write the same store
+ * differently, and a start that fits both would be for all banks. The same name is no problem.
+ */
+export function whyNotOneText(
+  rows: ReviewRow[],
+  accounts: Account[],
+): string | null {
+  const banks = banksOfRows(rows, accounts);
+  const names = new Set(rows.map((row) => row.cleaned_text));
+  if (banks.length < 2 || names.size < 2) return null;
+  const shown = banks.map((bank) => bank ?? "an account without a bank name");
+  return `These rows come from different banks: ${shown.join(", ")}. Banks write the same store differently, so each bank needs its own text. Correct the rows of one bank first, then those of the next one with the same payee.`;
+}
+
+/** What the inputs for the text start with: the whole name, or the start that all names share. */
+export function nameToRecognize(
+  rows: ReviewRow[],
+  accounts: Account[],
+): { found: NameWithoutPayee; isStart: boolean } {
+  const names = [...new Set(rows.map((row) => row.cleaned_text))];
+  const start = names.length > 1 ? sharedStart(names) : null;
   return {
     found: {
       name: start ?? names[0] ?? "",
       rows: rows.length,
-      institutions: [...banks.values()],
+      institutions: banksOfRows(rows, accounts),
       bank_payee: null,
       possible_transfers: 0,
     },

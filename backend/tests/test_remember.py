@@ -15,7 +15,7 @@ from transaction_classification.core.payees import TextMatch
 from .test_always import DEFAULTS, choose, rows, shown
 from .test_decisions import decide, delete, open_amounts, refused, row, send, states, undo
 from .test_review import CATEGORIES, SESSION, add_category, find, revision
-from .test_row_payees import PAYEES, add_payee, change, text
+from .test_row_payees import PAYEES, add_account, add_payee, change, open_rows, text
 
 
 @pytest.fixture(autouse=True)
@@ -215,6 +215,29 @@ def test_one_account_only(page: TestClient, food: str) -> None:
     assert row(page, "STORE 2")["choice"]["is_for_account"] is True
     assert [one["state"] for one in rows(page)] == ["confirmed", "ready", "needs_review"]
     assert store["id"] == saved(page)[1][0]["payee_id"]
+
+
+def test_a_store_at_two_banks_gets_a_text_for_each(page: TestClient, food: str) -> None:
+    """What the form suggests: first the rows of one bank, then those of the other."""
+    here, there = "Example Bank", "Second Bank"
+    open_rows(page, ["INVENTED HARDWA"] * 2, add_account(page, "one", here))
+    open_rows(page, ["INVENTED HARDWARE", "INVENTED HARDWARE"], add_account(page, "two", there))
+    open_rows(page, ["INVENTED TOYS"], add_account(page, "three", there))
+    (cut, _, whole, *_) = rows(page)
+    first = {"kind": "merchant", "text": text("invented hardwa", "exact", here)}
+    second = {"text": text("invented hardware", "exact", there)}
+
+    decide(page, [cut], "correct", payee={"name": "Tools"}, category_id=food, remember=first)
+    assert states(page) == ["confirmed", "ready", *["needs_review"] * 3]
+    (tools,), _ = saved(page)
+    # Both banks at once: only the row that is not recognized yet needs the text.
+    values = {"payee": {"id": tools["id"]}, "category_id": food, "remember": second}
+    decide(page, [cut, whole], "correct", **values)
+
+    assert states(page) == ["confirmed", "ready", "confirmed", "ready", "needs_review"]
+    ((payee,), (choice,)) = saved(page)
+    assert len(payee["aliases"]) == 2
+    assert choice["account_id"] is None
 
 
 def test_the_choice_keeps_what_the_layout_said(page: TestClient, food: str) -> None:

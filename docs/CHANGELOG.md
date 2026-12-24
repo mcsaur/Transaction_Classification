@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Addition to part 4 of M4-02, and more automatic checks.
+
+- If the selected rows come from different banks and have different names, the form explains that each bank needs its own text, instead of suggesting a shared start. Rows that the payee recognizes already need no text.
+- `scripts/check.py` checks the API contract with the recommended rules of Redocly. `redocly.yaml` has the rules, also for the editor.
+- More rules of Ruff, for example for slow loops, log messages, and texts that are joined by accident. Prettier also checks the files for GitHub.
+
 Corrections to the API contract, found with the Redocly linter. The program itself behaves as before.
 
 - The earliest changeover date was written as `ge`, which is not part of JSON Schema. It is now in the description of the field.

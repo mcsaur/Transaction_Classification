@@ -16,6 +16,7 @@ CHECKS = [
     ("backend", "uv run --locked mypy"),
     ("backend", "uv run --locked pytest"),
     ("frontend", "npm run contract:check"),
+    ("frontend", "npm run contract:lint"),
     ("frontend", "npm run format:check"),
     ("frontend", "npm run lint"),
     ("frontend", "npm run test"),

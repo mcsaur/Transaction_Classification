@@ -80,13 +80,15 @@ class Browser:
 
 def found_markers(folder: Path) -> list[tuple[str, str]]:
     """Return every marker in the name or content of any file, in the usual encodings."""
-    found = []
+    found: list[tuple[str, str]] = []
     for file in folder.rglob("*"):
         content = file.name.encode() + (file.read_bytes() if file.is_file() else b"")
         for marker in MARKERS:
-            for encoding in ("utf-8", "utf-16-le"):
-                if marker.lower().encode(encoding) in content.lower():
-                    found.append((file.name, marker))
+            found.extend(
+                (file.name, marker)
+                for encoding in ("utf-8", "utf-16-le")
+                if marker.lower().encode(encoding) in content.lower()
+            )
     return found
 
 
