@@ -3982,6 +3982,10 @@
             "type": "boolean",
             "title": "Asks Each Time"
           },
+          "is_before_changeover": {
+            "type": "boolean",
+            "title": "Is Before Changeover"
+          },
           "decision": {
             "anyOf": [
               {
@@ -4043,6 +4047,7 @@
           "state",
           "category",
           "asks_each_time",
+          "is_before_changeover",
           "decision",
           "can_be_confirmed",
           "type_with_category",
@@ -4154,6 +4159,10 @@
             "type": "array",
             "title": "States"
           },
+          "confirmed_before_changeover": {
+            "type": "integer",
+            "title": "Confirmed Before Changeover"
+          },
           "undo_steps": {
             "type": "integer",
             "title": "Undo Steps"
@@ -4165,6 +4174,7 @@
           "rows",
           "found",
           "states",
+          "confirmed_before_changeover",
           "undo_steps"
         ],
         "title": "RowsAnswer",
@@ -4335,6 +4345,17 @@
               }
             ],
             "title": "Category Id"
+          },
+          "is_before_changeover": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Before Changeover"
           },
           "bank_category": {
             "anyOf": [

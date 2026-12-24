@@ -124,6 +124,18 @@ test("a payee that was not deleted keeps the copies too", async () => {
   expect(program.payees).toHaveLength(2);
 });
 
+test("says that a confirmed row still has the payee", async () => {
+  const question = await askToDelete();
+  program.onChange = () =>
+    Promise.resolve(refuse(409, "CONFIRMED_ROWS_USE_IT"));
+  await userEvent.click(question.getByRole("button", { name: "Delete" }));
+
+  expect(
+    await screen.findByText(/a row that you confirmed has it.*page Review/),
+  ).toBeVisible();
+  expect(program.payees).toHaveLength(2);
+});
+
 test("a copy that is in use is named, and deleting it can be tried again", async () => {
   program.copiesInUse = COPIES.slice(1);
   const question = await askToDelete();

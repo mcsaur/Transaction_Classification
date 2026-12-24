@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 /** The pages in the main menu, in this order. The first one opens at the start. */
 export const PAGES = [
   { name: "Start", address: "#/" },
+  { name: "Review", address: "#/review" },
   { name: "Accounts", address: "#/accounts" },
   { name: "Payees", address: "#/payees" },
   { name: "Categories", address: "#/categories" },

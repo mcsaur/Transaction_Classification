@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Account } from "@/lib/api";
 import { count, showAmount } from "@/lib/session";
@@ -539,4 +539,94 @@ test("counts in plain words", () => {
     "1 file",
     "1,200 files",
   ]);
+});
+
+describe("decisions of the review", () => {
+  async function openWithDecisions(own_decisions: number) {
+    program.accounts = [CHECKING, SAVINGS];
+    program.session = {
+      revision: 7,
+      files: [
+        {
+          ...newFile("file-1", "a.csv"),
+          account_id: CHECKING.id,
+          own_decisions,
+          reading: program.reading,
+        },
+      ],
+      accounts: [{ account_id: CHECKING.id, totals: program.reading.totals }],
+    };
+    openPage(program);
+    await screen.findByText("a.csv");
+  }
+
+  test("are only discarded with a file if the user agrees", async () => {
+    await openWithDecisions(2);
+    await userEvent.click(button("Close a.csv"));
+    expect(
+      await screen.findByRole("alertdialog", { name: "Discard 2 decisions?" }),
+    ).toBeVisible();
+    await userEvent.click(button("Cancel"));
+    expect(program.session.files).toHaveLength(1);
+
+    await userEvent.click(button("Close a.csv"));
+    await userEvent.click(await screen.findByText("Discard and close"));
+    expect(await screen.findByText("No files are open.")).toBeVisible();
+  });
+
+  test("are only discarded for another account if the user agrees", async () => {
+    await openWithDecisions(1);
+    const account = screen.getByLabelText("Account");
+    await userEvent.selectOptions(account, SAVINGS.id);
+    expect(
+      await screen.findByRole("alertdialog", { name: "Discard 1 decision?" }),
+    ).toBeVisible();
+    await userEvent.click(button("Cancel"));
+    expect(account).toHaveValue(CHECKING.id);
+    expect(program.fileChanges).toEqual([]);
+
+    await userEvent.selectOptions(account, SAVINGS.id);
+    await userEvent.click(await screen.findByText("Discard and change"));
+    await waitFor(() => {
+      expect(program.fileChanges).toEqual([{ account_id: SAVINGS.id }]);
+    });
+  });
+
+  test.each(["close", "change"])(
+    "the user agrees to one state, not to a later one: %s",
+    async (what) => {
+      await openWithDecisions(1);
+      if (what === "close") await userEvent.click(button("Close a.csv"));
+      else
+        await userEvent.selectOptions(
+          screen.getByLabelText("Account"),
+          SAVINGS.id,
+        );
+      const agree = await screen.findByText(`Discard and ${what}`);
+
+      // Another tab changes something, and this page reads it when the user comes back.
+      program.somethingChanged();
+      const read = vi.spyOn(program, "onReadSession");
+      window.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() => {
+        expect(read).toHaveBeenCalled();
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      await userEvent.click(agree);
+      expect(await screen.findByText(/changed in another tab/)).toBeVisible();
+      expect(program.session.files).toHaveLength(1);
+      expect(program.session.files[0]?.account_id).toBe(CHECKING.id);
+    },
+  );
+
+  test("a file without decisions is closed at once", async () => {
+    await openWithDecisions(0);
+    expect(
+      screen.getByRole("link", { name: "Review the rows" }),
+    ).toHaveAttribute("href", "#/review");
+    await userEvent.click(button("Close a.csv"));
+    expect(await screen.findByText("No files are open.")).toBeVisible();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
 });

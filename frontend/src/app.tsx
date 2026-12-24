@@ -14,11 +14,13 @@ import { AccountsPage } from "@/pages/accounts-page";
 import { CategoriesPage } from "@/pages/categories-page";
 import { MappingPage } from "@/pages/mapping-page";
 import { PayeesPage } from "@/pages/payees-page";
+import { ReviewPage } from "@/pages/review-page";
 import { SettingsPage } from "@/pages/settings-page";
 import { StartPage } from "@/pages/start-page";
 
 const CONTENT: Record<PageName, () => React.ReactNode> = {
   Start: StartPage,
+  Review: ReviewPage,
   Accounts: AccountsPage,
   Payees: PayeesPage,
   Categories: CategoriesPage,

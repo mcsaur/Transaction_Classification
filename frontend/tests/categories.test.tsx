@@ -519,6 +519,7 @@ describe("deleting", () => {
 
   test.each([
     [409, "CATEGORY_IN_USE", /something uses it\. Archive or merge it instead/],
+    [409, "CONFIRMED_ROWS_USE_IT", /a row that you confirmed has it/],
     [412, "OLD_REVISION", /because the category was changed in another tab/],
   ])("says why it was not possible: %i %s", async (status, code, reason) => {
     refuseWith(status, code);

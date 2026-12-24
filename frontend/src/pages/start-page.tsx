@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { OpenFileCard } from "@/components/open-file-card";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { canHaveFiles, useAccounts } from "@/lib/accounts";
 import type { Account, Session } from "@/lib/api";
@@ -114,6 +114,7 @@ function OpenFiles({ session, accounts }: OpenFilesProps) {
           <OpenFileCard
             key={file.id}
             file={file}
+            revision={session.revision}
             // An account that was switched off later is still shown where it is used.
             accounts={accounts.filter(
               (account) =>
@@ -124,7 +125,10 @@ function OpenFiles({ session, accounts }: OpenFilesProps) {
         ))}
       </ul>
       {session.accounts.length > 0 && (
-        <AccountTotals session={session} accounts={accounts} />
+        <>
+          <AccountTotals session={session} accounts={accounts} />
+          <LinkButton href="#/review">Review the rows</LinkButton>
+        </>
       )}
       <Finish session={session} />
     </>

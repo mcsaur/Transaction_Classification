@@ -121,7 +121,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 | `several_texts` | Several payees have the same text |
 | `no_cash_payee`, `several_cash_payees` | Cash, but there is no payee of that kind, or more than one |
 
-**Rows of the review.** Everything in the filter is optional: `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the suggested one), `bank_category`, and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time.
+**Rows of the review.** Everything in the filter is optional: `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the confirmed or suggested one), `is_before_changeover`, `bank_category`, and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time. `is_before_changeover` says that the row is older than the changeover date of its account and never exported, even if it was confirmed before the date was set; `confirmed_before_changeover` counts those confirmed rows.
 
 | `state` | Meaning |
 |---|---|

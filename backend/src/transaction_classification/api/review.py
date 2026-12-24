@@ -48,6 +48,8 @@ class RowsToFind(BaseModel):
     has_category: bool | None = None
     payee_id: Id | None = None
     category_id: Id | None = None
+    # Whether the row is older than the changeover date of its account.
+    is_before_changeover: bool | None = None
     bank_category: SearchText | None = None
     # Part of a text from the bank or of the name of the payee.
     text: SearchText | None = None
@@ -100,6 +102,8 @@ class RowAnswer(TransactionAnswer):
     category: RowCategoryAnswer
     # Never confirmed together with others unless the user selected it.
     asks_each_time: bool
+    # Older than the changeover date of its account, so it is never exported.
+    is_before_changeover: bool
     # Only for a confirmed row.
     decision: DecisionAnswer | None
     # Whether payee, type and category are known, so that the user only has to agree.
@@ -127,6 +131,8 @@ class RowsAnswer(BaseModel):
     found: int
     # All open rows, whatever the filter says.
     states: list[StateCount]
+    # How many of the confirmed rows are not exported, because the changeover date was set later.
+    confirmed_before_changeover: int
     # How many steps can be taken back.
     undo_steps: int
 
@@ -200,6 +206,7 @@ def review_routes(session: Session) -> APIRouter:
             rows=[_row(review, one) for one in found[wanted.offset : wanted.offset + wanted.limit]],
             found=len(found),
             states=[StateCount(state=one, rows=states[one]) for one in RowState if one in states],
+            confirmed_before_changeover=review.confirmed_before_changeover(),
             undo_steps=session.undo_steps,
         )
 
@@ -244,6 +251,7 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
             candidates=[_category(review, one) for one in row.category.candidates],
         ),
         asks_each_time=row.asks_each_time,
+        is_before_changeover=row.is_before_changeover,
         decision=_decision(review, row) if row.state is RowState.CONFIRMED else None,
         can_be_confirmed=review.can_be_confirmed(row),
         type_with_category={

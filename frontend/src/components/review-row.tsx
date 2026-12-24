@@ -1,0 +1,149 @@
+import { Check, CircleAlert, CircleHelp, CircleSlash } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import type { ReviewRow } from "@/lib/api";
+import {
+  ACTION_NAMES,
+  canBeDecided,
+  canDo,
+  describeCategory,
+  showSigned,
+  STATE_NAMES,
+  whyNotExported,
+  type RowAction,
+  type RowState,
+} from "@/lib/review";
+import { describePayee } from "@/lib/row-payees";
+import { TYPE_NAMES, whyThisType } from "@/lib/transaction-types";
+import { cn } from "@/lib/utils";
+
+const ACTIONS = Object.keys(ACTION_NAMES) as RowAction[];
+
+/** The icon of each state. Color is never the only signal. */
+const LOOKS: Record<RowState, { Icon: typeof Check; colors: string }> = {
+  needs_review: {
+    Icon: CircleAlert,
+    colors: "bg-review-background text-review",
+  },
+  confirmed: { Icon: Check, colors: "bg-ready-background text-ready" },
+  marked_unknown: {
+    Icon: CircleHelp,
+    colors: "bg-review-background text-review",
+  },
+  left_out: { Icon: CircleSlash, colors: "bg-accent" },
+  before_changeover: { Icon: CircleSlash, colors: "bg-accent" },
+};
+
+interface ReviewRowItemProps {
+  row: ReviewRow;
+  accountName: string;
+  isSelected: boolean;
+  onSelect: (isSelected: boolean) => void;
+  isBusy: boolean;
+  onDecide: (action: RowAction) => void;
+}
+
+/** One transaction: what the bank wrote, what the program makes of it and why. */
+export function ReviewRowItem({
+  row,
+  accountName,
+  isSelected,
+  onSelect,
+  isBusy,
+  onDecide,
+}: ReviewRowItemProps) {
+  const { decision } = row;
+  const { Icon, colors } = LOOKS[row.state];
+  const notExported = whyNotExported(row);
+  const actions = ACTIONS.filter((action) => canDo(row, action));
+  return (
+    <li
+      className={cn(
+        "flex gap-3 rounded-lg border bg-card p-4",
+        isSelected && "border-primary",
+      )}
+    >
+      {canBeDecided(row) && (
+        <input
+          type="checkbox"
+          aria-label={`Select ${row.original_text}, ${row.date}, ${showSigned(row)}`}
+          checked={isSelected}
+          onChange={(event) => {
+            onSelect(event.currentTarget.checked);
+          }}
+          className="mt-0.5 size-5 shrink-0 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        />
+      )}
+      <div className="flex min-w-0 grow flex-col gap-2 text-sm">
+        <div className="flex items-start justify-between gap-4">
+          <p className="min-w-0 text-base font-medium break-words">
+            {row.original_text}
+          </p>
+          <p className="text-base font-medium whitespace-nowrap tabular-nums">
+            {showSigned(row)}
+          </p>
+        </div>
+        <p className="text-muted-foreground">
+          {row.date}, {accountName}. Cleaned up: {row.cleaned_text}
+          {row.bank_category !== null &&
+            `. The bank's category: ${row.bank_category}`}
+        </p>
+        <p>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 font-medium",
+              colors,
+            )}
+          >
+            <Icon aria-hidden className="size-4" />
+            {STATE_NAMES[row.state]}
+          </span>
+        </p>
+        {notExported && <p className="font-medium">{notExported}</p>}
+        {row.returned_because && (
+          <p className="font-medium">
+            {row.returned_because === "payee_deleted"
+              ? "Back in review, because its payee was deleted."
+              : "Back in review, because its category was deleted."}
+          </p>
+        )}
+        <ul className="flex flex-col gap-1">
+          <li>
+            <span className="font-medium">
+              {TYPE_NAMES[decision?.type ?? row.type]}.
+            </span>{" "}
+            {decision
+              ? "You confirmed it."
+              : whyThisType(row.type, row.type_reason)}
+          </li>
+          <li>
+            {decision
+              ? `Payee: ${decision.payee.name}${decision.payee.id === null ? " (only for this row)" : ""}.`
+              : row.payee && describePayee(row.payee)}
+            {row.asks_each_time && " You are asked about this payee each time."}
+          </li>
+          <li>{describeCategory(row)}</li>
+        </ul>
+        {actions.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {actions.map((action) => (
+              <Button
+                key={action}
+                size="sm"
+                variant={action === "confirm" ? "default" : "outline"}
+                aria-label={`${ACTION_NAMES[action]}: ${row.original_text}`}
+                disabled={isBusy}
+                focusableWhenDisabled
+                onClick={() => {
+                  onDecide(action);
+                }}
+              >
+                {ACTION_NAMES[action]}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
