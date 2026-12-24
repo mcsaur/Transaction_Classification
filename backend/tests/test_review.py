@@ -124,6 +124,7 @@ def test_a_row_comes_with_everything_that_was_found_out(page: TestClient) -> Non
         "reason": "one_possible",
         "candidates": [{"id": food, "name": "Food", "parent_name": "Animals"}],
         "archived_match": None,
+        "day": None,
     }
     assert row["file_id"] == page.get(SESSION).json()["files"][0]["id"]
     assert {

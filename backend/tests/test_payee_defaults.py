@@ -49,7 +49,7 @@ from transaction_classification.core.types import Direction, TransactionType
 OUT, IN = Direction.MONEY_OUT, Direction.MONEY_IN
 SPENDING, REFUND = TransactionType.EXPENSE, TransactionType.REFUND
 DEFAULTS = "/api/v1/payee-defaults"
-NOTHING = {"rows_back_to_review": 0, "became_ready": 0}
+NOTHING = {"rows_back_to_review": 0, "became_ready": 0, "back_because": []}
 
 
 @pytest.fixture(autouse=True)

@@ -134,7 +134,7 @@ These kinds of category suit a type. This holds for automatic steps and for the 
 
 So the repayment of a friend goes to the category of the purchase (OD-28). All other types stay as they are. If the user chose the type, it stays with another category too. If a category does not suit, the page says why and offers the type that suits, which changes only with a click. Income is never offered for a refund.
 
-So a transfer never becomes spending by itself. A refund goes to the category of the original purchase. If that is unknown, suggest the payee's usual category and ask. Whether a loan payment is interest or repayment cannot be seen in the text and is not guessed.
+So a transfer never becomes spending by itself. A refund goes to the category of the original purchase, as far as the program can find it (§8.2). Whether a loan payment is interest or repayment cannot be seen in the text and is not guessed.
 
 ## 5. Recognizing the payee
 
@@ -219,7 +219,7 @@ A correction offers "just this one" (selected at first; "just these" for several
 - **Rules win:** with the gas station rule above, CAD 8.75 at Mobil is suggested as snacks and CAD 60.00 is gas.
 - **Changing it:** the payee page lists all choices. The user can choose another category or type, switch a choice off, or delete it. The page offers only what suits the direction, and never changes the type by itself. A new one for the same payee, direction and account replaces the old one, also one that is switched off.
 - **Deleting it:** the program does not ask first, but offers to bring the choice back exactly as it was, also with its day, the layout's type, and switched off. The offer ends when the user leaves or reloads the page. A newer choice for the same payee, direction and account is never overwritten. Deleting the payee also ends the offer.
-- **After each of these actions** (saving, switching off or on, deleting, bringing back), the program says how many open rows became ready and how many went back to review. If the choice is in use and still sends rows back, it also says why: the category is archived, or the layout gives the rows another type. If no row changed, it says nothing about rows.
+- **After each of these actions** (saving, switching off or on, deleting, bringing back), the program says how many open rows became ready and how many went back to review. If the choice is in use and still sends rows back, it also says why: the category is archived, the layout gives the rows another type, or the user bought something for the same amount in another category (§8.2). If no row changed, it says nothing about rows.
 - **Undo:** the rows are as before at once. Then the page offers to remove the choice, or to bring back the one that it replaced. A new payee and its text stay, and the page says so.
 - **An archived category:** the choice stays saved but makes nothing ready, and the row says why.
 
@@ -242,6 +242,17 @@ For stores that sell everything, the page says that one category may not fit.
 1. The payee's possible categories that are in use and suit the type (§4.1). One is suggested; several are shown as a choice.
 2. The bank's category, if the user mapped it to one of their own, and if the payee gives none that suits. It has to suit the type too. If several of the payee suit, the user chooses among them. Good for confirming many rows at once, but never automatic, because banks are sometimes wrong.
 
+**For a refund,** the purchase that it pays back comes first, even before an "always" choice for refunds (owner decision, 2026-12-24, [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)):
+
+- It is a purchase in the open files with the same payee, account and amount, on the day of the refund or before, that is confirmed or ready. One that only has a suggestion does not count. Its category must be for spending and in use.
+- It only fills in the row. An "always" choice for refunds still makes the row ready if it has the same category, or if no purchase fits. If they differ, the row stays in review with the category of the purchase, and shows the choice too. "Select all" leaves it out. A row that was ready can go back to review this way, when the user confirms the purchase.
+- If there are several such purchases with different categories, nothing is suggested, and the user chooses, also with an "always" choice.
+- Another amount gives nothing, because a store can sell everything.
+
+If no purchase fits and there is no choice for refunds, the "always" choice or default for purchases from the payee, which is for money out, comes before the two sources above. It never makes a refund ready.
+
+If money comes in and the type is unknown, the row stays as it is, but it says what it would be as a refund, and the form offers that with one button, for example "Refund to Food". This also counts the sources above. The type changes only when the user agrees.
+
 ### 8.3 Looking up a store
 
 A name does not always say what a store sells: something that sounds like a restaurant can be another kind of shop. Three ways to find out, in this order:
@@ -263,6 +274,7 @@ Once the user has chosen "always", the answer is saved with the payee, and nobod
 | Automatic rule | Ready |
 | "Always" choice | Ready, unless undoing could not bring back what the user had decided about the row: then it needs review |
 | "Always" choice, but the layout gives another type (§8.1); default of a payee that is asked about each time | Needs review, filled in |
+| "Always" choice for refunds, but the purchase has another category (§8.2) | Needs review, with the category of the purchase; both are shown |
 | Rule with `suggest`, hint or bank category | Needs review, with a suggestion |
 | Rules disagree | Needs review, with both results |
 | Nothing found, or type unknown | Needs review |

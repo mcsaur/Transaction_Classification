@@ -5,7 +5,7 @@ import { Field } from "@/components/field";
 import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import type { Account, Payee, PayeeDefault } from "@/lib/api";
-import { nameOf, useCategories, useNewestCategories } from "@/lib/categories";
+import { nameOf, useCategories } from "@/lib/categories";
 import {
   describeChoice,
   describeException,
@@ -143,8 +143,8 @@ export function DeletedChoices({
               <p>Deleted: {described}</p>
               <p className="text-muted-foreground">
                 {!choice.is_active && "It was switched off. "}
-                {whatRowsDid(rows, categories)} You can bring it back until you
-                leave this page.
+                {whatRowsDid(rows)} You can bring it back until you leave this
+                page.
               </p>
             </div>
             <Button
@@ -190,7 +190,6 @@ export function ChoiceForm({
   onCancel: () => void;
 }) {
   const { data: categories = [] } = useCategories();
-  const newestCategories = useNewestCategories();
   const { mutateAsync } = useChangeChoice();
   const form = useForm<ChoiceValues>({
     defaultValues: { category: choice.category_id, type: choice.type },
@@ -221,7 +220,7 @@ export function ChoiceForm({
       else setError("root", { message: whyNotSaved(error, "The choice") });
       return;
     }
-    onSaved(whatWasDone("save", payee, saved, newestCategories()));
+    onSaved(whatWasDone("save", payee, saved));
   }
 
   return (

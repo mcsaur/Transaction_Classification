@@ -4,8 +4,9 @@ Nothing here makes a row ready: a possible category is only suggested. For "alwa
 core/choices.py. Rules follow (M6).
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from enum import StrEnum
 
 from transaction_classification.core.categories import CategoryKind
@@ -45,7 +46,12 @@ class CategoryReason(StrEnum):
     ONE_POSSIBLE = "one_possible"
     # The payee gives no category, but the user chose one for the category of the bank.
     BANK_CATEGORY = "bank_category"
+    # For a refund: what the user bought from this payee for the same amount.
+    SAME_PURCHASE = "same_purchase"
+    # For a refund: what the user chose for purchases from this payee.
+    PURCHASE_CHOICE = "purchase_choice"
     # The rows with these reasons have no suggested category.
+    SEVERAL_PURCHASES = "several_purchases"
     SEVERAL_POSSIBLE = "several_possible"
     NO_PAYEE = "no_payee"
     TYPE_UNKNOWN = "type_unknown"
@@ -73,6 +79,8 @@ class RowCategory:
     candidates: tuple[str, ...] = ()
     # The user chose this one for the category of the bank, but archived it. So it is not suggested.
     archived_match: str | None = None
+    # When the user bought something, or chose the category for purchases. Only for a refund.
+    day: date | None = None
 
     @property
     def category_id(self) -> str | None:
@@ -98,6 +106,29 @@ def suggest_category(
     if found.candidates:
         return found
     return RowCategory(CategoryReason.BANK_CATEGORY, (from_bank.id,))
+
+
+@dataclass(frozen=True)
+class Purchase:
+    """The category of a purchase and its day."""
+
+    category_id: str
+    day: date
+
+
+def purchase_paid_back(day: date, same_amount: Iterable[Purchase]) -> RowCategory | None:
+    """Return the category of what a refund of this day pays back. None: no purchase fits.
+
+    same_amount are the purchases from the payee for the same amount. Another amount says nothing,
+    because a store can sell everything.
+    """
+    before = sorted((one for one in same_amount if one.day <= day), key=lambda one: one.day)
+    if not before:
+        return None
+    ids = tuple(dict.fromkeys(one.category_id for one in before))
+    if len(ids) > 1:
+        return RowCategory(CategoryReason.SEVERAL_PURCHASES, ids)
+    return RowCategory(CategoryReason.SAME_PURCHASE, ids, day=before[-1].day)
 
 
 def _is_suitable(category: PossibleCategory, row_type: TransactionType) -> bool:

@@ -23,16 +23,24 @@ A store can sell several kinds of goods, so one category per store is not enough
 
 1. the user's choice for this row,
 2. a rule for the account, then a general rule, each by priority,
-3. an "always" choice, for one account before all accounts. A default for a payee that is asked about each time has the same place, but only fills in the row,
-4. the possible categories of the payee,
-5. the bank's category, if the user matched it to one of their own,
-6. otherwise the row stays in review.
+3. for a refund, the purchase with the same payee and amount (owner, 2026-12-24),
+4. an "always" choice, for one account before all accounts. A default for a payee that is asked about each time has the same place, but only fills in the row,
+5. the possible categories of the payee,
+6. the bank's category, if the user matched it to one of their own,
+7. otherwise the row stays in review.
 
 Rules of equal rank with different results go to review. A condition about something that is missing is never true.
 
 **What makes a row ready without a question.** Only what the user ordered: a rule marked as automatic, or an "always" choice. Everything else is a suggestion. With an "always" choice or a default, a payee that is asked about each time never makes a row ready. Whether an automatic rule may do so is left to M6, together with OD-09.
 
 **An "always" choice must not hide something else.** It remembers which type the bank's layout gave the row for which the user made it. If the layout gives a later row another type, which is not the type of the choice either, the choice is only filled in and the row stays in review. An assumed or unknown type does not count as another one. The row shows both types. "Select all" leaves such a row out, as for payees that are asked about each time; the user can still select it.
+
+**What a refund pays back** (owner, 2026-12-24):
+
+- Only an earlier purchase that is confirmed or ready counts, never one that only has a suggestion.
+- Several such purchases with different categories give no suggestion. The user chooses.
+- By itself, the match only fills in the row. An "always" choice for refunds makes the row ready only if it has the same category as the purchase, or if no purchase matches. If they differ, the row stays in review and shows both.
+- The place of this step relative to rules is decided in M6, with OD-09.
 
 **What the program may suggest** depends on the type. A transfer never becomes spending by itself, and a refund never becomes income.
 

@@ -17,6 +17,7 @@ from transaction_classification.application.payee_defaults import (
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
 from transaction_classification.core.categories import CategoryKind
+from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.review import suitable_types
 from transaction_classification.core.types import Direction, TransactionType
 
@@ -71,6 +72,8 @@ class RowChangesAnswer(BaseModel):
     # Rows that were ready and are not any more, and the other way round.
     rows_back_to_review: int
     became_ready: int
+    # Why, if a choice still fills in the rows that went back or is archived.
+    back_because: list[ChoiceEffect]
 
 
 class ChangedChoiceAnswer(PayeeDefaultAnswer, RowChangesAnswer):

@@ -3,8 +3,9 @@
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 
 from transaction_classification.application.bank_categories import (
@@ -26,14 +27,16 @@ from transaction_classification.core.payees import RowPayee
 from transaction_classification.core.review import (
     CategoryReason,
     PossibleCategory,
+    Purchase,
     RowCategory,
     RowState,
+    purchase_paid_back,
     suggest_category,
     suits,
     type_with_category,
 )
 from transaction_classification.core.transactions import BankTransaction
-from transaction_classification.core.types import TransactionType
+from transaction_classification.core.types import Direction, TransactionType
 
 
 class ReturnReason(StrEnum):
@@ -91,12 +94,16 @@ class ReviewRow(OpenRow):
     # Never exported, even if the user confirmed it before the date was set.
     is_before_changeover: bool
     choice: RowChoice | None
+    # The category if the row turns out to be a refund. Only for money in of an unknown type.
+    as_refund: RowCategory | None = None
 
     @property
     def _filled_in(self) -> TransactionType | None:
         """Return the type of the choice for the payee, if it counts."""
         if self.choice is None or self.choice.effect is ChoiceEffect.ARCHIVED:
             return None
+        if self.choice.effect is ChoiceEffect.OTHER_PURCHASE:
+            return TransactionType.REFUND
         return self.choice.default.type
 
     @property
@@ -314,9 +321,93 @@ def review(
                 choice=choice,
             )
         )
+    found = _with_refunds(found, usable, chosen, possible, of_bank)
     # Rows of one day stay in the order of the files.
     found.sort(key=lambda one: one.transaction.date)
     return Review(revision, tuple(found), in_use, category_of)
+
+
+def _with_refunds(
+    rows: Sequence[ReviewRow],
+    categories: Mapping[str, PossibleCategory],
+    chosen: PayeeDefaultsInUse,
+    possible: Mapping[str, Sequence[PossibleCategory]],
+    of_bank: BankCategoriesInUse,
+) -> list[ReviewRow]:
+    """Add what refunds pay back. It never makes a row ready, and can keep one from being ready.
+
+    For this, all other rows must be known. Only purchases that the user decided, or ordered with
+    an "always" choice, count.
+    """
+
+    def can_be_refunded(row_type: TransactionType, category_id: str | None) -> bool:
+        category = categories.get(category_id or "")
+        return (
+            row_type in (TransactionType.EXPENSE, TransactionType.FEE)
+            and category is not None
+            and category.is_active
+            and category.kind is CategoryKind.EXPENSE
+        )
+
+    purchases: dict[tuple[str, str, Decimal], list[Purchase]] = {}
+    for row in rows:
+        bought = row.transaction
+        if (
+            row.state in (RowState.CONFIRMED, RowState.READY)
+            and bought.type_decision.direction is Direction.MONEY_OUT
+            and row.payee_id
+            and row.category_id
+            and can_be_refunded(row.type, row.category_id)
+        ):
+            place = (row.payee_id, row.account_id, -bought.amount)
+            purchases.setdefault(place, []).append(Purchase(row.category_id, bought.date))
+
+    def with_refund(row: ReviewRow) -> ReviewRow:
+        transaction, payee_id = row.transaction, row.payee.payee_id
+        found = transaction.type_decision
+        if payee_id is None or found.direction is not Direction.MONEY_IN:
+            return row
+        place = (payee_id, row.account_id, transaction.amount)
+        paid_back = purchase_paid_back(transaction.date, purchases.get(place, ()))
+        if row.choice is not None and row.choice.effect is not ChoiceEffect.ARCHIVED:
+            choice = row.choice.default
+            is_refund = TransactionType.REFUND in (found.type, choice.type)
+            if not is_refund or not paid_back or paid_back.category_id == choice.category_id:
+                return row
+            # The purchase is stronger than the choice, but the user decides.
+            return replace(
+                row,
+                category=paid_back,
+                choice=replace(row.choice, effect=ChoiceEffect.OTHER_PURCHASE),
+                state=RowState.NEEDS_REVIEW if row.state is RowState.READY else row.state,
+            )
+        if found.type is TransactionType.REFUND:
+            original = paid_back or of_choice(row, payee_id)
+            return replace(row, category=original) if original else row
+        if found.type is not TransactionType.UNKNOWN:
+            return row
+        # The type stays unknown until the user agrees.
+        original = (
+            paid_back
+            or of_choice(row, payee_id)
+            or suggest_category(
+                TransactionType.REFUND,
+                possible[payee_id],
+                categories.get(of_bank.of(row.account_id, transaction) or ""),
+            )
+        )
+        return replace(row, as_refund=original) if original.category_id else row
+
+    def of_choice(row: ReviewRow, payee_id: str) -> RowCategory | None:
+        """Return the category that the user chose for purchases from the payee."""
+        choice = chosen.of(payee_id, Direction.MONEY_OUT, row.account_id)
+        if choice is None or not can_be_refunded(choice.type, choice.category_id):
+            return None
+        return RowCategory(
+            CategoryReason.PURCHASE_CHOICE, (choice.category_id,), day=choice.created_on
+        )
+
+    return [with_refund(row) for row in rows]
 
 
 def _state(row: OpenRow, *, is_before_changeover: bool, is_ready: bool) -> RowState:

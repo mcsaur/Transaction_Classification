@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+First part of M4-03: the original category of a refund (FIN-28).
+
+- A refund gets the category of an earlier purchase from the same payee for the same amount, if that is confirmed or ready. Otherwise the "always" choice for purchases or the possible categories of the payee count. The row says why.
+- Owner decision (ADR-006): the purchase comes before an "always" choice for refunds. If they differ, the row stays in review and shows both.
+- If money comes in and the type is unknown, the form offers "Refund to …" with one button.
+- Corrected (Taxonomy Design §6.2, Engine Design §4.1): the program cannot know the category "last used" for a payee, because it stores no transactions.
+- After a change of a choice, the program says itself why rows went back to review, now also because of a purchase.
+- New in the API: `as_refund`, `day`, `back_because`, the reasons `same_purchase`, `purchase_choice` and `several_purchases`, and the effect `other_purchase`.
+
 More about the "always" choices on the Payees page (M4-02).
 
 - Saving, switching, deleting and bringing back a choice all say in the same words how many open rows became ready, how many went back to review, and why. If no row changed, the message stays short. `PATCH`, `DELETE` and `bring-back` answer with both numbers.

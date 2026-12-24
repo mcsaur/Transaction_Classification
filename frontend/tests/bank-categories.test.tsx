@@ -69,6 +69,7 @@ const FROM_BANK: ReviewRow["category"] = {
   reason: "bank_category",
   candidates: [{ id: "food", name: "Food", parent_name: null }],
   archived_match: null,
+  day: null,
 };
 
 /** A match that stays at the old bank. */
@@ -501,6 +502,7 @@ describe("in the review", () => {
       reason: "no_payee",
       candidates: [],
       archived_match: { id: "old", name: "Old", parent_name: null },
+      day: null,
     } as const;
     const why =
       "You matched the bank's category to Old, but it is archived, so it is not suggested.";
@@ -553,6 +555,7 @@ describe("in the review", () => {
           reason: "no_payee",
           candidates: [],
           archived_match: id ? { id, name: id, parent_name: null } : null,
+          day: null,
         },
       });
     expect(archivedMatchOf([row("a"), row("a")])?.id).toBe("a");

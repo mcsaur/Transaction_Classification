@@ -1,10 +1,16 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { Account, ReviewRow } from "@/lib/api";
-import { describeCategory, showSigned, whatWasUndone } from "@/lib/review";
+import { typeOf } from "@/lib/correction";
+import {
+  describeCategory,
+  needsOwnLook,
+  showSigned,
+  whatWasUndone,
+} from "@/lib/review";
 
 import {
   FakeProgram,
@@ -465,6 +471,7 @@ describe("something changed", () => {
               reason: "one_possible",
               candidates: [FOOD],
               archived_match: null,
+              day: null,
             },
           }
         : one,
@@ -666,7 +673,7 @@ describe("UI-02", () => {
 });
 
 describe("in words", () => {
-  test.each<[Omit<ReviewRow["category"], "archived_match">, string]>([
+  test.each<[Omit<ReviewRow["category"], "archived_match" | "day">, string]>([
     [
       { reason: "one_possible", candidates: [FOOD] },
       "Suggested category: Food. It is the only one of this payee that suits the type.",
@@ -695,8 +702,65 @@ describe("in words", () => {
       "No category yet: no possible category of this payee suits the type.",
     ],
   ])("%o", (found, sentence) => {
-    const category = { ...found, archived_match: null };
+    const category = { ...found, archived_match: null, day: null };
     expect(describeCategory(reviewRow("1", { category }))).toBe(sentence);
+  });
+
+  const refundOf = (
+    reason: ReviewRow["category"]["reason"],
+    day: string | null = null,
+  ) => ({ reason, candidates: [FOOD], archived_match: null, day });
+  const BOUGHT = "You bought something for the same amount here on 2 October.";
+  const NO_TYPE = "No category yet, because the type is not known.";
+
+  test("a refund says what it pays back", () => {
+    vi.setSystemTime(new Date("2026-12-24T12:00:00"));
+    const said = (category: ReviewRow["category"]) =>
+      describeCategory(reviewRow("1", { category }));
+    expect(said(refundOf("same_purchase", "2026-10-02"))).toBe(
+      `Suggested category: Food. ${BOUGHT}`,
+    );
+    expect(said(refundOf("purchase_choice", "2026-10-02"))).toBe(
+      "Suggested category: Food. You chose it for purchases here on 2 October.",
+    );
+    const PETS = { id: "2", name: "Pets", parent_name: null };
+    const several = { ...refundOf("several_purchases") };
+    expect(said({ ...several, candidates: [FOOD, PETS] })).toBe(
+      "No category yet: you bought something for the same amount here in several categories (Food, Pets).",
+    );
+    vi.useRealTimers();
+  });
+
+  test("a row of an unknown type says what it would be as a refund", () => {
+    vi.setSystemTime(new Date("2026-12-24T12:00:00"));
+    const category = { ...refundOf("type_unknown"), candidates: [] };
+    const as_refund = refundOf("same_purchase", "2026-10-02");
+    expect(describeCategory(reviewRow("1", { category, as_refund }))).toBe(
+      `${NO_TYPE} If it is a refund: Food. ${BOUGHT}`,
+    );
+    vi.useRealTimers();
+  });
+
+  test("a purchase and a choice that differ are both shown", () => {
+    vi.setSystemTime(new Date("2026-12-24T12:00:00"));
+    const row = reviewRow("1", {
+      type: "refund",
+      category: refundOf("same_purchase", "2026-10-02"),
+      choice: {
+        id: "choice",
+        type: "refund",
+        category: { id: "fun", name: "Fun", parent_name: null },
+        is_for_account: false,
+        created_on: "2026-10-01",
+        effect: "other_purchase",
+      },
+    });
+    expect(describeCategory(row)).toBe(
+      `Suggested category: Food. ${BOUGHT} Your choice is different: you chose Fun for Example Store on 1 October.`,
+    );
+    expect(needsOwnLook(row)).toBe(true);
+    expect(typeOf({ ...row, type: "unknown" })).toBe("refund");
+    vi.useRealTimers();
   });
 
   test("amounts show whether money came in", () => {

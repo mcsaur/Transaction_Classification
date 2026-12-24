@@ -364,6 +364,7 @@ def test_a_mapped_category_is_suggested_and_never_confirmed(page: TestClient) ->
         "reason": "bank_category",
         "candidates": [{"id": food, "name": "Food", "parent_name": None}],
         "archived_match": None,
+        "day": None,
     }
     assert (first["state"], first["can_be_confirmed"]) == ("needs_review", False)
     assert second["category"]["reason"] == "no_payee"
@@ -403,6 +404,7 @@ def test_an_archived_category_is_named_but_not_suggested(page: TestClient) -> No
         "reason": "no_payee",
         "candidates": [],
         "archived_match": {"id": food, "name": "Food", "parent_name": None},
+        "day": None,
     }
 
 

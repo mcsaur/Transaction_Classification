@@ -12,6 +12,8 @@ class ChoiceEffect(StrEnum):
     # Only filled in, and the user still has to agree:
     OTHER_TYPE = "other_type"  # the bank's layout says that the row is something else
     ASKS_EACH_TIME = "asks_each_time"
+    # What a refund pays back has another category (core/review.py). That one is filled in.
+    OTHER_PURCHASE = "other_purchase"
     # Its category was archived since then, so the choice does nothing.
     ARCHIVED = "archived"
 

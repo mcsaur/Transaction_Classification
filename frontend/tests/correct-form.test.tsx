@@ -4,7 +4,7 @@ import axe from "axe-core";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Category, Payee, ReviewRow } from "@/lib/api";
-import { KEEP, startValues, typesWith } from "@/lib/correction";
+import { KEEP, refundOf, startValues, typesWith } from "@/lib/correction";
 
 import { FakeProgram, incompleteRow, openPage, reviewRow } from "./program";
 
@@ -376,6 +376,55 @@ describe("a typed name", () => {
   });
 });
 
+describe("a refund of an unknown type", () => {
+  const asRefund = (id: string, name: string): ReviewRow["as_refund"] => ({
+    reason: "purchase_choice",
+    candidates: [{ id, name, parent_name: null }],
+    archived_match: null,
+    day: null,
+  });
+  const unknown = (id: string, other: Partial<ReviewRow> = {}) => ({
+    ...moneyIn(id),
+    type: "unknown" as const,
+    payee: reviewRow(id).payee,
+    as_refund: asRefund("food", "Food"),
+    ...other,
+  });
+
+  test("FIN-28: one button takes the category, and the user still confirms", async () => {
+    await correct(unknown("1"));
+    expect(screen.getByText("You chose it for purchases here.")).toBeVisible();
+    expect(chosen("Category")).toBe("Choose");
+    await userEvent.click(button("Refund to Food"));
+    expect(chosen("Category")).toBe("Food");
+    expect(field("Category")).toHaveFocus();
+    expect(
+      screen.getByText("The category sets the type: Refund."),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Refund to/ })).toBeNull();
+    expect(sent()).toEqual([]);
+    await confirm();
+    await screen.findByText("1 row corrected and confirmed.");
+    expect(sent()).toEqual([
+      { row_ids: ["1"], action: "correct", category_id: "food" },
+    ]);
+  });
+
+  test("another payee or a category of the user ends the offer", async () => {
+    await correct(unknown("1"));
+    await choose("Payee", "Another name, only for this");
+    expect(screen.queryByRole("button", { name: /^Refund to/ })).toBeNull();
+  });
+
+  test("several rows need the same category", () => {
+    const [a, b] = [unknown("1"), unknown("2")];
+    const other = unknown("3", { as_refund: asRefund("fun", "Fun") });
+    expect(refundOf([a, b])?.category.id).toBe("food");
+    expect(refundOf([a, other])).toBeNull();
+    expect(refundOf([a, unknown("4", { as_refund: null })])).toBeNull();
+  });
+});
+
 describe("the type", () => {
   test("FIN-27: a repayment becomes a refund, and the form says so before", async () => {
     await correct(moneyIn("1"));
@@ -660,6 +709,7 @@ describe("something changed", () => {
           reason: "none_chosen",
           candidates: [],
           archived_match: null,
+          day: null,
         },
       }),
     ];

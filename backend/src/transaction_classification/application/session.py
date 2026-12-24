@@ -417,13 +417,12 @@ class Session:
         Both can happen at once: a choice for one account is stronger than one for all.
         """
         with self._lock:
-            before = self._ready_rows()
+            before = {one.id for one in self.review().rows if one.state is RowState.READY}
             result = act()
-            now = self._ready_rows()
-            return result, RowChanges(len(before - now), len(now - before))
-
-    def _ready_rows(self) -> set[str]:
-        return {one.id for one in self.review().rows if one.state is RowState.READY}
+            rows = self.review().rows
+            now = {one.id for one in rows if one.state is RowState.READY}
+            effects = {one.choice.effect for one in rows if one.choice and one.id in before - now}
+            return result, RowChanges(len(before - now), len(now - before), tuple(sorted(effects)))
 
     def payees_in_use(self) -> PayeesInUse:
         """Return what decides the payee of a row now.

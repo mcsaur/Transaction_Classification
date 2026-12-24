@@ -139,12 +139,17 @@ The category has one of these reasons:
 | `payee_default` | The user chose it for this payee with "always" or as default. `choice` says more |
 | `one_possible` | One possible category of the payee suits the type. It is suggested |
 | `bank_category` | The payee gives no category, but the user mapped the category of the bank. It is suggested |
+| `same_purchase` | Only for a refund: the user bought something from this payee for the same amount, on `day`. It is suggested |
+| `purchase_choice` | Only for a refund: the user chose it for purchases from this payee, on `day`. It is suggested |
+| `several_purchases` | Only for a refund: there are purchases for the same amount in several categories. `candidates` lists them, and the user chooses |
 | `several_possible` | Several do. `candidates` lists them, and the user chooses |
 | `no_payee`, `type_unknown` | The payee or the type is not known |
 | `none_chosen` | The payee has no possible categories |
 | `none_suitable` | They are archived or do not suit the type (Engine Design §4.1) |
 
 `archived_match` is the category that the user mapped to the category of the bank, if it suits the type but is archived. It is never a suggestion, and the page uses it to say why there is none.
+
+`as_refund` has the same form as `category`. It says what the row would get as a refund, if money came in, the type is unknown and exactly one category fits. Otherwise it is null. It is never used by itself: choosing its category makes the row a refund.
 
 `choice` is the "always" choice or default for the payee, the direction and the account of the row, or null. One for the account is stronger than one for all. It has `id`, `type`, `category`, `is_for_account`, `created_on` and its `effect` (Engine Design §8.1):
 
@@ -153,6 +158,7 @@ The category has one of these reasons:
 | `ready` | The row is ready |
 | `other_type` | Filled in, but the layout says that the row is something else. `type` of the row is still that of the layout, so that the page can show both. "Select all" leaves the row out |
 | `asks_each_time` | Filled in, because the payee is asked about each time |
+| `other_purchase` | The row is a refund, and what it pays back has another category, or several have. The choice is only shown; `category` has the purchase. "Select all" leaves the row out |
 | `archived` | The category is archived. The choice does nothing, and the row is treated as if it had none |
 
 Filled in means that confirming the row without changes takes the type and the category of the choice. The filters `type` and `category_id` use them too.
@@ -335,7 +341,7 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 
 `POST` replaces the choice for the same payee, direction and account.
 
-`PATCH`, `DELETE` and `POST …/bring-back` answer with `rows_back_to_review` and `became_ready`: how many open rows are not ready any more, and how many are now. Except for `DELETE`, the changed choice is in the answer too.
+`PATCH`, `DELETE` and `POST …/bring-back` answer with `rows_back_to_review` and `became_ready`: how many open rows are not ready any more, and how many are now. `back_because` lists the effects (§3) that a choice has now on the rows that went back. Except for `DELETE`, the changed choice is in the answer too.
 
 `POST …/bring-back` saves the deleted choice again exactly as it was, with the same `id`. The program remembers deleted choices only in memory, until it stops or their payee is deleted. If their category was merged since then, they get the new one. No `If-Match` is needed, because nothing is ever replaced: `CHOICE_EXISTS` if there is another one for the same payee, direction and account, `UNKNOWN_CATEGORY` if the category was deleted, `NOT_FOUND` if the payee was deleted or the choice is back already.
 

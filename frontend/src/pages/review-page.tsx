@@ -20,6 +20,7 @@ import {
   canBeDecided,
   canDo,
   findFrom,
+  isOtherPurchase,
   isOtherType,
   needsOwnLook,
   PAGE_SIZE,
@@ -561,7 +562,8 @@ function Selection({
   const possible = rows.filter(canBeDecided);
   const toSelect = possible.filter((row) => !needsOwnLook(row));
   const others = possible.filter(isOtherType).length;
-  const asked = possible.length - toSelect.length - others;
+  const differ = possible.filter(isOtherPurchase).length;
+  const asked = possible.length - toSelect.length - others - differ;
   const correctable = selected.filter(canBeCorrected).length;
   const incomplete = selected.filter((row) => !canDo(row, "confirm")).length;
   const actions = (Object.keys(ACTION_NAMES) as RowAction[]).filter(
@@ -634,6 +636,13 @@ function Selection({
         <p className="text-sm text-muted-foreground">
           {count(others, "row")} with another type than you chose for the payee.
           "Select all" leaves {others === 1 ? "it" : "them"} out.
+        </p>
+      )}
+      {differ > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {count(differ, "refund")} of a purchase with another category than you
+          chose for the payee. "Select all" leaves{" "}
+          {differ === 1 ? "it" : "them"} out.
         </p>
       )}
       {asked > 0 && (
