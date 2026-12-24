@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TypedDict
 
+from transaction_classification.application.payees import NewAlias, NewPayee
 from transaction_classification.core.types import Direction, TransactionType
 
 
@@ -36,6 +37,29 @@ class PayeeDefault(NewPayeeDefault):
     created_on: date
     # Its changes count as changes of the payee, like those of a text.
     payee_revision: int
+
+
+@dataclass(frozen=True)
+class ChoiceToSave:
+    """A choice with everything that is needed to recognize its payee next time."""
+
+    choice: NewPayeeDefault
+    # If the payee is not saved yet. Its ID in the choice does not count then.
+    new_payee: NewPayee | None
+    # Otherwise the revision of the payee, and perhaps another text for it.
+    payee_revision: int
+    text: NewAlias | None
+
+
+@dataclass(frozen=True)
+class SavedChoice:
+    """What was saved together, and what it replaced. Undoing can bring that back."""
+
+    choice: PayeeDefault
+    # The former choice for the same place, exactly as it was, perhaps switched off.
+    replaced: PayeeDefault | None
+    is_new_payee: bool
+    has_new_text: bool
 
 
 class PayeeDefaultChange(TypedDict, total=False):

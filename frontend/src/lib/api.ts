@@ -43,8 +43,10 @@ export type RowsToFind = Partial<components["schemas"]["RowsToFind"]>;
 export type FoundRows = components["schemas"]["RowsAnswer"];
 export type ReviewRow = components["schemas"]["RowAnswer"];
 export type Decision = components["schemas"]["RowsToDecide"];
-export type Decided = components["schemas"]["ChangedRows"];
+export type Decided = components["schemas"]["DecidedRows"];
 export type Undone = components["schemas"]["UndoneRows"];
+export type UndoneChoice = components["schemas"]["UndoneChoice"];
+type ChoiceTakenBack = components["schemas"]["ChoiceTakenBack"];
 type Problem = components["schemas"]["Problem"];
 
 /** The program refuses changes without this header. Other websites cannot send it. */
@@ -310,6 +312,15 @@ export async function undoDecision(revision: number): Promise<Undone> {
     headers: { ...CHANGE, "If-Match": `"${String(revision)}"` },
   });
   return (await answer.json()) as Undone;
+}
+
+/** Takes back the "always" choice that was saved with the step that was just undone. */
+export async function undoChoice(revision: number): Promise<ChoiceTakenBack> {
+  const answer = await ask("/session/undo-choice", {
+    method: "POST",
+    headers: { ...CHANGE, "If-Match": `"${String(revision)}"` },
+  });
+  return (await answer.json()) as ChoiceTakenBack;
 }
 
 /** Returns the open files and their totals. */

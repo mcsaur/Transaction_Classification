@@ -70,7 +70,7 @@ Codes so far. An existing code never changes its meaning.
 | `CATEGORY_NAME_TAKEN`, `CATEGORY_NAME_TAKEN_BY_ARCHIVED`, `WRONG_PARENT`, `ARCHIVED_PARENT`, `CATEGORY_IN_USE`, `CATEGORIES_EXIST` | 409 |
 | `UNKNOWN_CATEGORY`, `ARCHIVED_CATEGORY`, `CANNOT_MERGE` | 409 |
 | `WRONG_BANK_CATEGORY` | 422 |
-| `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT` | 409 |
+| `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT`, `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING`, `PAYEE_NOT_RECOGNIZED` | 409 |
 | `FILES_ARE_OPEN` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
@@ -99,6 +99,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 | `POST /session/rows` | The open rows by date, each once, with original and cleaned text, type, payee and category, each with its reason and candidates. The filter is in the body, because it can contain a name (see below). Changes nothing |
 | `POST /session/decisions` | Decide one or more rows (§3.1) |
 | `POST /session/undo` | Take back the latest decision of this session |
+| `POST /session/undo-choice` | Then also take back the "always" choice that was saved with it (§3.1) |
 | `GET /session/transfers` | Paired, proposed and waiting transfers |
 | `POST /session/transfers/{id}/decision` | Confirm or reject a proposal, name the other account, or write it as an ordinary row |
 | `POST /session/export-preview` | Counts, totals per account, warnings and what blocks the export |
@@ -186,12 +187,26 @@ Filled in means that confirming the row without changes takes the type and the c
 | `CATEGORY_DOES_NOT_SUIT` | The category does not suit the type (Engine Design §4.1) |
 | `ROW_CANNOT_BE_DECIDED` | The row is before the changeover date, or is left out and was not put back, or the other way round |
 | `PAYEE_NAME_TAKEN` | A saved payee has the name. It is chosen by its `id` |
-| `NOTHING_TO_UNDO` | No step is left |
+| `NOTHING_TO_UNDO` | No step is left, or no choice to take back |
 | `CONFIRMED_ROWS_USE_IT` | When deleting a payee or category that a confirmed row has |
 
 **In each row,** `decision` has what the user confirmed, next to what the program finds now. `can_be_confirmed` says whether only an agreement is missing. `type_with_category` gives the type that each kind of category leads to, or `null` if it is refused, so that the page can show it before. If the user chose the type of a confirmed row, it stays, and only categories that suit it are possible. `suitable_types` lists the types that the user can choose with each kind. `fitting_type` is the one type to offer if a category does not suit, or `null`; the page does not offer income for a refund.
 
-**Later.** With `remember` (M4-02), payee, identifying text and choice are saved together, the other open rows are classified again, and the answer says how many became ready. `POST /session/try-text` shows before saving if the text would take rows from another payee. Only a text that another payee has already is refused, with `TEXT_TAKEN`, as on the Payees page. For a payment from or to a person, `correct` can carry `purpose` (M4-03): `repays_purchase`, `between_friends`, `own_share` or `gift` (Taxonomy Design §6.3).
+**"Always for this payee".** With `remember`, a correction also saves the "always" choice for its payee, direction, type and category (Engine Design §8.1), or the default if the payee is asked about each time. Payee, text and choice are saved together or not at all, and if something is refused, nothing is decided either. The revision of the session is enough. `became_ready` says how many other rows are ready now. `remember` can be empty, `{}`, and be the only value.
+
+| Field of `remember` | Rule |
+|---|---|
+| `kind` | The kind of a payee that is not saved yet; without it, `PAYEE_KIND_MISSING`. Ignored for a saved payee |
+| `text` | `match`, `text` and `institution`, as on the Payees page. Needed if the program would not recognize the payee of each row without it: `PAYEE_NOT_RECOGNIZED` |
+| `only_this_account` | `true` for the account of the rows only. Otherwise for all |
+
+Several rows need the same payee, direction, type and category, and the same account if it is only for one: `ROWS_NOT_ALIKE`. It also stands for a row in which no money moved. `layout_type` of the choice comes from the rows; an assumed type counts only if there is no other. If the layout gave the rows several types, the first one counts, and later rows like the others stay in review.
+
+**Taking a choice back.** `POST /session/undo` restores the rows at once. If the step saved a choice that still exists, the answer describes it in `choice`, with the one that it `replaced`; `is_new_payee` and `has_new_text` say what stays in any case. `POST /session/undo-choice` then removes it. The replaced one comes back exactly as it was, also switched off, with its day and `id`; after a merge with the category that stays, and not at all if its category was deleted. The offer ends with the next decision, the next undo, or a change of the open files.
+
+`POST /session/try-text` shows before saving if the text would take rows from another payee. Only a text that another payee has already is refused, with `TEXT_TAKEN`, as on the Payees page.
+
+**Later.** For a payment from or to a person, `correct` can carry `purpose` (M4-03): `repays_purchase`, `between_friends`, `own_share` or `gift` (Taxonomy Design §6.3).
 
 ### 3.2 Export
 

@@ -249,7 +249,7 @@ def test_rows_are_confirmed_together_as_they_are_shown(page: TestClient, food: s
 
     done = decide(page, rows[:2], "confirm")
 
-    assert done == {"revision": before + 1, "rows": 2, "undo_steps": 1}
+    assert done == {"revision": before + 1, "rows": 2, "undo_steps": 1, "became_ready": 0}
     found = find(page)
     assert (found["revision"], found["undo_steps"]) == (before + 1, 1)
     assert states(page) == ["confirmed", "confirmed", "needs_review"]
@@ -516,6 +516,7 @@ def test_undo_takes_back_one_step_after_another(page: TestClient, food: str) -> 
             "rows": [2, 2, 1][left],
             "undo_steps": left,
             "returned": 0,
+            "choice": None,
         }
         assert states(page) == seen[left]
     assert find(page)["rows"] == rows

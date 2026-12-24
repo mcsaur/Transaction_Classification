@@ -543,6 +543,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/undo-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Choice
+         * @description Take back the "always" choice of the step that was just undone.
+         */
+        post: operations["undo_choice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quit": {
         parameters: {
             query?: never;
@@ -826,23 +846,32 @@ export interface components {
             texts?: components["schemas"]["BankRenameAnswer"] | null;
         };
         /**
-         * ChangedRows
-         * @description What a decision did.
-         */
-        ChangedRows: {
-            /** Revision */
-            revision: number;
-            /** Rows */
-            rows: number;
-            /** Undo Steps */
-            undo_steps: number;
-        };
-        /**
          * ChoiceEffect
          * @description What the choice for a payee does to a row. A code never changes its meaning.
          * @enum {string}
          */
         ChoiceEffect: "ready" | "other_type" | "asks_each_time" | "archived";
+        /**
+         * ChoiceTakenBack
+         * @description The revision after an "always" choice was taken back.
+         */
+        ChoiceTakenBack: {
+            /** Revision */
+            revision: number;
+        };
+        /**
+         * ChoiceToRemember
+         * @description Save the correction as an "always" choice for the payee, in the same step.
+         */
+        ChoiceToRemember: {
+            kind?: components["schemas"]["PayeeKind"] | null;
+            text?: components["schemas"]["AliasToAdd"] | null;
+            /**
+             * Only This Account
+             * @default false
+             */
+            only_this_account: boolean;
+        };
         /**
          * ColorMode
          * @description Light, dark or the same as the computer.
@@ -909,6 +938,20 @@ export interface components {
             id: string | null;
             /** Name */
             name: string;
+        };
+        /**
+         * DecidedRows
+         * @description What a decision did.
+         */
+        DecidedRows: {
+            /** Revision */
+            revision: number;
+            /** Rows */
+            rows: number;
+            /** Undo Steps */
+            undo_steps: number;
+            /** Became Ready */
+            became_ready: number;
         };
         /**
          * DecisionAnswer
@@ -1604,6 +1647,16 @@ export interface components {
          */
         Reference: "foreign_amount" | "store_number" | "masked_number" | "order_number" | "bill_code";
         /**
+         * ReplacedChoice
+         * @description The choice that a newer one replaced. It can come back exactly as it was.
+         */
+        ReplacedChoice: {
+            type: components["schemas"]["TransactionType"];
+            category: components["schemas"]["CategoryCandidate"];
+            /** Is Active */
+            is_active: boolean;
+        };
+        /**
          * ReturnReason
          * @description Why undoing did not bring back a decision. A code never changes its meaning.
          * @enum {string}
@@ -1748,6 +1801,7 @@ export interface components {
             type?: components["schemas"]["TransactionType"] | null;
             /** Category Id */
             category_id?: string | null;
+            remember?: components["schemas"]["ChoiceToRemember"] | null;
         };
         /**
          * RowsToFind
@@ -2073,6 +2127,22 @@ export interface components {
          */
         TypeSource: "profile_pattern" | "fallback" | "zero_amount";
         /**
+         * UndoneChoice
+         * @description The "always" choice that was saved with an undone step. It is still saved.
+         */
+        UndoneChoice: {
+            payee: components["schemas"]["DecidedPayee"];
+            type: components["schemas"]["TransactionType"];
+            category: components["schemas"]["CategoryCandidate"];
+            /** Is For Account */
+            is_for_account: boolean;
+            replaced: components["schemas"]["ReplacedChoice"] | null;
+            /** Is New Payee */
+            is_new_payee: boolean;
+            /** Has New Text */
+            has_new_text: boolean;
+        };
+        /**
          * UndoneRows
          * @description What undoing did.
          */
@@ -2085,6 +2155,7 @@ export interface components {
             undo_steps: number;
             /** Returned */
             returned: number;
+            choice: components["schemas"]["UndoneChoice"] | null;
         };
         /**
          * ValueProblem
@@ -2097,7 +2168,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -3528,7 +3599,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangedRows"];
+                    "application/json": components["schemas"]["DecidedRows"];
                 };
             };
             /** @description Any error */
@@ -3560,6 +3631,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UndoneRows"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_choice: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceTakenBack"];
                 };
             };
             /** @description Any error */

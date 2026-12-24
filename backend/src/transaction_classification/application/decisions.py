@@ -9,6 +9,7 @@ from transaction_classification.application.categories import (
     ArchivedCategoryError,
     UnknownCategoryError,
 )
+from transaction_classification.application.payee_defaults import SavedChoice
 from transaction_classification.application.payees import PayeeNameTakenError, PayeeNotFoundError
 from transaction_classification.application.review import (
     Decision,
@@ -135,19 +136,31 @@ def _payee(review: Review, row: ReviewRow, correction: Correction) -> tuple[str 
     return row.payee_id, row.payee_name
 
 
+@dataclass(frozen=True)
+class Step:
+    """What the user did at once."""
+
+    # What the rows had before.
+    before: Mapping[Place, Decision | None]
+    # The "always" choice that was saved with it, if there was one.
+    choice: SavedChoice | None = None
+
+
 class Decisions:
     """The decisions of the open session, and what they replaced. Only in memory."""
 
     def __init__(self) -> None:
         """Start without decisions."""
         self._now: dict[Place, Decision] = {}
-        # For each step, what the rows had before. The latest step is the last one.
-        self._before: deque[dict[Place, Decision | None]] = deque(maxlen=UNDO_STEPS)
+        # The latest one is the last one.
+        self._steps: deque[Step] = deque(maxlen=UNDO_STEPS)
+        # Saved with the step that was just taken back. The user can take it back too.
+        self.undone_choice: SavedChoice | None = None
 
     @property
     def steps(self) -> int:
         """Return how many steps can be taken back."""
-        return len(self._before)
+        return len(self._steps)
 
     def of(self, place: Place) -> Decision | None:
         """Return the decision about a row."""
@@ -158,37 +171,54 @@ class Decisions:
         decision = self._now.get(place)
         return decision is not None and decision.state is not RowState.NEEDS_REVIEW
 
-    def add(self, new: Mapping[Place, Decision]) -> int:
-        """Keep decisions as one step. Return how many rows changed."""
+    def add(self, new: Mapping[Place, Decision], choice: SavedChoice | None = None) -> int:
+        """Keep decisions as one step. Return how many rows changed.
+
+        With a choice, it is a step even if no row changed, so that the choice can be taken back.
+        """
         changed = {place: one for place, one in new.items() if self._now.get(place) != one}
-        if changed:
-            self._before.append({place: self._now.get(place) for place in changed})
+        concerned = new if choice else changed
+        if concerned:
+            self._steps.append(Step({place: self._now.get(place) for place in concerned}, choice))
             self._now |= changed
+        self.undone_choice = None
         return len(changed)
 
     def undo(self) -> tuple[Place, ...]:
         """Take back the latest step. Return its rows. Raise NothingToUndoError."""
-        if not self._before:
+        if not self._steps:
             raise NothingToUndoError
-        before = self._before.pop()
-        for place, decision in before.items():
+        step = self._steps.pop()
+        self.undone_choice = step.choice
+        for place, decision in step.before.items():
             if decision is None:
                 self._now.pop(place, None)
             else:
                 self._now[place] = decision
-        return tuple(before)
+        return tuple(step.before)
 
     def keep_only(self, open_places: Iterable[Place]) -> None:
         """Forget the decisions about rows that are not open any more, also for undoing."""
         still = set(open_places)
         self._now = {place: one for place, one in self._now.items() if place in still}
-        steps = ({p: one for p, one in step.items() if p in still} for step in self._before)
-        self._before = deque((step for step in steps if step), maxlen=UNDO_STEPS)
+        steps = (
+            Step({p: one for p, one in step.before.items() if p in still}, step.choice)
+            for step in self._steps
+        )
+        self._steps = deque((step for step in steps if step.before), maxlen=UNDO_STEPS)
+        self.undone_choice = None
 
     def merge(self, category_id: str, into_id: str) -> None:
         """Use the category that stays, also for undoing."""
         self._replace(
             lambda one: replace(one, category_id=into_id) if one.category_id == category_id else one
+        )
+        self._replace_choices(
+            lambda one: (
+                replace(one, replaced=replace(one.replaced, category_id=into_id))
+                if one.replaced and one.replaced.category_id == category_id
+                else one
+            )
         )
 
     def uses(self, *, payee_id: str | None = None, category_id: str | None = None) -> bool:
@@ -203,15 +233,34 @@ class Decisions:
         """Undoing no longer brings back this payee. The row goes back to review instead."""
         returned = Decision(RowState.NEEDS_REVIEW, returned_because=ReturnReason.PAYEE_DELETED)
         self._replace(lambda one: returned if one.payee_id == payee_id else one)
+        self._replace_choices(lambda one: None if one.choice.payee_id == payee_id else one)
 
     def forget_category(self, category_id: str) -> None:
         """Undoing no longer brings back this category. The row goes back to review instead."""
         returned = Decision(RowState.NEEDS_REVIEW, returned_because=ReturnReason.CATEGORY_DELETED)
         self._replace(lambda one: returned if one.category_id == category_id else one)
+        # The choice can still be removed, but the former one cannot come back.
+        self._replace_choices(
+            lambda one: (
+                replace(one, replaced=None)
+                if one.replaced and one.replaced.category_id == category_id
+                else one
+            )
+        )
 
     def _replace(self, new: Callable[[Decision], Decision]) -> None:
         self._now = {place: new(one) for place, one in self._now.items()}
-        self._before = deque(
-            ({place: one and new(one) for place, one in step.items()} for step in self._before),
+        self._steps = deque(
+            (
+                Step({place: one and new(one) for place, one in step.before.items()}, step.choice)
+                for step in self._steps
+            ),
             maxlen=UNDO_STEPS,
         )
+
+    def _replace_choices(self, new: Callable[[SavedChoice], SavedChoice | None]) -> None:
+        self._steps = deque(
+            (Step(step.before, step.choice and new(step.choice)) for step in self._steps),
+            maxlen=UNDO_STEPS,
+        )
+        self.undone_choice = self.undone_choice and new(self.undone_choice)
