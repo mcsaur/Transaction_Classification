@@ -151,6 +151,9 @@ class RowAnswer(TransactionAnswer):
     # Only for a refund, or what could be one, without a purchase of the same amount. The newest
     # first. The user chooses.
     earlier_purchases: list[EarlierPurchase]
+    # How many earlier purchases from the payee still need a review, if none can be chosen yet.
+    # null: the question does not come up.
+    purchases_in_review: int | None
     # The type and category are filled in, unless the effect says that the choice does nothing.
     # "type" is still what the bank's layout gave the row.
     choice: RowChoiceAnswer | None
@@ -421,6 +424,7 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         category=_row_category(review, row.category),
         as_refund=row.as_refund and _row_category(review, row.as_refund),
         earlier_purchases=[_purchase(review, one) for one in row.earlier_purchases],
+        purchases_in_review=row.purchases_in_review,
         choice=_choice(review, row),
         asks_each_time=row.asks_each_time,
         is_before_changeover=row.is_before_changeover,

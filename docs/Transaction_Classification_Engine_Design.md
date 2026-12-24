@@ -231,6 +231,14 @@ For stores that sell everything, the page says that one category may not fit.
 
 **People are asked about each time,** even when earlier payments all had the same category. Choosing "repays something I bought" makes the row a refund and asks for that category. The question can be turned off for one person, for example for a monthly shared bill.
 
+The form asks "What was this for?" with the answers in Taxonomy Design §6.3, and only with those that suit the direction. It also asks for a new payee that is saved as a person. An answer sets type and category, and the user still confirms the row:
+
+- For something the friend repays and for the user's own share, the user chooses the category.
+- The other answers use the categories of the starter list, found by their keys, so another name does not matter. If one is missing or archived, the form says so and the user chooses another one. The program never adds it.
+- Choosing a category without an answer is enough. The form then shows the answer that suits it, also for a default.
+- The answer itself is not sent or saved, only type and category.
+- For several rows, the form asks once, if money went in the same direction for all of them.
+
 **The same applies to payment services and checks deposited by phone,** because the bank text does not say what the money was for.
 
 **A default saves typing (owner decision, OD-38).** For a payee that is asked about each time, the correction offers "just this one" and "use as default" instead of "always". Later rows arrive with the default filled in and the status Needs review. The user accepts it with one key or click, or picks something else. Picking something else changes only this row; the default stays until the user sets a new one. "Confirm many" includes such a row only if the user selected it.
@@ -247,9 +255,11 @@ For stores that sell everything, the page says that one category may not fit.
 - It is a purchase in the open files with the same payee, account and amount, on the day of the refund or before, that is confirmed or ready. One that only has a suggestion does not count. Its category must be for spending and in use.
 - It only fills in the row. An "always" choice for refunds still makes the row ready if it has the same category, or if no purchase fits. If they differ, the row stays in review with the category of the purchase, and shows the choice too. "Select all" leaves it out. A row that was ready can go back to review this way, when the user confirms or corrects the purchase. The message then says how many refunds went back and why, also after undoing.
 - If there are several such purchases with different categories, nothing is suggested, and the user chooses, also with an "always" choice.
-- Another amount gives no suggestion, because a store can sell everything. The form then shows up to three earlier purchases from the same payee in the open files, the newest first, with date, amount and category. They are confirmed or ready too, but can be from another account, because a refund can arrive on another card; the form names that account. One click takes over the category, and the user still confirms the row. The form shows them for one row at a time, and also if money comes in and the type is unknown.
+- Another amount gives no suggestion, because a store can sell everything. The form then shows up to three earlier purchases from the same payee in the open files, the newest first, with date, amount and category. They are confirmed or ready too, but can be from another account, because a refund can arrive on another card; the form names that account. One click takes over the category, and the user still confirms the row. If there are none to choose from, the form says how many earlier purchases from the payee still need review, or that the open files have none. The form shows this for one row at a time, and also if money comes in and the type is unknown. Then it starts with "If this is a refund:", and says nothing if the open files have none, because the row can be anything, such as wages (owner decision, 2026-12-24).
 
 If no purchase fits and there is no choice for refunds, the "always" choice or default for purchases from the payee, which is for money out, comes before the two sources above (ADR-006). It never makes a refund ready.
+
+**Exception for people who are asked about each time** (§8.1; owner decision, 2026-12-24, ADR-006): neither the purchase with the same payee and amount nor the "always" choice or default for money out is used for a refund. They would suggest what the user sent to that person before, such as a gift, and not what the person repays. The form then also shows no earlier purchases and no sentence about them. An "always" choice or default for money in still works. The person's possible categories still count, and one is suggested if exactly one fits. Only the gift category (key `gifts.gifts`) is never suggested for money in, also not from the bank's category; the user can still choose it. If the question is turned off for the person, the exception does not apply.
 
 If money comes in and the type is unknown, the row stays as it is, but it says what it would be as a refund, and the form offers that with one button, for example "Refund to Food". This also counts the sources above. The type changes only when the user agrees.
 

@@ -1784,6 +1784,8 @@ export interface components {
             as_refund: components["schemas"]["RowCategoryAnswer"] | null;
             /** Earlier Purchases */
             earlier_purchases: components["schemas"]["EarlierPurchase"][];
+            /** Purchases In Review */
+            purchases_in_review: number | null;
             choice: components["schemas"]["RowChoiceAnswer"] | null;
             /** Asks Each Time */
             asks_each_time: boolean;

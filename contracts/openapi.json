@@ -5396,6 +5396,17 @@
             "type": "array",
             "title": "Earlier Purchases"
           },
+          "purchases_in_review": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchases In Review"
+          },
           "choice": {
             "anyOf": [
               {
@@ -5506,6 +5517,7 @@
           "category",
           "as_refund",
           "earlier_purchases",
+          "purchases_in_review",
           "choice",
           "asks_each_time",
           "is_before_changeover",

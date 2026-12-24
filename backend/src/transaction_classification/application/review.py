@@ -2,7 +2,7 @@
 
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -18,7 +18,7 @@ from transaction_classification.application.payee_defaults import (
     PayeeDefault,
     PayeeDefaultsInUse,
 )
-from transaction_classification.application.payees import Payee
+from transaction_classification.application.payees import Payee, PayeeKind
 from transaction_classification.application.row_payees import PayeesInUse, RowGroup
 from transaction_classification.application.settings import Account
 from transaction_classification.core.categories import CategoryKind
@@ -63,6 +63,9 @@ class Decision:
     returned_because: ReturnReason | None = None
 
 
+# The category for gifts to others in the starter list. The key stays, also with another name.
+GIFTS = "gifts.gifts"
+
 # How many earlier purchases a refund offers (owner, 2026-12-24).
 MOST_PURCHASES = 3
 
@@ -103,6 +106,8 @@ class ReviewRow(OpenRow):
     as_refund: RowCategory | None = None
     # Only for a refund, or what could be one, without a purchase of the same amount.
     earlier_purchases: tuple[ReviewRow, ...] = field(default=(), repr=False)
+    # Only if that would be useful but is empty: how many earlier purchases still need a review.
+    purchases_in_review: int | None = None
 
     @property
     def _filled_in(self) -> TransactionType | None:
@@ -280,6 +285,22 @@ def review(
     of_bank = BankCategoriesInUse(bank_categories, accounts)
     chosen = PayeeDefaultsInUse(defaults)
     asks = {one.id for one in payees if one.ask_each_time}
+    people = {one.id for one in payees if one.kind is PayeeKind.PERSON and one.ask_each_time}
+    gifts = {one.id for one in categories if one.template_key == GIFTS}
+
+    def suggest(row_type: TransactionType, row: OpenRow, payee_id: str | None) -> RowCategory:
+        """Return the category for a row of this type, from the payee or the bank."""
+        options = None if payee_id is None else possible[payee_id]
+        from_bank = usable.get(of_bank.of(row.account_id, row.transaction) or "")
+        direction = row.transaction.type_decision.direction
+        if payee_id in people and direction is Direction.MONEY_IN:
+            # What the person repays was no gift. The user can still choose that category.
+            options = tuple(
+                replace(one, is_active=False) if one.id in gifts else one for one in options or ()
+            )
+            from_bank = None if from_bank and from_bank.id in gifts else from_bank
+        return suggest_category(row_type, options, from_bank)
+
     changeover = {one.id: one.changeover_date for one in accounts}
     # Many rows have the same payee, so each question is answered once.
     payee_of: dict[RowGroup, RowPayee] = {}
@@ -307,11 +328,7 @@ def review(
         if choice is not None and choice.effect is not ChoiceEffect.ARCHIVED:
             category = RowCategory(CategoryReason.PAYEE_DEFAULT, (choice.default.category_id,))
         else:
-            category = suggest_category(
-                found_type.type,
-                None if payee.payee_id is None else possible[payee.payee_id],
-                usable.get(of_bank.of(row.account_id, transaction) or ""),
-            )
+            category = suggest(found_type.type, row, payee.payee_id)
         is_ready = choice is not None and choice.effect is ChoiceEffect.READY
         found.append(
             ReviewRow(
@@ -328,7 +345,7 @@ def review(
                 choice=choice,
             )
         )
-    found = _with_refunds(found, usable, chosen, possible, of_bank)
+    found = _with_refunds(found, usable, chosen, people, suggest)
     # Rows of one day stay in the order of the files.
     found.sort(key=lambda one: one.transaction.date)
     return Review(revision, tuple(found), in_use, category_of)
@@ -338,15 +355,16 @@ def _with_refunds(
     rows: Sequence[ReviewRow],
     categories: Mapping[str, PossibleCategory],
     chosen: PayeeDefaultsInUse,
-    possible: Mapping[str, Sequence[PossibleCategory]],
-    of_bank: BankCategoriesInUse,
+    people: Collection[str],
+    suggest: Callable[[TransactionType, OpenRow, str | None], RowCategory],
 ) -> list[ReviewRow]:
     """Add what refunds pay back, or purchases to choose from.
 
     It never makes a row ready, and can keep one from being ready.
 
     For this, all other rows must be known. Only purchases that the user decided, or ordered with
-    an "always" choice, count.
+    an "always" choice, count. What went to people who are asked about each time says nothing: they
+    repay something from a store, not what the user sent them, such as a gift.
     """
 
     def can_be_refunded(row_type: TransactionType, category_id: str | None) -> bool:
@@ -360,8 +378,11 @@ def _with_refunds(
 
     purchases: dict[tuple[str, str, Decimal], list[Purchase]] = {}
     of_payee: dict[str, list[ReviewRow]] = {}
+    in_review: dict[str, list[date]] = {}
     for row in rows:
         bought = row.transaction
+        if row.payee_id in people:
+            continue
         if (
             row.state in (RowState.CONFIRMED, RowState.READY)
             and bought.type_decision.direction is Direction.MONEY_OUT
@@ -372,6 +393,13 @@ def _with_refunds(
             place = (row.payee_id, row.account_id, -bought.amount)
             purchases.setdefault(place, []).append(Purchase(row.category_id, bought.date))
             of_payee.setdefault(row.payee_id, []).append(row)
+        elif (
+            row.state is RowState.NEEDS_REVIEW
+            and bought.type_decision.direction is Direction.MONEY_OUT
+            and row.payee_id
+            and row.type in (TransactionType.EXPENSE, TransactionType.FEE)
+        ):
+            in_review.setdefault(row.payee_id, []).append(bought.date)
     for bought_there in of_payee.values():
         bought_there.sort(key=lambda one: one.transaction.date, reverse=True)
 
@@ -380,6 +408,7 @@ def _with_refunds(
         transaction, payee_id = row.transaction, row.payee_id
         if (
             payee_id is None
+            or payee_id in people
             or transaction.type_decision.direction is not Direction.MONEY_IN
             or row.type not in (TransactionType.REFUND, TransactionType.UNKNOWN)
         ):
@@ -390,7 +419,10 @@ def _with_refunds(
         earlier = (
             one for one in of_payee.get(payee_id, ()) if one.transaction.date <= transaction.date
         )
-        return replace(row, earlier_purchases=tuple(islice(earlier, MOST_PURCHASES)))
+        if found := tuple(islice(earlier, MOST_PURCHASES)):
+            return replace(row, earlier_purchases=found)
+        waiting = sum(day <= transaction.date for day in in_review.get(payee_id, ()))
+        return replace(row, purchases_in_review=waiting)
 
     def with_refund(row: ReviewRow) -> ReviewRow:
         transaction, payee_id = row.transaction, row.payee.payee_id
@@ -418,18 +450,14 @@ def _with_refunds(
             return row
         # The type stays unknown until the user agrees.
         original = (
-            paid_back
-            or of_choice(row, payee_id)
-            or suggest_category(
-                TransactionType.REFUND,
-                possible[payee_id],
-                categories.get(of_bank.of(row.account_id, transaction) or ""),
-            )
+            paid_back or of_choice(row, payee_id) or suggest(TransactionType.REFUND, row, payee_id)
         )
         return replace(row, as_refund=original) if original.category_id else row
 
     def of_choice(row: ReviewRow, payee_id: str) -> RowCategory | None:
         """Return the category that the user chose for purchases from the payee."""
+        if payee_id in people:
+            return None
         choice = chosen.of(payee_id, Direction.MONEY_OUT, row.account_id)
         if choice is None or not can_be_refunded(choice.type, choice.category_id):
             return None

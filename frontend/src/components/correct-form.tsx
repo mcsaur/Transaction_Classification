@@ -8,6 +8,7 @@ import {
 } from "@/components/category-options";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
+import { PurposeFields } from "@/components/purpose-fields";
 import { EarlierPurchases } from "@/components/earlier-purchases";
 import {
   RememberFields,
@@ -39,6 +40,14 @@ import {
 import { usePayeeDefaults } from "@/lib/payee-defaults";
 import { usePayees, whyNoText } from "@/lib/payees";
 import {
+  answerOf,
+  answersFor,
+  isMissing,
+  maySuggest,
+  valuesFor,
+  type Purpose,
+} from "@/lib/purpose";
+import {
   choiceToReplace,
   describeLayoutTypes,
   describeReplaced,
@@ -60,6 +69,7 @@ import {
   useDecide,
   useRows,
   whatWentBack,
+  whyNoPurchases,
   whyNotDecided,
   withParent,
 } from "@/lib/review";
@@ -108,6 +118,7 @@ export function CorrectForm({
   const typeText = useId();
   // As soon as the user chooses a category, another payee does not change it.
   const [isCategoryChosen, setIsCategoryChosen] = useState(false);
+  const [lastAnswer, setLastAnswer] = useState<Purpose | null>(null);
 
   // Why the "always" choice was refused, and which button was used.
   const [refused, setRefused] = useState<{
@@ -149,17 +160,13 @@ export function CorrectForm({
   const [only] = rows.length === 1 ? rows : [];
   const archived = archivedMatchOf(rows);
 
+  const isAsShown =
+    values.payee === KEEP && [KEEP, "refund"].includes(values.type);
   // Only offered: the bank does not say that these rows are refunds.
-  const refund =
-    values.payee === KEEP && values.category === "" && values.type === KEEP
-      ? refundOf(rows)
-      : null;
+  const refund = isAsShown && values.category === "" ? refundOf(rows) : null;
 
   // Of another amount, so the program suggests nothing. The user can choose one of them.
-  const purchases =
-    only && values.payee === KEEP && values.type === KEEP
-      ? only.earlier_purchases
-      : [];
+  const purchases = isAsShown ? (only?.earlier_purchases ?? []) : [];
 
   function chooseCategory(id: string) {
     setValue("category", id);
@@ -185,6 +192,22 @@ export function CorrectForm({
   const replaced = choiceToReplace(defaults, owner, rows[0], onlyAccount);
   const [firstType] = types;
 
+  const isNewPayee = values.payee === OTHER && isAlways;
+  const answers = answersFor(rows, owner, isNewPayee ? values.kind : null);
+  const answer = answerOf(answers, rows, values, types, categories, lastAnswer);
+  const noPurchases = isAsShown && only ? whyNoPurchases(only) : null;
+
+  function answerWith(purpose: Purpose) {
+    const chosen = answers.find((one) => one.purpose === purpose);
+    if (!chosen) return;
+    const { type, category } = valuesFor(chosen, rows, values, categories);
+    setLastAnswer(purpose);
+    setValue("type", type);
+    setValue("category", category);
+    setIsCategoryChosen(true);
+    clearErrors(["type", "category"]);
+  }
+
   /** The rows that this payee does not recognize yet. Only they need a text. */
   function withoutText(owner: ChoiceOwner) {
     return rows.filter((row) => !isRecognized(row, owner, values.kind));
@@ -192,12 +215,16 @@ export function CorrectForm({
 
   /** The categories of a payee that suit all rows. */
   function suitableOf(payee: string) {
-    return categoriesOfPayee(payee, rows, payees, categories).filter(
-      ({ id }) => {
-        const types = typesWith(rows, { ...values, category: id }, categories);
-        return types && "types" in types;
-      },
-    );
+    const owner = ownerOf(rows, { ...values, payee }, payees);
+    return categoriesOfPayee(payee, rows, payees, categories).filter((one) => {
+      if (!maySuggest(one, rows, owner)) return false;
+      const types = typesWith(
+        rows,
+        { ...values, category: one.id },
+        categories,
+      );
+      return types && "types" in types;
+    });
   }
 
   /** Another payee has other categories, so an old suggestion does not stay. */
@@ -212,7 +239,12 @@ export function CorrectForm({
     // The category of the bank counts for every payee that gives none.
     if (
       suitable.length === 0 &&
-      rows.every((row) => row.category.reason === "bank_category")
+      rows.every((row) => row.category.reason === "bank_category") &&
+      rows.every((row) => {
+        const shown = categories.find((one) => one.id === categoryOf(row)?.id);
+        const owner = ownerOf(rows, { ...values, payee }, payees);
+        return !shown || maySuggest(shown, rows, owner);
+      })
     ) {
       setValue("category", possible.category);
       return;
@@ -446,6 +478,19 @@ export function CorrectForm({
           )}
         </div>
       )}
+      {answers.length > 0 && (
+        <PurposeFields
+          answers={answers}
+          chosen={answer?.purpose ?? null}
+          isSeveral={rows.length !== 1}
+          isMissing={
+            answer !== null &&
+            values.category === "" &&
+            isMissing(answer, categories)
+          }
+          onAnswer={answerWith}
+        />
+      )}
       <Field
         label="Category"
         hint={
@@ -518,6 +563,7 @@ export function CorrectForm({
           </Button>
         </div>
       )}
+      {noPurchases && <p className="text-sm">{noPurchases}</p>}
       {only && purchases.length > 0 && (
         <EarlierPurchases
           row={only}

@@ -132,7 +132,7 @@ A refund goes back to the category of the original purchase, not to income. Retu
 
 ### 6.3 Money between friends
 
-The bank text for a person-to-person payment names the person but not the reason, and the same friend can repay a purchase one week and lend money the next. The application therefore asks each time and offers these choices:
+The bank text for a person-to-person payment names the person but not the reason, and the same friend can repay a purchase one week and lend money the next. The application therefore asks each time and offers these choices (Engine Design §8.1):
 
 | What happened | Category | Effect on the budget |
 |---|---|---|
