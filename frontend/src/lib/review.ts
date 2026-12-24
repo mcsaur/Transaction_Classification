@@ -108,6 +108,10 @@ export function useDecide() {
   return useRowChange(
     ({ decision, revision }: { decision: Decision; revision: number }) =>
       decideRows(decision, revision),
+    ({ decision }) =>
+      decision.remember
+        ? ["payees", "payee-defaults", "names-without-payee"]
+        : [],
   );
 }
 
@@ -116,7 +120,7 @@ export function useUndo() {
 }
 
 export function useUndoChoice() {
-  return useRowChange(undoChoice, ["payees", "payee-defaults"]);
+  return useRowChange(undoChoice, () => ["payees", "payee-defaults"]);
 }
 
 /**
@@ -125,17 +129,17 @@ export function useUndoChoice() {
  */
 function useRowChange<What, Answer>(
   change: (what: What) => Promise<Answer>,
-  alsoChanged: string[] = [],
+  alsoChanged: (what: What) => string[] = () => [],
 ) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
-    onSettled: (_, error) => {
+    onSettled: (_, error, what) => {
       forgetSession(client); // the start page needs its new revision
       // After a refusal, another tab may have changed what the user can choose from.
       const changed = error
-        ? ["rows", "payees", "categories"]
-        : ["rows", ...alsoChanged];
+        ? ["rows", "payees", "categories", "payee-defaults"]
+        : ["rows", ...alsoChanged(what)];
       return Promise.all(
         changed.map((name) => client.invalidateQueries({ queryKey: [name] })),
       );

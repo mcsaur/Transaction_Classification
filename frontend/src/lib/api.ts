@@ -56,10 +56,13 @@ const JSON_BODY = { "Content-Type": "application/json" };
 /** Says by its code why something did not work. Never show or check the text of an answer. */
 export class ApiError extends Error {
   readonly code: Problem["code"] | "NO_ANSWER";
+  /** The open rows that are the reason, if it is not about all of them. */
+  readonly rowIds: string[];
 
-  constructor(code: ApiError["code"]) {
+  constructor(code: ApiError["code"], rowIds: string[] = []) {
     super(code);
     this.code = code;
+    this.rowIds = rowIds;
   }
 }
 
@@ -86,7 +89,7 @@ async function ask(path: Address, init?: RequestInit): Promise<Response> {
   } catch {
     // Not from the program's own code. The page cannot say more than that it did not work.
   }
-  throw new ApiError(problem.code ?? "UNEXPECTED_ERROR");
+  throw new ApiError(problem.code ?? "UNEXPECTED_ERROR", problem.row_ids);
 }
 
 export async function getPreferences(): Promise<Preferences> {

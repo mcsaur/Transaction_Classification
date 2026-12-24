@@ -331,7 +331,8 @@ export function ReviewPage() {
     <>
       <p className="text-muted-foreground">
         Check what the program found, and confirm or correct it. The program
-        knows a payee again next month if you add it on the page{" "}
+        knows a payee again next month if you choose "Always for this payee"
+        when you correct a row, or add it on the page{" "}
         <a href="#/payees" className="font-medium text-primary underline">
           Payees
         </a>

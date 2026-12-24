@@ -264,7 +264,8 @@ class Session:
             wanted = None
             if remember is not None:
                 wanted = choice_to_save(
-                    [(rows[one], new[places[one]]) for one in row_ids],
+                    # In the order of the list, not in the one in which the user selected them.
+                    [(row, new[places[row.id]]) for row in review.rows if row.id in set(row_ids)],
                     remember,
                     self._settings.payees(),
                     self._settings.accounts(),

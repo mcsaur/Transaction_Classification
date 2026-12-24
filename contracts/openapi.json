@@ -6138,6 +6138,14 @@
             },
             "title": "Errors",
             "type": "array"
+          },
+          "row_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Row Ids",
+            "type": "array"
           }
         },
         "required": [
