@@ -18,7 +18,7 @@ There are two groups: the **session** (open files, in memory) and the **settings
 | Amounts | Decimal text with `currency_code` beside it, for example `"-41.23"`. Never a JSON number |
 | Dates | `YYYY-MM-DD` |
 | Unknown fields | Refused in requests |
-| Errors | RFC 9457 problem details with a stable `code` |
+| Errors | RFC 9457 problem details with a stable `code`. In the contract, every address has `4XX` for a refused request and `default` for any other error |
 | Caching | `Cache-Control: no-store` on every answer |
 | Access | Session cookie from the start key, the right Host and Origin, and the header `X-TC-Request: 1` on every change ([Security](Transaction_Classification_Security_and_Privacy_Design.md) §4) |
 
@@ -95,7 +95,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 | `POST /session/files/{file_id}/preview` | Try a draft layout on a file without one. Answers with the columns, the first 20 rows as they are, suggested roles, the date formats that fit every date, whether the first line looks like a transaction, the different values of the status and category columns (at most 50, each at most 40 characters), the problems of the draft, and with an account the first 20 transactions, invalid rows and totals, the number of transactions per type, and for each pattern how many transactions fit it and how many it decides. The draft can contain `type_patterns` and `type_fallback` as in a layout. Changes nothing, so it needs no `If-Match` |
 | `DELETE /session/files/{file_id}` | Close one file and drop its rows |
 | `GET /session/names-without-payee` | The cleaned names that no payee has, the first 200. Each with its number of rows, the banks of its accounts (`null` for an account without a bank name), the name that the bank itself gives most often (`bank_payee`), and how many of its rows could be transfers (`possible_transfers`, the type `transfer_candidate`). Also how many open rows have a payee or not, by reason |
-| `POST /session/try-text` | What an identifying text would do to the open rows: how many fit, how many it would decide, their names (the first 50), and how many rows it would take from which payee. For a whole name, `shared_start` is a start that other names without a payee have too, with their number (Engine Design §5.1), otherwise `null`. The body is a text as in §4.2, for a new payee or with `payee_id`; `alias_id` is the text that it would replace. Saves and changes nothing |
+| `POST /session/try-text` | What an identifying text would do to the open rows: how many fit, how many it would decide, their names (the first 50, each with the other payees that have it now, `payees`), and how many rows it would take from which payee. `row_ids` are the rows that the user corrects: only the others are counted, and `chosen_not_recognized` says how many of these rows would not get the payee. For a whole name, `shared_start` is a start that other names without a payee have too, with their number (Engine Design §5.1), otherwise `null`. The body is a text as in §4.2, for a new payee or with `payee_id`; `alias_id` is the text that it would replace. Saves and changes nothing |
 | `POST /session/rows` | The open rows by date, each once, with original and cleaned text, type, payee and category, each with its reason and candidates. The filter is in the body, because it can contain a name (see below). Changes nothing |
 | `POST /session/decisions` | Decide one or more rows (§3.1) |
 | `POST /session/undo` | Take back the latest decision of this session |
@@ -365,7 +365,7 @@ sequenceDiagram
 
 | ID | Check |
 |---|---|
-| API-01 | The committed contract matches the code; the generated types compile |
+| API-01 | The committed contract matches the code; the generated types compile; the schemas use only words of JSON Schema, and every address says that it can refuse |
 | API-02 | Every error has the documented shape and code, and no row content appears in a log |
 | API-03 | Old and missing revisions are refused; nothing changes |
 | API-04 | A decision for several rows is applied completely or not at all |

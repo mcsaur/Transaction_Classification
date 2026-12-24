@@ -27,6 +27,8 @@ interface RememberFieldsProps {
   problem: string | null;
   /** The name to recognize, if the program does not know it yet. */
   found: NameWithoutPayee | null;
+  /** The rows that the form corrects. */
+  rowIds: string[];
   /** The account, if all rows are from the same one. */
   accountName: string | null;
   /** What else the user should know before saving. */
@@ -42,6 +44,7 @@ export function RememberFields({
   owner,
   problem,
   found,
+  rowIds,
   accountName,
   notes,
   onAlways,
@@ -112,6 +115,7 @@ export function RememberFields({
               </p>
               <TextFields
                 found={found}
+                rowIds={rowIds}
                 {...(owner.saved && { payeeId: owner.saved.id })}
               />
             </>

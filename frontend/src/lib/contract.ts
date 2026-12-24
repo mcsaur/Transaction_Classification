@@ -1325,14 +1325,16 @@ export interface components {
             into_id: string;
         };
         /**
-         * NameAnswer
-         * @description A cleaned text and how many open rows have it, each transaction once.
+         * NameThatFitsAnswer
+         * @description A name that a tried text fits.
          */
-        NameAnswer: {
+        NameThatFitsAnswer: {
             /** Name */
             name: string;
             /** Rows */
             rows: number;
+            /** Payees */
+            payees: string[];
         };
         /**
          * NameWithoutPayeeAnswer
@@ -1997,6 +1999,11 @@ export interface components {
             payee_id?: string | null;
             /** Alias Id */
             alias_id?: string | null;
+            /**
+             * Row Ids
+             * @default []
+             */
+            row_ids: string[];
         };
         /**
          * Theme
@@ -2058,11 +2065,13 @@ export interface components {
             /** Decides */
             decides: number;
             /** Names */
-            names: components["schemas"]["NameAnswer"][];
+            names: components["schemas"]["NameThatFitsAnswer"][];
             /** Names Not Shown */
             names_not_shown: number;
             /** Takes From */
             takes_from: components["schemas"]["TakenRows"][];
+            /** Chosen Not Recognized */
+            chosen_not_recognized: number;
             shared_start: components["schemas"]["SharedStartAnswer"] | null;
             /** Files Not Counted */
             files_not_counted: number;
@@ -2231,7 +2240,16 @@ export interface operations {
                     "application/json": components["schemas"]["AccountAnswer"][];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2264,7 +2282,16 @@ export interface operations {
                     "application/json": components["schemas"]["AccountAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2301,7 +2328,16 @@ export interface operations {
                     "application/json": components["schemas"]["ChangedAccountAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2336,7 +2372,16 @@ export interface operations {
                     "application/json": components["schemas"]["BankRenameAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2365,7 +2410,16 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryAnswer"][];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2398,7 +2452,16 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2429,7 +2492,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2466,7 +2538,16 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2503,7 +2584,16 @@ export interface operations {
                     "application/json": components["schemas"]["MergeAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2532,7 +2622,16 @@ export interface operations {
                     "application/json": components["schemas"]["StarterCategoryAnswer"][];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2561,7 +2660,16 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryAnswer"][];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2590,7 +2698,16 @@ export interface operations {
                     "application/json": components["schemas"]["MappingsAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2625,7 +2742,16 @@ export interface operations {
                     "application/json": components["schemas"]["MappingsAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2654,7 +2780,16 @@ export interface operations {
                     "application/json": components["schemas"]["OpenBankCategoriesAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2683,7 +2818,16 @@ export interface operations {
                     "application/json": components["schemas"]["LayoutAnswer"][];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2716,7 +2860,16 @@ export interface operations {
                     "application/json": components["schemas"]["LayoutAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2753,7 +2906,16 @@ export interface operations {
                     "application/json": components["schemas"]["LayoutAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2782,7 +2944,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeAnswer"][];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2815,7 +2986,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2846,7 +3026,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2883,7 +3072,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2920,7 +3118,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2954,7 +3161,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -2992,7 +3208,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3021,7 +3246,16 @@ export interface operations {
                     "application/json": components["schemas"]["CopiesAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3050,7 +3284,16 @@ export interface operations {
                     "application/json": components["schemas"]["CopiesAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3079,7 +3322,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeDefaultAnswer"][];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3114,7 +3366,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeDefaultAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3145,7 +3406,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3182,7 +3452,16 @@ export interface operations {
                     "application/json": components["schemas"]["PayeeDefaultAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3211,7 +3490,16 @@ export interface operations {
                     "application/json": components["schemas"]["PreferencesAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3246,7 +3534,16 @@ export interface operations {
                     "application/json": components["schemas"]["PreferencesAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3275,7 +3572,16 @@ export interface operations {
                     "application/json": components["schemas"]["SessionAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3306,7 +3612,16 @@ export interface operations {
                     "application/json": components["schemas"]["SessionAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3341,7 +3656,16 @@ export interface operations {
                     "application/json": components["schemas"]["SessionAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3372,7 +3696,16 @@ export interface operations {
                     "application/json": components["schemas"]["FileRows"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3405,7 +3738,16 @@ export interface operations {
                     "application/json": components["schemas"]["SessionAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3442,7 +3784,16 @@ export interface operations {
                     "application/json": components["schemas"]["SessionAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3477,7 +3828,16 @@ export interface operations {
                     "application/json": components["schemas"]["PreviewAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3506,7 +3866,16 @@ export interface operations {
                     "application/json": components["schemas"]["NamesAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3539,7 +3908,16 @@ export interface operations {
                     "application/json": components["schemas"]["TrialAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3572,7 +3950,16 @@ export interface operations {
                     "application/json": components["schemas"]["RowsAnswer"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3607,7 +3994,16 @@ export interface operations {
                     "application/json": components["schemas"]["DecidedRows"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3638,7 +4034,16 @@ export interface operations {
                     "application/json": components["schemas"]["UndoneRows"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3669,7 +4074,16 @@ export interface operations {
                     "application/json": components["schemas"]["ChoiceTakenBack"];
                 };
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -3698,7 +4112,16 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Any error */
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
             default: {
                 headers: {
                     [name: string]: unknown;

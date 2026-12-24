@@ -328,6 +328,7 @@ describe("a text", () => {
           text: "example pets",
           institution: "example bank",
           payee_id: "pets",
+          row_ids: [],
           alias_id: "text-1",
         },
       ]);
@@ -507,8 +508,8 @@ describe("trying a text", () => {
       fits: 3,
       decides: 2,
       names: [
-        { name: "pets 12", rows: 2 },
-        { name: "pets 13", rows: 1 },
+        { name: "pets 12", rows: 2, payees: [] },
+        { name: "pets 13", rows: 1, payees: ["Sam Sample"] },
       ],
       names_not_shown: 4,
       takes_from: [{ payee_id: "sam", payee_name: "Sam Sample", rows: 1 }],
@@ -522,6 +523,10 @@ describe("trying a text", () => {
     ).toBeVisible();
     const names = screen.getByRole("list", { name: "Names that fit" });
     expect(names).toHaveTextContent("pets 12 (2 rows)");
+    expect(names).toHaveTextContent(
+      "pets 13 (1 row) already belongs to Sam Sample",
+    );
+    expect(names.textContent.match(/belongs/g)).toHaveLength(1);
     expect(names).toHaveTextContent("and 4 more names");
     expect(screen.getByText("It takes 1 row from Sam Sample.")).toBeVisible();
     expect(screen.getByText(/1 open file not counted/)).toBeVisible();
@@ -549,7 +554,7 @@ describe("trying a text", () => {
     program.onTry = ({ text }: TextToTry) =>
       new Promise((resolve) => {
         const send = () => {
-          const names = [{ name: `fits ${text}`, rows: 1 }];
+          const names = [{ name: `fits ${text}`, rows: 1, payees: [] }];
           resolve(Response.json({ ...NO_ROWS, fits: 1, decides: 1, names }));
         };
         if (text === "one") late.push(send);

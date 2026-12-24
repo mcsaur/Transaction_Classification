@@ -3,7 +3,7 @@
 import threading
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 
 from transaction_classification.application.bank_categories import (
@@ -383,12 +383,17 @@ class Session:
         return count_bank_categories(rows, self._settings.accounts(), not_counted)
 
     def try_text(
-        self, new: NewAlias, payee_id: str | None = None, alias_id: str | None = None
+        self,
+        new: NewAlias,
+        payee_id: str | None = None,
+        alias_id: str | None = None,
+        chosen_ids: Collection[str] = (),
     ) -> TextTrial:
         """Say what an identifying text would do to the open rows. Saves and changes nothing.
 
         Without a payee, it is for a new one. alias_id is the text of this payee that it would
-        replace. Raise PayeeNotFoundError or WrongIdentifyingTextError.
+        replace. chosen_ids are the rows that the user corrects; those that are not open any more
+        do not count. Raise PayeeNotFoundError or WrongIdentifyingTextError.
         """
         payees = self._settings.payees()
         if payee_id is not None or alias_id is not None:
@@ -397,10 +402,17 @@ class Session:
                 raise PayeeNotFoundError
             if alias_id is not None and all(one.id != alias_id for one in payee.aliases):
                 raise PayeeNotFoundError
-        rows, files_not_counted = self._rows()
-        groups = Counter(group for group, _ in rows)
+        groups: Counter[RowGroup] = Counter()
+        chosen: Counter[RowGroup] = Counter()
+        with self._lock:
+            for place, (_, row) in self._rows_once().items():
+                group = RowGroup.of(place[0], row)
+                groups[group] += 1
+                if self._row_ids[place] in chosen_ids:
+                    chosen[group] += 1
+            not_counted = sum(file.content is None for file in self._files.values())
         accounts = self._settings.accounts()
-        return try_text(groups, payees, accounts, new, payee_id, alias_id, files_not_counted)
+        return try_text(groups, payees, accounts, new, payee_id, alias_id, not_counted, chosen)
 
     def _rows(self) -> tuple[list[tuple[RowGroup, BankTransaction]], int]:
         """Return the open rows with what decides their payee, each transaction once.

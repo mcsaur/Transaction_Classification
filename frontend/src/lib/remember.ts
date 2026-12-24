@@ -116,7 +116,10 @@ export function nameToRecognize(
   };
 }
 
-/** The longest start of all names that cuts no word and no number, or null. */
+/**
+ * The longest start of all names that ends with a whole word or number, or null. The last word of
+ * a name that the bank cut short is not a whole word if another name continues it.
+ */
 function sharedStart(names: string[]): string | null {
   const [first = [], ...others] = names.map((name) => Array.from(name));
   let length = 0;
@@ -127,10 +130,10 @@ function sharedStart(names: string[]): string | null {
     length += 1;
   for (; length >= SHORTEST_START; length -= 1) {
     const [before = "", after = ""] = first.slice(length - 1, length + 1);
-    if (before === " ") continue;
+    if (!/[\p{L}\p{M}\p{N}]/u.test(before)) continue; // a space, or a sign as in "#12"
     const cuts = [after, ...others.map((name) => name[length] ?? "")].some(
       (next) =>
-        (/\p{L}/u.test(before) && /\p{L}/u.test(next)) ||
+        (/[\p{L}\p{M}]/u.test(before) && /[\p{L}\p{M}]/u.test(next)) ||
         (/\p{N}/u.test(before) && /\p{N}/u.test(next)),
     );
     if (!cuts) return first.slice(0, length).join("");

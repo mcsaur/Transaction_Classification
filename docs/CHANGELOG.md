@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Corrections to the API contract, found with the Redocly linter. The program itself behaves as before.
+
+- The earliest changeover date was written as `ge`, which is not part of JSON Schema. It is now in the description of the field.
+- Every address has `4XX` for a refused request, beside `default` for any other error. The contract names the license.
+
+The API contract now says that every address needs the session cookie. The program already checked this; nothing changes in how it works.
+
+Addition to part 4 of M4-02: what a text would match besides the corrected rows.
+
+- The form to correct rows counts and lists only the other open rows that the text fits. It says before saving if a corrected row would not be recognized.
+- Names that already belong to another payee are marked, also on the Payees page.
+- A start that several names share ends at a whole word or number, never at a sign such as `#`.
+- New in the API, for `/session/try-text`: `row_ids`, `chosen_not_recognized`, and `payees` for each name.
+
 Fourth part of M4-02: the form to correct rows offers "Always for this payee".
 
 - "Just this one" is selected at first and saves nothing. "Always for this payee", or "Use as default" for a payee that is asked about each time, saves the choice. A new payee gets its kind and its text in the same step.

@@ -753,6 +753,7 @@ export const NO_ROWS: Trial = {
   names: [],
   names_not_shown: 0,
   takes_from: [],
+  chosen_not_recognized: 0,
   shared_start: null,
   files_not_counted: 0,
 };
