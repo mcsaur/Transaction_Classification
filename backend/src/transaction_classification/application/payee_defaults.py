@@ -71,10 +71,9 @@ class PayeeDefaultChange(TypedDict, total=False):
 
 
 @dataclass(frozen=True)
-class ChangedChoice:
-    """A changed choice, and how many open rows are not ready any more, or are now."""
+class RowChanges:
+    """How many open rows were ready and are not any more, and the other way round."""
 
-    choice: PayeeDefault
     rows_back_to_review: int
     became_ready: int
 

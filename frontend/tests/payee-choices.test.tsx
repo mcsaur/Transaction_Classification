@@ -4,7 +4,7 @@ import axe from "axe-core";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Account, Category, Payee, PayeeDefault } from "@/lib/api";
-import { whatSwitchingDid } from "@/lib/payee-defaults";
+import { whatRowsDid } from "@/lib/payee-defaults";
 
 import { FakeProgram, openPage, payeeDefault, refuse } from "./program";
 
@@ -219,74 +219,105 @@ describe("changing a choice", () => {
   });
 });
 
-test("switching says how many open rows it changed", async () => {
-  program.rowsOfChoice = 3;
-  await open();
-  await press(`Switch off choice: ${GENERAL}`);
-  expect(
-    await screen.findByText(
-      "The choice for Example Store was switched off. 3 open rows went back to review.",
-    ),
-  ).toBeVisible();
-  await press(`Switch on choice: ${GENERAL}`);
-  expect(
-    await screen.findByText(
-      "The choice for Example Store was switched on. 3 open rows became ready.",
-    ),
-  ).toBeVisible();
-  const said = (is_active: boolean, back: number, ready: number) =>
-    whatSwitchingDid(
-      {
-        is_active,
-        category_id: "food",
-        rows_back_to_review: back,
-        became_ready: ready,
-      },
-      [FOOD],
-    );
-  expect(said(false, 0, 0)).toBe("No open rows went back to review.");
-  expect(said(true, 0, 0)).toBe("No open rows became ready.");
-  expect(said(false, 0, 1)).toBe(
-    "No open rows went back to review. 1 open row became ready.",
-  );
-  expect(said(true, 1, 2)).toBe(
-    "2 open rows became ready. 1 open row went back to review, because the bank's layout gives it another type than this choice.",
-  );
-});
-
-describe("switching on a stronger choice that makes nothing ready", () => {
+describe("what a change did to the open rows", () => {
   const refund = "Money in, only Checking: Refund, Food";
+  const ARCHIVED =
+    "3 open rows went back to review, because the category of this choice is archived. Choose another category to make them ready.";
+  const OTHER_TYPE =
+    "3 open rows went back to review, because the bank's layout gives them another type than this choice.";
+  const does = (back: number, ready: number) => {
+    program.rowChanges = { rows_back_to_review: back, became_ready: ready };
+  };
 
-  async function switchOn() {
-    program.rowsOfChoice = 3;
-    program.isSwitchingOnWorse = true;
+  /** Does something with the choice for one account, and returns the message. */
+  const ACTIONS = {
+    "was switched on": async () => {
+      await press(`Switch on choice: ${refund}`);
+    },
+    "was switched off": async () => {
+      await press(`Switch off choice: ${refund}`);
+    },
+    "was deleted": async () => {
+      await press(`Delete choice: ${refund}`);
+    },
+    "is back as it was": async () => {
+      await press(`Bring back choice: ${refund}`);
+    },
+    "was saved": async () => {
+      await press("Save");
+    },
+  };
+  type Done = keyof typeof ACTIONS;
+  const inUse: Done[] = ["was switched on", "is back as it was", "was saved"];
+  const notInUse: Done[] = ["was switched off", "was deleted"];
+
+  async function prepare(done: Done) {
+    const is_active = done !== "was switched on";
     program.payeeDefaults = [
       payeeDefault("store", "food"),
-      { ...REFUND, is_active: false },
+      { ...REFUND, is_active },
     ];
     await open();
+    if (done === "is back as it was") {
+      await press(`Delete choice: ${refund}`);
+      await screen.findByText(/was deleted\.$/);
+    }
+    if (done === "was saved") await press(`Change choice: ${refund}`);
   }
 
-  test("says that its category is archived, also since a moment ago", async () => {
-    await switchOn();
-    // In another tab. This page still shows the category as it was.
+  const said = (done: Done, rows: string) =>
+    screen.findByText(`The choice for Example Store ${done}.${rows}`);
+
+  test.each([...inUse, ...notInUse])(
+    "%s: stays short if nothing changed",
+    async (done) => {
+      await prepare(done);
+      await ACTIONS[done]();
+      expect(await said(done, "")).toBeVisible();
+    },
+  );
+
+  test.each([...inUse, ...notInUse])("%s: says what is ready", async (done) => {
+    await prepare(done);
+    does(0, 2);
+    await ACTIONS[done]();
+    expect(await said(done, " 2 open rows became ready.")).toBeVisible();
+  });
+
+  test.each(inUse)("%s: says that the layout differs", async (done) => {
+    await prepare(done);
+    does(3, 0);
+    await ACTIONS[done]();
+    expect(await said(done, ` ${OTHER_TYPE}`)).toBeVisible();
+  });
+
+  test.each(inUse)("%s: says that the category is archived", async (done) => {
+    await prepare(done);
+    does(3, 0);
+    // A moment ago, in another tab. This page still shows the category as it was.
     program.categories = [{ ...FOOD, is_active: false }];
-    await press(`Switch on choice: ${refund}`);
+    await ACTIONS[done]();
+    expect(await said(done, ` ${ARCHIVED}`)).toBeVisible();
+  });
+
+  test.each(notInUse)("%s: needs no reason", async (done) => {
+    await prepare(done);
+    does(3, 1);
+    await ACTIONS[done]();
     expect(
-      await screen.findByText(
-        "The choice for Example Store was switched on. 3 open rows went back to review, because the category of this choice is archived. Choose another category to make them ready.",
+      await said(
+        done,
+        " 1 open row became ready. 3 open rows went back to review.",
       ),
     ).toBeVisible();
   });
 
-  test("says that the bank's layout gives another type", async () => {
-    await switchOn();
-    await press(`Switch on choice: ${refund}`);
-    expect(
-      await screen.findByText(
-        "The choice for Example Store was switched on. 3 open rows went back to review, because the bank's layout gives them another type than this choice.",
-      ),
-    ).toBeVisible();
+  test("one row is not several", () => {
+    const rows = { rows_back_to_review: 1, became_ready: 0 };
+    const choice = { is_active: true, category_id: "food" };
+    expect(whatRowsDid({ ...rows, ...choice }, [FOOD])).toBe(
+      "1 open row went back to review, because the bank's layout gives it another type than this choice.",
+    );
   });
 });
 
@@ -323,7 +354,7 @@ describe("bringing back a deleted choice", () => {
   const OFF = "2025-12-15";
 
   test("restores it, and says what happened to the rows", async () => {
-    program.rowsOfChoice = 3;
+    program.rowChanges = { rows_back_to_review: 3, became_ready: 0 };
     program.payeeDefaults = [
       { ...payeeDefault("store", "food"), is_active: false, created_on: OFF },
     ];
@@ -341,10 +372,11 @@ describe("bringing back a deleted choice", () => {
       `Deleted: ${GENERAL}It was switched off. 3 open rows went back to review. You can bring it back until you leave this page.`,
     );
 
+    program.rowChanges = { rows_back_to_review: 0, became_ready: 3 };
     await press(back);
     expect(
       await screen.findByText(
-        "The choice for Example Store is back as it was. 3 open rows ready again.",
+        "The choice for Example Store is back as it was. 3 open rows became ready.",
       ),
     ).toBeVisible();
     expect(choices()[0]).toContain("Chosen on 15 December 2025. Switched off.");
@@ -357,7 +389,7 @@ describe("bringing back a deleted choice", () => {
     await open();
     const refund = "Money in, only Checking: Refund, Food";
     await press(`Delete choice: ${GENERAL}`);
-    await screen.findByText(/No open rows went back to review\.$/);
+    await screen.findByText(/was deleted\.$/);
     await press(`Switch off choice: ${refund}`);
     await screen.findByText(/^The choice for Example Store was switched off\./);
     await press(`Delete choice: ${refund}`);

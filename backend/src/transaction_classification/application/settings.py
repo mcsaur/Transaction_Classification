@@ -281,7 +281,7 @@ class Settings(Protocol):
     def delete_payee_default(self, default_id: str, payee_revision: int) -> None:
         """Remove a choice. Raise PayeeDefaultNotFoundError or OldRevisionError."""
 
-    def bring_back_payee_default(self, deleted: PayeeDefault) -> None:
+    def bring_back_payee_default(self, deleted: PayeeDefault) -> PayeeDefault:
         """Save a deleted choice again exactly as it was.
 
         Raise PayeeNotFoundError, UnknownCategoryError or PayeeDefaultExistsError.

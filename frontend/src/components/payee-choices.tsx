@@ -5,7 +5,7 @@ import { Field } from "@/components/field";
 import { Form } from "@/components/form";
 import { Button } from "@/components/ui/button";
 import type { Account, Payee, PayeeDefault } from "@/lib/api";
-import { nameOf, useCategories } from "@/lib/categories";
+import { nameOf, useCategories, useNewestCategories } from "@/lib/categories";
 import {
   describeChoice,
   describeException,
@@ -13,7 +13,8 @@ import {
   typesFor,
   useChangeChoice,
   whyNotThisCategory,
-  whatWentBack,
+  whatRowsDid,
+  whatWasDone,
   whyNotUsed,
   type DeletedChoice,
 } from "@/lib/payee-defaults";
@@ -131,7 +132,7 @@ export function DeletedChoices({
       aria-label={`Deleted choices for ${payee.name}`}
       className="flex flex-col gap-2"
     >
-      {deleted.map(({ choice, rowsBackToReview }) => {
+      {deleted.map(({ choice, rows }) => {
         const described = describeChoice(choice, accounts, categories);
         return (
           <li
@@ -142,7 +143,7 @@ export function DeletedChoices({
               <p>Deleted: {described}</p>
               <p className="text-muted-foreground">
                 {!choice.is_active && "It was switched off. "}
-                {whatWentBack(rowsBackToReview)} You can bring it back until you
+                {whatRowsDid(rows, categories)} You can bring it back until you
                 leave this page.
               </p>
             </div>
@@ -189,6 +190,7 @@ export function ChoiceForm({
   onCancel: () => void;
 }) {
   const { data: categories = [] } = useCategories();
+  const newestCategories = useNewestCategories();
   const { mutateAsync } = useChangeChoice();
   const form = useForm<ChoiceValues>({
     defaultValues: { category: choice.category_id, type: choice.type },
@@ -210,15 +212,16 @@ export function ChoiceForm({
   async function save(values: ChoiceValues) {
     if (values.type === "") return;
     const change = { category_id: values.category, type: values.type };
+    let saved;
     try {
-      await mutateAsync({ choice, change });
+      saved = await mutateAsync({ choice, change });
     } catch (error) {
       const message = whyNotThisCategory(error);
       if (message) setError("category", { message }, { shouldFocus: true });
       else setError("root", { message: whyNotSaved(error, "The choice") });
       return;
     }
-    onSaved(`The choice for ${payee.name} was saved.`);
+    onSaved(whatWasDone("save", payee, saved, newestCategories()));
   }
 
   return (
