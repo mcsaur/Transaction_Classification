@@ -12,6 +12,7 @@ from transaction_classification.application.payee_defaults import (
     NewPayeeDefault,
     PayeeDefault,
     PayeeDefaultChange,
+    RowChanges,
 )
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
@@ -64,25 +65,16 @@ class PayeeDefaultAnswer(BaseModel):
     suitable_types: dict[CategoryKind, list[TransactionType]]
 
 
-class ChangedChoiceAnswer(PayeeDefaultAnswer):
-    """A changed choice, and what the change did to the open rows."""
+class RowChangesAnswer(BaseModel):
+    """What a change of a choice did to the open rows."""
 
     # Rows that were ready and are not any more, and the other way round.
     rows_back_to_review: int
     became_ready: int
 
 
-class DeletedChoiceAnswer(BaseModel):
-    """What deleting a choice did to the open rows."""
-
-    # Rows that were ready and are not any more.
-    rows_back_to_review: int
-
-
-class ReturnedChoiceAnswer(BaseModel):
-    """What bringing back a choice did to the open rows."""
-
-    became_ready: int
+class ChangedChoiceAnswer(PayeeDefaultAnswer, RowChangesAnswer):
+    """A changed choice, and what the change did to the open rows."""
 
 
 def payee_defaults_routes(settings: Settings, session: Session) -> APIRouter:
@@ -107,25 +99,21 @@ def payee_defaults_routes(settings: Settings, session: Session) -> APIRouter:
     def change_payee_default(
         default_id: str, change: PayeeDefaultToChange, if_match: Revision, response: Response
     ) -> ChangedChoiceAnswer:
-        changed = session.change_choice(
+        changed, rows = session.change_choice(
             default_id, revision_in(if_match), cast("PayeeDefaultChange", change)
         )
-        return ChangedChoiceAnswer(
-            **dict(_answer(changed.choice, response)),
-            rows_back_to_review=changed.rows_back_to_review,
-            became_ready=changed.became_ready,
-        )
+        return _changed(changed, rows, response)
 
     @routes.delete("/payee-defaults/{default_id}")
-    def delete_payee_default(default_id: str, if_match: Revision) -> DeletedChoiceAnswer:
+    def delete_payee_default(default_id: str, if_match: Revision) -> RowChangesAnswer:
         rows = session.delete_choice(default_id, revision_in(if_match))
-        return DeletedChoiceAnswer(rows_back_to_review=rows)
+        return RowChangesAnswer(**asdict(rows))
 
     # Without If-Match, because it never replaces anything.
     @routes.post("/payee-defaults/{default_id}/bring-back")
-    def bring_back_payee_default(default_id: str) -> ReturnedChoiceAnswer:
+    def bring_back_payee_default(default_id: str, response: Response) -> ChangedChoiceAnswer:
         """Save a choice again that was deleted since the program started, exactly as it was."""
-        return ReturnedChoiceAnswer(became_ready=session.bring_back_choice(default_id))
+        return _changed(*session.bring_back_choice(default_id), response)
 
     return routes
 
@@ -133,6 +121,10 @@ def payee_defaults_routes(settings: Settings, session: Session) -> APIRouter:
 def _answer(default: PayeeDefault, response: Response) -> PayeeDefaultAnswer:
     response.headers["ETag"] = revision_out(default.payee_revision)
     return _described(default)
+
+
+def _changed(default: PayeeDefault, rows: RowChanges, response: Response) -> ChangedChoiceAnswer:
+    return ChangedChoiceAnswer(**dict(_answer(default, response)), **asdict(rows))
 
 
 def _described(default: PayeeDefault) -> PayeeDefaultAnswer:

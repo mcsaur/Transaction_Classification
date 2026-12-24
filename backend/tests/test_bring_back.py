@@ -41,8 +41,8 @@ def food(page: TestClient) -> str:
 
 @pytest.fixture
 def store(page: TestClient) -> dict[str, Any]:
-    """A payee."""
-    return add_payee(page, "Store", text("store"))
+    """A payee with two kinds of rows, among them one that looks like a transfer."""
+    return add_payee(page, "Store", text("store"), text("interac e-transfer send store"))
 
 
 def choices(page: TestClient) -> list[dict[str, Any]]:
@@ -104,10 +104,12 @@ def test_the_answers_count_the_rows(page: TestClient, store: dict[str, Any], foo
     decide(page, [row(page, "STORE 1")], "correct", category_id=food)
     assert states(page) == ["confirmed", "ready", "needs_review", "ready"]
 
-    assert remove(page, choice) == {"rows_back_to_review": 2}
+    assert remove(page, choice) == {"rows_back_to_review": 2, "became_ready": 0}
     assert states(page) == ["confirmed", "needs_review", "needs_review", "needs_review"]
 
-    assert bring_back(page, choice) == (200, {"became_ready": 2})
+    status, back = bring_back(page, choice)
+    assert (status, back["rows_back_to_review"], back["became_ready"]) == (200, 0, 2)
+    assert back["id"] == choice["id"]  # the whole choice, for the reason
     assert states(page) == ["confirmed", "ready", "needs_review", "ready"]
 
 
@@ -119,7 +121,7 @@ def test_rows_that_another_choice_keeps_ready_do_not_count(
     account = row(page, "STORE 1")["account_id"]
     only = choose(page, store, add_category(page, "Fun"), account_id=account)
 
-    assert remove(page, only) == {"rows_back_to_review": 0}
+    assert remove(page, only) == {"rows_back_to_review": 0, "became_ready": 0}
     assert row(page, "STORE 1")["choice"]["category"]["name"] == "Food"
 
 
@@ -234,6 +236,46 @@ def test_switching_on_can_send_rows_back(
 
     assert switch(page, only, is_active=False) == (0, 2)
     assert switch(page, only, is_active=True) == (2, 0)
+    assert row(page, "STORE 1")["choice"]["effect"] == "archived"
+
+    # The same for deleting it and bringing it back.
+    assert remove(page, only) == {"rows_back_to_review": 0, "became_ready": 2}
+    back = bring_back(page, only)[1]
+    assert (back["rows_back_to_review"], back["became_ready"]) == (2, 0)
+
+
+def test_another_type_can_send_rows_back_too(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    """The page names these two reasons. There is no third one."""
+    transfer = "INTERAC E-TRANSFER SEND STORE"
+    open_amounts(page, *ROWS, (transfer, "9.00", ""))
+    choose(page, store, food, layout_type="transfer_candidate")
+    account = row(page, "STORE 1")["account_id"]
+    only = choose(page, store, food, account_id=account)
+
+    assert switch(page, only, is_active=False) == (0, 1)
+    assert switch(page, only, is_active=True) == (1, 0)
+    assert row(page, transfer)["choice"]["effect"] == "other_type"
+
+
+def test_saving_another_type_counts_the_rows_too(
+    page: TestClient, store: dict[str, Any], food: str
+) -> None:
+    """The layout says that the last row can be a transfer."""
+    choice = choose(page, store, food)
+    open_amounts(page, *ROWS, ("INTERAC E-TRANSFER SEND STORE", "9.00", ""))
+    move = add_category(page, "Savings", kind="transfer")
+    path = f"{DEFAULTS}/{choice['id']}"
+
+    def save(**values: str) -> tuple[int, int]:
+        match = {"If-Match": f'"{payee_revision(page)}"'}
+        answer = page.patch(path, json=values, headers=match).json()
+        return answer["rows_back_to_review"], answer["became_ready"]
+
+    assert states(page) == ["ready", "ready", "needs_review", "needs_review"]
+    assert save(type="transfer_candidate", category_id=move) == (0, 1)
+    assert save(type="expense", category_id=food) == (1, 0)
 
 
 def test_a_refused_deletion_offers_nothing(

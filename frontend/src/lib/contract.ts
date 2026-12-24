@@ -870,6 +870,10 @@ export interface components {
          * @description A changed choice, and what the change did to the open rows.
          */
         ChangedChoiceAnswer: {
+            /** Rows Back To Review */
+            rows_back_to_review: number;
+            /** Became Ready */
+            became_ready: number;
             /** Id */
             id: string;
             /** Payee Id */
@@ -894,10 +898,6 @@ export interface components {
             suitable_types: {
                 [key: string]: components["schemas"]["TransactionType"][];
             };
-            /** Rows Back To Review */
-            rows_back_to_review: number;
-            /** Became Ready */
-            became_ready: number;
         };
         /**
          * ChoiceEffect
@@ -1015,14 +1015,6 @@ export interface components {
             type: components["schemas"]["TransactionType"];
             payee: components["schemas"]["DecidedPayee"];
             category: components["schemas"]["CategoryCandidate"];
-        };
-        /**
-         * DeletedChoiceAnswer
-         * @description What deleting a choice did to the open rows.
-         */
-        DeletedChoiceAnswer: {
-            /** Rows Back To Review */
-            rows_back_to_review: number;
         };
         /**
          * Direction
@@ -1731,14 +1723,6 @@ export interface components {
          */
         ReturnReason: "payee_deleted" | "category_deleted";
         /**
-         * ReturnedChoiceAnswer
-         * @description What bringing back a choice did to the open rows.
-         */
-        ReturnedChoiceAnswer: {
-            /** Became Ready */
-            became_ready: number;
-        };
-        /**
          * RowAnswer
          * @description An open row with everything that the program found out about it.
          */
@@ -1804,6 +1788,16 @@ export interface components {
             /** Candidates */
             candidates: components["schemas"]["CategoryCandidate"][];
             archived_match: components["schemas"]["CategoryCandidate"] | null;
+        };
+        /**
+         * RowChangesAnswer
+         * @description What a change of a choice did to the open rows.
+         */
+        RowChangesAnswer: {
+            /** Rows Back To Review */
+            rows_back_to_review: number;
+            /** Became Ready */
+            became_ready: number;
         };
         /**
          * RowChoiceAnswer
@@ -3479,7 +3473,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeletedChoiceAnswer"];
+                    "application/json": components["schemas"]["RowChangesAnswer"];
                 };
             };
             /** @description The program refused the request */
@@ -3565,7 +3559,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReturnedChoiceAnswer"];
+                    "application/json": components["schemas"]["ChangedChoiceAnswer"];
                 };
             };
             /** @description The program refused the request */

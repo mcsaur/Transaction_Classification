@@ -11,9 +11,7 @@ import {
   useChangeChoice,
   useDeleteChoice,
   usePayeeDefaults,
-  whatIsReadyAgain,
-  whatSwitchingDid,
-  whatWentBack,
+  whatWasDone,
   whyNotBroughtBack,
   type DeletedChoice,
 } from "@/lib/payee-defaults";
@@ -44,7 +42,7 @@ import {
   useRemoveText,
 } from "@/lib/payees";
 import { whyNotDone } from "@/lib/problems";
-import { pathOf, useCategories } from "@/lib/categories";
+import { pathOf, useCategories, useNewestCategories } from "@/lib/categories";
 import { useSession } from "@/lib/session";
 
 /** What is open. `found` is the name in the open files for which it was opened. */
@@ -73,6 +71,7 @@ export function PayeesPage() {
   const { data: currentPayees, isError } = usePayees();
   const { data: accounts = [] } = useAccounts();
   const { data: categories = [] } = useCategories();
+  const newestCategories = useNewestCategories();
   const { data: session } = useSession();
   const { data: currentNames, isError: noNames } = useNamesWithoutPayee(
     (session?.files.length ?? 0) > 0,
@@ -163,10 +162,9 @@ export function PayeesPage() {
     changeChoice.mutate(
       { choice, change: { is_active } },
       {
-        onSuccess: ({ rows_back_to_review, became_ready }) => {
-          setMessage(
-            `The choice for ${payee.name} was switched ${is_active ? "on" : "off"}. ${whatSwitchingDid(is_active, rows_back_to_review, became_ready)}`,
-          );
+        onSuccess: (switched) => {
+          const action = is_active ? "switch_on" : "switch_off";
+          setMessage(whatWasDone(action, payee, switched, newestCategories()));
         },
       },
     );
@@ -175,11 +173,9 @@ export function PayeesPage() {
   function deleteChoice(payee: Payee, choice: PayeeDefault) {
     startAgain();
     removeChoice.mutate(choice, {
-      onSuccess: ({ rows_back_to_review: rowsBackToReview }) => {
-        setDeleted((others) => [...others, { choice, rowsBackToReview }]);
-        setMessage(
-          `The choice for ${payee.name} was deleted. ${whatWentBack(rowsBackToReview)}`,
-        );
+      onSuccess: (rows) => {
+        setDeleted((others) => [...others, { choice, rows }]);
+        setMessage(whatWasDone("delete", payee, rows, newestCategories()));
         document.getElementById(addTextId(payee))?.focus(); // its button is gone
       },
     });
@@ -188,11 +184,9 @@ export function PayeesPage() {
   function bringBackChoice(payee: Payee, choice: PayeeDefault) {
     startAgain();
     bringBack.mutate(choice.id, {
-      onSuccess: ({ became_ready }) => {
+      onSuccess: (back) => {
         setDeleted((all) => all.filter((one) => one.choice.id !== choice.id));
-        setMessage(
-          `The choice for ${payee.name} is back as it was.${whatIsReadyAgain(became_ready)}`,
-        );
+        setMessage(whatWasDone("bring_back", payee, back, newestCategories()));
         document.getElementById(addTextId(payee))?.focus(); // its button is gone
       },
     });

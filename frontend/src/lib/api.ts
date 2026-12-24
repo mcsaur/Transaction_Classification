@@ -36,8 +36,8 @@ export type Merge = components["schemas"]["MergeAnswer"];
 export type PayeeDefault = components["schemas"]["PayeeDefaultAnswer"];
 export type PayeeDefaultChange = components["schemas"]["PayeeDefaultToChange"];
 type ChangedChoice = components["schemas"]["ChangedChoiceAnswer"];
-type DeletedChoice = components["schemas"]["DeletedChoiceAnswer"];
-type ReturnedChoice = components["schemas"]["ReturnedChoiceAnswer"];
+/** How many open rows went back to review, and how many are ready now. */
+export type RowChanges = components["schemas"]["RowChangesAnswer"];
 export type BankCategories = components["schemas"]["MappingsAnswer"];
 export type BankCategory = BankCategories["mappings"][number];
 export type OpenBankCategories =
@@ -222,22 +222,21 @@ export async function changePayeeDefault(
   return (await answer.json()) as ChangedChoice;
 }
 
-/** Returns how many open rows went back to review. */
 export async function deletePayeeDefault({
   id,
   payee_revision,
-}: PayeeDefault): Promise<DeletedChoice> {
+}: PayeeDefault): Promise<RowChanges> {
   const answer = await ask(payeeDefaultPath(id), asDelete(payee_revision));
-  return (await answer.json()) as DeletedChoice;
+  return (await answer.json()) as RowChanges;
 }
 
 /** Saves a deleted choice again exactly as it was. It never replaces another one. */
 export async function bringBackPayeeDefault(
   id: string,
-): Promise<ReturnedChoice> {
+): Promise<ChangedChoice> {
   const path = `${payeeDefaultPath(id)}/bring-back` as const;
   const answer = await ask(path, { method: "POST", headers: CHANGE });
-  return (await answer.json()) as ReturnedChoice;
+  return (await answer.json()) as ChangedChoice;
 }
 
 /** Returns the user's categories for the categories of the banks. */

@@ -49,6 +49,7 @@ from transaction_classification.core.types import Direction, TransactionType
 OUT, IN = Direction.MONEY_OUT, Direction.MONEY_IN
 SPENDING, REFUND = TransactionType.EXPENSE, TransactionType.REFUND
 DEFAULTS = "/api/v1/payee-defaults"
+NOTHING = {"rows_back_to_review": 0, "became_ready": 0}
 
 
 @pytest.fixture(autouse=True)
@@ -491,8 +492,7 @@ def test_the_page_saves_changes_and_deletes_a_choice(page: TestClient) -> None:
         "category_id": fun,
         "is_active": False,
         "payee_revision": 3,
-        "rows_back_to_review": 0,
-        "became_ready": 0,
+        **NOTHING,
     }
     for wrong in ({"is_active": 1}, {"direction": "money_in"}, {"account_id": None}):
         assert page.patch(path, json=wrong, headers=match(3)).status_code == 422
@@ -500,7 +500,7 @@ def test_the_page_saves_changes_and_deletes_a_choice(page: TestClient) -> None:
     assert merged.json() == {"payees": 0, "bank_categories": 0, "payee_defaults": 1}
 
     deleted = page.delete(path, headers=match(4))
-    assert (deleted.status_code, deleted.json()) == (200, {"rows_back_to_review": 0})
+    assert (deleted.status_code, deleted.json()) == (200, NOTHING)
     assert page.get(DEFAULTS).json() == []
     again = page.delete(path, headers=match(5))
     assert (again.status_code, again.json()["code"]) == (404, "NOT_FOUND")

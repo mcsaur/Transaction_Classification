@@ -8,8 +8,10 @@ import {
   getPayeeDefaults,
   type Account,
   type Category,
+  type Payee,
   type PayeeDefault,
   type PayeeDefaultChange,
+  type RowChanges,
 } from "@/lib/api";
 import { nameOf } from "@/lib/categories";
 import { usePayeeChange } from "@/lib/payees";
@@ -52,33 +54,58 @@ export function useBringBack() {
 /** A choice that the user deleted since the page was opened, and what that did. */
 export interface DeletedChoice {
   choice: PayeeDefault;
-  rowsBackToReview: number;
+  rows: RowChanges;
 }
 
-/** Says what deleting a choice did to the open rows. */
-export function whatWentBack(rows: number): string {
-  return rows === 0
-    ? "No open rows went back to review."
-    : `${count(rows, "open row")} went back to review.`;
-}
+const DONE = {
+  save: "was saved",
+  switch_on: "was switched on",
+  switch_off: "was switched off",
+  delete: "was deleted",
+  bring_back: "is back as it was",
+};
 
-/** Says what switching a choice off or on did to the open rows. */
-export function whatSwitchingDid(
-  isActive: boolean,
-  back: number,
-  ready: number,
+/**
+ * Says what was done with a choice and what that did to the open rows, for all actions in the
+ * same words. `answer` is what the program answered. Without rows that changed, it stays short.
+ */
+export function whatWasDone(
+  action: keyof typeof DONE,
+  { name }: Payee,
+  answer: RowChanges & Partial<PayeeDefault>,
+  categories: Category[],
 ): string {
-  const nowReady =
-    ready === 0
-      ? "No open rows became ready."
-      : `${count(ready, "open row")} became ready.`;
-  // Seldom the other way round: a choice for one account is stronger than one for all.
-  return [
-    (!isActive || back > 0) && whatWentBack(back),
-    (isActive || ready > 0) && nowReady,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const done = `The choice for ${name} ${DONE[action]}.`;
+  return [done, whatRowsDid(answer, categories)].filter(Boolean).join(" ");
+}
+
+/** Says how many open rows changed and why, or nothing. After deleting, there is no choice. */
+export function whatRowsDid(
+  {
+    rows_back_to_review: back,
+    became_ready: ready,
+    is_active,
+    category_id,
+  }: RowChanges & Partial<PayeeDefault>,
+  categories: Category[],
+): string {
+  const sentences = [];
+  if (ready > 0) sentences.push(`${count(ready, "open row")} became ready.`);
+  if (back > 0) {
+    let why = "."; // the choice is gone or switched off, as the user wanted
+    if (is_active) {
+      // Only two things keep a choice in use from making a row ready (core/choices.py). For a
+      // payee that asks each time, no row was ready before.
+      const them = back === 1 ? "it" : "them";
+      const category = categories.find((one) => one.id === category_id);
+      why =
+        category?.is_active === false
+          ? `, because the category of this choice is archived. Choose another category to make ${them} ready.`
+          : `, because the bank's layout gives ${them} another type than this choice.`;
+    }
+    sentences.push(`${count(back, "open row")} went back to review${why}`);
+  }
+  return sentences.join(" ");
 }
 
 /** Says why a deleted choice is still gone. Only the page that deleted it can ask for it. */
@@ -87,11 +114,6 @@ export function whyNotBroughtBack(error: unknown): string {
   return error instanceof ApiError && error.code === "NOT_FOUND"
     ? `${what}, because the payee no longer exists.`
     : whyNotDone(error, what);
-}
-
-/** Says what bringing back a choice did to the open rows, or nothing. */
-export function whatIsReadyAgain(rows: number): string {
-  return rows === 0 ? "" : ` ${count(rows, "open row")} ready again.`;
 }
 
 export function countChoices(number: number): string {

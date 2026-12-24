@@ -1568,7 +1568,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeletedChoiceAnswer"
+                  "$ref": "#/components/schemas/RowChangesAnswer"
                 }
               }
             }
@@ -1618,7 +1618,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReturnedChoiceAnswer"
+                  "$ref": "#/components/schemas/ChangedChoiceAnswer"
                 }
               }
             }
@@ -3143,6 +3143,14 @@
       },
       "ChangedChoiceAnswer": {
         "properties": {
+          "rows_back_to_review": {
+            "type": "integer",
+            "title": "Rows Back To Review"
+          },
+          "became_ready": {
+            "type": "integer",
+            "title": "Became Ready"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -3200,18 +3208,12 @@
             },
             "type": "object",
             "title": "Suitable Types"
-          },
-          "rows_back_to_review": {
-            "type": "integer",
-            "title": "Rows Back To Review"
-          },
-          "became_ready": {
-            "type": "integer",
-            "title": "Became Ready"
           }
         },
         "type": "object",
         "required": [
+          "rows_back_to_review",
+          "became_ready",
           "id",
           "payee_id",
           "direction",
@@ -3222,9 +3224,7 @@
           "is_active",
           "created_on",
           "payee_revision",
-          "suitable_types",
-          "rows_back_to_review",
-          "became_ready"
+          "suitable_types"
         ],
         "title": "ChangedChoiceAnswer",
         "description": "A changed choice, and what the change did to the open rows."
@@ -3527,20 +3527,6 @@
         ],
         "title": "DecisionAnswer",
         "description": "What the user confirmed. It is shown instead of what the program found."
-      },
-      "DeletedChoiceAnswer": {
-        "properties": {
-          "rows_back_to_review": {
-            "type": "integer",
-            "title": "Rows Back To Review"
-          }
-        },
-        "type": "object",
-        "required": [
-          "rows_back_to_review"
-        ],
-        "title": "DeletedChoiceAnswer",
-        "description": "What deleting a choice did to the open rows."
       },
       "Direction": {
         "type": "string",
@@ -5254,20 +5240,6 @@
         "title": "ReturnReason",
         "description": "Why undoing did not bring back a decision. A code never changes its meaning."
       },
-      "ReturnedChoiceAnswer": {
-        "properties": {
-          "became_ready": {
-            "type": "integer",
-            "title": "Became Ready"
-          }
-        },
-        "type": "object",
-        "required": [
-          "became_ready"
-        ],
-        "title": "ReturnedChoiceAnswer",
-        "description": "What bringing back a choice did to the open rows."
-      },
       "RowAnswer": {
         "properties": {
           "line": {
@@ -5503,6 +5475,25 @@
         ],
         "title": "RowCategoryAnswer",
         "description": "The category that a row could have and why. A single candidate is the suggestion."
+      },
+      "RowChangesAnswer": {
+        "properties": {
+          "rows_back_to_review": {
+            "type": "integer",
+            "title": "Rows Back To Review"
+          },
+          "became_ready": {
+            "type": "integer",
+            "title": "Became Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows_back_to_review",
+          "became_ready"
+        ],
+        "title": "RowChangesAnswer",
+        "description": "What a change of a choice did to the open rows."
       },
       "RowChoiceAnswer": {
         "properties": {

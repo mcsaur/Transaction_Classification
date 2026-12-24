@@ -3,7 +3,7 @@
 import threading
 import uuid
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field, replace
 
 from transaction_classification.application.bank_categories import (
@@ -30,10 +30,10 @@ from transaction_classification.application.decisions import (
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
 from transaction_classification.application.payee_defaults import (
-    ChangedChoice,
     PayeeDefault,
     PayeeDefaultChange,
     PayeeDefaultNotFoundError,
+    RowChanges,
     SavedChoice,
 )
 from transaction_classification.application.payees import NewAlias, PayeeNotFoundError
@@ -380,39 +380,47 @@ class Session:
 
     def change_choice(
         self, choice_id: str, payee_revision: int, change: PayeeDefaultChange
-    ) -> ChangedChoice:
+    ) -> tuple[PayeeDefault, RowChanges]:
         """Change an "always" choice. As Settings.change_payee_default."""
-        with self._lock:
-            before = self._ready_rows()
-            changed = self._settings.change_payee_default(choice_id, payee_revision, change)
-            now = self._ready_rows()
-            return ChangedChoice(changed, len(before - now), len(now - before))
+        return self._count_rows(
+            lambda: self._settings.change_payee_default(choice_id, payee_revision, change)
+        )
 
-    def delete_choice(self, choice_id: str, payee_revision: int) -> int:
-        """Delete an "always" choice. Return how many rows are not ready any more.
+    def delete_choice(self, choice_id: str, payee_revision: int) -> RowChanges:
+        """Delete an "always" choice. Raise PayeeDefaultNotFoundError or OldRevisionError."""
 
-        Raise PayeeDefaultNotFoundError or OldRevisionError.
-        """
-        with self._lock:
-            before = self._ready_rows()
+        def delete() -> None:
             choices = {one.id: one for one in self._settings.payee_defaults()}
             self._settings.delete_payee_default(choice_id, payee_revision)
             self._deleted_choices[choice_id] = choices[choice_id]
-            # Another choice, for all accounts, can keep rows ready.
-            return len(before - self._ready_rows())
 
-    def bring_back_choice(self, choice_id: str) -> int:
-        """Save a deleted choice again exactly as it was. Return how many more rows are ready.
+        return self._count_rows(delete)[1]
+
+    def bring_back_choice(self, choice_id: str) -> tuple[PayeeDefault, RowChanges]:
+        """Save a deleted choice again exactly as it was.
 
         Raise PayeeDefaultNotFoundError, or the errors of Settings.bring_back_payee_default().
         """
-        with self._lock:
+
+        def bring_back() -> PayeeDefault:
             if (deleted := self._deleted_choices.get(choice_id)) is None:
                 raise PayeeDefaultNotFoundError
-            before = self._ready_rows()
-            self._settings.bring_back_payee_default(deleted)
+            saved = self._settings.bring_back_payee_default(deleted)
             del self._deleted_choices[choice_id]
-            return len(self._ready_rows() - before)
+            return saved
+
+        return self._count_rows(bring_back)
+
+    def _count_rows[Result](self, act: Callable[[], Result]) -> tuple[Result, RowChanges]:
+        """Do something with an "always" choice. Also return what it did to the open rows.
+
+        Both can happen at once: a choice for one account is stronger than one for all.
+        """
+        with self._lock:
+            before = self._ready_rows()
+            result = act()
+            now = self._ready_rows()
+            return result, RowChanges(len(before - now), len(now - before))
 
     def _ready_rows(self) -> set[str]:
         return {one.id for one in self.review().rows if one.state is RowState.READY}
