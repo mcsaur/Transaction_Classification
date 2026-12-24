@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Fifth part of M4-01: matching the categories of the banks.
+
+- New on the page Categories: "Match bank categories". The user chooses one of their categories for each category that a bank sends. Nothing is matched by itself.
+- The review suggests that category if the payee gives none that suits, and says why. It never confirms the row.
+- A matched category cannot be deleted. A merge moves the matches, and the question before it counts them (DB-04).
+- If an account gets another bank name, its matches can be taken along together with the texts of the payees, all or nothing. This was missing in the design.
+- Table version 0007. New in the API: `/bank-category-mappings`, `/session/bank-categories`, the reason `bank_category` and the code `WRONG_BANK_CATEGORY`.
+- Roadmap: a sixth part of M4-01, "Save and next" and a list that keeps its place, and a note for M4-02.
+
 Fourth part of M4-01: the form to correct rows.
 
 - "Correct" for one or several rows: payee, category and type, confirmed as one undo step. Rows keep what they show unless the user chooses something else.

@@ -194,6 +194,26 @@ def test_possible_categories_survive_every_upgrade(tmp_path: Path, version: str)
     ]
 
 
+@pytest.mark.parametrize(
+    "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0007")
+)
+def test_categories_of_a_bank_survive_every_upgrade(tmp_path: Path, version: str) -> None:
+    load(tmp_path / FILE_NAME, version)
+
+    opened = open_settings(tmp_path)
+    settings = opened.for_user(opened.local_user_id)
+    names = {one.id: one.name for one in settings.categories()}
+    saved = settings.bank_categories()
+
+    assert saved.revision == 3
+    assert [
+        (one.institution, one.bank_category, names[one.category_id]) for one in saved.mappings
+    ] == [
+        ("example bank", "fast food", "Snacks"),
+        ("example bank", "éxample groceries", "Éxample Food"),
+    ]
+
+
 @pytest.mark.parametrize("version", sorted(path.stem for path in SAVED.glob("*.sql")))
 def test_an_upgraded_file_protects_the_same_as_a_new_one(tmp_path: Path, version: str) -> None:
     """A migration that replaces a table must create its triggers again."""

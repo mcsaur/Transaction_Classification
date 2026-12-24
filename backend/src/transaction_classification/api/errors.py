@@ -19,6 +19,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from transaction_classification.application.bank_categories import WrongBankCategoryError
 from transaction_classification.application.categories import (
     ArchivedCategoryError,
     ArchivedParentError,
@@ -94,6 +95,7 @@ class Code(StrEnum):
     UNKNOWN_CATEGORY = "UNKNOWN_CATEGORY"
     ARCHIVED_CATEGORY = "ARCHIVED_CATEGORY"
     CANNOT_MERGE = "CANNOT_MERGE"
+    WRONG_BANK_CATEGORY = "WRONG_BANK_CATEGORY"
     ROW_NOT_COMPLETE = "ROW_NOT_COMPLETE"
     ROW_CANNOT_BE_DECIDED = "ROW_CANNOT_BE_DECIDED"
     CATEGORY_DOES_NOT_SUIT = "CATEGORY_DOES_NOT_SUIT"
@@ -219,6 +221,11 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         409,
         Code.CANNOT_MERGE,
         "Only a category without others below it can be merged, into another one of its kind.",
+    ),
+    WrongBankCategoryError: (
+        422,
+        Code.WRONG_BANK_CATEGORY,
+        "Each one needs a bank and one of its categories, and no category can be there twice.",
     ),
     CategoriesExistError: (409, Code.CATEGORIES_EXIST, "There are categories already."),
     RowNotFoundError: (404, Code.NOT_FOUND, "This row is not open."),

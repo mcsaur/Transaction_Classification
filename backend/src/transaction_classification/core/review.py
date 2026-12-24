@@ -39,6 +39,8 @@ class CategoryReason(StrEnum):
     """Why a row has a suggested category, or why it has none. A code never changes its meaning."""
 
     ONE_POSSIBLE = "one_possible"
+    # The payee gives no category, but the user chose one for the category of the bank.
+    BANK_CATEGORY = "bank_category"
     # The rows with these reasons have no suggested category.
     SEVERAL_POSSIBLE = "several_possible"
     NO_PAYEE = "no_payee"
@@ -51,7 +53,7 @@ class CategoryReason(StrEnum):
 
 @dataclass(frozen=True)
 class PossibleCategory:
-    """A category that the user chose for a payee."""
+    """A category that the user chose for a payee or for a category of a bank."""
 
     id: str
     kind: CategoryKind
@@ -73,17 +75,35 @@ class RowCategory:
 
 
 def suggest_category(
+    row_type: TransactionType,
+    possible: Sequence[PossibleCategory] | None,
+    from_bank: PossibleCategory | None = None,
+) -> RowCategory:
+    """Return the category for a row of this type. None: the payee is not known.
+
+    The category from the bank only counts if the payee gives none. Several possible ones of the
+    payee are stronger too, because banks are sometimes wrong.
+    """
+    found = _of_payee(row_type, possible)
+    if not found.candidates and from_bank and _is_suitable(from_bank, row_type):
+        return RowCategory(CategoryReason.BANK_CATEGORY, (from_bank.id,))
+    return found
+
+
+def _is_suitable(category: PossibleCategory, row_type: TransactionType) -> bool:
+    return category.is_active and category.kind in SUITABLE_KINDS[row_type]
+
+
+def _of_payee(
     row_type: TransactionType, possible: Sequence[PossibleCategory] | None
 ) -> RowCategory:
-    """Return the category for a row of this type. None: the payee is not known."""
     if possible is None:
         return RowCategory(CategoryReason.NO_PAYEE)
     if row_type is TransactionType.UNKNOWN:
         return RowCategory(CategoryReason.TYPE_UNKNOWN)
     if not possible:
         return RowCategory(CategoryReason.NONE_CHOSEN)
-    kinds = SUITABLE_KINDS[row_type]
-    suitable = tuple(one.id for one in possible if one.is_active and one.kind in kinds)
+    suitable = tuple(one.id for one in possible if _is_suitable(one, row_type))
     if not suitable:
         return RowCategory(CategoryReason.NONE_SUITABLE)
     one = len(suitable) == 1

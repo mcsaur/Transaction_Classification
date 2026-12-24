@@ -6,6 +6,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
 
+from transaction_classification.application.bank_categories import (
+    BankCategoriesInUse,
+    BankCategoryMapping,
+)
 from transaction_classification.application.categories import Category
 from transaction_classification.application.payees import Payee
 from transaction_classification.application.row_payees import PayeesInUse, RowGroup
@@ -211,19 +215,18 @@ def review(
     payees: Sequence[Payee],
     accounts: Sequence[Account],
     categories: Sequence[Category],
+    bank_categories: Sequence[BankCategoryMapping] = (),
 ) -> Review:
     """Find out everything about the rows. The same rows and settings give the same result."""
     in_use = PayeesInUse(payees, accounts)
     category_of = {one.id: one for one in categories}
     # An unknown one was deleted a moment ago.
+    usable = {one.id: PossibleCategory(one.id, one.kind, one.is_active) for one in categories}
     possible = {
-        payee.id: tuple(
-            PossibleCategory(one, category_of[one].kind, category_of[one].is_active)
-            for one in payee.category_ids
-            if one in category_of
-        )
+        payee.id: tuple(usable[one] for one in payee.category_ids if one in usable)
         for payee in payees
     }
+    of_bank = BankCategoriesInUse(bank_categories, accounts)
     asks = {one.id for one in payees if one.ask_each_time}
     changeover = {one.id: one.changeover_date for one in accounts}
     # Many rows have the same payee, so each question is answered once.
@@ -249,6 +252,7 @@ def review(
                 category=suggest_category(
                     transaction.type_decision.type,
                     None if payee.payee_id is None else possible[payee.payee_id],
+                    usable.get(of_bank.of(row.account_id, transaction) or ""),
                 ),
                 asks_each_time=payee.payee_id in asks,
                 is_before_changeover=is_before,

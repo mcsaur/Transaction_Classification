@@ -16,6 +16,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy.dialects.sqlite import insert
 
+from transaction_classification.adapters.bank_category_table import BankCategoryTable
 from transaction_classification.adapters.category_table import CategoryTable
 from transaction_classification.adapters.tables import (
     accounts,
@@ -27,10 +28,15 @@ from transaction_classification.adapters.tables import (
     payees,
     users,
 )
+from transaction_classification.application.bank_categories import (
+    BankCategoryMapping,
+    BankCategoryMappings,
+)
 from transaction_classification.application.bank_names import BankRename, plan_rename
 from transaction_classification.application.categories import (
     Category,
     CategoryChange,
+    Merged,
     NewCategory,
     StarterCategory,
 )
@@ -207,6 +213,10 @@ class UserSettings:
             )
             saved = self._change_account(connection, account_id, revision, change)
             self._take_texts(connection, rename)
+            if rename.categories_taken:
+                BankCategoryTable(connection, self._user_id).take_along(
+                    simple_text(before.institution), rename.new_bank, is_copied=rename.is_copied
+                )
             return saved, rename
 
     def _account(self, connection: sa.Connection, account_id: str) -> Account:
@@ -220,7 +230,11 @@ class UserSettings:
     ) -> BankRename:
         account = self._account(connection, account_id)
         return plan_rename(
-            account, institution, self._accounts(connection), self._payees(connection)
+            account,
+            institution,
+            self._accounts(connection),
+            self._payees(connection),
+            BankCategoryTable(connection, self._user_id).all().mappings,
         )
 
     def _take_texts(self, connection: sa.Connection, rename: BankRename) -> None:
@@ -593,14 +607,32 @@ class UserSettings:
         with self._changing_rows() as connection:
             CategoryTable(connection, self._user_id).delete(category_id, revision)
 
-    def merge_category(self, category_id: str, revision: int, into_id: str) -> int:
+    def merge_category(self, category_id: str, revision: int, into_id: str) -> Merged:
         """Give everything that uses a category another one, and delete it: all or nothing.
 
-        Return how many payees changed. Raise CategoryNotFoundError, CannotMergeError,
+        Raise CategoryNotFoundError, CannotMergeError,
         ArchivedCategoryError or OldRevisionError.
         """
         with self._changing_rows() as connection:
             return CategoryTable(connection, self._user_id).merge(category_id, revision, into_id)
+
+    def bank_categories(self) -> BankCategoryMappings:
+        """Return the user's categories for the categories of the banks."""
+        with self._engine.begin() as connection:
+            return BankCategoryTable(connection, self._user_id).all()
+
+    def save_bank_categories(
+        self, revision: int, wanted: Sequence[BankCategoryMapping]
+    ) -> BankCategoryMappings:
+        """Save these instead of all others: all or nothing.
+
+        Raise WrongBankCategoryError, UnknownCategoryError, ArchivedCategoryError, or
+        OldRevisionError if revision is not the current one.
+        """
+        with self._changing_rows() as connection:
+            table = BankCategoryTable(connection, self._user_id)
+            table.replace(revision, wanted)
+            return table.all()
 
     def copies(self) -> list[str]:
         """Return the names of the copies from before upgrades.

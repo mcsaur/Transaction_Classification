@@ -119,6 +119,8 @@ def use_everything(browser: Browser) -> None:
             assert AMOUNT in shown
             _, shown = browser.send("GET", "/session/names-without-payee")
             assert TEXT.lower() in shown
+            _, shown = browser.send("GET", "/session/bank-categories")
+            assert PAYEE in shown
             # Trying a text saves nothing, also not a text that is refused.
             tried = {"match": "exact", "text": TEXT, "institution": None}
             for attempt in (

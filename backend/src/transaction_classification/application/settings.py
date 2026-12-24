@@ -7,10 +7,15 @@ from datetime import date
 from enum import StrEnum
 from typing import Protocol, TypedDict
 
+from transaction_classification.application.bank_categories import (
+    BankCategoryMapping,
+    BankCategoryMappings,
+)
 from transaction_classification.application.bank_names import BankRename
 from transaction_classification.application.categories import (
     Category,
     CategoryChange,
+    Merged,
     NewCategory,
     StarterCategory,
 )
@@ -256,17 +261,30 @@ class Settings(Protocol):
         Raise CategoryNotFoundError, CategoryInUseError or OldRevisionError.
         """
 
-    def merge_category(self, category_id: str, revision: int, into_id: str) -> int:
+    def merge_category(self, category_id: str, revision: int, into_id: str) -> Merged:
         """Give everything that uses a category another one, and delete it: all or nothing.
 
-        Return how many payees changed. Raise CategoryNotFoundError, CannotMergeError,
+        Raise CategoryNotFoundError, CannotMergeError,
         ArchivedCategoryError or OldRevisionError.
+        """
+
+    def bank_categories(self) -> BankCategoryMappings:
+        """Return the user's categories for the categories of the banks."""
+
+    def save_bank_categories(
+        self, revision: int, wanted: Sequence[BankCategoryMapping]
+    ) -> BankCategoryMappings:
+        """Save these instead of all others: all or nothing.
+
+        Raise WrongBankCategoryError, UnknownCategoryError, ArchivedCategoryError, or
+        OldRevisionError if revision is not the current one.
         """
 
     def row_changes(self) -> int:
         """Return a number that grows with each saved change that can concern open rows.
 
-        These are changes of accounts, payees and categories. It starts again with the program.
+        These are changes of accounts, payees, categories and those of the banks. It starts again
+        with the program.
         """
 
     def copies(self) -> list[str]:

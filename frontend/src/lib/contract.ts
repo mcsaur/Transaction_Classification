@@ -145,6 +145,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bank-category-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bank Category Mappings */
+        get: operations["get_bank_category_mappings"];
+        /**
+         * Save Bank Category Mappings
+         * @description Save these mappings instead of all others, or nothing.
+         */
+        put: operations["save_bank_category_mappings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/bank-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Open Bank Categories
+         * @description Return the categories that the banks sent in the open files. Saves nothing.
+         */
+        get: operations["get_open_bank_categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-profiles": {
         parameters: {
             query?: never;
@@ -600,6 +641,8 @@ export interface components {
             /** Institution */
             institution?: string | null;
         };
+        BankCategoryName: string;
+        BankName: string;
         /**
          * BankRenameAnswer
          * @description What another bank name means for the texts of the old bank. All zero: nothing.
@@ -613,6 +656,12 @@ export interface components {
             left: components["schemas"]["LeftTextAnswer"][];
             /** Unused */
             unused: number;
+            /** Categories Taken */
+            categories_taken: number;
+            /** Categories Left */
+            categories_left: number;
+            /** Categories Unused */
+            categories_unused: number;
         };
         /**
          * BankToTry
@@ -679,7 +728,7 @@ export interface components {
          * @description Why a row has a suggested category, or why it has none. A code never changes its meaning.
          * @enum {string}
          */
-        CategoryReason: "one_possible" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
+        CategoryReason: "one_possible" | "bank_category" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
         /**
          * CategoryToAdd
          * @description A new category. Either a kind, or the parent, which has a kind already.
@@ -1116,6 +1165,34 @@ export interface components {
             owner_is_active: boolean;
         };
         /**
+         * Mapping
+         * @description One of the user's categories for a category of a bank. Capitals do not matter.
+         */
+        Mapping: {
+            institution: components["schemas"]["BankName"];
+            bank_category: components["schemas"]["BankCategoryName"];
+            /** Category Id */
+            category_id: string;
+        };
+        /**
+         * MappingsAnswer
+         * @description All mappings, sorted by bank.
+         */
+        MappingsAnswer: {
+            /** Revision */
+            revision: number;
+            /** Mappings */
+            mappings: components["schemas"]["SavedMapping"][];
+        };
+        /**
+         * MappingsToSave
+         * @description All mappings that there should be. Whatever is left out is removed.
+         */
+        MappingsToSave: {
+            /** Mappings */
+            mappings: components["schemas"]["Mapping"][];
+        };
+        /**
          * MarkerEntry
          * @description A text that always stands at the same place, counted from 1.
          */
@@ -1132,6 +1209,8 @@ export interface components {
         MergeAnswer: {
             /** Payees */
             payees: number;
+            /** Bank Categories */
+            bank_categories: number;
         };
         /**
          * MergeInto
@@ -1180,6 +1259,30 @@ export interface components {
             reasons: components["schemas"]["ReasonCount"][];
             /** Files Not Counted */
             files_not_counted: number;
+        };
+        /**
+         * OpenBankCategoriesAnswer
+         * @description The categories of the banks in the open files, by bank and the most frequent first.
+         */
+        OpenBankCategoriesAnswer: {
+            /** Found */
+            found: components["schemas"]["OpenBankCategoryAnswer"][];
+            /** Not Shown */
+            not_shown: number;
+            /** Files Not Counted */
+            files_not_counted: number;
+        };
+        /**
+         * OpenBankCategoryAnswer
+         * @description A category that a bank sent in the open files.
+         */
+        OpenBankCategoryAnswer: {
+            /** Institution */
+            institution: string;
+            /** Bank Category */
+            bank_category: string;
+            /** Rows */
+            rows: number;
         };
         /**
          * PatternField
@@ -1552,6 +1655,18 @@ export interface components {
             limit: number;
         };
         /**
+         * SavedMapping
+         * @description A saved mapping, with the texts as they are compared.
+         */
+        SavedMapping: {
+            /** Institution */
+            institution: string;
+            /** Bank Category */
+            bank_category: string;
+            /** Category Id */
+            category_id: string;
+        };
+        /**
          * SessionAnswer
          * @description Everything that is open. Every change answers with the new state.
          */
@@ -1845,7 +1960,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -2231,6 +2346,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryAnswer"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_bank_category_mappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingsAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_bank_category_mappings: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingsToSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingsAnswer"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_open_bank_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenBankCategoriesAnswer"];
                 };
             };
             /** @description Any error */

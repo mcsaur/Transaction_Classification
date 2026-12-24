@@ -156,7 +156,10 @@ def test_the_migrations_make_the_same_tables_as_the_code(
     del migrated["alembic_version"]
     assert migrated == described_tables(tmp_path / "expected.db")
     # The description must not be empty by mistake.
-    assert migrated["users"]["checks"] == ["preferences_revision >= 1"]
+    assert migrated["users"]["checks"] == [
+        "bank_categories_revision >= 1",
+        "preferences_revision >= 1",
+    ]
     assert len(migrated["accounts"]["checks"]) == 7
     assert len(migrated["accounts"]["unique"]) == 3
     assert migrated["accounts"]["links"]

@@ -32,6 +32,10 @@ export type Category = components["schemas"]["CategoryAnswer"];
 export type NewCategory = components["schemas"]["CategoryToAdd"];
 export type CategoryChange = components["schemas"]["CategoryToChange"];
 export type Merge = components["schemas"]["MergeAnswer"];
+export type BankCategories = components["schemas"]["MappingsAnswer"];
+export type BankCategory = BankCategories["mappings"][number];
+export type OpenBankCategories =
+  components["schemas"]["OpenBankCategoriesAnswer"];
 export type StarterCategory = components["schemas"]["StarterCategoryAnswer"];
 export type RowsToFind = Partial<components["schemas"]["RowsToFind"]>;
 export type FoundRows = components["schemas"]["RowsAnswer"];
@@ -187,6 +191,28 @@ export async function mergeCategory(
   const path = `${categoryPath(id)}/merge` as const;
   const answer = await ask(path, asPost({ into_id: intoId }, revision));
   return (await answer.json()) as Merge;
+}
+
+/** Returns the user's categories for the categories of the banks. */
+export async function getBankCategories(): Promise<BankCategories> {
+  const answer = await ask("/bank-category-mappings");
+  return (await answer.json()) as BankCategories;
+}
+
+/** Saves these instead of all others. */
+export async function saveBankCategories(
+  mappings: BankCategory[],
+  revision: number,
+): Promise<BankCategories> {
+  const init = { ...asPost({ mappings }, revision), method: "PUT" };
+  const answer = await ask("/bank-category-mappings", init);
+  return (await answer.json()) as BankCategories;
+}
+
+/** Returns the categories that the banks sent in the open files, the most frequent first. */
+export async function getOpenBankCategories(): Promise<OpenBankCategories> {
+  const answer = await ask("/session/bank-categories");
+  return (await answer.json()) as OpenBankCategories;
 }
 
 /** Returns the list that comes with the program. Saves nothing. */

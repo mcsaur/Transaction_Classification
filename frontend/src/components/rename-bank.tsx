@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Checkbox } from "@/components/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { BankRename, LeftText } from "@/lib/api";
+import { countBankCategories } from "@/lib/bank-categories";
 import { count } from "@/lib/session";
 
 interface RenameBankProps {
@@ -14,35 +15,55 @@ interface RenameBankProps {
   onCancel: () => void;
 }
 
-/** Whether another bank name changes anything for the saved texts. */
-export function concernsTexts({ taken, left, unused }: BankRename): boolean {
-  return taken + left.length + unused > 0;
+/** Whether another bank name changes anything for the saved texts and matched categories. */
+export function concernsTexts(rename: BankRename): boolean {
+  const { taken, left, unused } = rename;
+  return (
+    taken + left.length + unused > 0 ||
+    rename.categories_taken +
+      rename.categories_left +
+      rename.categories_unused >
+      0
+  );
+}
+
+/** Writes for example "2 texts and 1 bank category". */
+export function textsAnd(texts: number, categories: number): string {
+  return [
+    (texts > 0 || categories === 0) && count(texts, "text"),
+    categories > 0 && countBankCategories(categories),
+  ]
+    .filter(Boolean)
+    .join(" and ");
 }
 
 /** Asks what happens to the texts of the old bank. Nothing is saved before the answer. */
 export function RenameBank({
   oldBank,
   newBank,
-  rename: { taken, is_copied, left, unused },
+  rename,
   onConfirm,
   onCancel,
 }: RenameBankProps) {
   const [takeTexts, setTakeTexts] = useState(true);
+  const { taken, is_copied, left, unused } = rename;
   const texts = taken + left.length;
+  const categories = rename.categories_taken + rename.categories_left;
+  const canTake = taken + rename.categories_taken > 0;
   return (
     <ConfirmDialog
       open
       title={newBank ? `Change the bank to ${newBank}?` : "Remove the bank?"}
       confirm="Save"
       onConfirm={() => {
-        onConfirm(taken > 0 && takeTexts);
+        onConfirm(canTake && takeTexts);
       }}
       onCancel={onCancel}
       choice={
         <>
-          {taken > 0 && (
+          {canTake && (
             <Checkbox
-              label={`Take ${count(taken, "text")} along`}
+              label={`Take ${textsAnd(taken, rename.categories_taken)} along`}
               hint={
                 is_copied
                   ? `Copies them to ${newBank}. They also stay at ${oldBank}, because another account uses it.`
@@ -55,13 +76,38 @@ export function RenameBank({
             />
           )}
           <LeftTexts left={left} oldBank={oldBank} newBank={newBank} />
+          <LeftCategories
+            left={rename.categories_left}
+            oldBank={oldBank}
+            newBank={newBank}
+          />
         </>
       }
     >
-      {unused > 0
-        ? `${count(unused, "text")} for ${oldBank} will no longer be used for this account. The texts themselves do not change.`
-        : `Your payees have ${count(texts, "text")} for ${oldBank}. Texts that are not taken along no longer fit the rows of this account.`}
+      {unused + rename.categories_unused > 0
+        ? `${textsAnd(unused, rename.categories_unused)} for ${oldBank} will no longer be used for this account. They stay saved for ${oldBank}.`
+        : `You have ${textsAnd(texts, categories)} for ${oldBank}. What is not taken along no longer fits the rows of this account.`}
     </ConfirmDialog>
+  );
+}
+
+/** Says how many matched categories stay, because the new bank has another one for them. */
+export function LeftCategories({
+  left,
+  oldBank,
+  newBank,
+}: {
+  left: number;
+  oldBank: string;
+  newBank: string;
+}) {
+  if (left === 0) return null;
+  return (
+    <p className="text-sm font-medium break-words">
+      {countBankCategories(left)} {left === 1 ? "stays" : "stay"} at {oldBank},
+      because you matched {left === 1 ? "it" : "them"} to another category at{" "}
+      {newBank}.
+    </p>
   );
 }
 

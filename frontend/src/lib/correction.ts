@@ -29,7 +29,7 @@ export function payeeOf({ decision, payee }: ReviewRow) {
 /** The category that a row shows, or null if none is suggested. */
 export function categoryOf({ decision, category }: ReviewRow) {
   if (decision) return decision.category;
-  return (category.reason === "one_possible" && category.candidates[0]) || null;
+  return (category.candidates.length === 1 && category.candidates[0]) || null;
 }
 
 export function typeOf({ decision, type }: ReviewRow): TransactionType {
