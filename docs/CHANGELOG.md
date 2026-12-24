@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-Small addition to M4-03, wished by the owner: if a refund has no earlier purchase to choose from, the form says how many from the payee still need review, or that there are none. New in the API: `purchases_in_review`.
+Second part of M4-03: the question what a payment from or to a person was for (FIN-27).
+
+- For a person who is asked about each time, the form asks "What was this for?". The answer sets type and category, and the user still confirms. Choosing a category without an answer stays possible.
+- Without the usual category, the user chooses another one. The program never adds it.
+- Owner decision (ADR-006): for these people, what the user sent them is never suggested for a refund, and the form shows no earlier purchases.
+- The answer is not saved. The planned field `purpose` is removed from the API Specification, because type and category say enough.
+- Owner decision: if a refund has no earlier purchase to choose from, the form says how many from the payee still need review, or that there are none. For money in of an unknown type, it says nothing if there are none. New in the API: `purchases_in_review`.
 
 Addition to the first part of M4-03: earlier purchases to choose from.
 

@@ -26,7 +26,7 @@ export function EarlierPurchases({
       <p id={id}>
         {row.type === "refund"
           ? "Which purchase was this refund for?"
-          : "If this is a refund, which purchase was it for?"}{" "}
+          : "If this is a refund: which purchase was it for?"}{" "}
         No confirmed or ready purchase in this account has the same amount.
       </p>
       <ul aria-labelledby={id} className="flex flex-col gap-2">

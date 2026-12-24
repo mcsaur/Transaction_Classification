@@ -495,3 +495,83 @@ def test_a_possible_transfer_in_review_is_no_purchase(
     waiting = row(page, "STORE 1")
     assert (waiting["state"], waiting["choice"]["type"]) == ("needs_review", "transfer_candidate")
     assert row(page, "STORE 2")["purchases_in_review"] == 0
+
+
+# --- People who are asked about (owner, 2026-12-24): what they got says nothing about a repayment
+
+
+@pytest.fixture
+def friend(page: TestClient) -> dict[str, Any]:
+    """An invented friend. People are asked about each time."""
+    friend = add_payee(page, "Invented Friend", text("invented friend"), kind="person")
+    assert friend["ask_each_time"]
+    return friend
+
+
+SENT, REPAID = "INVENTED FRIEND 1", "INVENTED FRIEND 2"
+
+
+def nothing_about_purchases(one: dict[str, Any]) -> bool:
+    return (one["as_refund"], one["earlier_purchases"], one["purchases_in_review"]) == (
+        None,
+        [],
+        None,
+    )
+
+
+def test_a_gift_to_a_friend_is_not_suggested_for_a_repayment(
+    page: TestClient, friend: dict[str, Any]
+) -> None:
+    """FIN-27, FIN-28. The same amount comes back, but for something else."""
+    gifts = add_category(page, "Gifts")
+    open_unknown(page, (SENT, "-20.00"), (REPAID, "20.00"), ("INVENTED FRIEND 3", "7.00"))
+    assert nothing_about_purchases(row(page, REPAID))  # nor that the gift still needs review
+    decide(page, [row(page, SENT)], "correct", category_id=gifts)
+
+    for one in (REPAID, "INVENTED FRIEND 3"):
+        assert nothing_about_purchases(row(page, one))
+        assert suggested(row(page, one)) == ("type_unknown", [])
+
+    # Without the question, the friend is like a store.
+    change(page, friend, ask_each_time=False)
+    assert row(page, REPAID)["as_refund"]["reason"] == "same_purchase"
+
+
+def test_a_default_for_money_to_a_friend_says_nothing_about_a_repayment(
+    page: TestClient, friend: dict[str, Any]
+) -> None:
+    choose(page, friend, add_category(page, "Gifts"))
+    open_unknown(page, (SENT, "-20.00"), (REPAID, "20.00"))
+    assert row(page, SENT)["choice"]["effect"] == "asks_each_time"
+    assert nothing_about_purchases(row(page, REPAID))
+
+
+def test_the_bank_calling_it_a_refund_changes_nothing(
+    page: TestClient, friend: dict[str, Any]
+) -> None:
+    gifts = add_category(page, "Gifts")
+    choose(page, friend, gifts)
+    sent, back = f"POS MERCHANDISE {SENT}", f"POS REFUND {REPAID}"
+    open_amounts(page, (sent, "20.00", ""), (back, "", "20.00"))
+    decide(page, [row(page, sent)], "confirm")
+    assert suggested(row(page, back)) == ("none_chosen", [])
+    assert nothing_about_purchases(row(page, back))
+
+
+def test_a_default_for_money_from_a_friend_still_works(
+    page: TestClient, friend: dict[str, Any], food: str
+) -> None:
+    """A payment to the friend with another category does not get in its way."""
+    choose(page, friend, food, direction="money_in", type="refund", layout_type="unknown")
+    open_unknown(page, (SENT, "-20.00"), (REPAID, "20.00"))
+    decide(page, [row(page, SENT)], "correct", category_id=add_category(page, "Gifts"))
+    repaid = row(page, REPAID)
+    assert suggested(repaid) == ("payee_default", ["Food"])
+    assert (repaid["state"], repaid["choice"]["effect"]) == ("needs_review", "asks_each_time")
+
+
+def test_a_payment_service_is_not_a_person(page: TestClient, food: str) -> None:
+    add_payee(page, "Invented Pay", text("invented pay"), kind="payment_service")
+    open_unknown(page, ("INVENTED PAY 1", "-20.00"), ("INVENTED PAY 2", "20.00"))
+    decide(page, [row(page, "INVENTED PAY 1")], "correct", category_id=food)
+    assert row(page, "INVENTED PAY 2")["as_refund"]["reason"] == "same_purchase"

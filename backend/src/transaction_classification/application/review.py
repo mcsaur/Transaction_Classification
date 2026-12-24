@@ -2,7 +2,7 @@
 
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -18,7 +18,7 @@ from transaction_classification.application.payee_defaults import (
     PayeeDefault,
     PayeeDefaultsInUse,
 )
-from transaction_classification.application.payees import Payee
+from transaction_classification.application.payees import Payee, PayeeKind
 from transaction_classification.application.row_payees import PayeesInUse, RowGroup
 from transaction_classification.application.settings import Account
 from transaction_classification.core.categories import CategoryKind
@@ -330,7 +330,8 @@ def review(
                 choice=choice,
             )
         )
-    found = _with_refunds(found, usable, chosen, possible, of_bank)
+    people = {one.id for one in payees if one.kind is PayeeKind.PERSON}
+    found = _with_refunds(found, usable, chosen, possible, of_bank, people)
     # Rows of one day stay in the order of the files.
     found.sort(key=lambda one: one.transaction.date)
     return Review(revision, tuple(found), in_use, category_of)
@@ -342,13 +343,15 @@ def _with_refunds(
     chosen: PayeeDefaultsInUse,
     possible: Mapping[str, Sequence[PossibleCategory]],
     of_bank: BankCategoriesInUse,
+    people: Collection[str],
 ) -> list[ReviewRow]:
     """Add what refunds pay back, or purchases to choose from.
 
     It never makes a row ready, and can keep one from being ready.
 
     For this, all other rows must be known. Only purchases that the user decided, or ordered with
-    an "always" choice, count.
+    an "always" choice, count. What went to people who are asked about each time says nothing: they
+    repay something from a store, not what the user sent them, such as a gift.
     """
 
     def can_be_refunded(row_type: TransactionType, category_id: str | None) -> bool:
@@ -365,6 +368,8 @@ def _with_refunds(
     in_review: dict[str, list[date]] = {}
     for row in rows:
         bought = row.transaction
+        if row.payee_id in people:
+            continue
         if (
             row.state in (RowState.CONFIRMED, RowState.READY)
             and bought.type_decision.direction is Direction.MONEY_OUT
@@ -390,6 +395,7 @@ def _with_refunds(
         transaction, payee_id = row.transaction, row.payee_id
         if (
             payee_id is None
+            or payee_id in people
             or transaction.type_decision.direction is not Direction.MONEY_IN
             or row.type not in (TransactionType.REFUND, TransactionType.UNKNOWN)
         ):
@@ -443,6 +449,8 @@ def _with_refunds(
 
     def of_choice(row: ReviewRow, payee_id: str) -> RowCategory | None:
         """Return the category that the user chose for purchases from the payee."""
+        if payee_id in people:
+            return None
         choice = chosen.of(payee_id, Direction.MONEY_OUT, row.account_id)
         if choice is None or not can_be_refunded(choice.type, choice.category_id):
             return None

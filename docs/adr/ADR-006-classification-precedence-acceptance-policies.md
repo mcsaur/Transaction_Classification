@@ -41,6 +41,7 @@ Rules of equal rank with different results go to review. A condition about somet
 - Several such purchases with different categories give no suggestion. The user chooses.
 - By itself, the match only fills in the row. An "always" choice for refunds makes the row ready only if it has the same category as the purchase, or if no purchase matches. If they differ, the row stays in review and shows both.
 - For a refund, the category of the "always" choice for purchases from the same payee comes before the payee's possible categories. It only fills in the row and never makes it ready. An "always" choice made for refunds comes before it.
+- **Exception for people who are asked about each time:** the purchase with the same payee and amount, and the "always" choice or default for money out, are left out. Both would suggest what the user sent to that person before, such as a gift, and not what the person repays. An "always" choice or default for money in still works.
 - The place of this step relative to rules is decided in M6, with OD-09.
 
 **What the program may suggest** depends on the type. A transfer never becomes spending by itself, and a refund never becomes income.
@@ -84,3 +85,4 @@ Test results are recorded here before the gate counts as passed. The owner appro
 - 2026-12-23: Text written anew without the wording for stored decisions (workspaces, stale workers, append-only history, locks, training labels). OD-08 decided by the owner and added. Still Proposed: the owner approves the new text separately.
 - 2026-12-23: Accepted by the owner, except for the order among rules (OD-09). Added: what an "always" choice does if the layout gives another type, the place of a default, and undo of a step that saved a choice.
 - 2026-12-24: Approved by the owner: what a refund pays back. The purchase with the same payee, account and amount comes before an "always" choice for refunds. The "always" choice for purchases from the same payee comes before the payee's possible categories, and never makes a refund ready.
+- 2026-12-24: Exception for people who are asked about each time, approved by the owner: payments to that person are never used for a refund.

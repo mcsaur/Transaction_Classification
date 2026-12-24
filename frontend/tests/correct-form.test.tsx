@@ -466,7 +466,7 @@ describe("earlier purchases of another amount", () => {
     ];
     await correct(refund());
     const list = screen.getByRole("list", {
-      name: "If this is a refund, which purchase was it for? No confirmed or ready purchase in this account has the same amount.",
+      name: "If this is a refund: which purchase was it for? No confirmed or ready purchase in this account has the same amount.",
     });
     const [first, second] = within(list).getAllByRole("listitem");
     expect(first).toHaveTextContent("2 October 2025, -60.00 CAD, Food");
@@ -520,6 +520,8 @@ describe("earlier purchases of another amount", () => {
       "The open files have no earlier purchase from this payee to choose from.",
     );
     expect(said(null)).toBeNull();
+    // It can be anything, such as wages, so that would only be noise.
+    expect(whyNoPurchases({ ...refund(), purchases_in_review: 0 })).toBeNull();
   });
 
   test("several rows show none", async () => {
