@@ -29,8 +29,10 @@ ANSWER_SECONDS = 10  # the running program may still be starting
 REFUSALS = {
     401: (
         Code.START_AGAIN,
-        "Start the program again to open this page. "
-        "If it is still running, your open review is kept.",
+        (
+            "Start the program again to open this page. "
+            "If it is still running, your open review is kept."
+        ),
     ),
     403: (Code.NOT_FROM_THE_PAGE, "This request did not come from the program's page."),
 }

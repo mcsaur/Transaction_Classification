@@ -1,0 +1,3 @@
+# Rules for contracts/openapi.json. The editor extension of Redocly reads this file too.
+extends:
+  - recommended

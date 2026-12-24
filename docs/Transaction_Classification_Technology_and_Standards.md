@@ -28,7 +28,7 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 | Text patterns | RE2 (`google-re2`), which has a guaranteed running time; confirmed in M6 | P0 | A bad pattern must not hang the program |
 | Tests | pytest, Hypothesis, HTTPX2, Vitest, Testing Library, Playwright, axe-core | P0 | From single functions to the whole month |
 | Quality | Ruff, mypy, ESLint, Prettier | P0 | Same style everywhere |
-| Contract | OpenAPI 3.1, openapi-typescript | P0 | Page and program cannot drift apart |
+| Contract | OpenAPI 3.1, openapi-typescript, the rules of Redocly (`redocly.yaml`) | P0 | Page and program cannot drift apart, and the contract follows the standard |
 | CI | GitHub Actions, Gitleaks, pip-audit, npm audit, Dependabot | P0 | Every change is checked |
 | Similar spelling | RapidFuzz, to be compared | P1 | In memory, no database extension |
 | Conventional classifier | scikit-learn | P2 | A fair comparison for AI |
@@ -143,7 +143,7 @@ The values above were checked by calculation on 2026-12-16: text reaches at leas
 ## 10. Git, CI and releases
 
 - Short branches and pull requests into `main`; Conventional Commits (`feat:`, `fix:`, `docs:`).
-- Checks on every pull request: format, lint, types, tests, contract, build, secret scan, dependency scan. `uv run scripts/check.py` runs the same checks locally, except for the two scans. `--fix` also renews the contract and the page's types (`frontend/src/lib/contract.ts`); both are generated and never edited by hand.
+- Checks on every pull request: format, lint, types, tests, contract (also with the Redocly rules), build, secret scan, dependency scan. `uv run scripts/check.py` runs the same checks locally, except for the two scans. `--fix` also renews the contract and the page's types (`frontend/src/lib/contract.ts`); both are generated and never edited by hand.
 - Actions are pinned to an exact commit. Dependabot proposes updates once a month, for versions that are at least seven days old.
 - Semantic versions, starting with 0.1.0. The version of the documents is separate.
 - A release contains the program with the built page, checksums, a component list and notes.

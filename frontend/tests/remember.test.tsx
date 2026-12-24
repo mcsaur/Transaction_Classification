@@ -480,6 +480,73 @@ describe("several rows", () => {
     expect(screen.getByText("This text fits no other open row.")).toBeVisible();
   });
 
+  test("of one store at two banks need a text for each bank", async () => {
+    program.accounts = [CHECKING, { ...SAVINGS, institution: "Second Bank" }];
+    const cut = { ...incompleteRow("1"), cleaned_text: "invented hardwa" };
+    const whole = {
+      ...incompleteRow("2"),
+      cleaned_text: "invented hardware",
+      account_id: "id-2",
+    };
+    await correct(cut, whole);
+    await newPayee();
+    await always();
+
+    expect(
+      screen.getByText(
+        /different banks: Example Bank, Second Bank\. .* each bank needs its own text/,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Text")).toBeNull();
+    await confirm();
+    expect(program.decisions).toEqual([]);
+    expect(program.tried).toEqual([]);
+
+    await userEvent.click(button("Confirm just these instead"));
+    await screen.findByText("2 rows corrected and confirmed.");
+    expect(lastSent()).not.toHaveProperty("remember");
+  });
+
+  test("need a text only for the bank that the payee does not know", async () => {
+    program.accounts = [CHECKING, { ...SAVINGS, institution: "Second Bank" }];
+    await correct(reviewRow("1", { cleaned_text: "invented hardwa" }), {
+      ...incompleteRow("2"),
+      cleaned_text: "invented hardware",
+      account_id: "id-2",
+    });
+    await always();
+    expect(screen.getByText(/different banks/)).toBeVisible();
+    await choose("Payee", "Example Store");
+    await choose("Category", "Food");
+    expect(screen.queryByText(/different banks/)).toBeNull();
+    expect(await screen.findByLabelText("Text")).toHaveValue(
+      "invented hardware",
+    );
+    expect(field("Compare")).toHaveDisplayValue("The whole name");
+    expect(field("Bank")).toHaveDisplayValue("Second Bank");
+    await confirm();
+    await screen.findByText(/Your choice for Example Store was saved/);
+    expect(lastSent()).toMatchObject({
+      row_ids: ["1", "2"],
+      remember: {
+        text: { text: "invented hardware", institution: "second bank" },
+      },
+    });
+  });
+
+  test("with the same name at two banks let the user choose the bank", async () => {
+    program.accounts = [CHECKING, { ...SAVINGS, institution: "Second Bank" }];
+    await correct(incompleteRow("1"), {
+      ...incompleteRow("2"),
+      account_id: "id-2",
+    });
+    await newPayee();
+    await always();
+    expect(field("Text")).toHaveValue("example store");
+    expect(field("Compare")).toHaveDisplayValue("The whole name");
+    expect(field("Bank")).toHaveDisplayValue("Choose");
+  });
+
   test("of two accounts cannot be for one account only", async () => {
     await correct(reviewRow("1"), reviewRow("2", { account_id: "id-2" }));
     await always();
