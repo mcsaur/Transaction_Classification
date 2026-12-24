@@ -121,7 +121,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 | `several_texts` | Several payees have the same text |
 | `no_cash_payee`, `several_cash_payees` | Cash, but there is no payee of that kind, or more than one |
 
-**Rows of the review.** Everything in the filter is optional: `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the confirmed or suggested one), `is_before_changeover`, `bank_category`, and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time. `is_before_changeover` says that the row is older than the changeover date of its account and never exported, even if it was confirmed before the date was set; `confirmed_before_changeover` counts those confirmed rows.
+**Rows of the review.** Everything in the filter is optional: `row_ids` (exactly these rows, at most 200, as far as they are still open), `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the confirmed or suggested one), `is_before_changeover`, `bank_category`, and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time. `is_before_changeover` says that the row is older than the changeover date of its account and never exported, even if it was confirmed before the date was set; `confirmed_before_changeover` counts those confirmed rows.
 
 | `state` | Meaning |
 |---|---|
@@ -172,7 +172,7 @@ The category has one of these reasons:
 | `NOTHING_TO_UNDO` | No step is left |
 | `CONFIRMED_ROWS_USE_IT` | When deleting a payee or category that a confirmed row has |
 
-**In each row,** `decision` has what the user confirmed, next to what the program finds now. `can_be_confirmed` says whether only an agreement is missing. `type_with_category` gives the type that each kind of category leads to, or `null` if it is refused, so that the page can show it before.
+**In each row,** `decision` has what the user confirmed, next to what the program finds now. `can_be_confirmed` says whether only an agreement is missing. `type_with_category` gives the type that each kind of category leads to, or `null` if it is refused, so that the page can show it before. If the user chose the type of a confirmed row, it stays, and only categories that suit it are possible. `suitable_types` lists the types that the user can choose with each kind. `fitting_type` is the one type to offer if a category does not suit, or `null`; the page does not offer income for a refund.
 
 **Later.** With `remember` (M4-02), payee, identifying text and choice are saved together, the other open rows are classified again, and the answer says how many became ready. If the text would also match other payees, the request gets `409` with a list, so that the user can choose a longer text. For a payment from or to a person, `correct` can carry `purpose` (M4-03): `repays_purchase`, `between_friends`, `own_share` or `gift` (Taxonomy Design §6.3).
 

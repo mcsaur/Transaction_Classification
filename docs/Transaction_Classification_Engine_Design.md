@@ -132,7 +132,7 @@ These kinds of category suit a type. This holds for automatic steps and for the 
 | transfer | `transfer_candidate` | `transfer_candidate` |
 | neutral | stays; an unknown type is chosen by the user | the same |
 
-So the repayment of a friend goes to the category of the purchase (OD-28). All other types stay as they are. If the user chose the type, it stays with another category too.
+So the repayment of a friend goes to the category of the purchase (OD-28). All other types stay as they are. If the user chose the type, it stays with another category too. If a category does not suit, the page says why and offers the type that suits, which changes only with a click. Income is never offered for a refund.
 
 So a transfer never becomes spending by itself. A refund goes to the category of the original purchase. If that is unknown, suggest the payee's usual category and ask. Whether a loan payment is interest or repayment cannot be seen in the text and is not guessed.
 

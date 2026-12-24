@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Fourth part of M4-01: the form to correct rows.
+
+- "Correct" for one or several rows: payee, category and type, confirmed as one undo step. Rows keep what they show unless the user chooses something else.
+- The form says which type each row gets. If a category does not suit, it says why and offers the type that suits as one button. Income is never offered for a refund.
+- A payee can be only a name for these rows. If a saved payee has the name, the form offers it and says if it is switched off.
+- After a `412`, what was entered stays, and the user confirms again.
+- New in the API: `row_ids` in the filter of the rows, `suitable_types` and `fitting_type` in each row.
+- Corrected: `type_with_category` ignored a type that the user had chosen. Decisions were right, only what the API announced was wrong.
+
 Third part of M4-01: the page for the review.
 
 - New page "Review": the open rows with state, amount, type, payee, category and the reason for each. Filters, and the number of rows in each state.

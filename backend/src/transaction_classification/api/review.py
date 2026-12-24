@@ -23,7 +23,7 @@ from transaction_classification.application.review import (
 )
 from transaction_classification.application.session import Session
 from transaction_classification.core.categories import CategoryKind
-from transaction_classification.core.review import CategoryReason, RowState, type_with_category
+from transaction_classification.core.review import CategoryReason, RowState, fitting_type, suits
 from transaction_classification.core.types import TransactionType
 
 MOST_ROWS = 200
@@ -37,6 +37,8 @@ class RowsToFind(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    # Exactly these rows, as far as they are still open.
+    row_ids: Annotated[frozenset[Id], Field(min_length=1, max_length=MOST_ROWS)] | None = None
     state: RowState | None = None
     account_id: Id | None = None
     # Both days are included.
@@ -110,6 +112,10 @@ class RowAnswer(TransactionAnswer):
     can_be_confirmed: bool
     # The type that the row gets with a category of each kind. null: such a category is refused.
     type_with_category: dict[CategoryKind, TransactionType | None]
+    # The types that the user can choose for the row with a category of each kind.
+    suitable_types: dict[CategoryKind, list[TransactionType]]
+    # The type to offer if a category of this kind does not suit. null: there is no single one.
+    fitting_type: dict[CategoryKind, TransactionType | None]
     # Why undoing did not bring back the decision that the row had.
     returned_because: ReturnReason | None
 
@@ -238,6 +244,7 @@ def review_routes(session: Session) -> APIRouter:
 
 def _row(review: Review, row: ReviewRow) -> RowAnswer:
     transaction = row.transaction
+    direction = transaction.type_decision.direction
     return RowAnswer(
         **dict(transaction_answer(transaction, payee_answer(review.payees, row.payee))),
         id=row.id,
@@ -254,12 +261,12 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         is_before_changeover=row.is_before_changeover,
         decision=_decision(review, row) if row.state is RowState.CONFIRMED else None,
         can_be_confirmed=review.can_be_confirmed(row),
-        type_with_category={
-            kind: type_with_category(
-                transaction.type_decision.type, kind, transaction.type_decision.direction
-            )
+        type_with_category={kind: row.type_with(kind) for kind in CategoryKind},
+        suitable_types={
+            kind: [one for one in TransactionType if suits(one, kind, direction)]
             for kind in CategoryKind
         },
+        fitting_type={kind: fitting_type(kind, direction) for kind in CategoryKind},
         returned_because=row.decision and row.decision.returned_because,
     )
 

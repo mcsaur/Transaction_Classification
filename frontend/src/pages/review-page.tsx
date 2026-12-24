@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { CorrectForm } from "@/components/correct-form";
 import {
   NO_FILTER,
   ReviewFilter,
@@ -13,6 +14,7 @@ import { useCategories } from "@/lib/categories";
 import { usePayees } from "@/lib/payees";
 import {
   ACTION_NAMES,
+  canBeCorrected,
   canBeDecided,
   canDo,
   PAGE_SIZE,
@@ -39,6 +41,8 @@ export function ReviewPage() {
   const [filter, setFilter] = useState(NO_FILTER);
   const [offset, setOffset] = useState(0);
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
+  // The form replaces the list while it is open.
+  const [correcting, setCorrecting] = useState<ReviewRow[] | null>(null);
   const [message, setMessage] = useState("");
   // Counts the finished decisions, so that the focus is set after the new list is there.
   const [finished, setFinished] = useState(0);
@@ -81,17 +85,6 @@ export function ReviewPage() {
   // The last rows of a page can leave the list.
   if (!isPlaceholderData && offset > 0 && offset >= data.found)
     setOffset(Math.floor(Math.max(data.found - 1, 0) / PAGE_SIZE) * PAGE_SIZE);
-
-  if (data.states.length === 0)
-    return (
-      <p>
-        There are no rows to review.{" "}
-        <a href="#/" className="font-medium text-primary underline">
-          Open bank files
-        </a>{" "}
-        and choose their accounts first.
-      </p>
-    );
 
   // What this page changed itself is no surprise, even before the new list is there.
   const revision = Math.max(
@@ -152,6 +145,17 @@ export function ReviewPage() {
     );
   }
 
+  function correct(rows: ReviewRow[]) {
+    clearMessages();
+    place.current = data?.rows.findIndex((row) => row === rows[0]) ?? 0;
+    setCorrecting(rows);
+  }
+
+  function closeForm() {
+    setCorrecting(null);
+    setFinished((before) => before + 1);
+  }
+
   function undoLast() {
     clearMessages();
     undo.mutate(revision, {
@@ -161,11 +165,36 @@ export function ReviewPage() {
     });
   }
 
+  if (correcting)
+    return (
+      <CorrectForm
+        rows={correcting}
+        revision={revision}
+        onSaved={(rows) => {
+          select(correcting, false);
+          setMessage(`${count(rows, "row")} corrected and confirmed.`);
+          closeForm();
+        }}
+        onCancel={closeForm}
+      />
+    );
+
+  if (data.states.length === 0)
+    return (
+      <p>
+        There are no rows to review.{" "}
+        <a href="#/" className="font-medium text-primary underline">
+          Open bank files
+        </a>{" "}
+        and choose their accounts first.
+      </p>
+    );
+
   return (
     <>
       <p className="text-muted-foreground">
-        Check what the program found, and confirm it. Rows without a payee or a
-        category get them from the page{" "}
+        Check what the program found, and confirm or correct it. The program
+        knows a payee again next month if you add it on the page{" "}
         <a href="#/payees" className="font-medium text-primary underline">
           Payees
         </a>
@@ -199,6 +228,9 @@ export function ReviewPage() {
         onSelect={select}
         onDecide={(action) => {
           decideAbout(selected, action);
+        }}
+        onCorrect={() => {
+          correct(selected.filter(canBeCorrected));
         }}
       >
         <Button
@@ -253,6 +285,9 @@ export function ReviewPage() {
               onDecide={(action) => {
                 place.current = index;
                 decideAbout([row], action);
+              }}
+              onCorrect={() => {
+                correct([row]);
               }}
             />
           ))}
@@ -369,6 +404,7 @@ interface SelectionProps {
   isBusy: boolean;
   onSelect: (rows: ReviewRow[], isSelected: boolean) => void;
   onDecide: (action: RowAction) => void;
+  onCorrect: () => void;
   children: React.ReactNode;
 }
 
@@ -379,11 +415,13 @@ function Selection({
   isBusy,
   onSelect,
   onDecide,
+  onCorrect,
   children,
 }: SelectionProps) {
   const possible = rows.filter(canBeDecided);
   const toSelect = possible.filter((row) => !row.asks_each_time);
   const asked = possible.length - toSelect.length;
+  const correctable = selected.filter(canBeCorrected).length;
   const incomplete = selected.filter((row) => !canDo(row, "confirm")).length;
   const actions = (Object.keys(ACTION_NAMES) as RowAction[]).filter(
     (action) =>
@@ -433,6 +471,16 @@ function Selection({
             </Button>
           );
         })}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={isBusy || correctable === 0}
+          focusableWhenDisabled
+          onClick={onCorrect}
+        >
+          Correct
+          {correctable > 0 && ` (${correctable.toLocaleString("en")})`}
+        </Button>
         {children}
       </div>
       {incomplete > 0 && (

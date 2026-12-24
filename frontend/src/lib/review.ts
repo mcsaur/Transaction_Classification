@@ -23,6 +23,8 @@ export type RowAction = Exclude<Decision["action"], "correct">;
 
 /** How many rows the page shows at once. */
 export const PAGE_SIZE = 100;
+/** How many rows the program sends at once. */
+export const MOST_ROWS = 200;
 const TYPING_PAUSE_MS = 300;
 
 /** What the page calls each state. A new state without a name does not compile. */
@@ -80,9 +82,13 @@ function useRowChange<What, Answer>(change: (what: What) => Promise<Answer>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
-    onSettled: () => {
+    onSettled: (_, error) => {
       forgetSession(client); // the start page needs its new revision
-      return client.invalidateQueries({ queryKey: ["rows"] });
+      // After a refusal, another tab may have changed what the user can choose from.
+      const changed = error ? ["rows", "payees", "categories"] : ["rows"];
+      return Promise.all(
+        changed.map((name) => client.invalidateQueries({ queryKey: [name] })),
+      );
     },
   });
 }
@@ -120,6 +126,11 @@ export function canBeDecided(row: ReviewRow): boolean {
   return row.state !== "before_changeover";
 }
 
+/** Whether the user can choose payee, category and type. A row that is left out comes back first. */
+export function canBeCorrected(row: ReviewRow): boolean {
+  return canDo(row, "leave_out");
+}
+
 /** Says why a row is not exported because of its date, or null. */
 export function whyNotExported(row: ReviewRow): string | null {
   return row.is_before_changeover
@@ -149,7 +160,7 @@ export function describeCategory({ decision, category }: ReviewRow): string {
 
 type RowCategory = ReviewRow["category"]["candidates"][number];
 
-function withParent({ name, parent_name }: RowCategory): string {
+export function withParent({ name, parent_name }: RowCategory): string {
   return parent_name === null ? name : `${parent_name}: ${name}`;
 }
 
@@ -171,8 +182,17 @@ export function whatWasUndone(rows: number, returned: number): string {
     : `${undone} ${count(returned, "row")} went back to review, because the payee or the category was deleted.`;
 }
 
+/** What stays after a refusal, so that the user can decide again. */
+const KEPT = {
+  list: "The list shows the current state, and your selection is kept. Check it, and decide again.",
+  form: "The form shows the current state, and what you entered is kept. Check it, and confirm again.",
+};
+
 /** Says why a decision was not taken over. Nothing was changed. */
-export function whyNotDecided(error: unknown): string {
+export function whyNotDecided(
+  error: unknown,
+  where: keyof typeof KEPT = "list",
+): string {
   switch (error instanceof ApiError && error.code) {
     case "NO_ANSWER":
       return "Nothing was changed. The program does not answer. It may have stopped.";
@@ -180,7 +200,7 @@ export function whyNotDecided(error: unknown): string {
       return "Nothing was changed. Start the program again to open a new page.";
     case "OLD_REVISION":
     case "NOT_FOUND":
-      return "Nothing was changed, because something else changed in the meantime. The list shows the current state, and your selection is kept. Check it, and decide again.";
+      return `Nothing was changed, because something else changed in the meantime. ${KEPT[where]}`;
     case "NOTHING_TO_UNDO":
       return "There is nothing to undo.";
     default:
