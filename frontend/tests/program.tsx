@@ -12,6 +12,10 @@ import type {
   BankRename,
   Category,
   CategoryName,
+  Learned,
+  PayeeToApprove,
+  Proposal,
+  Proposals,
   NameToChoose,
   Decision,
   FileRows,
@@ -125,6 +129,24 @@ export class FakeProgram {
   };
   /** What the program finds in every export of a budget that the page opens. */
   history: History = exampleHistory();
+  proposals: Proposals = {
+    revision: 0,
+    payees: [],
+    payees_not_shown: 0,
+    names_not_used: [],
+    names_not_used_not_shown: 0,
+    cash_rows: 0,
+    cash_payee_missing: false,
+    category_names_not_decided: 0,
+    files_not_counted: 0,
+  };
+  readonly approvals: { payees: PayeeToApprove[]; revision: string | null }[] =
+    [];
+  onApprove: (() => Response) | null = null;
+  /** What is still proposed for a payee after it was saved. */
+  stays: Proposal[] = [];
+  /** What saving did to the open rows. */
+  learned: Partial<Learned> = {};
   /** The category names of the open export. */
   categoryNames: CategoryName[] = [];
   namesNotShown = 0;
@@ -284,6 +306,15 @@ export class FakeProgram {
           : this.namesAnswer();
       case "PUT /api/v1/session/history/category-map":
         return this.chooseNames(init);
+      case "GET /api/v1/session/history/proposals":
+        return this.session.history_name === null
+          ? refuse(404, "NOT_FOUND")
+          : Response.json({
+              ...this.proposals,
+              revision: this.session.revision,
+            });
+      case "POST /api/v1/session/history/approval":
+        return this.approve(init);
       case "DELETE /api/v1/session/history":
         return this.changeSession(init, (files) => files, true);
       case "POST /api/v1/import-profiles":
@@ -572,6 +603,44 @@ export class FakeProgram {
     });
     this.somethingChanged();
     return this.namesAnswer();
+  }
+
+  /** Saves the payees, so they are no proposals any more, except for what `stays` says. */
+  private approve(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    const { payees } = JSON.parse(init?.body as string) as {
+      payees: PayeeToApprove[];
+    };
+    const revision = headers.get("If-Match");
+    this.approvals.push({ payees, revision });
+    if (this.onApprove) return this.onApprove();
+    if (revision !== this.revision()) return refuse(412, "OLD_REVISION");
+    const names = payees.map(({ name }) => name);
+    this.somethingChanged();
+    const total = (of: (one: PayeeToApprove) => number) =>
+      payees.reduce((sum, one) => sum + of(one), 0);
+    const answer: Learned = {
+      revision: this.session.revision,
+      new_payees: total(({ kind }) => (kind ? 1 : 0)),
+      texts: total((one) => one.texts.length),
+      choices: total((one) => one.choices.length),
+      possible_categories: total((one) => one.category_ids.length),
+      became_ready: 0,
+      rows_back_to_review: 0,
+      back_because: [],
+      ...this.learned,
+    };
+    this.proposals = {
+      ...this.proposals,
+      payees: this.proposals.payees.flatMap((one) =>
+        names.includes(one.name)
+          ? this.stays.filter(({ name }) => name === one.name)
+          : one,
+      ),
+    };
+    return Response.json(answer);
   }
 
   private openHistory(init?: RequestInit): Response {
@@ -1005,6 +1074,39 @@ export function exampleHistory(): History {
     files_not_counted: 0,
     category_names: 0,
     category_names_decided: 0,
+  };
+}
+
+/** A new store of the budget with one name at one bank, and nothing else. */
+export function proposal(
+  name: string,
+  changes: Partial<Proposal> = {},
+): Proposal {
+  return {
+    name,
+    payee_id: null,
+    kind: "merchant",
+    ask_each_time: false,
+    rows: 3,
+    texts: [proposedText(name.toLowerCase())],
+    choices: [],
+    categories: [],
+    is_recognized: false,
+    ...changes,
+  };
+}
+
+export function proposedText(
+  text: string,
+  changes: Partial<Proposal["texts"][number]> = {},
+): Proposal["texts"][number] {
+  return {
+    text: { match: "exact", text, institution: "Example Bank" },
+    names: [text],
+    rows: 3,
+    also_fits: [],
+    also_fits_not_shown: 0,
+    ...changes,
   };
 }
 

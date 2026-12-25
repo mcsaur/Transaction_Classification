@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 
 import { CategoriesByKind } from "@/components/category-options";
 import { Field } from "@/components/field";
-import { Button, LinkButton } from "@/components/ui/button";
+import { SaveBar } from "@/components/save-bar";
+import { LinkButton } from "@/components/ui/button";
 import { UnsavedChanges } from "@/components/unsaved-changes";
 import { ApiError, type Category, type CategoryNames } from "@/lib/api";
 import { KIND_NAMES, KINDS, nameOf, useCategories } from "@/lib/categories";
@@ -46,9 +47,16 @@ export function BudgetCategoriesPage() {
           </p>
         )
       )}
-      <LinkButton variant="outline" href={BUDGET_PAGES[0].address}>
-        Back to the export
-      </LinkButton>
+      <div className="flex flex-wrap gap-3">
+        {names && (
+          <LinkButton href={BUDGET_PAGES[2].address}>
+            Go on to the payees
+          </LinkButton>
+        )}
+        <LinkButton variant="outline" href={BUDGET_PAGES[0].address}>
+          Back to the export
+        </LinkButton>
+      </div>
     </>
   );
 }
@@ -195,32 +203,21 @@ function NamesForm({
             {count(answer.names_not_shown, "more name")} cannot be decided here.
           </p>
         )}
-        <div className="flex flex-col gap-3">
-          <p className="text-sm">
-            {added.size > 0 &&
-              `Adds ${describeNew(added)}. The kind cannot be changed later. `}
-            {open === 0
+        <SaveBar
+          label="Save"
+          counts={`${
+            added.size > 0
+              ? `Adds ${describeNew(added)}. The kind cannot be changed later. `
+              : ""
+          }${
+            open === 0
               ? "All names are decided."
-              : `${count(open, "name")} ${open === 1 ? "is" : "are"} still open.`}
-          </p>
-          <Button
-            type="submit"
-            className="self-start"
-            disabled={isPending}
-            focusableWhenDisabled
-          >
-            Save
-          </Button>
-          <p role="status" className="text-sm font-medium empty:-mt-3">
-            {message}
-          </p>
-          <p
-            role="alert"
-            className="text-sm font-medium text-error empty:-mt-3"
-          >
-            {problem}
-          </p>
-        </div>
+              : `${count(open, "name")} ${open === 1 ? "is" : "are"} still open.`
+          }`}
+          isPending={isPending}
+          message={message}
+          problem={problem}
+        />
       </form>
       {isChanged(names) && <UnsavedChanges />}
     </>

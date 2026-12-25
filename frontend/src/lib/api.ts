@@ -16,6 +16,10 @@ export type History = components["schemas"]["HistoryAnswer"];
 export type CategoryNames = components["schemas"]["CategoryNamesAnswer"];
 export type CategoryName = CategoryNames["names"][number];
 export type NameToChoose = components["schemas"]["NameToChoose"];
+export type Proposals = components["schemas"]["ProposalsAnswer"];
+export type Proposal = Proposals["payees"][number];
+export type PayeeToApprove = components["schemas"]["PayeeToApprove"];
+export type Learned = components["schemas"]["LearnedAnswer"];
 export type HistoryMatches = History["matches"][number];
 export type FileRows = components["schemas"]["FileRows"];
 export type RowPayee = components["schemas"]["RowPayeeAnswer"];
@@ -402,6 +406,24 @@ export async function chooseCategoryNames(
     method: "PUT",
   });
   return (await answer.json()) as CategoryNames;
+}
+
+/** Returns what could be learned from the export, the payees with the most rows first. */
+export async function getProposals(): Promise<Proposals> {
+  const answer = await ask("/session/history/proposals");
+  return (await answer.json()) as Proposals;
+}
+
+/** Saves the approved payees, all or nothing. */
+export async function approveProposals(
+  payees: PayeeToApprove[],
+  revision: number,
+): Promise<Learned> {
+  const answer = await ask(
+    "/session/history/approval",
+    asPost({ payees }, revision),
+  );
+  return (await answer.json()) as Learned;
 }
 
 /** Closes the export. The bank files stay open. */

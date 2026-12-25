@@ -28,6 +28,7 @@ export function useCurrentPage(): PageName {
 export const BUDGET_PAGES = [
   { name: "Learn from a budget", address: "#/budget" },
   { name: "Category names of your budget", address: "#/budget/categories" },
+  { name: "Payees of your budget", address: "#/budget/payees" },
 ] as const;
 
 export type BudgetPageName = (typeof BUDGET_PAGES)[number]["name"];

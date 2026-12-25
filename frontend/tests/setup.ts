@@ -7,6 +7,15 @@ import { afterEach, vi } from "vitest";
 // write a warning each time. The answer is the same.
 HTMLCanvasElement.prototype.getContext = () => null;
 
+// The test environment draws nothing, so nothing changes its size.
+class NoResizeObserver implements ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+window.ResizeObserver = NoResizeObserver;
+Element.prototype.scrollIntoView = () => undefined;
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

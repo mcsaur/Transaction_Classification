@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Fifth part of M4-04, third step: the payees of a budget. Another name for a new payee follows.
+
+- New: a page that lists the payees that the program could learn from the open export, with their texts, "always" choices and possible categories. The user unticks or changes what is not right, and saves all at once or in parts.
+- New: the page names what is missing before it, such as open category names or a payee for cash, and the names of the banks that get no proposal.
+- The Save button of both long lists, category names and payees, stays visible at the bottom of the window. It never covers the row that has the keyboard focus.
+- New in the API, for the proposals: `suitable_kinds` and `is_recognized`.
+
 Fifth part of M4-04, second third: the category names of a budget.
 
 - New: a page that lists the category names of the open export, the most frequent first. For each one, the user chooses an existing category, a new one with a kind, "Ignore", or to decide for each payee. All choices are saved together, and names can stay open.

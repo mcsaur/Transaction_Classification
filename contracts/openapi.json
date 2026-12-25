@@ -6476,6 +6476,10 @@
             },
             "type": "array",
             "title": "Categories"
+          },
+          "is_recognized": {
+            "type": "boolean",
+            "title": "Is Recognized"
           }
         },
         "type": "object",
@@ -6487,7 +6491,8 @@
           "rows",
           "texts",
           "choices",
-          "categories"
+          "categories",
+          "is_recognized"
         ],
         "title": "ProposalAnswer",
         "description": "What could be saved for one payee of the budget."
@@ -6591,6 +6596,13 @@
                 "type": "null"
               }
             ]
+          },
+          "suitable_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryKind"
+            },
+            "type": "array",
+            "title": "Suitable Kinds"
           }
         },
         "type": "object",
@@ -6599,7 +6611,8 @@
           "entries",
           "type",
           "category_id",
-          "reason"
+          "reason",
+          "suitable_kinds"
         ],
         "title": "ProposedChoiceAnswer",
         "description": "What the budget says about money in one direction."

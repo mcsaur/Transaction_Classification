@@ -51,8 +51,8 @@ export function BudgetPage() {
         same months. It is kept only in memory, and your file is never changed.
       </p>
       <p className="text-sm">
-        First see what matches, then decide about the category names. Learning
-        your payees follows in the next version.
+        First see what matches, then decide about the category names, and then
+        choose which payees the program learns.
       </p>
       {!session && isError && (
         <p role="alert">
@@ -175,6 +175,13 @@ function OpenExport({ session }: { session: Session }) {
     <>
       <Facts history={history} />
       <Names history={history} />
+      {session.files.length > history.files_not_counted && (
+        <div>
+          <LinkButton variant="outline" href={BUDGET_PAGES[2].address}>
+            Choose the payees
+          </LinkButton>
+        </div>
+      )}
       <Invalid history={history} />
       <NotFound history={history} />
       {session.files.length === 0 ? (
