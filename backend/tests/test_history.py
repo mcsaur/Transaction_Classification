@@ -21,7 +21,7 @@ from transaction_classification.application.reading import MAX_ROWS, ReadOptions
 from transaction_classification.application.settings import Account
 from transaction_classification.main import PACKS_FOLDER
 
-from .test_session_api import CONTENT, FILES, PATH, at, new_account, open_file
+from .test_session_api import FILES, PATH, at, new_account, open_file
 
 EXPORTS = Path(__file__).parents[2] / "fixtures" / "synthetic" / "history-files"
 SHIPPED = load_history_layouts(PACKS_FOLDER)
@@ -293,6 +293,10 @@ def test_only_the_type_decides_if_there_is_one() -> None:
         ({"amount": {"name": "Out", "money_out": "negative"}}, "needs either amount"),
         ({"money_out": None, "money_in": None}, "needs either amount"),
         ({"main_category": {"name": "Category"}}, "used twice"),
+        ({"payee": {"name": "Payee", "transfer_starts": ["To 12345"]}}, "account number"),
+        ({"payee": {"name": "Payee", "transfer_starts": ["x" * 41]}}, "at most 40"),
+        ({"category": {"name": "Category", "placeholders": ["Food 5.00"]}}, "part of a trans"),
+        ({"entry_type": {"name": "Group", "transfer": ["10/03/2026"]}}, "part of a trans"),
         (
             {"main_category": None, "entry_type": {"name": "Group", "transfer": ["Move"]}},
             "entry_type decides",
@@ -354,7 +358,9 @@ def test_an_export_from_opening_to_closing(page: TestClient) -> None:
     assert {key: value for key, value in found.items() if key != "invalid"} == {
         "revision": 2,
         "name": "Budget 2026.csv",
+        "layout_key": "mmex-csv-export",
         "layout_name": "Money Manager Ex",
+        "layout_choices": [],
         "entries": 6,
         "transfers": 1,
         "splits": 1,
@@ -430,12 +436,11 @@ def test_a_second_export_is_refused_and_the_first_one_stays(page: TestClient) ->
 @pytest.mark.parametrize(
     ("content", "code"),
     [
-        (CONTENT.encode(), "UNKNOWN_LAYOUT"),  # a bank file
         (b"", "EMPTY_FILE"),
         ("a,b\n".encode("utf-16"), "NOT_A_TEXT_FILE"),
     ],
 )
-def test_a_file_that_is_no_export_is_refused(page: TestClient, content: bytes, code: str) -> None:
+def test_a_file_that_is_no_table_is_refused(page: TestClient, content: bytes, code: str) -> None:
     answer = open_history(page, content)
 
     assert (answer.status_code, answer.json()["code"]) == (422, code)

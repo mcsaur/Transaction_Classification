@@ -31,6 +31,7 @@ from transaction_classification.application.history import (
     History,
     HistoryAlreadyOpenError,
     HistoryLayout,
+    HistoryWithoutLayoutError,
     NameKey,
     name_key,
     read_history,
@@ -42,6 +43,11 @@ from transaction_classification.application.history_categories import (
     WantedChoice,
     check_choices,
     names_in_budget,
+)
+from transaction_classification.application.history_mapping import (
+    HistoryDraft,
+    HistoryPreview,
+    preview_history,
 )
 from transaction_classification.application.history_matches import AccountMatches, match_history
 from transaction_classification.application.history_proposals import (
@@ -196,16 +202,27 @@ class NumberedRow:
 
 @dataclass(frozen=True)
 class OpenHistory:
-    """An export of a budget program in memory. repr() shows nothing that comes from the file."""
+    """An export of a budget program in memory. repr() shows nothing that comes from the file.
+
+    Without a layout, the file is kept as it is, as for a bank file.
+    """
 
     name: str = field(repr=False)
-    layout: HistoryLayout = field(repr=False)
-    source: SourceFile = field(repr=False)
+    layout: HistoryLayout | None = field(repr=False)
+    source: SourceFile | None = field(repr=False)
+    # How many rows count towards the limit of the session. Without a layout, every line.
+    lines: int
+    content_as_sent: bytes | None = field(default=None, repr=False)
+    # Without a layout: the layouts that fit, if several do. The user chooses one.
+    choices: tuple[HistoryLayout, ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)
 class HistoryState:
-    """The open export and what it contains for the accounts and bank files of this moment."""
+    """The open export and what it contains for the accounts and bank files of this moment.
+
+    It contains nothing until the export has a layout.
+    """
 
     revision: int
     file: OpenHistory
@@ -758,18 +775,21 @@ class Session:
     def open_history(self, name: str, content: bytes) -> HistoryState:
         """Open the export of a budget program next to the bank files.
 
-        Raise HistoryAlreadyOpenError, or FileRefusedError if it cannot be used.
+        It gets a layout if exactly one fits. Raise HistoryAlreadyOpenError, or FileRefusedError
+        if it can never be used.
         """
-        fitting = self._fitting(content, self.layouts.for_history)
-        if len(fitting) != 1:
-            self._reader.count_lines(content)  # has a better reason for an empty file, for example
-            raise FileRefusedError(FileProblem.UNKNOWN_LAYOUT)
-        source = self._reader.read(content, fitting[0].read_options)
+        fitting = self._fitting(content, self.layouts.for_history.to_recognize())
+        if len(fitting) == 1:
+            source = self._reader.read(content, fitting[0].read_options)
+            file = OpenHistory(name, fitting[0], source, source.lines)
+        else:
+            lines = self._reader.count_lines(content) - 1  # as for a bank file
+            file = OpenHistory(name, None, None, lines, content, fitting)
         with self._lock:
             if self._history is not None:
                 raise HistoryAlreadyOpenError
-            self._check_limit(source.lines)
-            self._history = OpenHistory(name, fitting[0], source)
+            self._check_limit(file.lines)
+            self._history = file
             # The bank rows stay as they are. But whoever agreed to discard everything before
             # did not know about this file.
             self._revision += 1
@@ -787,9 +807,48 @@ class Session:
             rows = self._open_rows()
             not_counted = sum(one.content is None for one in self._files.values())
             decided = len(self._name_choices)
+        if file.layout is None or file.source is None:
+            return HistoryState(revision, file, History((), (), (), ()), (), not_counted, decided)
         content = read_history(file.source, file.layout, self._settings.accounts())
         matches = match_history(rows, content.entries)
         return HistoryState(revision, file, content, matches, not_counted, decided)
+
+    def _known_history(self) -> tuple[HistoryState, HistoryLayout]:
+        """Return the export with its layout. Raise HistoryWithoutLayoutError if it has none."""
+        state = self.history()
+        if state.file.layout is None:
+            raise HistoryWithoutLayoutError
+        return state, state.file.layout
+
+    def choose_history_layout(self, key: str, revision: int) -> HistoryState:
+        """Read the open export with this layout.
+
+        Raise FileNotOpenError, OldRevisionError, LayoutAlreadyChosenError, LayoutDoesNotFitError,
+        or FileRefusedError.
+        """
+        with self._lock:
+            if self._history is None:
+                raise FileNotOpenError
+            self._check(revision)
+            layouts = self.layouts.for_history.to_recognize()
+            layout, source = self._read_with(self._history.content_as_sent, layouts, key)
+            self._history = OpenHistory(self._history.name, layout, source, source.lines)
+            self._revision += 1
+            return self.history()
+
+    def preview_history(self, draft: HistoryDraft) -> HistoryPreview:
+        """Read an export without a layout as the draft says. Changes nothing.
+
+        Raise FileNotOpenError or LayoutAlreadyChosenError.
+        """
+        with self._lock:
+            file = self._history
+        if file is None:
+            raise FileNotOpenError
+        if file.content_as_sent is None:
+            raise LayoutAlreadyChosenError
+        accounts = self._settings.accounts()
+        return preview_history(self._reader, file.content_as_sent, draft, accounts)
 
     def close_history(self, revision: int) -> SessionState:
         """Forget the export. The bank files stay open.
@@ -806,16 +865,16 @@ class Session:
     def category_names(self) -> CategoryNamesState:
         """Return the category names of the export and what the user decided about them.
 
-        Raise FileNotOpenError.
+        Raise FileNotOpenError or HistoryWithoutLayoutError.
         """
         with self._lock:
-            state = self.history()
+            state, layout = self._known_history()
             names = names_in_budget(
                 state.content.categories,
                 [match for account in state.matches for match in account.matches],
                 self._settings.categories(),
                 self._name_choices,
-                state.file.layout.columns.category.placeholders,
+                layout.columns.category.placeholders,
             )
             return CategoryNamesState(state.revision, names)
 
@@ -825,8 +884,8 @@ class Session:
         """Remember these choices instead of all others, and add the new categories.
 
         All or nothing. A name that is left out has no choice any more. Raise FileNotOpenError,
-        OldRevisionError, WrongCategoryNameError, NameCannotBeAddedError, or the errors of
-        Settings.add_category_paths.
+        HistoryWithoutLayoutError, OldRevisionError, WrongCategoryNameError, NameCannotBeAddedError,
+        or the errors of Settings.add_category_paths.
         """
         with self._lock:
             before = self.category_names()
@@ -846,10 +905,10 @@ class Session:
     def proposals(self) -> ProposalsState:
         """Return the payees, texts and "always" choices that the export suggests.
 
-        Saves nothing. Raise FileNotOpenError.
+        Saves nothing. Raise FileNotOpenError or HistoryWithoutLayoutError.
         """
         with self._lock:
-            state = self.history()
+            state, _ = self._known_history()
             payees = self._settings.payees()
             names = {one.id: one.name for one in payees}
             renamed = (
@@ -881,10 +940,10 @@ class Session:
     def replay(self) -> ReplayState:
         """Return how good the program would have been with the past rows of the export.
 
-        Changes nothing, not even in memory. Raise FileNotOpenError.
+        Changes nothing, not even in memory. Raise FileNotOpenError or HistoryWithoutLayoutError.
         """
         with self._lock:
-            state = self.history()
+            state, _ = self._known_history()
             rows, names = self._open_rows(), self._name_choices
             accounts, categories = self._settings.accounts(), self._settings.categories()
             proposals = self.proposals().content
@@ -908,8 +967,9 @@ class Session:
         """Save what the user approves of the proposals: all or nothing.
 
         Remember in memory which payee each name became, and what was left out. left_out replaces
-        what was remembered for the payees in it. Raise FileNotOpenError, OldRevisionError, the
-        errors of check_approval() and check_left_out(), or those of Settings.save_learned.
+        what was remembered for the payees in it. Raise FileNotOpenError,
+        HistoryWithoutLayoutError, OldRevisionError, the errors of check_approval() and
+        check_left_out(), or those of Settings.save_learned.
         """
         with self._lock:
             now = self.proposals().content
@@ -971,18 +1031,8 @@ class Session:
 
     def _with_layout(self, file: OpenFile, key: str) -> OpenFile:
         """Read the file with this layout. Raise FileRefusedError if that is not possible."""
-        if file.content_as_sent is None:
-            raise LayoutAlreadyChosenError
-        profile = next((one for one in self.layouts.to_recognize() if one.key == key), None)
-        if profile is None:
-            raise LayoutDoesNotFitError
-        try:
-            header = self._reader.read_header(file.content_as_sent, profile.read_options)
-        except FileRefusedError:
-            raise LayoutDoesNotFitError from None
-        if not profile.matches(header):
-            raise LayoutDoesNotFitError
-        source = self._reader.read(file.content_as_sent, profile.read_options)
+        layouts = self.layouts.to_recognize()
+        profile, source = self._read_with(file.content_as_sent, layouts, key)
         return replace(
             file,
             profile=profile,
@@ -992,10 +1042,27 @@ class Session:
             choices=(),
         )
 
+    def _read_with[Layout: FileLayout](
+        self, content: bytes | None, layouts: tuple[Layout, ...], key: str
+    ) -> tuple[Layout, SourceFile]:
+        """Read a file that has no layout yet with this one."""
+        if content is None:
+            raise LayoutAlreadyChosenError
+        layout = next((one for one in layouts if one.key == key), None)
+        if layout is None:
+            raise LayoutDoesNotFitError
+        try:
+            header = self._reader.read_header(content, layout.read_options)
+        except FileRefusedError:
+            raise LayoutDoesNotFitError from None
+        if not layout.matches(header):
+            raise LayoutDoesNotFitError
+        return layout, self._reader.read(content, layout.read_options)
+
     def _check_limit(self, lines: int) -> None:
         others = sum(one.lines for one in self._files.values())
         if self._history is not None:
-            others += self._history.source.lines
+            others += self._history.lines
         if lines + others > MAX_ROWS:
             raise FileRefusedError(FileProblem.TOO_MANY_ROWS)
 

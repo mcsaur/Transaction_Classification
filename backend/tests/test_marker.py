@@ -195,13 +195,50 @@ def use_everything(browser: Browser) -> None:
     assert browser.send("PATCH", path, choice, **as_json, **match)[0] == 200
     assert AMOUNT in browser.send("GET", path)[1]
 
+    # An export that no layout fits stays open, and drafts are tried on it.
+    first_line = "Account,When,Payee,Kind,Sum\n"
+    row_of_it = f"{NAME},2026-12-01,{PAYEE},{TEXT},-{AMOUNT}\n"
+    status, text = browser.send(
+        "POST", "/session/history", (first_line + row_of_it).encode(), X_File_Name=f"{NAME}.csv"
+    )
+    assert (status, json.loads(text)["layout_key"], TEXT in text) == (201, None, False)
+    columns = {
+        "transaction_date": {"name": "When", "format": "YYYY-MM-DD"},
+        "account": {"name": "Account"},
+        "payee": {"name": "Payee"},
+        "category": {"name": "Kind"},
+        "amount": {"name": "Sum", "money_out": "negative"},
+    }
+    for tried_columns in ({}, columns, {**columns, "payee": {"name": TEXT}}):
+        described = json.dumps({"columns": tried_columns}).encode()
+        status, answer = browser.send("POST", "/session/history/preview", described, **as_json)
+        assert (status, TEXT in answer) == (200, True)  # the program really has the markers
+    # A layout that would contain a part of a row is refused, and not repeated.
+    for wrong_words in ({"transfer_starts": [f"{TEXT} 12.34"]}, {"name": f"{TEXT} 12.34"}):
+        definition = {
+            "schema_version": 1,
+            "key": "example-budget",
+            "name": "Example Budget",
+            "format_key": "csv",
+            "first_lineer": ["Account", "When", "Payee", "Kind", "Sum"],
+            "columns": {**columns, "payee": {"name": "Payee", **wrong_words}},
+        }
+        new_layout = json.dumps({"definition": definition}).encode()
+        status, text = browser.send("POST", "/history-layouts", new_layout, **as_json)
+        assert (status, TEXT in text) == (422, False)
+    # Without a layout, there is nothing to learn from.
+    assert browser.send("GET", "/session/history/proposals")[0] == 409
+    _, text = browser.send("GET", "/session/history")
+    revision = f'"{json.loads(text)["revision"]}"'
+    assert browser.send("DELETE", "/session/history", If_Match=revision)[0] == 200
+
     # The export of a budget program, also one that is refused.
     export = "ID,Date,Status,Type,Account,Payee,Category,Amount,Currency,Number,Notes\n"
     export += f"1,2026-12-01,,Withdrawal,One,{PAYEE},{TEXT},-{AMOUNT},USD,,{TEXT}\n"
     export += f"2,{TEXT},,Withdrawal,One,{PAYEE},{TEXT},-{AMOUNT},USD,,\n"
     export += f"3,2026-12-01,,Withdrawal,{NAME},{PAYEE},{TEXT},-{AMOUNT},USD,,\n"
     for content, expected in (
-        (f"{TEXT},{AMOUNT}\n".encode(), 422),
+        (f"{TEXT}\n".encode("utf-16"), 422),
         (export.encode(), 201),
         (export.encode(), 409),
     ):

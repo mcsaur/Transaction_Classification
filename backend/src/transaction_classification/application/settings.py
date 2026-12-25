@@ -119,9 +119,17 @@ class Preferences:
     revision: int = 1
 
 
+class LayoutKind(StrEnum):
+    """What a layout is for. It never changes."""
+
+    BANK = "bank"
+    # The export of a budget program.
+    HISTORY = "history"
+
+
 @dataclass(frozen=True)
 class SavedLayout:
-    """A bank layout of the user, in its newest version."""
+    """A layout of the user, in its newest version."""
 
     key: str
     name: str
@@ -131,6 +139,7 @@ class SavedLayout:
     is_active: bool = True
     # Grows with every change. A new version is one kind of change.
     revision: int = 1
+    kind: LayoutKind = LayoutKind.BANK
 
 
 class LayoutNameTakenError(Exception):
@@ -195,8 +204,13 @@ class Settings(Protocol):
     def layouts(self) -> list[SavedLayout]:
         """Return the newest version of every layout of the user, sorted by name."""
 
-    def add_layout(self, key: str, name: str, definition: str) -> SavedLayout:
-        """Save a new layout. Raise LayoutKeyTakenError or LayoutNameTakenError."""
+    def add_layout(
+        self, key: str, name: str, definition: str, kind: LayoutKind = LayoutKind.BANK
+    ) -> SavedLayout:
+        """Save a new layout. Keys and names are used once, whatever the kind.
+
+        Raise LayoutKeyTakenError or LayoutNameTakenError.
+        """
 
     def change_layout(
         self,

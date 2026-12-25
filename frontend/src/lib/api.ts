@@ -403,6 +403,14 @@ export async function getHistory(): Promise<History> {
   return (await (await ask("/session/history")).json()) as History;
 }
 
+/** Reads an export that has no layout yet with one that fits. */
+export async function chooseHistoryLayout(
+  key: string,
+  revision: number,
+): Promise<void> {
+  await ask("/session/history", asPatch({ layout_key: key }, revision));
+}
+
 /** Returns the category names of the export, the most frequent first. */
 export async function getCategoryNames(): Promise<CategoryNames> {
   const answer = await ask("/session/history/category-map");

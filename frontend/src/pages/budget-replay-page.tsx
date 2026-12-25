@@ -1,5 +1,6 @@
 import { LinkButton } from "@/components/ui/button";
-import { ApiError, type Replay } from "@/lib/api";
+import type { Replay } from "@/lib/api";
+import { whyNothingToLearn } from "@/lib/history";
 import { BUDGET_PAGES } from "@/lib/navigation";
 import { lookForPayee } from "@/lib/proposals";
 import {
@@ -14,7 +15,7 @@ import { count } from "@/lib/session";
 /** Shows how good the program would have been with the past rows. */
 export function BudgetReplayPage() {
   const { data: replay, error } = useReplay();
-  const isClosed = error instanceof ApiError && error.code === "NOT_FOUND";
+  const nothing = whyNothingToLearn(error);
   return (
     <>
       <p className="text-muted-foreground">
@@ -22,8 +23,8 @@ export function BudgetReplayPage() {
         only what the days before could teach it. Your saved payees and choices
         do not count. Nothing is saved or changed.
       </p>
-      {isClosed ? (
-        <p>No export of a budget is open.</p>
+      {nothing !== null ? (
+        <p>{nothing}</p>
       ) : replay ? (
         <Result replay={replay} />
       ) : error !== null ? (

@@ -881,6 +881,162 @@
         }
       }
     },
+    "/history-layouts": {
+      "get": {
+        "summary": "Get History Layouts",
+        "operationId": "get_history_layouts",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryLayoutAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Get History Layouts"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add History Layout",
+        "operationId": "add_history_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryLayoutToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryLayoutAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/history-layouts/{key}": {
+      "patch": {
+        "summary": "Change History Layout",
+        "operationId": "change_history_layout",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryLayoutChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryLayoutAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/payees": {
       "get": {
         "summary": "Get Payees",
@@ -2298,6 +2454,63 @@
           }
         }
       },
+      "patch": {
+        "summary": "Choose History Layout",
+        "operationId": "choose_history_layout",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "summary": "Close History",
         "operationId": "close_history",
@@ -2319,6 +2532,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/history/preview": {
+      "post": {
+        "summary": "Preview History Layout",
+        "description": "Try a layout on an export that has none. Saves and changes nothing.",
+        "operationId": "preview_history_layout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPreviewAnswer"
                 }
               }
             }
@@ -3568,6 +3830,34 @@
         "title": "CategoryNameAnswer",
         "description": "A category name of the budget with everything that helps to decide about it."
       },
+      "CategoryNameColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "placeholders": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Placeholders",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CategoryNameColumn",
+        "description": "The category of an entry, with a colon between its levels."
+      },
       "CategoryNamesAnswer": {
         "properties": {
           "revision": {
@@ -4362,6 +4652,35 @@
         "title": "EntryKind",
         "description": "Which entries the program can learn from. A code never changes its meaning."
       },
+      "EntryTypeColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "transfer": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Transfer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "transfer"
+        ],
+        "title": "EntryTypeColumn",
+        "description": "Says which entries move money between the user's own accounts."
+      },
       "FileAnswer": {
         "properties": {
           "id": {
@@ -4483,6 +4802,62 @@
         "title": "FileChange",
         "description": "What to change in an open file. Whatever is left out stays as it is."
       },
+      "FileDraft": {
+        "properties": {
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "windows-1252"
+            ],
+            "title": "Encoding",
+            "default": "utf-8"
+          },
+          "delimiter": {
+            "type": "string",
+            "enum": [
+              ",",
+              ";",
+              "\t",
+              "|"
+            ],
+            "title": "Delimiter",
+            "default": ","
+          },
+          "decimal_character": {
+            "type": "string",
+            "enum": [
+              ".",
+              ","
+            ],
+            "title": "Decimal Character",
+            "default": "."
+          },
+          "lines_before_header": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Lines Before Header",
+            "default": 0
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FileDraft",
+        "description": "What the layouts of all files have in common, as far as the user has described it."
+      },
       "FileProblem": {
         "type": "string",
         "enum": [
@@ -4492,8 +4867,7 @@
           "not_a_text_file",
           "wrong_encoding",
           "empty_file",
-          "broken_header",
-          "unknown_layout"
+          "broken_header"
         ],
         "title": "FileProblem",
         "description": "Why a whole file cannot be read. A code never changes its meaning."
@@ -4679,9 +5053,34 @@
             "type": "string",
             "title": "Name"
           },
+          "layout_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout Key"
+          },
           "layout_name": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Layout Name"
+          },
+          "layout_choices": {
+            "items": {
+              "$ref": "#/components/schemas/LayoutChoice"
+            },
+            "type": "array",
+            "title": "Layout Choices"
           },
           "entries": {
             "type": "integer",
@@ -4757,7 +5156,9 @@
         "required": [
           "revision",
           "name",
+          "layout_key",
           "layout_name",
+          "layout_choices",
           "entries",
           "transfers",
           "splits",
@@ -4771,7 +5172,454 @@
           "category_names_decided"
         ],
         "title": "HistoryAnswer",
-        "description": "What the program read in the export.\n\nEntries are counted once for each account, so a transfer counts twice. An entry with several\ncategories has several rows."
+        "description": "What the program read in the export.\n\nEntries are counted once for each account, so a transfer counts twice. An entry with several\ncategories has several rows. Without a layout, nothing is read yet, and all counts are zero."
+      },
+      "HistoryChange": {
+        "properties": {
+          "layout_key": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Layout Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layout_key"
+        ],
+        "title": "HistoryChange",
+        "description": "The layout for an export that has none yet. It must fit the file."
+      },
+      "HistoryColumns": {
+        "properties": {
+          "transaction_date": {
+            "$ref": "#/components/schemas/DateColumn"
+          },
+          "account": {
+            "$ref": "#/components/schemas/Column"
+          },
+          "payee": {
+            "$ref": "#/components/schemas/PayeeColumn"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryNameColumn"
+          },
+          "main_category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Column"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignedColumn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "money_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Column"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "money_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Column"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Column"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryTypeColumn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transaction_date",
+          "account",
+          "payee",
+          "category"
+        ],
+        "title": "HistoryColumns",
+        "description": "What each column of an export means. All other columns are ignored."
+      },
+      "HistoryLayout": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "format_key": {
+            "type": "string",
+            "const": "csv",
+            "title": "Format Key"
+          },
+          "encoding": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "windows-1252"
+            ],
+            "title": "Encoding",
+            "default": "utf-8"
+          },
+          "delimiter": {
+            "type": "string",
+            "enum": [
+              ",",
+              ";",
+              "\t",
+              "|"
+            ],
+            "title": "Delimiter",
+            "default": ","
+          },
+          "decimal_character": {
+            "type": "string",
+            "enum": [
+              ".",
+              ","
+            ],
+            "title": "Decimal Character",
+            "default": "."
+          },
+          "lines_before_header": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Lines Before Header",
+            "default": 0
+          },
+          "header": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Header"
+          },
+          "columns": {
+            "$ref": "#/components/schemas/HistoryColumns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "key",
+          "name",
+          "format_key",
+          "header",
+          "columns"
+        ],
+        "title": "HistoryLayout",
+        "description": "How a budget program lays out its export. It has all accounts in one file."
+      },
+      "HistoryLayoutAnswer": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "is_builtin": {
+            "type": "boolean",
+            "title": "Is Builtin"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "version",
+          "is_builtin",
+          "is_active",
+          "revision",
+          "definition"
+        ],
+        "title": "HistoryLayoutAnswer",
+        "description": "The same for the exports of budget programs."
+      },
+      "HistoryLayoutChange": {
+        "properties": {
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HistoryLayoutChange",
+        "description": "A new version, or the switch. Whatever is left out stays as it is."
+      },
+      "HistoryLayoutToAdd": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/HistoryLayout"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "definition"
+        ],
+        "title": "HistoryLayoutToAdd",
+        "description": "A new layout of the user for the exports of a budget program."
+      },
+      "HistoryPreviewAnswer": {
+        "properties": {
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "header": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Header"
+          },
+          "first_rows": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRowAnswer"
+            },
+            "type": "array",
+            "title": "First Rows"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "unreadable": {
+            "type": "integer",
+            "title": "Unreadable"
+          },
+          "empty_lines": {
+            "type": "integer",
+            "title": "Empty Lines"
+          },
+          "suggested": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Suggested"
+          },
+          "date_formats": {
+            "items": {
+              "$ref": "#/components/schemas/DateFormat"
+            },
+            "type": "array",
+            "title": "Date Formats"
+          },
+          "no_header": {
+            "type": "boolean",
+            "title": "No Header"
+          },
+          "values": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Values"
+          },
+          "layout_problems": {
+            "items": {
+              "$ref": "#/components/schemas/LayoutProblemAnswer"
+            },
+            "type": "array",
+            "title": "Layout Problems"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryPreviewReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "problem",
+          "header",
+          "first_rows",
+          "rows",
+          "unreadable",
+          "empty_lines",
+          "suggested",
+          "date_formats",
+          "no_header",
+          "values",
+          "layout_problems",
+          "reading"
+        ],
+        "title": "HistoryPreviewAnswer",
+        "description": "What a draft makes of the export. Nothing was saved or changed."
+      },
+      "HistoryPreviewReading": {
+        "properties": {
+          "entries": {
+            "type": "integer",
+            "title": "Entries"
+          },
+          "transfers": {
+            "type": "integer",
+            "title": "Transfers"
+          },
+          "splits": {
+            "type": "integer",
+            "title": "Splits"
+          },
+          "first_entries": {
+            "items": {
+              "$ref": "#/components/schemas/TriedEntryAnswer"
+            },
+            "type": "array",
+            "title": "First Entries"
+          },
+          "invalid": {
+            "items": {
+              "$ref": "#/components/schemas/InvalidHistoryRowAnswer"
+            },
+            "type": "array",
+            "title": "Invalid"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryAccountAnswer"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/AccountAnswerTotals"
+            },
+            "type": "array",
+            "title": "Totals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries",
+          "transfers",
+          "splits",
+          "first_entries",
+          "invalid",
+          "accounts",
+          "totals"
+        ],
+        "title": "HistoryPreviewReading",
+        "description": "What the draft makes of the entries. Only for a usable layout."
       },
       "HistoryProblem": {
         "type": "string",
@@ -5027,7 +5875,7 @@
           "definition"
         ],
         "title": "LayoutAnswer",
-        "description": "A layout that comes with the program, or one of the user."
+        "description": "A layout for bank files that comes with the program, or one of the user."
       },
       "LayoutChange": {
         "properties": {
@@ -6068,6 +6916,34 @@
         "type": "object",
         "title": "PayeeChoice",
         "description": "A saved payee, or a name that is only for these rows and is not saved."
+      },
+      "PayeeColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "transfer_starts": {
+            "items": {
+              "type": "string",
+              "maxLength": 40,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Transfer Starts",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PayeeColumn",
+        "description": "The payee of an entry."
       },
       "PayeeDefaultAnswer": {
         "properties": {
@@ -8330,6 +9206,69 @@
         "title": "TrialAnswer",
         "description": "What a text would do to the open rows. Nothing was saved or changed."
       },
+      "TriedEntryAnswer": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "date",
+          "amount",
+          "kind",
+          "payee",
+          "category",
+          "account_id",
+          "currency_code"
+        ],
+        "title": "TriedEntryAnswer",
+        "description": "An entry as a draft reads it."
+      },
       "TypeCount": {
         "properties": {
           "type": {
@@ -8702,6 +9641,7 @@
           "LAYOUT_DOES_NOT_FIT",
           "FILES_ARE_OPEN",
           "HISTORY_ALREADY_OPEN",
+          "HISTORY_WITHOUT_LAYOUT",
           "WRONG_CATEGORY_NAME",
           "NAME_CANNOT_BE_ADDED",
           "WRONG_PROPOSAL",
@@ -8713,7 +9653,6 @@
           "NOT_A_TEXT_FILE",
           "EMPTY_FILE",
           "BROKEN_HEADER",
-          "UNKNOWN_LAYOUT",
           "INVALID_INPUT",
           "MISSING_REVISION",
           "UNEXPECTED_ERROR"

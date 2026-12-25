@@ -71,6 +71,7 @@ from transaction_classification.application.settings import (
     AccountNotFoundError,
     ColorMode,
     LayoutKeyTakenError,
+    LayoutKind,
     LayoutNameTakenError,
     LayoutNotFoundError,
     NameTakenError,
@@ -305,12 +306,14 @@ class UserSettings:
         with self._engine.begin() as connection:
             return self._layouts(connection)
 
-    def add_layout(self, key: str, name: str, definition: str) -> SavedLayout:
+    def add_layout(
+        self, key: str, name: str, definition: str, kind: LayoutKind = LayoutKind.BANK
+    ) -> SavedLayout:
         """Save a new layout. Raise LayoutKeyTakenError or LayoutNameTakenError."""
         with _explained(), self._engine.begin() as connection:
             connection.execute(
                 sa.insert(import_profiles).values(
-                    user_id=self._user_id, key=key, name=name, is_active=1, revision=1
+                    user_id=self._user_id, key=key, name=name, is_active=1, revision=1, kind=kind
                 )
             )
             connection.execute(
@@ -378,6 +381,7 @@ class UserSettings:
                 versions.definition,
                 layouts.is_active,
                 layouts.revision,
+                layouts.kind,
             )
             .join(
                 import_profile_versions,
@@ -392,7 +396,10 @@ class UserSettings:
         if key is not None:
             query = query.where(layouts.key == key)
         return [
-            SavedLayout(**dict(row._mapping) | {"is_active": bool(row.is_active)})
+            SavedLayout(
+                **dict(row._mapping)
+                | {"is_active": bool(row.is_active), "kind": LayoutKind(row.kind)}
+            )
             for row in connection.execute(query)
         ]
 

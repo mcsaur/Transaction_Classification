@@ -16,13 +16,20 @@ from transaction_classification.api.payees import MAX_ALIASES, CategoryIds
 from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.api.session import (
     CSV_BODY,
+    AccountAnswerTotals,
+    FileDraft,
     FileName,
+    FirstLookAnswer,
+    LayoutChoice,
     SessionAnswer,
+    first_look_answer,
     read_body,
     session_answer,
+    totals_answer,
 )
 from transaction_classification.application.history import (
     EntryKind,
+    History,
     HistoryEntry,
     HistoryProblem,
 )
@@ -31,6 +38,7 @@ from transaction_classification.application.history_categories import (
     NameAction,
     WantedChoice,
 )
+from transaction_classification.application.history_mapping import HistoryDraft, HistoryPreview
 from transaction_classification.application.history_matches import AccountMatches
 from transaction_classification.application.history_proposals import (
     NOTHING_LEFT_OUT,
@@ -42,6 +50,7 @@ from transaction_classification.application.history_proposals import (
     WantedPayee,
     is_ticked_at_first,
 )
+from transaction_classification.application.mapping import ROWS_SHOWN
 from transaction_classification.application.payees import NewAlias, PayeeKind
 from transaction_classification.application.reading import MAX_VALUE_LENGTH, RowProblem
 from transaction_classification.application.replay import NotCompared, Outcome, PlaceNow
@@ -134,12 +143,16 @@ class HistoryAnswer(BaseModel):
     """What the program read in the export.
 
     Entries are counted once for each account, so a transfer counts twice. An entry with several
-    categories has several rows.
+    categories has several rows. Without a layout, nothing is read yet, and all counts are zero.
     """
 
     revision: int
     name: str
-    layout_name: str
+    # None until the export has a layout.
+    layout_key: str | None
+    layout_name: str | None
+    # Without a layout: the layouts that fit, if several do. Otherwise none fits yet.
+    layout_choices: list[LayoutChoice]
     entries: int
     # Parts of the entries. The program learns nothing from them.
     transfers: int
@@ -156,6 +169,42 @@ class HistoryAnswer(BaseModel):
     # forgets these choices.
     category_names: int
     category_names_decided: int
+
+
+class HistoryChange(BaseModel):
+    """The layout for an export that has none yet. It must fit the file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    layout_key: Annotated[str, Field(min_length=1, max_length=60)]
+
+
+class TriedEntryAnswer(EntryInHistory):
+    """An entry as a draft reads it."""
+
+    account_id: str
+    currency_code: str
+
+
+class HistoryPreviewReading(BaseModel):
+    """What the draft makes of the entries. Only for a usable layout."""
+
+    # Of accounts that are known here. The rows of all others are only counted.
+    entries: int
+    # Parts of the entries. A wrong setting for transfers shows here.
+    transfers: int
+    splits: int
+    first_entries: list[TriedEntryAnswer]
+    invalid: list[InvalidHistoryRowAnswer]
+    accounts: list[HistoryAccountAnswer]
+    # Money in and out of all entries, for each account that is known here.
+    totals: list[AccountAnswerTotals]
+
+
+class HistoryPreviewAnswer(FirstLookAnswer):
+    """What a draft makes of the export. Nothing was saved or changed."""
+
+    reading: HistoryPreviewReading | None
 
 
 class NameChoiceAnswer(BaseModel):
@@ -455,6 +504,19 @@ def history_routes(session: Session) -> APIRouter:
     def get_history(response: Response) -> HistoryAnswer:
         return _answer(session.history(), response)
 
+    @routes.patch("/session/history")
+    def choose_history_layout(
+        change: HistoryChange, if_match: Annotated[str, Header()], response: Response
+    ) -> HistoryAnswer:
+        state = session.choose_history_layout(change.layout_key, revision_in(if_match))
+        return _answer(state, response)
+
+    @routes.post("/session/history/preview")
+    def preview_history_layout(draft: FileDraft) -> HistoryPreviewAnswer:
+        """Try a layout on an export that has none. Saves and changes nothing."""
+        tried = HistoryDraft(draft.read_options, draft.decimal_character, draft.columns)
+        return _preview(session.preview_history(tried))
+
     @routes.delete("/session/history")
     def close_history(if_match: Annotated[str, Header()], response: Response) -> SessionAnswer:
         return session_answer(session.close_history(revision_in(if_match)), response)
@@ -546,31 +608,69 @@ def _left_out(sent: Iterable[LeftOutToRemember]) -> list[WantedLeftOut]:
 
 def _answer(state: HistoryState, response: Response) -> HistoryAnswer:
     response.headers["ETag"] = revision_out(state.revision)
-    content = state.content
+    file, content = state.file, state.content
     kinds = Counter(one.kind for one in content.entries)
     dates = [one.date for one in content.entries]
     return HistoryAnswer(
         revision=state.revision,
-        name=state.file.name,
-        layout_name=state.file.layout.name,
+        name=file.name,
+        layout_key=file.layout and file.layout.key,
+        layout_name=file.layout and file.layout.name,
+        layout_choices=[LayoutChoice(key=one.key, name=one.name) for one in file.choices],
         entries=len(content.entries),
         transfers=kinds[EntryKind.TRANSFER],
         splits=kinds[EntryKind.SPLIT],
         first_date=min(dates, default=None),
         last_date=max(dates, default=None),
-        invalid=[
-            InvalidHistoryRowAnswer(line=one.line, problem=one.problem, column=one.column)
-            for one in content.invalid
-        ],
-        accounts=[
-            HistoryAccountAnswer(name=one.name, account_id=one.account_id, rows=one.rows)
-            for one in content.accounts
-        ],
+        invalid=_invalid(content),
+        accounts=_accounts(content),
         matches=[_matches(one) for one in state.matches],
         files_not_counted=state.files_not_counted,
         category_names=len(content.categories),
         category_names_decided=state.names_decided,
     )
+
+
+def _invalid(content: History) -> list[InvalidHistoryRowAnswer]:
+    return [
+        InvalidHistoryRowAnswer(line=one.line, problem=one.problem, column=one.column)
+        for one in content.invalid
+    ]
+
+
+def _accounts(content: History) -> list[HistoryAccountAnswer]:
+    return [
+        HistoryAccountAnswer(name=one.name, account_id=one.account_id, rows=one.rows)
+        for one in content.accounts
+    ]
+
+
+def _preview(found: HistoryPreview) -> HistoryPreviewAnswer:
+    reading = None
+    if found.content is not None:
+        entries = found.content.entries
+        kinds = Counter(one.kind for one in entries)
+        first = entries[:ROWS_SHOWN]
+        reading = HistoryPreviewReading(
+            entries=len(entries),
+            transfers=kinds[EntryKind.TRANSFER],
+            splits=kinds[EntryKind.SPLIT],
+            first_entries=[
+                TriedEntryAnswer(
+                    **vars(shown),
+                    account_id=one.account_id,
+                    currency_code=found.totals[one.account_id].currency_code,
+                )
+                for one, shown in zip(first, _entries(first), strict=True)
+            ],
+            invalid=_invalid(found.content),
+            accounts=_accounts(found.content),
+            totals=[
+                AccountAnswerTotals(account_id=account_id, totals=totals_answer(totals))
+                for account_id, totals in found.totals.items()
+            ],
+        )
+    return HistoryPreviewAnswer(**vars(first_look_answer(found)), reading=reading)
 
 
 def _names(state: CategoryNamesState, response: Response) -> CategoryNamesAnswer:

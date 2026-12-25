@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { AccountMatches } from "@/components/account-matches";
+import { Field } from "@/components/field";
 import { Fact } from "@/components/open-file-card";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -10,6 +11,7 @@ import { HISTORY_PROBLEMS, useHistory } from "@/lib/history";
 import { BUDGET_PAGES } from "@/lib/navigation";
 import {
   count,
+  useChooseHistoryLayout,
   useCloseHistory,
   useOpenHistory,
   useSession,
@@ -157,6 +159,8 @@ export function BudgetPage() {
 }
 
 function OpenExport({ session }: { session: Session }) {
+  // Here, because the reason for a refusal has to outlive the new state that comes with it.
+  const choose = useChooseHistoryLayout();
   const { data: history, isError } = useHistory(session.revision);
   const { data: accounts, isError: noAccounts } = useAccounts();
   if (isError || (!accounts && noAccounts))
@@ -171,6 +175,8 @@ function OpenExport({ session }: { session: Session }) {
         Comparing …
       </p>
     );
+  if (history.layout_key === null)
+    return <WithoutLayout history={history} choose={choose} />;
   return (
     <>
       <Facts history={history} />
@@ -221,6 +227,54 @@ function OpenExport({ session }: { session: Session }) {
             />
           );
         })}
+    </>
+  );
+}
+
+/** Nothing is read until the program knows what the columns mean. */
+function WithoutLayout({
+  history,
+  choose,
+}: {
+  history: History;
+  choose: ReturnType<typeof useChooseHistoryLayout>;
+}) {
+  if (history.layout_choices.length === 0)
+    return (
+      <p className="rounded-md bg-review-background p-3 text-sm text-review">
+        The program does not know the columns of this file, so it cannot read
+        the entries. So far, it knows the CSV export of Money Manager Ex.
+      </p>
+    );
+  return (
+    <>
+      <Field
+        label="Layout"
+        hint="Several layouts fit this file. Choose the one of your budget program."
+        error={undefined}
+      >
+        {(input) => (
+          <select
+            {...input}
+            value={choose.isPending ? choose.variables : ""}
+            onChange={(event) => {
+              choose.mutate(event.target.value);
+            }}
+          >
+            <option value="">Choose</option>
+            {history.layout_choices.map((layout) => (
+              <option key={layout.key} value={layout.key}>
+                {layout.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {choose.error && (
+        <p role="alert" className="text-sm">
+          {whyNothingChanged(choose.error)}
+        </p>
+      )}
     </>
   );
 }

@@ -12,7 +12,7 @@ from pydantic_core import PydanticCustomError
 from transaction_classification.api.payees import AliasToAdd, new_alias
 from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.application.bank_rows import Totals
-from transaction_classification.application.mapping import ROWS_SHOWN, Draft, Preview
+from transaction_classification.application.mapping import ROWS_SHOWN, Draft, FirstLook, Preview
 from transaction_classification.application.reading import (
     MAX_FILE_BYTES,
     MAX_ROWS,
@@ -222,8 +222,8 @@ class FileChange(BaseModel):
         return self
 
 
-class LayoutDraft(BaseModel):
-    """A layout as far as the user has described it."""
+class FileDraft(BaseModel):
+    """What the layouts of all files have in common, as far as the user has described it."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -233,6 +233,16 @@ class LayoutDraft(BaseModel):
     lines_before_header: Annotated[int, Field(ge=0, le=50)] = 0
     # As in a layout (Import Profiles, section 7). They are checked in the answer, not here.
     columns: dict[str, Any] | None = None
+
+    @property
+    def read_options(self) -> ReadOptions:
+        """Return what the reader needs to know."""
+        return ReadOptions(self.delimiter, self.encoding, self.lines_before_header)
+
+
+class LayoutDraft(FileDraft):
+    """A layout as far as the user has described it."""
+
     type_patterns: list[dict[str, Any]] = []
     type_fallback: dict[str, Any] | None = None
 
@@ -282,8 +292,8 @@ class PreviewReading(BaseModel):
     patterns: list[PatternUseAnswer]
 
 
-class PreviewAnswer(BaseModel):
-    """What a draft makes of a file. Nothing was saved or changed."""
+class FirstLookAnswer(BaseModel):
+    """What a file looks like when it is read as a draft says."""
 
     # Why the file cannot be read like this at all. Then everything else is empty.
     problem: FileProblem | None
@@ -297,9 +307,14 @@ class PreviewAnswer(BaseModel):
     # The date formats in which every date is valid. With several, the user chooses.
     date_formats: list[DateFormat]
     no_header: bool
-    # The different values of the status and category columns, at most 50, by role.
+    # The different values of the columns that have fixed words, at most 50, by role.
     values: dict[str, list[str]]
     layout_problems: list[LayoutProblemAnswer]
+
+
+class PreviewAnswer(FirstLookAnswer):
+    """What a draft makes of a file. Nothing was saved or changed."""
+
     reading: PreviewReading | None
 
 
@@ -451,9 +466,8 @@ def session_routes(session: Session) -> APIRouter:
 
     @routes.post("/session/files/{file_id}/preview")
     def preview_layout(file_id: str, draft: LayoutDraft) -> PreviewAnswer:
-        options = ReadOptions(draft.delimiter, draft.encoding, draft.lines_before_header)
         tried = Draft(
-            options,
+            draft.read_options,
             draft.decimal_character,
             draft.columns,
             draft.type_patterns,
@@ -544,7 +558,7 @@ def session_answer(state: SessionState, response: Response) -> SessionAnswer:
         revision=state.revision,
         files=[_file(one) for one in state.files],
         accounts=[
-            AccountAnswerTotals(account_id=account_id, totals=_totals(totals))
+            AccountAnswerTotals(account_id=account_id, totals=totals_answer(totals))
             for account_id, totals in state.accounts.items()
         ],
         history_name=state.history_name,
@@ -557,7 +571,7 @@ def _file(state: FileState) -> FileAnswer:
     if content is not None and state.totals is not None:
         dates = [one.date for one in content.transactions]
         reading = FileReading(
-            totals=_totals(state.totals),
+            totals=totals_answer(state.totals),
             already_open=state.already_open,
             skipped=len(content.skipped),
             invalid=len(content.invalid),
@@ -582,7 +596,7 @@ def _preview(found: Preview) -> PreviewAnswer:
     if found.content is not None and found.totals is not None:
         content = found.content
         reading = PreviewReading(
-            totals=_totals(found.totals),
+            totals=totals_answer(found.totals),
             skipped=len(content.skipped),
             invalid=len(content.invalid),
             first_transactions=[
@@ -597,7 +611,12 @@ def _preview(found: Preview) -> PreviewAnswer:
                 PatternUseAnswer(fits=one.fits, decides=one.decides) for one in found.pattern_uses
             ],
         )
-    return PreviewAnswer(
+    return PreviewAnswer(**vars(first_look_answer(found)), reading=reading)
+
+
+def first_look_answer(found: FirstLook) -> FirstLookAnswer:
+    """Return what can be said about a file before its layout is complete."""
+    return FirstLookAnswer(
         problem=found.problem,
         header=list(found.header),
         first_rows=[
@@ -614,7 +633,6 @@ def _preview(found: Preview) -> PreviewAnswer:
             LayoutProblemAnswer(field=one.field, code=one.code, message=one.message)
             for one in found.layout_problems
         ],
-        reading=reading,
     )
 
 
@@ -661,7 +679,8 @@ def transaction_answer(
     )
 
 
-def _totals(totals: Totals) -> TotalsAnswer:
+def totals_answer(totals: Totals) -> TotalsAnswer:
+    """Return the sums as exact texts."""
     return TotalsAnswer(
         currency_code=totals.currency_code,
         transactions=totals.transactions,

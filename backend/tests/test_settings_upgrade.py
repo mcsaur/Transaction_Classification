@@ -241,6 +241,20 @@ def test_always_choices_survive_every_upgrade(tmp_path: Path, version: str) -> N
     assert {one.created_on for one in saved} == {date(2026, 12, 15)}
 
 
+@pytest.mark.parametrize(
+    "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0009")
+)
+def test_layouts_for_exports_survive_every_upgrade(tmp_path: Path, version: str) -> None:
+    load(tmp_path / FILE_NAME, version)
+
+    opened = open_settings(tmp_path)
+    (layout,) = Layouts(opened.for_user(opened.local_user_id), ()).for_history.all()
+
+    assert (layout.key, layout.name, layout.version) == ("example-budget", "Éxample Budget", 1)
+    assert layout.profile
+    assert layout.profile.columns.payee.transfer_starts == ("Transfer :",)
+
+
 @pytest.mark.parametrize("version", sorted(path.stem for path in SAVED.glob("*.sql")))
 def test_an_upgraded_file_protects_the_same_as_a_new_one(tmp_path: Path, version: str) -> None:
     """A migration that replaces a table must create its triggers again."""

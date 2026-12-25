@@ -59,6 +59,9 @@ import_profiles = sa.Table(
     sa.Column("name", sa.Text, nullable=False),
     sa.Column("is_active", sa.Integer, nullable=False),
     sa.Column("revision", sa.Integer, nullable=False),
+    # For bank files, or for the exports of budget programs.
+    sa.Column("kind", sa.Text, nullable=False, server_default="bank"),
+    sa.CheckConstraint("kind IN ('bank', 'history')"),
     sa.UniqueConstraint("user_id", "name"),
     sa.CheckConstraint("key GLOB '[a-z0-9]*' AND key NOT GLOB '*[^a-z0-9-]*'"),
     sa.CheckConstraint("name <> '' AND name = trim(name)"),

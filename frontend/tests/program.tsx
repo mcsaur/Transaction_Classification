@@ -317,25 +317,24 @@ export class FakeProgram {
               revision: this.session.revision,
             });
       case "GET /api/v1/session/history/category-map":
-        return this.session.history_name === null
-          ? refuse(404, "NOT_FOUND")
-          : this.namesAnswer();
+        return this.noHistory() ?? this.namesAnswer();
       case "PUT /api/v1/session/history/category-map":
         return this.chooseNames(init);
       case "GET /api/v1/session/history/proposals":
-        return this.session.history_name === null
-          ? refuse(404, "NOT_FOUND")
-          : Response.json({
-              ...this.proposals,
-              revision: this.session.revision,
-            });
+        return (
+          this.noHistory() ??
+          Response.json({
+            ...this.proposals,
+            revision: this.session.revision,
+          })
+        );
       case "GET /api/v1/session/history/replay":
         this.replays += 1;
-        return this.session.history_name === null
-          ? refuse(404, "NOT_FOUND")
-          : Response.json(this.replay);
+        return this.noHistory() ?? Response.json(this.replay);
       case "POST /api/v1/session/history/approval":
         return this.approve(init);
+      case "PATCH /api/v1/session/history":
+        return this.chooseHistoryLayout(init);
       case "DELETE /api/v1/session/history":
         return this.changeSession(init, (files) => files, true);
       case "POST /api/v1/import-profiles":
@@ -692,6 +691,36 @@ export class FakeProgram {
       history_name: decodeURIComponent(encoded),
     };
     return Response.json(this.history, { status: 201 });
+  }
+
+  /** Refuses as long as there is nothing to learn from. */
+  private noHistory(): Response | null {
+    if (this.session.history_name === null) return refuse(404, "NOT_FOUND");
+    return this.history.layout_key === null
+      ? refuse(409, "HISTORY_WITHOUT_LAYOUT")
+      : null;
+  }
+
+  private chooseHistoryLayout(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    if (headers.get("If-Match") !== this.revision())
+      return refuse(412, "OLD_REVISION");
+    const { layout_key } = JSON.parse(init?.body as string) as {
+      layout_key: string;
+    };
+    const layout = this.history.layout_choices.find(
+      ({ key }) => key === layout_key,
+    );
+    if (!layout) return refuse(409, "LAYOUT_DOES_NOT_FIT");
+    this.history = {
+      ...exampleHistory(),
+      layout_key,
+      layout_name: layout.name,
+    };
+    this.newSession(this.session.files);
+    return Response.json(this.history);
   }
 
   private newSession(files: OpenFile[]): Response {
@@ -1081,7 +1110,9 @@ export function exampleHistory(): History {
   return {
     revision: 1,
     name: "budget.csv",
+    layout_key: "example-budget",
     layout_name: "Example Budget",
+    layout_choices: [],
     entries: 1234,
     transfers: 1,
     splits: 2,

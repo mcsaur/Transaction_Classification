@@ -1,8 +1,8 @@
 """Tries a layout that the user is still describing on a file. Nothing is saved or changed."""
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 
 from pydantic import ValidationError
 
@@ -22,6 +22,7 @@ from transaction_classification.application.reading import (
     FileReader,
     FileRefusedError,
     ReadOptions,
+    SourceFile,
     SourceRow,
 )
 from transaction_classification.application.settings import Currency
@@ -42,7 +43,8 @@ LONGEST_VALUE = 40
 VALUE_ROLES = ("status", "bank_category")
 
 # Common English names of columns, the most precise first. A suggestion only: the user decides.
-_ROLE_NAMES: tuple[tuple[str, tuple[str, ...]], ...] = (
+type RoleNames = tuple[tuple[str, tuple[str, ...]], ...]
+_ROLE_NAMES: RoleNames = (
     ("transaction_date", ("transaction date", "date", "posted date", "posting date", "trans date")),
     ("original_description", ("original description",)),
     ("money_out", ("funds out", "money out", "debit", "debits", "withdrawal", "withdrawals")),
@@ -92,8 +94,8 @@ class LayoutProblem:
 
 
 @dataclass(frozen=True)
-class Preview:
-    """What the draft makes of the file."""
+class FirstLook:
+    """What a file looks like when it is read as a draft says, whatever its columns mean."""
 
     # Why the file cannot be read like this at all.
     problem: FileProblem | None = None
@@ -109,9 +111,15 @@ class Preview:
     date_formats: tuple[DateFormat, ...] = ()
     # The first line looks like a transaction, so the file probably has no header.
     no_header: bool = False
-    # The different values of the status and category columns, in the order they first appear.
+    # The different values of columns with fixed words, by role, in the order they first appear.
     values: dict[str, tuple[str, ...]] = field(default_factory=dict, repr=False)
     layout_problems: tuple[LayoutProblem, ...] = ()
+
+
+@dataclass(frozen=True)
+class Preview(FirstLook):
+    """What the draft makes of a bank file."""
+
     # Only for a usable layout and a file with an account.
     content: BankFile | None = field(default=None, repr=False)
     totals: Totals | None = None
@@ -128,52 +136,64 @@ def preview(reader: FileReader, content: bytes, draft: Draft, currency: Currency
     except FileRefusedError as error:
         return Preview(problem=error.problem)
     suggested = suggest_roles(source.header)
-    date_column = _named(draft.columns, "transaction_date") or suggested.get("transaction_date")
-    layout_problems: tuple[LayoutProblem, ...] = ()
-    result, totals = None, None
-    types: dict[TransactionType, int] = {}
-    pattern_uses: tuple[PatternUse, ...] = ()
-    if draft.columns is not None:
-        try:
-            profile = _profile(source.header, draft)
-        except ValidationError as error:
-            layout_problems = tuple(
-                LayoutProblem(".".join(map(str, one["loc"])), one["type"], one["msg"])
-                for one in error.errors()
-            )
-        else:
-            if currency is not None:
-                result = to_transactions(source, profile, currency)
-                totals = add_up(result.transactions, currency)
-                types = _count_types(result.transactions)
-                pattern_uses = _count_uses(result.transactions, profile.patterns)
+    values = {
+        role: values_of(source.header, source.rows, column)
+        for role in VALUE_ROLES
+        if (column := column_named(draft.columns, role) or suggested.get(role))
+    }
+    first = first_look(source, draft.columns, suggested, values)
+    if draft.columns is None:
+        return Preview(**vars(first))
+    try:
+        profile = _profile(source.header, draft)
+    except ValidationError as error:
+        return Preview(**vars(replace(first, layout_problems=problems_of(error))))
+    if currency is None:
+        return Preview(**vars(first))
+    result = to_transactions(source, profile, currency)
     return Preview(
+        **vars(first),
+        content=result,
+        totals=add_up(result.transactions, currency),
+        types=_count_types(result.transactions),
+        pattern_uses=_count_uses(result.transactions, profile.patterns),
+    )
+
+
+def first_look(
+    source: SourceFile,
+    columns: Mapping[str, object] | None,
+    suggested: dict[str, str],
+    values: dict[str, tuple[str, ...]],
+) -> FirstLook:
+    """Return what can be said about a file before its layout is complete."""
+    date_column = column_named(columns, "transaction_date") or suggested.get("transaction_date")
+    return FirstLook(
         header=source.header,
         first_rows=source.rows[:ROWS_SHOWN],
         rows=len(source.rows),
         unreadable=len(source.invalid),
         empty_lines=source.empty_lines,
         suggested=suggested,
-        date_formats=_date_formats(source.header, source.rows, date_column),
+        date_formats=date_formats_of(source.header, source.rows, date_column),
         no_header=any(looks_like_a_row(name) for name in source.header),
-        values={
-            role: _values(source.header, source.rows, column)
-            for role in VALUE_ROLES
-            if (column := _named(draft.columns, role) or suggested.get(role))
-        },
-        layout_problems=layout_problems,
-        content=result,
-        totals=totals,
-        types=types,
-        pattern_uses=pattern_uses,
+        values=values,
     )
 
 
-def suggest_roles(header: tuple[str, ...]) -> dict[str, str]:
+def problems_of(error: ValidationError) -> tuple[LayoutProblem, ...]:
+    """Return why a draft is not a usable layout yet."""
+    return tuple(
+        LayoutProblem(".".join(map(str, one["loc"])), one["type"], one["msg"])
+        for one in error.errors()
+    )
+
+
+def suggest_roles(header: tuple[str, ...], usual_names: RoleNames = _ROLE_NAMES) -> dict[str, str]:
     """Return a column for each role whose usual name is in the header. Each column once."""
     names = {comparable(name): name for name in reversed(header) if name.strip()}
     found: dict[str, str] = {}
-    for role, usual in _ROLE_NAMES:
+    for role, usual in usual_names:
         for name in usual:
             if role not in found and name in names and names[name] not in found.values():
                 found[role] = names[name]
@@ -228,16 +248,18 @@ def _count_uses(
     return tuple(PatternUse(*both) for both in zip(fits, decides, strict=True))
 
 
-def _named(columns: Mapping[str, object] | None, role: str) -> str | None:
+def column_named(columns: Mapping[str, object] | None, role: str) -> str | None:
+    """Return the column that a draft gives a role."""
     column = (columns or {}).get(role)
     name = column.get("name") if isinstance(column, Mapping) else None
     return name if isinstance(name, str) else None
 
 
-def _date_formats(
+def date_formats_of(
     header: tuple[str, ...], rows: tuple[SourceRow, ...], column: str | None
 ) -> tuple[DateFormat, ...]:
-    position = _position(header, column)
+    """Return the formats in which every date of the column is valid."""
+    position = position_of(header, column)
     if position is None:
         return ()
     values = [row.values[position].strip() for row in rows]
@@ -245,14 +267,16 @@ def _date_formats(
     return tuple(one for one in DateFormat if values and all(_is_date(v, one) for v in values))
 
 
-def _values(header: tuple[str, ...], rows: tuple[SourceRow, ...], column: str) -> tuple[str, ...]:
-    """Return the values that a layout could name. Too long ones are left out."""
-    position = _position(header, column)
-    if position is None:
-        return ()
+def values_of(header: tuple[str, ...], rows: tuple[SourceRow, ...], column: str) -> tuple[str, ...]:
+    """Return the values of a column that a layout could name."""
+    position = position_of(header, column)
+    return () if position is None else nameable(row.values[position] for row in rows)
+
+
+def nameable(values: Iterable[str]) -> tuple[str, ...]:
+    """Return the different values that a layout could name. Too long ones are left out."""
     found: dict[str, None] = {}  # a dict keeps the order
-    for row in rows:
-        value = row.values[position].strip()
+    for value in map(str.strip, values):
         if value and len(value) <= LONGEST_VALUE:
             found[value] = None
             if len(found) == VALUES_SHOWN:
@@ -260,7 +284,7 @@ def _values(header: tuple[str, ...], rows: tuple[SourceRow, ...], column: str) -
     return tuple(found)
 
 
-def _position(header: tuple[str, ...], column: str | None) -> int | None:
+def position_of(header: tuple[str, ...], column: str | None) -> int | None:
     """Return where the column is. None if it is missing or its name is not unique."""
     positions = [
         n for n, name in enumerate(header) if column and comparable(name) == comparable(column)

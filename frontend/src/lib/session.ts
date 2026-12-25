@@ -9,6 +9,7 @@ import {
 import {
   ApiError,
   chooseAccount,
+  chooseHistoryLayout,
   chooseLayout,
   closeFile,
   closeHistory,
@@ -88,6 +89,21 @@ export function useOpenHistory() {
   });
 }
 
+/** Chooses one of several layouts that fit the open export. */
+export function useChooseHistoryLayout() {
+  const client = useQueryClient();
+  return useMutation({
+    ...ONE_AT_A_TIME,
+    mutationFn: (key: string) =>
+      chooseHistoryLayout(
+        key,
+        client.getQueryData(session.queryKey)?.revision ?? 0,
+      ),
+    // The new revision makes the page ask for the entries again.
+    onSettled: () => client.invalidateQueries(session),
+  });
+}
+
 /** Closes the export of a budget program. The bank files stay open. */
 export function useCloseHistory() {
   return useSessionChange((agreed: number | undefined, revision) =>
@@ -157,8 +173,6 @@ async function checkReadable(file: File) {
 /** Says why an export was not opened. Its columns and encoding have other reasons and advice. */
 export function whyNoHistory(error: unknown): string {
   switch (error instanceof ApiError && error.code) {
-    case "UNKNOWN_LAYOUT":
-      return "The program does not know the columns of this file. So far, it knows the CSV export of Money Manager Ex.";
     case "HISTORY_ALREADY_OPEN":
       return "An export was opened in another tab. The page now shows it.";
     case "NOT_UTF8":
@@ -188,8 +202,6 @@ function whyNotOpened(error: unknown): string {
       return "The file is empty.";
     case "BROKEN_HEADER":
       return "The first line, with the names of the columns, cannot be read.";
-    case "UNKNOWN_LAYOUT":
-      return "The program does not know this bank layout yet.";
     case "INVALID_INPUT":
       return "The file name has unusual characters. Rename the file and open it again.";
     default:

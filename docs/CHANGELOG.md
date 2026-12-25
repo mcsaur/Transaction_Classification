@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-Seventh part of M4-04, first third: reading the exports of other budget programs. Saving their layouts and the page follow.
+Seventh part of M4-04, second step: saving layouts for the exports of budget programs. The mapping screen follows.
+
+- New: an export that no layout fits stays open instead of being refused. If several fit, the user chooses one on the page "Learn from a budget".
+- New: own layouts for such exports are saved. Table version 0009: `import_profiles` has the column `kind`. A key or a name is used only once, for bank layouts and for these together.
+- New in the API: `/history-layouts`, `PATCH /session/history`, `POST /session/history/preview`, the code `HISTORY_WITHOUT_LAYOUT`, and `layout_key` and `layout_choices` for `/session/history`. `layout_name` can be `null`.
+- Changed: the fixed words in such a layout (`transfer_starts`, `placeholders` and the types of transfers) cannot look like a date, an amount or an account number.
+- Removed: the code `UNKNOWN_LAYOUT`. Nothing answers with it any more.
+
+Seventh part of M4-04, first step: reading the exports of other budget programs. Saving their layouts and the page follow.
 
 - New in history layouts (Import Profiles §7.1): `money_out` and `money_in` for exports with two amount columns, `main_category` for a main category in a column of its own, and `transfer_starts` for programs that mark a transfer only in the payee.
 - New: if an export has no type of an entry, an entry whose payee is the name of an account in the export is a transfer. The layout for Money Manager Ex has a type, so nothing changes there.
