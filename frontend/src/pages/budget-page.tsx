@@ -1,11 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AccountMatches } from "@/components/account-matches";
 import { Fact } from "@/components/open-file-card";
 import { Button, LinkButton } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAccounts } from "@/lib/accounts";
 import type { History, Session } from "@/lib/api";
 import { HISTORY_PROBLEMS, useHistory } from "@/lib/history";
+import { BUDGET_PAGES } from "@/lib/navigation";
 import {
   count,
   useCloseHistory,
@@ -28,6 +30,10 @@ export function BudgetPage() {
   const title = useRef<HTMLHeadingElement>(null);
   const name = session?.history_name;
   const before = useRef(name);
+  const revision = session?.revision ?? 0;
+  const { data: history, isPending } = useHistory(revision, name != null);
+  // What the user is asked to discard. Only this state, not a later one.
+  const [asked, setAsked] = useState<History | null>(null);
 
   useEffect(() => {
     // Opening and closing take their own button away. Do not leave keyboard users at the top.
@@ -45,8 +51,8 @@ export function BudgetPage() {
         same months. It is kept only in memory, and your file is never changed.
       </p>
       <p className="text-sm">
-        So far, this page only shows what matches. Learning your categories and
-        payees from it follows in the next versions.
+        First see what matches, then decide about the category names. Learning
+        your payees follows in the next version.
       </p>
       {!session && isError && (
         <p role="alert">
@@ -105,11 +111,15 @@ export function BudgetPage() {
               variant="outline"
               size="sm"
               aria-label={`Close ${name}`}
-              disabled={close.isPending}
+              // Until then, nobody knows whether choices are lost.
+              disabled={close.isPending || isPending}
               focusableWhenDisabled
               onClick={() => {
                 open.reset();
-                close.mutate(undefined);
+                close.reset();
+                if (history && history.category_names_decided > 0)
+                  setAsked(history);
+                else close.mutate(undefined);
               }}
             >
               Close
@@ -126,6 +136,22 @@ export function BudgetPage() {
       <LinkButton variant="outline" href="#/">
         Back to the bank files
       </LinkButton>
+      <ConfirmDialog
+        open={asked !== null}
+        title="Close the export?"
+        confirm="Discard and close"
+        onConfirm={() => {
+          close.mutate(asked?.revision);
+          setAsked(null);
+        }}
+        onCancel={() => {
+          setAsked(null);
+        }}
+      >
+        Your choices for{" "}
+        {count(asked?.category_names_decided ?? 0, "category name")} are lost.
+        Categories that you added stay.
+      </ConfirmDialog>
     </>
   );
 }
@@ -148,6 +174,7 @@ function OpenExport({ session }: { session: Session }) {
   return (
     <>
       <Facts history={history} />
+      <Names history={history} />
       <Invalid history={history} />
       <NotFound history={history} />
       {session.files.length === 0 ? (
@@ -203,6 +230,24 @@ function Facts({ history }: { history: History }) {
         {invalid.length === 0 ? "None" : count(invalid.length, "line")}
       </Fact>
     </dl>
+  );
+}
+
+/** The way to the next step. */
+function Names({ history }: { history: History }) {
+  const { category_names: all, category_names_decided: decided } = history;
+  if (all === 0) return null;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <LinkButton href={BUDGET_PAGES[1].address}>
+        Decide about the category names
+      </LinkButton>
+      <p className="text-sm">
+        {decided === 0
+          ? `The export has ${count(all, "category name")}.`
+          : `${decided.toLocaleString("en")} of ${count(all, "category name")} decided.`}
+      </p>
+    </div>
   );
 }
 

@@ -17,19 +17,25 @@ export type PageName = (typeof PAGES)[number]["name"];
  * reaches the program, so it does not have to know the pages.
  */
 export function useCurrentPage(): PageName {
-  const address = useSyncExternalStore(subscribe, () => window.location.hash);
+  const address = useSyncExternalStore(subscribe, shownAddress);
   return PAGES.find((page) => page.address === address)?.name ?? "Start";
 }
 
-/** The page that learns from a budget. It is not in the menu, because it is needed only once. */
-export const BUDGET_ADDRESS = "#/budget";
+/**
+ * The pages that learn from a budget, in the order of the steps. They are not in the menu, because
+ * they are needed only once.
+ */
+export const BUDGET_PAGES = [
+  { name: "Learn from a budget", address: "#/budget" },
+  { name: "Category names of your budget", address: "#/budget/categories" },
+] as const;
 
-/** Says whether the address names the page that learns from a budget. */
-export function useIsBudgetPage(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.location.hash === BUDGET_ADDRESS,
-  );
+export type BudgetPageName = (typeof BUDGET_PAGES)[number]["name"];
+
+/** Returns the page that learns from a budget, or null on any other page. */
+export function useBudgetPage(): BudgetPageName | null {
+  const address = useSyncExternalStore(subscribe, shownAddress);
+  return BUDGET_PAGES.find((page) => page.address === address)?.name ?? null;
 }
 
 /** The address of the screen that describes the layout of an open file. */
@@ -39,7 +45,7 @@ export function layoutAddress(fileId: string): string {
 
 /** Returns the open file whose layout the screen describes, or null on any other page. */
 export function useLayoutFileId(): string | null {
-  const address = useSyncExternalStore(subscribe, () => window.location.hash);
+  const address = useSyncExternalStore(subscribe, shownAddress);
   const found = /^#\/files\/([^/]+)\/layout$/.exec(address);
   if (!found?.[1]) return null;
   try {
@@ -49,9 +55,51 @@ export function useLayoutFileId(): string | null {
   }
 }
 
+const listeners = new Set<() => void>();
+
+/** Asks the user before the address changes. Null: there is nothing to lose. */
+let ask: ((next: string) => void) | null = null;
+let stayAt = "";
+
+/** The event comes later than the change, and a page that is held must not vanish in between. */
+function shownAddress(): string {
+  return ask ? stayAt : window.location.hash;
+}
+
+function onHashChange() {
+  const next = window.location.hash;
+  if (ask && next !== stayAt) {
+    // The page stays until the user agrees, so its address does too.
+    window.history.replaceState(null, "", stayAt);
+    ask(next);
+    return;
+  }
+  for (const listener of listeners) listener();
+}
+
 function subscribe(onChange: () => void): () => void {
-  window.addEventListener("hashchange", onChange);
+  if (listeners.size === 0) window.addEventListener("hashchange", onHashChange);
+  listeners.add(onChange);
   return () => {
-    window.removeEventListener("hashchange", onChange);
+    listeners.delete(onChange);
+    if (listeners.size === 0)
+      window.removeEventListener("hashchange", onHashChange);
+  };
+}
+
+/**
+ * Keeps the page open until the user agrees to leave it. `onLeave` gets the address that the user
+ * wants to go to. The browser itself asks before the tab is closed or loaded again.
+ */
+export function holdPage(onLeave: (next: string) => void): () => void {
+  const warn = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+  };
+  window.addEventListener("beforeunload", warn);
+  stayAt = window.location.hash;
+  ask = onLeave;
+  return () => {
+    window.removeEventListener("beforeunload", warn);
+    if (ask === onLeave) ask = null;
   };
 }

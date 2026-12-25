@@ -369,7 +369,9 @@ def test_choices_follow_a_merge_and_forget_a_deleted_category(page: TestClient) 
 @pytest.mark.parametrize("path", [HISTORY, PATH])
 def test_closing_the_export_forgets_the_choices(page: TestClient, path: str) -> None:
     open_budget(page, "Junk")
+    assert page.get(HISTORY).json()["category_names_decided"] == 0
     revision = choose(page, {"name": "Junk", "action": "ignore"}).json()["revision"]
+    assert page.get(HISTORY).json()["category_names_decided"] == 1
     assert page.delete(path, headers=at(revision)).status_code == 200
     assert page.get(NAMES).status_code == 404
     assert page.put(NAMES, json={"choices": []}, headers=at(revision + 1)).status_code == 404
@@ -380,3 +382,4 @@ def test_closing_the_export_forgets_the_choices(page: TestClient, path: str) -> 
         headers={"X-File-Name": "budget.csv"},
     )
     assert by_name(page)["Junk"]["choice"] is None
+    assert page.get(HISTORY).json()["category_names_decided"] == 0

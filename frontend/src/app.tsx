@@ -5,14 +5,16 @@ import { QuitButton } from "@/components/quit-button";
 import { StoppedPage } from "@/components/stopped-page";
 import { useAppearance } from "@/lib/appearance";
 import {
+  useBudgetPage,
   useCurrentPage,
-  useIsBudgetPage,
   useLayoutFileId,
+  type BudgetPageName,
   type PageName,
 } from "@/lib/navigation";
 import { createPlaceKeeper, PlaceKeeperContext } from "@/lib/review-place";
 import { applyAppearance } from "@/lib/theme";
 import { AccountsPage } from "@/pages/accounts-page";
+import { BudgetCategoriesPage } from "@/pages/budget-categories-page";
 import { BudgetPage } from "@/pages/budget-page";
 import { CategoriesPage } from "@/pages/categories-page";
 import { MappingPage } from "@/pages/mapping-page";
@@ -28,6 +30,11 @@ const CONTENT: Record<PageName, () => React.ReactNode> = {
   Payees: PayeesPage,
   Categories: CategoriesPage,
   Settings: SettingsPage,
+};
+
+const BUDGET_CONTENT: Record<BudgetPageName, () => React.ReactNode> = {
+  "Learn from a budget": BudgetPage,
+  "Category names of your budget": BudgetCategoriesPage,
 };
 
 export function App() {
@@ -50,13 +57,9 @@ export function App() {
 function OpenPage({ onStopped }: { onStopped: () => void }) {
   const page = useCurrentPage();
   const layoutOf = useLayoutFileId();
-  const isBudget = useIsBudgetPage();
+  const budgetPage = useBudgetPage();
   const title =
-    layoutOf !== null
-      ? "Describe a bank layout"
-      : isBudget
-        ? "Learn from a budget"
-        : page;
+    layoutOf === null ? (budgetPage ?? page) : "Describe a bank layout";
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(title);
   const [keeper] = useState(createPlaceKeeper);
@@ -69,7 +72,7 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
     heading.current?.focus();
   }, [title]);
 
-  const Content = isBudget ? BudgetPage : CONTENT[page];
+  const Content = budgetPage ? BUDGET_CONTENT[budgetPage] : CONTENT[page];
   return (
     <div className="mx-auto max-w-2xl px-6 py-8">
       <header className="flex flex-col gap-4 border-b pb-2">

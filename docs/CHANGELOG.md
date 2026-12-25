@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Fifth part of M4-04, second third: the category names of a budget.
+
+- New: a page that lists the category names of the open export, the most frequent first. For each one, the user chooses an existing category, a new one with a kind, "Ignore", or to decide for each payee. All choices are saved together, and names can stay open.
+- New: the page asks before unsaved choices are lost, in the program and when the tab is closed or loaded again. Closing the export asks if saved choices for category names would be lost.
+- New in the API, for `/session/history`: `category_names` and `category_names_decided`.
+
 Fifth part of M4-04, first third: the page "Learn from a budget".
 
 - New: the Start page leads to a page that opens the export of a budget program and shows for each account what matches the bank files, what does not, and what is not clear. It names accounts that were not found, and invalid lines.

@@ -90,7 +90,9 @@ export function useOpenHistory() {
 
 /** Closes the export of a budget program. The bank files stay open. */
 export function useCloseHistory() {
-  return useSessionChange((_: undefined, revision) => closeHistory(revision));
+  return useSessionChange((agreed: number | undefined, revision) =>
+    closeHistory(agreed ?? revision),
+  );
 }
 
 export function useChooseAccount(id: string) {

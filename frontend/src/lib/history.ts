@@ -9,8 +9,9 @@ type InvalidRow = History["invalid"][number];
  * Returns the open export and what matches the bank files. It is asked for again when they change
  * and each time the page opens, because an account can have another name by then.
  */
-export function useHistory(revision: number) {
+export function useHistory(revision: number, isOpen = true) {
   return useQuery({
+    enabled: isOpen,
     queryKey: ["history", revision],
     queryFn: getHistory,
     gcTime: 0, // it comes from the export
