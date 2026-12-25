@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -18,6 +19,26 @@ import { count, forgetSession } from "@/lib/session";
 type Text = Proposal["texts"][number];
 type Choice = Proposal["choices"][number];
 type Direction = Choice["direction"];
+
+/** The payee that the next opened list of proposals shows, by its name in the budget. */
+let wanted: string | null = null;
+
+/**
+ * Remembers which payee the user wants to see on the page with the proposals. Not in the address,
+ * because the browser saves the addresses, and names must not be saved.
+ */
+export function lookForPayee(budgetName: string) {
+  wanted = budgetName;
+}
+
+/** Returns the payee that the user wanted to see when the page opened, or null. */
+export function useWantedPayee(): string | null {
+  const [name] = useState(() => wanted);
+  useEffect(() => {
+    wanted = null; // only once
+  }, []);
+  return name;
+}
 
 /** Returns what could be learned from the open export. */
 export function useProposals() {

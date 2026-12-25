@@ -18,6 +18,7 @@ export type CategoryName = CategoryNames["names"][number];
 export type NameToChoose = components["schemas"]["NameToChoose"];
 export type Proposals = components["schemas"]["ProposalsAnswer"];
 export type Proposal = Proposals["payees"][number];
+export type Replay = components["schemas"]["ReplayAnswer"];
 export type PayeeToApprove = components["schemas"]["PayeeToApprove"];
 export type LeftOut = components["schemas"]["LeftOutToRemember"];
 export type Learned = components["schemas"]["LearnedAnswer"];
@@ -424,6 +425,12 @@ export async function chooseCategoryNames(
 export async function getProposals(): Promise<Proposals> {
   const answer = await ask("/session/history/proposals");
   return (await answer.json()) as Proposals;
+}
+
+/** Tests the program with the past rows. Only counts. Can take some seconds for a long budget. */
+export async function getReplay(): Promise<Replay> {
+  const answer = await ask("/session/history/replay");
+  return (await answer.json()) as Replay;
 }
 
 /** Saves the approved payees, all or nothing, and remembers what the user left out. */

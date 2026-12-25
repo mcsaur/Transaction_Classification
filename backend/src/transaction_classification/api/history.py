@@ -44,7 +44,7 @@ from transaction_classification.application.history_proposals import (
 )
 from transaction_classification.application.payees import NewAlias, PayeeKind
 from transaction_classification.application.reading import MAX_VALUE_LENGTH, RowProblem
-from transaction_classification.application.replay import NotCompared, Outcome
+from transaction_classification.application.replay import NotCompared, Outcome, PlaceNow
 from transaction_classification.application.review import OpenRow
 from transaction_classification.application.session import (
     CategoryNamesState,
@@ -345,6 +345,17 @@ class NotComparedAnswer(BaseModel):
     ready: int
 
 
+class WrongPayeeAnswer(BaseModel):
+    """A payee whose "always" choice made rows ready that have another category in the budget."""
+
+    # It says which proposal is meant.
+    budget_name: str
+    name: str
+    rows: int
+    # Where the user finds it now.
+    place: PlaceNow
+
+
 class ReplayAnswer(BaseModel):
     """How good the program would have been. Every bank row is counted once."""
 
@@ -353,6 +364,9 @@ class ReplayAnswer(BaseModel):
     months: list[MonthAnswer]
     not_compared: list[NotComparedAnswer]
     files_not_counted: int
+    # Those with the most rows first. For the page only: names do not belong in logs or documents.
+    wrong_payees: list[WrongPayeeAnswer]
+    wrong_payees_not_shown: int
 
 
 class ChoiceToApprove(BaseModel):
@@ -464,7 +478,7 @@ def history_routes(session: Session) -> APIRouter:
 
     @routes.get("/session/history/replay")
     def get_replay(response: Response) -> ReplayAnswer:
-        """Return how good the program would have been in the past. Only counts, saves nothing."""
+        """Return how good the program would have been in the past. Saves nothing."""
         state = session.replay()
         response.headers["ETag"] = revision_out(state.revision)
         return ReplayAnswer(
@@ -481,6 +495,8 @@ def history_routes(session: Session) -> APIRouter:
                 for one in state.content.not_compared
             ],
             files_not_counted=state.files_not_counted,
+            wrong_payees=[WrongPayeeAnswer(**vars(one)) for one in state.wrong_payees[:MOST_SHOWN]],
+            wrong_payees_not_shown=max(0, len(state.wrong_payees) - MOST_SHOWN),
         )
 
     @routes.post("/session/history/approval")

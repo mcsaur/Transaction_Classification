@@ -572,7 +572,7 @@ export interface paths {
         };
         /**
          * Get Replay
-         * @description Return how good the program would have been in the past. Only counts, saves nothing.
+         * @description Return how good the program would have been in the past. Saves nothing.
          */
         get: operations["get_replay"];
         put?: never;
@@ -2146,6 +2146,12 @@ export interface components {
             category_ids?: string[];
         };
         /**
+         * PlaceNow
+         * @description Where the user finds a payee of the budget now. A code never changes its meaning.
+         * @enum {string}
+         */
+        PlaceNow: "always" | "proposed" | "saved" | "nowhere";
+        /**
          * PreferencesAnswer
          * @description The preferences as they are saved now.
          */
@@ -2351,6 +2357,10 @@ export interface components {
             not_compared: components["schemas"]["NotComparedAnswer"][];
             /** Files Not Counted */
             files_not_counted: number;
+            /** Wrong Payees */
+            wrong_payees: components["schemas"]["WrongPayeeAnswer"][];
+            /** Wrong Payees Not Shown */
+            wrong_payees_not_shown: number;
         };
         /**
          * ReturnReason
@@ -2912,6 +2922,19 @@ export interface components {
          * @enum {string}
          */
         ValueProblem: "not_an_amount" | "too_many_decimals" | "amount_too_large" | "not_a_date";
+        /**
+         * WrongPayeeAnswer
+         * @description A payee whose "always" choice made rows ready that have another category in the budget.
+         */
+        WrongPayeeAnswer: {
+            /** Budget Name */
+            budget_name: string;
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
+            place: components["schemas"]["PlaceNow"];
+        };
         /**
          * Code
          * @description The page decides by these codes, so an existing one never changes its meaning.

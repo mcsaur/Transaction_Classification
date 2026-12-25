@@ -77,7 +77,7 @@ from transaction_classification.application.reading import (
     SourceFile,
 )
 from transaction_classification.application.remember import Remember, choice_to_save
-from transaction_classification.application.replay import Replay, replay
+from transaction_classification.application.replay import FoundPayee, Replay, find_payees, replay
 from transaction_classification.application.review import OpenRow, Review, ReviewRow, review
 from transaction_classification.application.row_payees import (
     NamesWithoutPayee,
@@ -249,6 +249,8 @@ class ReplayState:
     content: Replay
     # Bank files that are not compared, because they have no account or layout yet.
     files_not_counted: int
+    # The payees that caused rows that are ready and wrong, and where they are now.
+    wrong_payees: tuple[FoundPayee, ...]
 
 
 @dataclass(frozen=True)
@@ -885,10 +887,16 @@ class Session:
             state = self.history()
             rows, names = self._open_rows(), self._name_choices
             accounts, categories = self._settings.accounts(), self._settings.categories()
+            proposals = self.proposals().content
+            by_id = {one.id: one.name for one in self._settings.payees()}
+            saved = {simple_text(name): name for name in by_id.values()}
+            saved |= {key: by_id[one] for key, one in self._became.items() if one in by_id}
+        content = replay(rows, state.content.entries, state.matches, names, accounts, categories)
         return ReplayState(
             state.revision,
-            replay(rows, state.content.entries, state.matches, names, accounts, categories),
+            content,
             state.files_not_counted,
+            find_payees(content.wrong_payees, proposals, saved),
         )
 
     def approve(
