@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Seventh part of M4-04, first third: reading the exports of other budget programs. Saving their layouts and the page follow.
+
+- New in history layouts (Import Profiles §7.1): `money_out` and `money_in` for exports with two amount columns, `main_category` for a main category in a column of its own, and `transfer_starts` for programs that mark a transfer only in the payee.
+- New: if an export has no type of an entry, an entry whose payee is the name of an account in the export is a transfer. The layout for Money Manager Ex has a type, so nothing changes there.
+- Changed: extra spaces in the name of an account do not matter any more when an export is read.
+- Corrected: the example in Import Profiles §7.1 lacked the placeholder `Unknown`, which the layout file has.
+
 Sixth part of M4-04: the replay of a budget (CE-27).
 
 - New: the page "Test with your past" shows how often the program would have been right with the past rows. Rows that are ready and wrong come first, with the payees that caused them. Each payee links to its proposal, or to the page Payees if it is saved. The test changes nothing.

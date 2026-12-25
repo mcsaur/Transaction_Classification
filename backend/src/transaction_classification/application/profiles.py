@@ -73,6 +73,15 @@ class SignedColumn(Column):
     money_out: Literal["negative", "positive"]
 
 
+def check_amount_columns(
+    amount: SignedColumn | None, money_out: Column | None, money_in: Column | None
+) -> None:
+    """Check that there is one signed column, or one for each direction. Raise ValueError."""
+    given = tuple(one is not None for one in (amount, money_out, money_in))
+    if given not in {(True, False, False), (False, True, True)}:
+        raise ValueError("needs either amount, or both money_out and money_in")
+
+
 class CategoryColumn(Column):
     """The bank's own category."""
 
@@ -108,9 +117,7 @@ class Columns(Strict):
 
     @model_validator(mode="after")
     def _has_one_amount_layout(self) -> Self:
-        given = tuple(one is not None for one in (self.amount, self.money_out, self.money_in))
-        if given not in {(True, False, False), (False, True, True)}:
-            raise ValueError("needs either amount, or both money_out and money_in")
+        check_amount_columns(self.amount, self.money_out, self.money_in)
         return self
 
     def names(self) -> list[str]:

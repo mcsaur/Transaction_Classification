@@ -45,6 +45,24 @@ SMALL: dict[str, Any] = {
     },
 }
 
+# A third one: a column for each direction and for the main category, and no type of an entry.
+WIDE: dict[str, Any] = {
+    "schema_version": 1,
+    "key": "wide-export",
+    "name": "Wide Budget",
+    "format_key": "csv",
+    "header": ["Account", "Date", "Payee", "Group", "Category", "Out", "In"],
+    "columns": {
+        "transaction_date": {"name": "Date", "format": "YYYY-MM-DD"},
+        "account": {"name": "Account"},
+        "payee": {"name": "Payee", "transfer_starts": ["Move  to"]},
+        "main_category": {"name": "Group"},
+        "category": {"name": "Category"},
+        "money_out": {"name": "Out"},
+        "money_in": {"name": "In"},
+    },
+}
+
 
 def account(name: str, currency_code: str = "CAD") -> Account:
     return Account(
@@ -56,9 +74,13 @@ def account(name: str, currency_code: str = "CAD") -> Account:
     )
 
 
-def small(*rows: str, accounts: tuple[Account, ...] = (account("One"),)) -> History:
-    layout = HistoryLayout.model_validate(SMALL)
-    text = "\n".join([";".join(layout.header), *rows])
+def small(
+    *rows: str,
+    accounts: tuple[Account, ...] = (account("One"),),
+    definition: dict[str, Any] = SMALL,
+) -> History:
+    layout = HistoryLayout.model_validate(definition)
+    text = "\n".join([layout.delimiter.join(layout.header), *rows])
     return read_history(CsvReader().read(text.encode(), layout.read_options), layout, accounts)
 
 
@@ -125,13 +147,164 @@ def test_the_currency_of_the_account_decides_the_decimals_and_nothing_is_guessed
     ]
 
 
-def test_accounts_that_differ_only_in_case_need_the_exact_name() -> None:
+@pytest.mark.parametrize(
+    ("first", "second", "neither"),
+    [
+        ("My Card", "my card", "MY CARD"),
+        ("My Card", "My  Card", "My   Card"),
+        ("My Card", "my  card", "my card"),
+    ],
+)
+def test_accounts_that_differ_only_in_case_or_spaces_need_the_exact_name(
+    first: str, second: str, neither: str
+) -> None:
     row = "{};03.10.2026;Shop;Food;1,00"
-    known = (account("One"), account("one"))
-    found = small(*(row.format(name) for name in ("One", "one", "ONE")), accounts=known)
+    known = (account(first), account(second))
+    found = small(*(row.format(name) for name in (first, second, neither)), accounts=known)
 
-    assert [one.account_id for one in found.entries] == ["id of One", "id of one"]
-    assert [one.account_id for one in found.accounts] == ["id of One", "id of one", None]
+    ids = [f"id of {first}", f"id of {second}"]
+    assert [one.account_id for one in found.entries] == ids
+    assert [one.account_id for one in found.accounts] == [*ids, None]
+
+
+def test_spaces_in_the_name_of_an_account_do_not_matter() -> None:
+    known = (account("Big  Savings"),)
+    found = small("big savings;03.10.2026;Shop;Food;1,00", accounts=known)
+
+    assert found.accounts[0].account_id == "id of Big  Savings"
+
+
+@pytest.mark.parametrize(
+    ("out", "into", "amount"),
+    [
+        ("12.50", "", "-12.50"),
+        ("", "12.50", "12.50"),
+        ("12.50", "0.00", "-12.50"),
+        ("0.00", "12.50", "12.50"),
+        ("0.00", "0.00", "0.00"),
+        ("0", "", "0.00"),
+    ],
+)
+def test_one_column_for_each_direction(out: str, into: str, amount: str) -> None:
+    found = small(f"One,2026-10-03,Shop,Home,Food,{out},{into}", definition=WIDE)
+
+    assert [str(one.amount) for one in found.entries] == [amount]
+
+
+@pytest.mark.parametrize(
+    ("out", "into", "problem", "column"),
+    [
+        ("", "", "not_one_amount", "Out"),
+        ("1.00", "2.00", "not_one_amount", "Out"),
+        ("-1.00", "", "unexpected_sign", "Out"),
+        ("1.00", "-0.00", "unexpected_sign", "In"),
+        ("$1.00", "0.00", "not_an_amount", "Out"),
+        ("1.00", "$0.00", "not_an_amount", "In"),
+        ("1.00", "0.000", "too_many_decimals", "In"),
+    ],
+)
+def test_amounts_that_are_not_clear_are_invalid(
+    out: str, into: str, problem: str, column: str
+) -> None:
+    found = small(f"One,2026-10-03,Shop,Home,Food,{out},{into}", definition=WIDE)
+
+    assert found.entries == ()
+    assert [(one.line, one.problem, one.column) for one in found.invalid] == [(2, problem, column)]
+
+
+def test_the_main_category_can_have_a_column_of_its_own() -> None:
+    both = [("Home", "Food"), ("Home", ""), ("", "Food"), ("", ""), ("HOME", " food ")]
+    rows = [f"One,2026-10-03,Shop,{main},{below},1.00," for main, below in both]
+    found = small(*rows, definition=WIDE)
+
+    names = [one.category for one in found.entries]
+    assert names == ["Home:Food", "Home", "Food", None, "HOME:food"]
+    assert [(one.key, one.rows) for one in found.categories] == [
+        (("home", "food"), 2),
+        (("home",), 1),
+        (("food",), 1),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("payee", "is_transfer"),
+    [
+        ("Other Account", True),  # it is not known here, only in the export
+        ("OTHER   account", True),
+        ("One", True),
+        ("Other Accounts", False),
+        ("Move to Savings", True),
+        ("MOVE TO: Savings", True),
+        ("Move together", False),
+        ("Please move to Savings", False),
+        ("", False),
+    ],
+)
+def test_transfers_without_a_type_of_the_entry(payee: str, *, is_transfer: bool) -> None:
+    found = small(
+        f"One,2026-10-03,{payee},Home,Food,1.00,",
+        "Other Account,2026-10-04,Shop,Home,Food,1.00,",
+        ",2026-10-04,Shop,Home,Food,1.00,",  # without an account
+        definition=WIDE,
+    )
+
+    assert [one.kind for one in found.entries] == [
+        EntryKind.TRANSFER if is_transfer else EntryKind.ORDINARY
+    ]
+    assert found.categories[0].transfers == is_transfer
+
+
+@pytest.mark.parametrize(
+    ("words", "payee"),
+    [("Transfer :", "Transfer : Savings"), ("Transfer:", "Transfer:Savings")],
+)
+def test_fixed_words_can_end_in_a_symbol(words: str, payee: str) -> None:
+    columns = {**WIDE["columns"], "payee": {"name": "Payee", "transfer_starts": [words]}}
+    rows = [f"One,2026-10-03,{one},Home,Food,1.00," for one in (payee, "Transferred")]
+    found = small(*rows, definition={**WIDE, "columns": columns})
+
+    assert [one.kind for one in found.entries] == [EntryKind.TRANSFER, EntryKind.ORDINARY]
+
+
+def test_an_account_name_is_enough_without_fixed_words() -> None:
+    found = small("One;03.10.2026;Two;Food;1,00", "Two;03.10.2026;One;Food;-1,00")
+
+    assert [one.kind for one in found.entries] == [EntryKind.TRANSFER]
+
+
+def test_only_the_type_decides_if_there_is_one() -> None:
+    columns = {**WIDE["columns"], "payee": {"name": "Payee"}}
+    # The main category column stands in for the type.
+    del columns["main_category"]
+    columns["entry_type"] = {"name": "Group", "transfer": ["Move"]}
+    found = small(
+        "One,2026-10-03,One,Purchase,Food,1.00,",
+        "One,2026-10-04,Shop,Move,Food,1.00,",
+        definition={**WIDE, "columns": columns},
+    )
+
+    assert [one.kind for one in found.entries] == [EntryKind.ORDINARY, EntryKind.TRANSFER]
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"money_in": None}, "both money_out and money_in"),
+        ({"amount": {"name": "Out", "money_out": "negative"}}, "needs either amount"),
+        ({"money_out": None, "money_in": None}, "needs either amount"),
+        ({"main_category": {"name": "Category"}}, "used twice"),
+        (
+            {"main_category": None, "entry_type": {"name": "Group", "transfer": ["Move"]}},
+            "entry_type decides",
+        ),
+    ],
+)
+def test_columns_that_contradict_each_other_are_refused(
+    change: dict[str, Any], reason: str
+) -> None:
+    HistoryLayout.model_validate(WIDE)
+    with pytest.raises(ValidationError, match=reason):
+        HistoryLayout.model_validate({**WIDE, "columns": {**WIDE["columns"], **change}})
 
 
 def test_nothing_from_the_export_is_in_a_repr() -> None:

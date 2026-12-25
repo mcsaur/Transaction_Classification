@@ -283,7 +283,7 @@ To learn from an existing budget (Export Design §6), the program reads an expor
     "transaction_date": {"name": "Date", "format": "YYYY-MM-DD"},
     "account": {"name": "Account"},
     "payee": {"name": "Payee"},
-    "category": {"name": "Category"},
+    "category": {"name": "Category", "placeholders": ["Unknown"]},
     "amount": {"name": "Amount", "money_out": "negative"},
     "entry_id": {"name": "ID"},
     "entry_type": {"name": "Type", "transfer": ["Transfer"]}
@@ -295,9 +295,17 @@ The fields for how the file is written, the checks of the header and the rule fo
 
 | Column | Meaning |
 |---|---|
-| `transaction_date`, `account`, `payee`, `category`, `amount` | Required. A row without an account is invalid. An empty payee or category is allowed |
+| `transaction_date`, `account`, `payee`, `category` | Required. A row without an account is invalid. An empty payee or category is allowed |
+| `amount`, or `money_out` and `money_in` | Either one signed column, or one for each direction. Then one of the two has the amount, without a sign. The other one is empty or zero. If both are zero, the amount is zero |
+| `main_category` | Optional. For programs that write the main category in a column of its own. Both names are joined as `Main:Sub`; if one is empty, the other one is the name. `placeholders` then contain the whole name |
 | `entry_id` | Optional. Rows with the same ID and account are one entry with several categories. Its amount is the total. If one of these rows cannot be read, none is used |
-| `entry_type` | Optional. The values in `transfer` mark entries between the user's own accounts |
+| `entry_type` | Optional. The values in `transfer` mark entries between the user's own accounts. If there is such a column, only it decides |
+
+**Transfers without `entry_type`** (owner decision, 2026-12-25): an entry is a transfer if its payee is the name of an account in the export, also of one that is not known here, or if the payee starts with one of the whole words in `transfer_starts`, such as `Transfer :`. Case and extra spaces do not matter. `transfer_starts` belongs to the `payee` column and is refused next to `entry_type`, because it would have no effect.
+
+**Split entries without `entry_id`** are not recognized. Each part is an entry of its own. It normally finds no bank row, but it can still teach a category for its payee.
+
+Currency signs and thousands separators make an amount invalid, as in a bank file (Roadmap §10, M8).
 
 The number of decimals comes from the currency of the account in this program. Rows of an account that is not found are counted, but not read. Layouts of the user follow with the mapping screen (M4-04, part 7).
 
