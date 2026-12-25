@@ -1,6 +1,7 @@
 """Opens and closes the export of a budget program. Nothing from it is ever written or logged."""
 
 from collections import Counter
+from collections.abc import Iterable
 from datetime import date
 from typing import Annotated
 
@@ -16,10 +17,19 @@ from transaction_classification.api.session import (
     read_body,
     session_answer,
 )
-from transaction_classification.application.history import EntryKind, HistoryProblem
+from transaction_classification.application.history import (
+    EntryKind,
+    HistoryEntry,
+    HistoryProblem,
+)
+from transaction_classification.application.history_matches import AccountMatches
 from transaction_classification.application.reading import RowProblem
+from transaction_classification.application.review import OpenRow
 from transaction_classification.application.session import HistoryState, Session
 from transaction_classification.core.values import ValueProblem
+
+# Of each list for one account. The counts are always complete.
+MOST_SHOWN = 100
 
 
 class HistoryAccountAnswer(BaseModel):
@@ -37,6 +47,54 @@ class InvalidHistoryRowAnswer(BaseModel):
     line: int
     problem: RowProblem | ValueProblem | HistoryProblem
     column: str | None
+
+
+class BankRowInHistory(BaseModel):
+    """A bank row without a clear match. Money out is negative."""
+
+    date: date
+    amount: str
+    original_text: str
+
+
+class EntryInHistory(BaseModel):
+    """An entry of the budget without a clear match."""
+
+    line: int
+    date: date
+    amount: str
+    kind: EntryKind
+    payee: str | None
+    category: str | None
+
+
+class NotClearAnswer(BaseModel):
+    """Equal rows and entries of one day. Nobody can tell which belongs to which."""
+
+    rows: list[BankRowInHistory]
+    entries: list[EntryInHistory]
+
+
+class AccountMatchesAnswer(BaseModel):
+    """What matches for one account.
+
+    For the bank rows, matched, rows_not_matched, rows_not_clear and rows_outside add up to all
+    open rows of the account. The same goes for the entries.
+    """
+
+    account_id: str
+    matched: int
+    rows_not_matched: int
+    entries_not_matched: int
+    rows_not_clear: int
+    entries_not_clear: int
+    # From days that the other side does not cover, so that nothing could match.
+    rows_outside: int
+    entries_outside: int
+    # The first ones, the oldest first.
+    rows: list[BankRowInHistory]
+    entries: list[EntryInHistory]
+    not_clear: list[NotClearAnswer]
 
 
 class HistoryAnswer(BaseModel):
@@ -57,6 +115,10 @@ class HistoryAnswer(BaseModel):
     last_date: date | None
     invalid: list[InvalidHistoryRowAnswer]
     accounts: list[HistoryAccountAnswer]
+    # For each account with open bank rows or entries.
+    matches: list[AccountMatchesAnswer]
+    # Bank files that are not compared, because they have no account or layout yet.
+    files_not_counted: int
 
 
 def history_routes(session: Session) -> APIRouter:
@@ -105,4 +167,52 @@ def _answer(state: HistoryState, response: Response) -> HistoryAnswer:
             HistoryAccountAnswer(name=one.name, account_id=one.account_id, rows=one.rows)
             for one in content.accounts
         ],
+        matches=[_matches(one) for one in state.matches],
+        files_not_counted=state.files_not_counted,
     )
+
+
+def _matches(found: AccountMatches) -> AccountMatchesAnswer:
+    return AccountMatchesAnswer(
+        account_id=found.account_id,
+        matched=len(found.matches),
+        rows_not_matched=len(found.rows),
+        entries_not_matched=len(found.entries),
+        rows_not_clear=sum(len(one.rows) for one in found.not_clear),
+        entries_not_clear=sum(len(one.entries) for one in found.not_clear),
+        rows_outside=found.rows_outside,
+        entries_outside=found.entries_outside,
+        rows=_rows(found.rows[:MOST_SHOWN]),
+        entries=_entries(found.entries[:MOST_SHOWN]),
+        not_clear=[
+            NotClearAnswer(
+                rows=_rows(one.rows[:MOST_SHOWN]), entries=_entries(one.entries[:MOST_SHOWN])
+            )
+            for one in found.not_clear[:MOST_SHOWN]
+        ],
+    )
+
+
+def _rows(rows: Iterable[OpenRow]) -> list[BankRowInHistory]:
+    return [
+        BankRowInHistory(
+            date=one.transaction.date,
+            amount=str(one.transaction.amount),
+            original_text=one.transaction.original_text,
+        )
+        for one in rows
+    ]
+
+
+def _entries(entries: Iterable[HistoryEntry]) -> list[EntryInHistory]:
+    return [
+        EntryInHistory(
+            line=one.line,
+            date=one.date,
+            amount=str(one.amount),
+            kind=one.kind,
+            payee=one.payee,
+            category=one.category,
+        )
+        for one in entries
+    ]

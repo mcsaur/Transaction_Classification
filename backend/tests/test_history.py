@@ -193,6 +193,22 @@ def test_an_export_from_opening_to_closing(page: TestClient) -> None:
             {"name": "Example Card", "account_id": None, "rows": 1},
             {"name": "Example Savings", "account_id": None, "rows": 1},
         ],
+        "matches": [
+            {
+                "account_id": first,
+                "matched": 0,
+                "rows_not_matched": 0,
+                "entries_not_matched": 0,
+                "rows_not_clear": 0,
+                "entries_not_clear": 0,
+                "rows_outside": 0,
+                "entries_outside": 6,  # no bank file is open
+                "rows": [],
+                "entries": [],
+                "not_clear": [],
+            }
+        ],
+        "files_not_counted": 0,
     }
     assert found["invalid"][0] == {"line": 9, "problem": "not_a_date", "column": "Date"}
     assert page.get(HISTORY).json() == found
