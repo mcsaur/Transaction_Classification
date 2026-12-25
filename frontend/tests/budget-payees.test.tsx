@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Category, Proposal } from "@/lib/api";
 
+import { withChanges } from "@/lib/proposals";
 import {
   FakeProgram,
   newFile,
@@ -39,6 +40,7 @@ function always(changes: Partial<Choice> = {}): Choice {
     category_id: "food",
     reason: null,
     suitable_kinds: ["expense", "neutral"],
+    is_left_out: false,
     ...changes,
   };
 }
@@ -230,7 +232,7 @@ describe("the list", () => {
     await open(
       proposal("Shop", {
         choices: [always()],
-        categories: [{ category_id: "toys", entries: 2 }],
+        categories: [{ category_id: "toys", entries: 2, is_left_out: false }],
       }),
       proposal("Games", { texts: [START], choices: [VAGUE] }),
     );
@@ -249,8 +251,8 @@ describe("saving", () => {
       proposal("Shop", {
         choices: [always()],
         categories: [
-          { category_id: "toys", entries: 2 },
-          { category_id: "food", entries: 1 },
+          { category_id: "toys", entries: 2, is_left_out: false },
+          { category_id: "food", entries: 1, is_left_out: false },
         ],
       }),
       proposal("Known", { payee_id: "payee-1", ask_each_time: true }),
@@ -294,7 +296,7 @@ describe("saving", () => {
   });
 
   test("what was left out stays in the list, but is not ticked again", async () => {
-    const some = { category_id: "toys", entries: 2 };
+    const some = { category_id: "toys", entries: 2, is_left_out: false };
     program.stays = [
       proposal("Shop", {
         payee_id: "payee-1",
@@ -309,7 +311,7 @@ describe("saving", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: /something was left out \(1\)/,
+        name: "What you left out (1)",
       }),
     ).toBeVisible();
     expect(tick("Shop")).not.toBeChecked();
@@ -378,7 +380,7 @@ describe("saving", () => {
       proposal("Alex", {
         texts: [proposedText("alex"), proposedText("alex e")],
         choices: [always()],
-        categories: [{ category_id: "toys", entries: 2 }],
+        categories: [{ category_id: "toys", entries: 2, is_left_out: false }],
       }),
     );
     await change("Alex");
@@ -433,6 +435,256 @@ describe("saving", () => {
     );
     await change("Shop");
     expect(screen.getByText(/only one row with a category/)).toBeVisible();
+  });
+});
+
+describe("another name", () => {
+  const nameOf = (name: string) =>
+    screen.getByRole<HTMLInputElement>("textbox", { name: `Name of ${name}` });
+
+  async function rename(name: string, next: string) {
+    await userEvent.clear(nameOf(name));
+    if (next) await userEvent.type(nameOf(name), next);
+  }
+
+  test("is saved, and the page reminds of it", async () => {
+    await open(proposal("SHOP 1 INC"), proposal("Later"));
+    await change("SHOP 1 INC");
+    await rename("SHOP 1 INC", " Shop ");
+    expect(tick("Shop")).toHaveAccessibleDescription(
+      /^In the budget: SHOP 1 INC\. 3 rows/,
+    );
+    await userEvent.click(tick("Later"));
+    await userEvent.click(saveButton());
+
+    expect(await screen.findByText(/was saved/)).toHaveTextContent(
+      "1 payee got another name. The list is at the top of the page.",
+    );
+    expect(sent()?.[0]).toMatchObject({
+      name: "SHOP 1 INC",
+      new_name: "Shop",
+    });
+    const list = screen.getByRole("region", {
+      name: "Rename this payee in your budget program too",
+    });
+    expect(within(list).getByRole("listitem")).toHaveTextContent(
+      "SHOP 1 INC is now Shop",
+    );
+  });
+
+  test("the same name is no change, and a saved payee keeps its name", async () => {
+    await open(
+      proposal("Shop"),
+      proposal("KNOWN", { name: "Known", payee_id: "payee-1" }),
+    );
+    await change("Shop");
+    await rename("Shop", "Shop");
+    await change("Known");
+    expect(screen.queryByRole("textbox", { name: /known/i })).toBeNull();
+    await userEvent.click(saveButton());
+    await screen.findByText(/were saved/);
+    expect(sent()?.[0]).not.toHaveProperty("new_name");
+    expect(sent()?.[1]?.name).toBe("KNOWN");
+    expect(screen.queryByRole("region", { name: /Rename/ })).toBeNull();
+  });
+
+  test("a name that is taken is refused at its payee", async () => {
+    program.onApprove = () =>
+      Response.json(
+        {
+          code: "PAYEE_NAME_TAKEN",
+          errors: [{ field: "body.payees.1.new_name", code: "name_taken" }],
+        },
+        { status: 409 },
+      );
+    await open(proposal("First"), proposal("SHOP"), proposal("Third"));
+    await change("SHOP");
+    await rename("SHOP", "Third");
+    await change("SHOP"); // closed, so it has to open again
+    await userEvent.click(saveButton());
+
+    expect(await screen.findByText(/have some of the new names/)).toHaveRole(
+      "alert",
+    );
+    expect(nameOf("SHOP")).toHaveFocus();
+    expect(nameOf("SHOP")).toBeInvalid();
+    expect(nameOf("SHOP")).toHaveAccessibleDescription(/cannot be joined yet/);
+    await userEvent.type(nameOf("SHOP"), "s");
+    expect(nameOf("SHOP")).toBeValid();
+    program.onApprove = null;
+    await userEvent.click(saveButton());
+    await screen.findByText(/were saved/);
+  });
+
+  test("an empty name is not sent", async () => {
+    await open(proposal("Shop"));
+    await change("Shop");
+    await rename("Shop", "");
+    await userEvent.click(saveButton());
+    expect(screen.getByText(/needs a name/)).toHaveRole("alert");
+    expect(nameOf("Shop")).toHaveFocus();
+    expect(nameOf("Shop")).toHaveAccessibleDescription(/Enter a name/);
+    expect(program.approvals).toEqual([]);
+  });
+});
+
+describe("what was left out", () => {
+  test("is sent for all payees, also those that are not saved now", async () => {
+    await open(
+      proposal("Shop", {
+        choices: [always()],
+        categories: [
+          { category_id: "toys", entries: 2, is_left_out: false },
+          { category_id: "food", entries: 1, is_left_out: false },
+        ],
+      }),
+      proposal("Kiosk", {
+        texts: [proposedText("kiosk"), proposedText("kiosk b")],
+      }),
+      proposal("Later"),
+      proposal("Games", { texts: [START], choices: [VAGUE] }),
+    );
+    await change("Shop");
+    await userEvent.selectOptions(select("Money out of Shop: always"), "");
+    await userEvent.click(tick("Food (1 row)"));
+    await change("Kiosk");
+    await userEvent.click(tick('"kiosk b", Example Bank'));
+    await userEvent.click(tick("Later"));
+    await userEvent.click(saveButton());
+    await screen.findByText(/were saved/);
+
+    const nothing = {
+      is_left_out: false,
+      texts: [],
+      directions: [],
+      category_ids: [],
+    };
+    // Nobody has decided about "Games" yet.
+    expect(program.approvals[0]?.left_out).toEqual([
+      {
+        ...nothing,
+        name: "Shop",
+        directions: ["money_out"],
+        category_ids: ["food"],
+      },
+      {
+        ...nothing,
+        name: "Kiosk",
+        texts: [
+          { match: "exact", text: "kiosk b", institution: "Example Bank" },
+        ],
+      },
+      { ...nothing, name: "Later", is_left_out: true },
+    ]);
+  });
+
+  test("is not ticked on the next visit, and can be ticked again", async () => {
+    await open(proposal("Shop"), proposal("Later"));
+    await userEvent.click(tick("Later"));
+    await userEvent.click(saveButton());
+    await screen.findByText(/was saved/);
+    await userEvent.click(
+      screen.getByRole("link", { name: "Back to the export" }),
+    );
+    await screen.findByRole("heading", { name: "Learn from a budget" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    window.location.hash = "#/budget/payees";
+
+    await screen.findByRole("heading", { name: "What you left out (1)" });
+    expect(tick("Later")).not.toBeChecked();
+    await userEvent.click(tick("Later"));
+    await userEvent.click(saveButton());
+    await screen.findByText(/was saved/);
+    expect(program.approvals[1]).toMatchObject({
+      payees: [{ name: "Later" }],
+      // Said explicitly, because it was left out before.
+      left_out: [{ name: "Later", is_left_out: false }],
+    });
+  });
+
+  test("can be remembered without saving a payee", async () => {
+    await open(proposal("Shop"));
+    await userEvent.click(tick("Shop"));
+    expect(saveButton()).toHaveTextContent(/^Save$/);
+    await userEvent.click(saveButton());
+    expect(
+      await screen.findByText(/remembered until you close the export/),
+    ).toBeVisible();
+    expect(program.approvals[0]).toMatchObject({
+      payees: [],
+      left_out: [{ name: "Shop", is_left_out: true }],
+    });
+    // A second time, there is nothing new.
+    await userEvent.click(saveButton());
+    expect(screen.getByText(/No payee is ticked/)).toBeVisible();
+    expect(program.approvals).toHaveLength(1);
+  });
+
+  test("each part stays as it was left", async () => {
+    await open(
+      proposal("Shop", {
+        texts: [
+          proposedText("shop"),
+          proposedText("shop b", { is_left_out: true }),
+        ],
+        choices: [always({ is_left_out: true })],
+        categories: [
+          { category_id: "toys", entries: 2, is_left_out: true },
+          { category_id: "food", entries: 1, is_left_out: false },
+        ],
+      }),
+    );
+    // There is something else to save, so it is not in the last group.
+    expect(screen.queryByRole("heading", { name: /left out/ })).toBeNull();
+    expect(tick("Shop")).toBeChecked();
+    await change("Shop");
+    expect(tick('"shop b", Example Bank')).not.toBeChecked();
+    expect(select("Money out of Shop: always")).toHaveDisplayValue(/^No/);
+    expect(tick("Toys (2 rows)")).not.toBeChecked();
+    expect(tick("Food (1 row)")).toBeChecked();
+    await userEvent.click(tick("Toys (2 rows)"));
+    await userEvent.click(saveButton());
+    await screen.findByText(/was saved/);
+    expect(program.approvals[0]?.left_out[0]?.category_ids).toEqual([]);
+    expect(sent()?.[0]?.category_ids).toEqual(["toys", "food"]);
+  });
+
+  test("a payee that was never ticked is not left out", async () => {
+    await open(proposal("Games", { texts: [START] }));
+    await userEvent.click(tick("Games"));
+    await userEvent.click(tick("Games"));
+    await userEvent.click(saveButton());
+    expect(screen.getByText(/No payee is ticked/)).toBeVisible();
+    expect(program.approvals).toEqual([]);
+  });
+
+  test("a payee that another tab saved keeps its name", () => {
+    const typed = { name: "Shop" };
+    const saved = proposal("SHOP", { payee_id: "payee-1" });
+    expect(withChanges(proposal("SHOP"), typed).newName).toBe("Shop");
+    expect(withChanges(saved, typed).newName).toBeNull();
+  });
+
+  test("a choice that is not possible at the moment stays left out", async () => {
+    await open(
+      proposal("Shop", {
+        choices: [always({ reason: "no_bank_row", is_left_out: true })],
+      }),
+    );
+    await userEvent.click(saveButton());
+    await screen.findByText(/was saved/);
+    expect(program.approvals[0]?.left_out).toMatchObject([
+      { name: "Shop", directions: ["money_out"] },
+    ]);
+  });
+
+  test("a vague category that was not chosen counts once the payee is saved", async () => {
+    await open(proposal("Games", { choices: [VAGUE] }));
+    await userEvent.click(saveButton());
+    await screen.findByText(/was saved/);
+    expect(program.approvals[0]?.left_out).toMatchObject([
+      { name: "Games", directions: ["money_out"] },
+    ]);
   });
 });
 

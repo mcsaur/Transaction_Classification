@@ -13,6 +13,7 @@ import type {
   Category,
   CategoryName,
   Learned,
+  LeftOut,
   PayeeToApprove,
   Proposal,
   Proposals,
@@ -139,9 +140,13 @@ export class FakeProgram {
     cash_payee_missing: false,
     category_names_not_decided: 0,
     files_not_counted: 0,
+    renamed: [],
   };
-  readonly approvals: { payees: PayeeToApprove[]; revision: string | null }[] =
-    [];
+  readonly approvals: {
+    payees: PayeeToApprove[];
+    left_out: LeftOut[];
+    revision: string | null;
+  }[] = [];
   onApprove: (() => Response) | null = null;
   /** What is still proposed for a payee after it was saved. */
   stays: Proposal[] = [];
@@ -610,11 +615,12 @@ export class FakeProgram {
     const headers = new Headers(init?.headers);
     const refused = this.refused(headers);
     if (refused) return refused;
-    const { payees } = JSON.parse(init?.body as string) as {
+    const { payees, left_out } = JSON.parse(init?.body as string) as {
       payees: PayeeToApprove[];
+      left_out: LeftOut[];
     };
     const revision = headers.get("If-Match");
-    this.approvals.push({ payees, revision });
+    this.approvals.push({ payees, left_out, revision });
     if (this.onApprove) return this.onApprove();
     if (revision !== this.revision()) return refuse(412, "OLD_REVISION");
     const names = payees.map(({ name }) => name);
@@ -634,11 +640,22 @@ export class FakeProgram {
     };
     this.proposals = {
       ...this.proposals,
-      payees: this.proposals.payees.flatMap((one) =>
-        names.includes(one.name)
-          ? this.stays.filter(({ name }) => name === one.name)
-          : one,
-      ),
+      payees: this.proposals.payees
+        .flatMap((one) =>
+          names.includes(one.budget_name)
+            ? this.stays.filter((some) => some.budget_name === one.budget_name)
+            : one,
+        )
+        .map((one) => {
+          const left = left_out.find(({ name }) => name === one.budget_name);
+          return left ? remember(one, left) : one;
+        }),
+      renamed: [
+        ...this.proposals.renamed,
+        ...payees.flatMap(({ name, new_name }) =>
+          new_name ? [{ budget_name: name, name: new_name }] : [],
+        ),
+      ],
     };
     return Response.json(answer);
   }
@@ -1077,12 +1094,34 @@ export function exampleHistory(): History {
   };
 }
 
+/** Marks what was left out, as the program does until the export is closed. */
+function remember(one: Proposal, left: LeftOut): Proposal {
+  const texts = left.texts.map(({ text }) => text);
+  return {
+    ...one,
+    is_left_out: left.is_left_out,
+    texts: one.texts.map((some) => ({
+      ...some,
+      is_left_out: texts.includes(some.text.text),
+    })),
+    choices: one.choices.map((some) => ({
+      ...some,
+      is_left_out: left.directions.includes(some.direction),
+    })),
+    categories: one.categories.map((some) => ({
+      ...some,
+      is_left_out: left.category_ids.includes(some.category_id),
+    })),
+  };
+}
+
 /** A new store of the budget with one name at one bank, and nothing else. */
 export function proposal(
   name: string,
   changes: Partial<Proposal> = {},
 ): Proposal {
   return {
+    budget_name: name,
     name,
     payee_id: null,
     kind: "merchant",
@@ -1092,6 +1131,7 @@ export function proposal(
     choices: [],
     categories: [],
     is_recognized: false,
+    is_left_out: false,
     ...changes,
   };
 }
@@ -1106,6 +1146,7 @@ export function proposedText(
     rows: 3,
     also_fits: [],
     also_fits_not_shown: 0,
+    is_left_out: false,
     ...changes,
   };
 }

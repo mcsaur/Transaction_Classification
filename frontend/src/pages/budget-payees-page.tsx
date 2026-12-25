@@ -12,12 +12,15 @@ import {
   describeSaved,
   inGroups,
   isChanged,
+  leavesOutMore,
+  placesOfTakenNames,
   toApprove,
   useApprove,
   useProposals,
   whyNotApproved,
   WHY_NO_TEXT,
   withChanges,
+  type ChosenPayee,
   type PayeeChanges,
 } from "@/lib/proposals";
 import { count } from "@/lib/session";
@@ -33,6 +36,7 @@ export function BudgetPayeesPage() {
         <p>No export of a budget is open.</p>
       ) : proposals && categories ? (
         <>
+          <Renamed proposals={proposals} />
           <Notes proposals={proposals} />
           <PayeesForm answer={proposals} categories={categories} />
           <NotUsed proposals={proposals} />
@@ -57,7 +61,7 @@ const TITLES = {
   look: "Look at these first",
   always: "With an \u201calways\u201d choice",
   others: "Others",
-  leftOut: "Saved, but something was left out",
+  leftOut: "What you left out",
 };
 
 const GROUPS = ["look", "always", "others", "leftOut"] as const;
@@ -71,20 +75,29 @@ function PayeesForm({
 }) {
   const { mutateAsync: approve, isPending } = useApprove();
   const { refetch } = useProposals();
-  // Only what the user changed here, by the name of the payee.
+  // Only what the user changed here, by the name in the budget.
   const [changes, setChanges] = useState<ReadonlyMap<string, PayeeChanges>>(
     new Map(),
   );
-  // Those that were saved here. If something was left out, they stay, but are not ticked again.
-  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  // New names that cannot be saved, by the name in the budget.
+  const [wrongNames, setWrongNames] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (wrongNames.size > 0)
+      form.current
+        ?.querySelector<HTMLInputElement>("input[aria-invalid=true]")
+        ?.focus();
+  }, [wrongNames]);
   // Not the newest one: it can arrive without a click, and must not be overwritten unseen.
   const [revision, setRevision] = useState(answer.revision);
   const [message, setMessage] = useState("");
   const [problem, setProblem] = useState("");
   const chosen = new Map(
     answer.payees.map((one) => [
-      one.name,
-      withChanges(one, changes.get(one.name), saved.has(one.name)),
+      one.budget_name,
+      withChanges(one, changes.get(one.budget_name)),
     ]),
   );
   const isEmpty = answer.payees.length === 0;
@@ -95,29 +108,56 @@ function PayeesForm({
       status.current?.focus();
   }, [message, isEmpty]);
   const ticked = [...chosen.values()].filter((one) => one.isTicked);
-  const groups = inGroups(answer.payees, saved);
+  const groups = inGroups(answer.payees);
 
   async function save() {
     setMessage("");
     setProblem("");
-    if (ticked.length === 0) {
+    setWrongNames(new Map());
+    if (ticked.length === 0 && ![...chosen.values()].some(leavesOutMore)) {
       setProblem("No payee is ticked, so nothing was saved.");
       return;
     }
-    const names = ticked.map(({ one }) => one.name);
+    const names = ticked.map(({ one }) => one.budget_name);
+    const without = ticked.filter(({ newName }) => newName === "");
+    if (without.length > 0) {
+      setProblem("Nothing was saved. Each payee needs a name.");
+      setWrongNames(new Map(without.map(({ one }) => [one.budget_name, ""])));
+      return;
+    }
     try {
-      const done = await approve({ payees: ticked.map(toApprove), revision });
+      const done = await approve({
+        payees: ticked.map(toApprove),
+        leftOut: [...chosen.values()].flatMap(({ leftOut }) => leftOut ?? []),
+        revision,
+      });
       setRevision(done.revision);
-      setSaved(new Set([...saved, ...names]));
       setChanges(
         new Map([...changes].filter(([name]) => !names.includes(name))),
       );
-      setMessage(describeSaved(names.length, done));
+      setMessage(describeSaved(ticked, done));
     } catch (error) {
       if (error instanceof ApiError && error.code === "OLD_REVISION")
         setRevision((await refetch()).data?.revision ?? revision);
       setProblem(whyNotApproved(error));
+      setWrongNames(
+        new Map(
+          placesOfTakenNames(error).flatMap((place) => {
+            const one = ticked[place];
+            return one ? [[one.one.budget_name, one.newName ?? ""]] : [];
+          }),
+        ),
+      );
     }
+  }
+
+  /** Until the user types something else. */
+  function problemOf({ one, newName }: ChosenPayee): string | undefined {
+    if (newName === null || wrongNames.get(one.budget_name) !== newName)
+      return undefined;
+    return newName === ""
+      ? "Enter a name."
+      : "Another payee has this name already, here or in your budget. Two payees cannot be joined yet, so choose another name.";
   }
 
   return (
@@ -128,6 +168,7 @@ function PayeesForm({
         already is never replaced.
       </p>
       <form
+        ref={form}
         noValidate
         aria-label="Payees"
         className="flex flex-col gap-6 rounded-lg border bg-card p-4"
@@ -149,20 +190,26 @@ function PayeesForm({
                   {TITLES[group]} ({groups[group].length.toLocaleString("en")})
                 </h2>
                 <ul className="flex flex-col gap-4">
-                  {groups[group].map((one) => (
-                    <li key={one.name} className="border-b pb-4">
-                      <ProposedPayee
-                        chosen={chosen.get(one.name) ?? withChanges(one)}
-                        categories={categories}
-                        changes={changes.get(one.name) ?? {}}
-                        onChange={(change) => {
-                          setMessage("");
-                          setProblem("");
-                          setChanges(new Map(changes).set(one.name, change));
-                        }}
-                      />
-                    </li>
-                  ))}
+                  {groups[group].map((one) => {
+                    const now = chosen.get(one.budget_name) ?? withChanges(one);
+                    return (
+                      <li key={one.budget_name} className="border-b pb-4">
+                        <ProposedPayee
+                          chosen={now}
+                          categories={categories}
+                          changes={changes.get(one.budget_name) ?? {}}
+                          nameProblem={problemOf(now)}
+                          onChange={(change) => {
+                            setMessage("");
+                            setProblem("");
+                            setChanges(
+                              new Map(changes).set(one.budget_name, change),
+                            );
+                          }}
+                        />
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ),
@@ -181,10 +228,35 @@ function PayeesForm({
           status={status}
         />
       </form>
-      {[...chosen.values()].some((now) =>
-        isChanged(now, saved.has(now.one.name)),
-      ) && <UnsavedChanges />}
+      {[...chosen.values()].some(isChanged) && <UnsavedChanges />}
     </>
+  );
+}
+
+/** Reminds of the names that are different in the budget program now. */
+function Renamed({ proposals: { renamed } }: { proposals: Proposals }) {
+  if (renamed.length === 0) return null;
+  return (
+    <section
+      aria-labelledby="renamed"
+      className="flex flex-col gap-2 rounded-md bg-review-background p-3 text-sm text-review"
+    >
+      <h2 id="renamed" className="font-medium">
+        Rename {renamed.length === 1 ? "this payee" : "these payees"} in your
+        budget program too
+      </h2>
+      <p>
+        Otherwise the next import creates {renamed.length === 1 ? "it" : "them"}{" "}
+        there a second time. This list is gone when you close the export.
+      </p>
+      <ul className="list-disc pl-5 break-words">
+        {renamed.map(({ budget_name, name }) => (
+          <li key={budget_name}>
+            {budget_name} is now {name}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

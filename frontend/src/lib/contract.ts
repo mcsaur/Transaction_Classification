@@ -840,6 +840,11 @@ export interface components {
         Approval: {
             /** Payees */
             payees: components["schemas"]["PayeeToApprove"][];
+            /**
+             * Left Out
+             * @default []
+             */
+            left_out: components["schemas"]["LeftOutToRemember"][];
         };
         BankCategoryName: string;
         BankName: string;
@@ -983,6 +988,8 @@ export interface components {
             category_id: string;
             /** Entries */
             entries: number;
+            /** Is Left Out */
+            is_left_out: boolean;
         };
         /**
          * CategoryReason
@@ -1636,6 +1643,34 @@ export interface components {
             new_category_id: string;
         };
         /**
+         * LeftOutToRemember
+         * @description What the user left out for one payee. It is kept only in memory.
+         */
+        LeftOutToRemember: {
+            /** Name */
+            name: string;
+            /**
+             * Is Left Out
+             * @default false
+             */
+            is_left_out: boolean;
+            /**
+             * Texts
+             * @default []
+             */
+            texts: components["schemas"]["TextToLearn"][];
+            /**
+             * Directions
+             * @default []
+             */
+            directions: components["schemas"]["Direction"][];
+            /**
+             * Category Ids
+             * @default []
+             */
+            category_ids: string[];
+        };
+        /**
          * LeftTextAnswer
          * @description A text that stays at the old bank, because another payee has it at the new one.
          */
@@ -2019,6 +2054,8 @@ export interface components {
         PayeeToApprove: {
             /** Name */
             name: string;
+            /** New Name */
+            new_name?: string | null;
             kind?: components["schemas"]["PayeeKind"] | null;
             /** Ask Each Time */
             ask_each_time?: boolean | null;
@@ -2127,6 +2164,8 @@ export interface components {
          * @description What could be saved for one payee of the budget.
          */
         ProposalAnswer: {
+            /** Budget Name */
+            budget_name: string;
             /** Name */
             name: string;
             /** Payee Id */
@@ -2144,6 +2183,8 @@ export interface components {
             categories: components["schemas"]["CategoryOfPayeeAnswer"][];
             /** Is Recognized */
             is_recognized: boolean;
+            /** Is Left Out */
+            is_left_out: boolean;
         };
         /**
          * ProposalsAnswer
@@ -2168,6 +2209,8 @@ export interface components {
             category_names_not_decided: number;
             /** Files Not Counted */
             files_not_counted: number;
+            /** Renamed */
+            renamed: components["schemas"]["RenamedAnswer"][];
         };
         /**
          * ProposedChoiceAnswer
@@ -2183,6 +2226,8 @@ export interface components {
             reason: components["schemas"]["NoChoice"] | null;
             /** Suitable Kinds */
             suitable_kinds: components["schemas"]["CategoryKind"][];
+            /** Is Left Out */
+            is_left_out: boolean;
         };
         /**
          * ProposedTextAnswer
@@ -2198,6 +2243,8 @@ export interface components {
             also_fits: string[];
             /** Also Fits Not Shown */
             also_fits_not_shown: number;
+            /** Is Left Out */
+            is_left_out: boolean;
         };
         /**
          * ReasonCount
@@ -2214,6 +2261,16 @@ export interface components {
          * @enum {string}
          */
         Reference: "foreign_amount" | "store_number" | "masked_number" | "order_number" | "bill_code";
+        /**
+         * RenamedAnswer
+         * @description A payee that got another name here. The user should rename it in the budget too.
+         */
+        RenamedAnswer: {
+            /** Budget Name */
+            budget_name: string;
+            /** Name */
+            name: string;
+        };
         /**
          * ReplacedChoice
          * @description The choice that a newer one replaced. It can come back exactly as it was.

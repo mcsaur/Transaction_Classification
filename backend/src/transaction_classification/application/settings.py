@@ -266,8 +266,8 @@ class Settings(Protocol):
         Raise the errors of add_payee, add_alias and save_payee_default.
         """
 
-    def save_learned(self, learned: Sequence[LearnedPayee]) -> None:
-        """Save payees, texts and choices together: all or nothing.
+    def save_learned(self, learned: Sequence[LearnedPayee]) -> list[str]:
+        """Save payees, texts and choices together: all or nothing. Return the IDs of the payees.
 
         Raise the errors of add_payee, add_alias and save_payee_default.
         """
