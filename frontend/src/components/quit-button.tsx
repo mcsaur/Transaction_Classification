@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { sendChange, type Session } from "@/lib/api";
-import { count, useReloadSession } from "@/lib/session";
+import { useReloadSession, WHAT_IS_LOST, whatIsOpen } from "@/lib/session";
 
 interface QuitButtonProps {
   onStopped: () => void;
@@ -63,7 +63,7 @@ export function QuitButton({ onStopped }: QuitButtonProps) {
       </p>
       <ConfirmDialog
         open={asked !== null}
-        title={`Discard ${count(asked?.files.length ?? 0, "open file")} and quit?`}
+        title={asked ? `Discard ${whatIsOpen(asked)} and quit?` : ""}
         confirm="Discard and quit"
         onConfirm={() => {
           if (asked && !stopping) void quit(asked);
@@ -73,8 +73,7 @@ export function QuitButton({ onStopped }: QuitButtonProps) {
         }}
       >
         {changed && "The open files have changed in the meantime. "}
-        The files exist only in memory, so your work on them is lost. The
-        downloads from your bank are not touched.
+        {WHAT_IS_LOST}
       </ConfirmDialog>
     </div>
   );

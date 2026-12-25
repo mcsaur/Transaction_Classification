@@ -639,6 +639,7 @@ test("open rows are asked for again after a payee was changed", async () => {
       },
     ],
     accounts: [],
+    history_name: null,
   };
   const reads = () =>
     program.fetch.mock.calls.filter(

@@ -301,6 +301,7 @@ describe("an open file", () => {
       revision: 2,
       files: [fileWithoutLayout("file-1", "unknown.csv")],
       accounts: [],
+      history_name: null,
     };
     openPage(program);
     await screen.findByRole("heading", { name: "unknown.csv" });
@@ -333,6 +334,7 @@ describe("an open file", () => {
         ]),
       ],
       accounts: [],
+      history_name: null,
     };
     openPage(program);
     await screen.findByRole("heading", { name: "twin.csv" });
@@ -364,6 +366,7 @@ describe("an open file", () => {
         ]),
       ],
       accounts: [],
+      history_name: null,
     };
     openPage(program);
     await screen.findByRole("heading", { name: "twin.csv" });
@@ -557,6 +560,7 @@ describe("decisions of the review", () => {
         },
       ],
       accounts: [{ account_id: CHECKING.id, totals: program.reading.totals }],
+      history_name: null,
     };
     openPage(program);
     await screen.findByText("a.csv");

@@ -5,12 +5,15 @@ import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { canHaveFiles, useAccounts } from "@/lib/accounts";
 import type { Account, Session } from "@/lib/api";
+import { BUDGET_ADDRESS } from "@/lib/navigation";
 import {
   count,
   showAmount,
   useFinish,
   useOpenFiles,
   useSession,
+  WHAT_IS_LOST,
+  whatIsOpen,
   whyNothingChanged,
 } from "@/lib/session";
 
@@ -24,7 +27,9 @@ export function StartPage() {
   const filesBefore = useRef(0);
   const refused = openFiles.data ?? [];
 
-  const files = session?.files.length ?? 0;
+  // The export of a budget has the button Finish in common with the files.
+  const files =
+    (session?.files.length ?? 0) + (session?.history_name == null ? 0 : 1);
   useEffect(() => {
     // A closed file takes its button with it. Do not leave keyboard users at the top.
     const before = filesBefore.current;
@@ -84,10 +89,21 @@ export function StartPage() {
           The open files cannot be shown. The program may have stopped.
         </p>
       )}
-      {session?.files.length === 0 && <p>No files are open.</p>}
+      {session?.files.length === 0 && (
+        <p>
+          {session.history_name === null
+            ? "No files are open."
+            : "No bank files are open."}
+        </p>
+      )}
       {session && accounts && session.files.length > 0 && (
         <OpenFiles session={session} accounts={accounts} />
       )}
+      {session && <Budget name={session.history_name} />}
+      {session &&
+        (session.files.length > 0 || session.history_name !== null) && (
+          <Finish session={session} />
+        )}
     </>
   );
 }
@@ -130,8 +146,28 @@ function OpenFiles({ session, accounts }: OpenFilesProps) {
           <LinkButton href="#/review">Review the rows</LinkButton>
         </>
       )}
-      <Finish session={session} />
     </>
+  );
+}
+
+/** Leads to the page that learns from a budget. */
+function Budget({ name }: { name: string | null }) {
+  return (
+    <section aria-labelledby="budget" className="flex flex-col gap-2">
+      <h2 id="budget" className="text-xl font-semibold">
+        Your budget so far
+      </h2>
+      <p className="break-words">
+        {name === null
+          ? "Have you already sorted transactions in a budget program? This program can compare them with your bank files."
+          : `The export ${name} is open.`}
+      </p>
+      <p>
+        <a href={BUDGET_ADDRESS} className="font-medium text-primary underline">
+          {name === null ? "Learn from a budget" : "Go to the export"}
+        </a>
+      </p>
+    </section>
   );
 }
 
@@ -215,7 +251,7 @@ function Finish({ session }: { session: Session }) {
       )}
       <ConfirmDialog
         open={asked !== null}
-        title={`Discard ${count(asked?.files.length ?? 0, "open file")}?`}
+        title={asked ? `Discard ${whatIsOpen(asked)}?` : ""}
         confirm="Discard"
         onConfirm={() => {
           if (asked) finish.mutate(asked.revision);
@@ -225,8 +261,7 @@ function Finish({ session }: { session: Session }) {
           setAsked(null);
         }}
       >
-        The files exist only in memory, so your work on them is lost. The
-        downloads from your bank are not touched.
+        {WHAT_IS_LOST}
       </ConfirmDialog>
     </div>
   );

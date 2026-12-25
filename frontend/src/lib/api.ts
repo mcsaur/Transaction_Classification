@@ -12,6 +12,8 @@ export type LeftText = components["schemas"]["LeftTextAnswer"];
 export type Session = components["schemas"]["SessionAnswer"];
 export type OpenFile = components["schemas"]["FileAnswer"];
 export type Totals = components["schemas"]["TotalsAnswer"];
+export type History = components["schemas"]["HistoryAnswer"];
+export type HistoryMatches = History["matches"][number];
 export type FileRows = components["schemas"]["FileRows"];
 export type RowPayee = components["schemas"]["RowPayeeAnswer"];
 export type RowProblem = FileRows["invalid"][number]["problem"];
@@ -367,15 +369,23 @@ export async function getSession(): Promise<Session> {
 
 /** Opens a bank file. The browser sends its bytes; the page never reads the text. */
 export async function openFile(file: File): Promise<Session> {
-  const answer = await ask("/session/files", {
-    method: "POST",
-    headers: {
-      ...CHANGE,
-      "Content-Type": "text/csv",
-      "X-File-Name": encodeURIComponent(file.name.toWellFormed()),
-    },
-    body: file,
-  });
+  const answer = await ask("/session/files", asFile(file));
+  return (await answer.json()) as Session;
+}
+
+/** Opens the export of a budget program. The browser sends its bytes, as for a bank file. */
+export async function openHistory(file: File): Promise<void> {
+  await ask("/session/history", asFile(file));
+}
+
+/** Returns the open export and what matches the bank files. */
+export async function getHistory(): Promise<History> {
+  return (await (await ask("/session/history")).json()) as History;
+}
+
+/** Closes the export. The bank files stay open. */
+export async function closeHistory(revision: number): Promise<Session> {
+  const answer = await ask("/session/history", asDelete(revision));
   return (await answer.json()) as Session;
 }
 
@@ -460,6 +470,18 @@ function categoryPath(id: string) {
 
 function textPath(payee: Payee, textId: string) {
   return `${payeePath(payee.id)}/aliases/${encodeURIComponent(textId)}` as const;
+}
+
+function asFile(file: File): RequestInit {
+  return {
+    method: "POST",
+    headers: {
+      ...CHANGE,
+      "Content-Type": "text/csv",
+      "X-File-Name": encodeURIComponent(file.name.toWellFormed()),
+    },
+    body: file,
+  };
 }
 
 function asPost(content: object, revision?: number): RequestInit {

@@ -214,13 +214,18 @@ def test_an_export_from_opening_to_closing(page: TestClient) -> None:
     assert page.get(HISTORY).json() == found
 
     # It is no bank file, and its rows are not reviewed.
-    assert page.get(PATH).json() == {"revision": 2, "files": [], "accounts": []}
+    assert page.get(PATH).json() == {
+        "revision": 2,
+        "files": [],
+        "accounts": [],
+        "history_name": "Budget 2026.csv",
+    }
     assert page.post(f"{PATH}/rows", json={}).json()["rows"] == []
 
     assert page.delete(HISTORY).status_code == 428
     assert page.delete(HISTORY, headers=at(1)).status_code == 412
     closed = page.delete(HISTORY, headers=at(2))
-    assert closed.json() == {"revision": 3, "files": [], "accounts": []}
+    assert closed.json() == {"revision": 3, "files": [], "accounts": [], "history_name": None}
     assert page.get(HISTORY).status_code == 404
     assert page.delete(HISTORY, headers=at(3)).status_code == 404
 
@@ -270,7 +275,7 @@ def test_finishing_and_quitting_know_the_export(page: TestClient) -> None:
     assert page.post("/api/v1/quit", headers=at(1)).status_code == 412
     assert page.delete(PATH, headers=at(1)).status_code == 412
 
-    assert page.delete(PATH, headers=at(2)).status_code == 200
+    assert page.delete(PATH, headers=at(2)).json()["history_name"] is None
     assert page.get(HISTORY).status_code == 404
     assert page.post("/api/v1/quit").status_code == 204
 

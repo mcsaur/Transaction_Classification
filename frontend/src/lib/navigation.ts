@@ -21,6 +21,17 @@ export function useCurrentPage(): PageName {
   return PAGES.find((page) => page.address === address)?.name ?? "Start";
 }
 
+/** The page that learns from a budget. It is not in the menu, because it is needed only once. */
+export const BUDGET_ADDRESS = "#/budget";
+
+/** Says whether the address names the page that learns from a budget. */
+export function useIsBudgetPage(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => window.location.hash === BUDGET_ADDRESS,
+  );
+}
+
 /** The address of the screen that describes the layout of an open file. */
 export function layoutAddress(fileId: string): string {
   return `#/files/${encodeURIComponent(fileId)}/layout`;

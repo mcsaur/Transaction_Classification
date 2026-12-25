@@ -13,6 +13,7 @@ import type {
   Category,
   Decision,
   FileRows,
+  History,
   Names,
   Layout,
   LayoutDraft,
@@ -114,7 +115,16 @@ export class FakeProgram {
   onTryBank: () => Promise<Response> = () =>
     Promise.resolve(Response.json(this.rename));
   rename: BankRename = NO_TEXTS;
-  session: Session = { revision: 1, files: [], accounts: [] };
+  session: Session = {
+    revision: 1,
+    files: [],
+    accounts: [],
+    history_name: null,
+  };
+  /** What the program finds in every export of a budget that the page opens. */
+  history: History = exampleHistory();
+  /** Replaces the normal answer to opening an export. */
+  onOpenHistory: (() => Response) | null = null;
   /** What the program reads in every file, once it has an account. */
   reading: NonNullable<OpenFile["reading"]> = {
     totals: {
@@ -152,7 +162,11 @@ export class FakeProgram {
   onChange: (() => Promise<Response>) | null = null;
   onQuit = (init: RequestInit) => {
     const agreed = new Headers(init.headers).get("If-Match");
-    if (this.session.files.length > 0 && agreed !== this.revision())
+    const { files, history_name } = this.session;
+    if (
+      (files.length > 0 || history_name !== null) &&
+      agreed !== this.revision()
+    )
       return Promise.resolve(
         agreed === null
           ? refuse(409, "FILES_ARE_OPEN")
@@ -244,7 +258,19 @@ export class FakeProgram {
       case "POST /api/v1/session/files":
         return this.openFile(init);
       case "DELETE /api/v1/session":
-        return this.changeSession(init, () => []);
+        return this.changeSession(init, () => [], true);
+      case "POST /api/v1/session/history":
+        return this.openHistory(init);
+      case "GET /api/v1/session/history":
+        return this.session.history_name === null
+          ? refuse(404, "NOT_FOUND")
+          : Response.json({
+              ...this.history,
+              name: this.session.history_name,
+              revision: this.session.revision,
+            });
+      case "DELETE /api/v1/session/history":
+        return this.changeSession(init, (files) => files, true);
       case "POST /api/v1/import-profiles":
         return this.saveLayout(init);
       default:
@@ -467,18 +493,39 @@ export class FakeProgram {
   private changeSession(
     init: RequestInit | undefined,
     change: (files: OpenFile[]) => OpenFile[],
+    closesHistory = false,
   ): Response {
     const headers = new Headers(init?.headers);
     const refused = this.refused(headers);
     if (refused) return refused;
     if (headers.get("If-Match") !== this.revision())
       return refuse(412, "OLD_REVISION");
+    if (closesHistory) this.session = { ...this.session, history_name: null };
     return this.newSession(change(this.session.files));
+  }
+
+  private openHistory(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const refused = this.refused(headers) ?? this.onOpenHistory?.();
+    if (refused) return refused;
+    const encoded = headers.get("X-File-Name") ?? "";
+    this.uploads.push({
+      name: encoded,
+      type: headers.get("Content-Type"),
+      body: init?.body,
+    });
+    this.session = {
+      ...this.session,
+      revision: this.session.revision + 1,
+      history_name: decodeURIComponent(encoded),
+    };
+    return Response.json(this.history, { status: 201 });
   }
 
   private newSession(files: OpenFile[]): Response {
     const used = new Set(files.flatMap((file) => file.account_id ?? []));
     this.session = {
+      ...this.session,
       revision: this.session.revision + 1,
       files,
       accounts: [...used].map((account_id) => ({
@@ -854,6 +901,38 @@ function savedText({ match, text, institution }: NewText, id: string) {
     match,
     text: text.toLowerCase(),
     institution: institution?.toLowerCase() ?? null,
+  };
+}
+
+/** An invented export with one account, in which everything matches. */
+export function exampleHistory(): History {
+  return {
+    revision: 1,
+    name: "budget.csv",
+    layout_name: "Example Budget",
+    entries: 1234,
+    transfers: 1,
+    splits: 2,
+    first_date: "2026-10-02",
+    last_date: "2026-11-09",
+    invalid: [],
+    accounts: [{ name: "Checking", account_id: "id-1", rows: 1234 }],
+    matches: [
+      {
+        account_id: "id-1",
+        matched: 34,
+        rows_not_matched: 0,
+        entries_not_matched: 0,
+        rows_not_clear: 0,
+        entries_not_clear: 0,
+        rows_outside: 0,
+        entries_outside: 1200,
+        rows: [],
+        entries: [],
+        not_clear: [],
+      },
+    ],
+    files_not_counted: 0,
   };
 }
 

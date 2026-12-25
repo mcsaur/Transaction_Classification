@@ -87,7 +87,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 
 | Method and path | Purpose |
 |---|---|
-| `GET /session` | Revision, open files with counts and totals, and totals per account with each transaction once. Counts per state are in the answer of `/session/rows` |
+| `GET /session` | Revision, open files with counts and totals, totals per account with each transaction once, and `history_name`, the file name of an open export of a budget program (§3.3) or `null`. Counts per state are in the answer of `/session/rows` |
 | `DELETE /session` | Finish: discard everything |
 | `POST /session/files` | Open a file. Body: the bytes as `text/csv`. Header `X-File-Name`, percent-encoded, because file names can contain accents. The file has no amounts yet, because its currency comes from the account. A file that no layout fits, or several do, opens without a layout: `profile_key` is `null`, and `layout_choices` lists the layouts that fit. Only files that are too large, too long, empty or not text are refused |
 | `GET /session/files/{file_id}` | The first ten transactions, each with the original and the cleaned text, its type and why (`type_reason`: the step, the direction and the pattern of the layout, with its `ask_each_time` and `suggested_kind`, never more of the row), its payee and why (`payee`, see below), the lines skipped, and the invalid rows with line, reason and column |
