@@ -22,12 +22,15 @@ import { count } from "@/lib/session";
 /** One payee of the budget, with everything that would be saved for it. */
 export function ProposedPayee({
   chosen,
+  isOpenAtFirst,
   categories,
   changes,
   nameProblem,
   onChange,
 }: {
   chosen: ChosenPayee;
+  /** The user came for this payee, so its details are shown. */
+  isOpenAtFirst: boolean;
   categories: Category[];
   changes: PayeeChanges;
   /** What is wrong with the new name. */
@@ -35,7 +38,7 @@ export function ProposedPayee({
   onChange: (changes: PayeeChanges) => void;
 }) {
   const { one, isTicked, canSave, newName, kind, asks } = chosen;
-  const [isOpen, setIsOpen] = useState(needsLook(one));
+  const [isOpen, setIsOpen] = useState(isOpenAtFirst || needsLook(one));
   // It also stays open while the user types another name.
   if (nameProblem !== undefined && !isOpen) setIsOpen(true);
   // Empty while the user types.

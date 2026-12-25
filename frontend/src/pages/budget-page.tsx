@@ -176,10 +176,17 @@ function OpenExport({ session }: { session: Session }) {
       <Facts history={history} />
       <Names history={history} />
       {session.files.length > history.files_not_counted && (
-        <div>
+        <div className="flex flex-col items-start gap-2">
           <LinkButton variant="outline" href={BUDGET_PAGES[2].address}>
             Choose the payees
           </LinkButton>
+          <LinkButton variant="outline" href={BUDGET_PAGES[3].address}>
+            Test with your past
+          </LinkButton>
+          <p className="text-sm">
+            The test shows how often the program would have been right with
+            these rows. It changes nothing.
+          </p>
         </div>
       )}
       <Invalid history={history} />

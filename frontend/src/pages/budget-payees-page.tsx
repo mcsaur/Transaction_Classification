@@ -17,6 +17,7 @@ import {
   toApprove,
   useApprove,
   useProposals,
+  useWantedPayee,
   whyNotApproved,
   WHY_NO_TEXT,
   withChanges,
@@ -30,6 +31,8 @@ export function BudgetPayeesPage() {
   const { data: proposals, error } = useProposals();
   const { data: categories, isError: noCategories } = useCategories();
   const isClosed = error instanceof ApiError && error.code === "NOT_FOUND";
+  // Here, because it has to be known before the proposals arrive.
+  const wanted = useWantedPayee();
   return (
     <>
       {isClosed ? (
@@ -38,7 +41,11 @@ export function BudgetPayeesPage() {
         <>
           <Renamed proposals={proposals} />
           <Notes proposals={proposals} />
-          <PayeesForm answer={proposals} categories={categories} />
+          <PayeesForm
+            answer={proposals}
+            categories={categories}
+            wanted={wanted}
+          />
           <NotUsed proposals={proposals} />
         </>
       ) : error !== null || noCategories ? (
@@ -69,9 +76,12 @@ const GROUPS = ["look", "always", "others", "leftOut"] as const;
 function PayeesForm({
   answer,
   categories,
+  wanted,
 }: {
   answer: Proposals;
   categories: Category[];
+  /** The payee that the user came for, by its name in the budget. */
+  wanted: string | null;
 }) {
   const { mutateAsync: approve, isPending } = useApprove();
   const { refetch } = useProposals();
@@ -90,6 +100,14 @@ function PayeesForm({
         ?.querySelector<HTMLInputElement>("input[aria-invalid=true]")
         ?.focus();
   }, [wrongNames]);
+  useEffect(() => {
+    const place = form.current?.querySelector("[data-wanted]");
+    // Its tick box may not be usable, but the button always is.
+    place
+      ?.querySelector<HTMLElement>("input:not(:disabled), button")
+      ?.focus({ preventScroll: true });
+    place?.scrollIntoView({ block: "center" });
+  }, []);
   // Not the newest one: it can arrive without a click, and must not be overwritten unseen.
   const [revision, setRevision] = useState(answer.revision);
   const [message, setMessage] = useState("");
@@ -193,9 +211,14 @@ function PayeesForm({
                   {groups[group].map((one) => {
                     const now = chosen.get(one.budget_name) ?? withChanges(one);
                     return (
-                      <li key={one.budget_name} className="border-b pb-4">
+                      <li
+                        key={one.budget_name}
+                        className="border-b pb-4"
+                        data-wanted={one.budget_name === wanted || undefined}
+                      >
                         <ProposedPayee
                           chosen={now}
+                          isOpenAtFirst={one.budget_name === wanted}
                           categories={categories}
                           changes={changes.get(one.budget_name) ?? {}}
                           nameProblem={problemOf(now)}

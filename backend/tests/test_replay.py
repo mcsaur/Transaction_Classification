@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -17,15 +18,22 @@ from transaction_classification.application.history_categories import NameAction
 from transaction_classification.application.history_matches import match_history
 from transaction_classification.application.history_proposals import (
     KnownSettings,
+    Proposal,
+    Proposals,
+    ProposedChoice,
     as_ticked_at_first,
     check_approval,
     propose,
 )
+from transaction_classification.application.payees import PayeeKind
 from transaction_classification.application.replay import (
     NotCompared,
     Outcome,
+    PlaceNow,
     Replay,
+    WrongPayee,
     _Past,
+    find_payees,
     replay,
 )
 from transaction_classification.application.review import OpenRow
@@ -55,6 +63,7 @@ from .test_history_proposals import (
     amount,
     approve,
     as_proposed,
+    by_payee,
     found,
     learn,
     use,
@@ -534,7 +543,92 @@ def test_a_changeover_date_and_decisions_do_not_matter(page: TestClient) -> None
     assert replayed(page)["months"] == before["months"]
 
 
-def test_it_changes_nothing_and_shows_only_counts(page: TestClient) -> None:
+def wrong_payees(page: TestClient) -> list[tuple[str, int, str]]:
+    return [(one["name"], one["rows"], one["place"]) for one in replayed(page)["wrong_payees"]]
+
+
+def test_the_payees_that_caused_wrong_rows(page: TestClient) -> None:
+    def store(bank: str, name: str, *categories: str) -> list[tuple[str, str, str]]:
+        return [(bank, name, one) for one in categories]
+
+    learn(
+        page,
+        # The second payee takes the name away from both.
+        *store("KIOSK", "Kiosk", "Food", "Food"),
+        *store("KIOSK", "Other", "Clothes"),
+        *store("GROCER", "Grocer", "Food", "Food", "Clothes"),
+        *store("MARKET", "Market", "Food", "Food", "Clothes", "Clothes"),
+        *store("BAKER", "Baker", "Food", "Food", "Food"),
+    )
+    use(page, "Food", "Clothes")
+    assert wrong_payees(page) == [
+        ("Market", 2, "proposed"),
+        ("Grocer", 1, "proposed"),
+        ("Kiosk", 1, "nowhere"),
+    ]
+    # Once it is saved, the user finds it on another page, under its new name.
+    approve(page, as_proposed(by_payee(page)["Grocer"], new_name="Corner Shop"))
+    assert ("Corner Shop", 1, "saved") in wrong_payees(page)
+    names = {one["budget_name"] for one in replayed(page)["wrong_payees"]}
+    assert names == {"Market", "Grocer", "Kiosk"}
+
+    # A payee that the user added counts as saved too, and a deleted one is proposed again.
+    page.post(PAYEES, json={"name": "MARKET", "kind": "merchant"})
+    saved = {one["name"]: one["id"] for one in page.get(PAYEES).json()}
+    page.delete(f"{PAYEES}/{saved['Corner Shop']}", headers=at(1))
+    assert wrong_payees(page) == [
+        ("MARKET", 2, "saved"),
+        ("Grocer", 1, "proposed"),
+        ("Kiosk", 1, "nowhere"),
+    ]
+
+
+def test_a_choice_that_is_still_proposed_counts_only_in_its_direction() -> None:
+    out, into = Direction.MONEY_OUT, Direction.MONEY_IN
+    category = next(iter(USED.values()))
+    choice = ProposedChoice(out, 3, TransactionType.EXPENSE, category.id)
+    one = Proposal(
+        budget_name="Store",
+        name="Store",
+        payee=None,
+        kind=PayeeKind.MERCHANT,
+        ask_each_time=False,
+        rows=3,
+        texts=(),
+        choices=(choice,),
+        categories=(),
+        is_recognized=False,
+        found={},
+    )
+    now = Proposals((one,), (), 0, cash_payee_missing=False, taken_names=frozenset())
+    wrong = [WrongPayee("STORE", 1, frozenset({some})) for some in (out, into)]
+    found = find_payees(wrong, now, {})
+    assert [some.place for some in found] == [PlaceNow.ALWAYS, PlaceNow.PROPOSED]
+    # The page looks for the proposal by this name.
+    assert found[0].budget_name == "Store"
+
+
+def test_wrong_payees_come_without_details_and_are_not_logged(
+    page: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    learn(page, *[("GROCER 77", "Shop", one) for one in ("Food", "Food", "Clothes")])
+    use(page, "Food", "Clothes")
+    with caplog.at_level("DEBUG"):
+        answer = page.get(REPLAY)
+    assert [one["name"] for one in answer.json()["wrong_payees"]] == ["Shop"]
+    assert "Shop" not in caplog.text
+    for text in ("GROCER", "Food", "Clothes", amount(2, "GROCER 77")):
+        assert text.lower() not in answer.text.lower()
+
+
+def test_names_of_wrong_payees_are_not_in_what_a_log_could_show() -> None:
+    past: list[Past] = [(month, "KIOSK", "Kiosk", "Food") for month in (1, 2)]
+    result = past_of([*past, (3, "KIOSK", "Kiosk", "Clothes")])
+    assert [one.name for one in result.wrong_payees] == ["Kiosk"]
+    assert "Kiosk" not in repr(result)
+
+
+def test_it_changes_nothing_and_names_nobody_without_a_wrong_row(page: TestClient) -> None:
     learn(page, *[("GROCER", "Grocer", "Food")] * 4)
     use(page, "Food")
     places = (PATH, PAYEES, DEFAULTS, CATEGORIES, f"{HISTORY}/proposals")

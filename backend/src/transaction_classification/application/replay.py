@@ -1,7 +1,8 @@
 """How good the program would have been in the months of a budget: CE-27 (Export Design, section 6).
 
 It goes through the past day by day. The rows of a day are tested with what could be learned from
-the days before, never from the same day or later. Nothing is saved, and the result has only counts.
+the days before, never from the same day or later. Nothing is saved or logged. The result has only
+counts, and the names of the payees that caused rows that are ready and wrong.
 """
 
 from collections import Counter
@@ -24,6 +25,7 @@ from transaction_classification.application.history_matches import AccountMatche
 from transaction_classification.application.history_proposals import (
     BankName,
     KnownSettings,
+    Proposals,
     as_ticked_at_first,
     bank_name,
     check_approval,
@@ -96,12 +98,69 @@ class RowsNotCompared:
 
 
 @dataclass(frozen=True)
+class WrongPayee:
+    """A payee whose "always" choice made rows ready that have another category in the budget."""
+
+    # As the budget writes it.
+    name: str = field(repr=False)
+    rows: int
+    directions: frozenset[Direction | None]
+
+
+@dataclass(frozen=True)
 class Replay:
     """The result. Every bank row is counted in exactly one place."""
 
     # In order, only those with compared rows.
     months: tuple[MonthOfReplay, ...]
     not_compared: tuple[RowsNotCompared, ...]
+    # Those with the most rows first.
+    wrong_payees: tuple[WrongPayee, ...]
+
+
+class PlaceNow(StrEnum):
+    """Where the user finds a payee of the budget now. A code never changes its meaning."""
+
+    # Proposed with an "always" choice for the same direction.
+    ALWAYS = "always"
+    # Proposed without one, for example because it has several categories by now.
+    PROPOSED = "proposed"
+    SAVED = "saved"
+    NOWHERE = "nowhere"
+
+
+@dataclass(frozen=True)
+class FoundPayee:
+    """A payee that caused wrong rows, and where the user finds it now."""
+
+    # As the proposals name it.
+    budget_name: str = field(repr=False)
+    # The name that the user gave it, or as the budget writes it.
+    name: str = field(repr=False)
+    rows: int
+    place: PlaceNow
+
+
+def find_payees(
+    wrong: Iterable[WrongPayee], proposals: Proposals, saved: Mapping[str, str]
+) -> tuple[FoundPayee, ...]:
+    """Say where each payee is now. saved has the names, by the name in the budget as compared."""
+    proposed = {simple_text(one.budget_name): one for one in proposals.payees}
+    found = []
+    for one in wrong:
+        key = simple_text(one.name)
+        now = proposed.get(key)
+        if key in saved:
+            found.append(FoundPayee(one.name, saved[key], one.rows, PlaceNow.SAVED))
+        elif now is None:
+            found.append(FoundPayee(one.name, one.name, one.rows, PlaceNow.NOWHERE))
+        else:
+            has_choice = any(
+                some.category_id and some.direction in one.directions for some in now.choices
+            )
+            place = PlaceNow.ALWAYS if has_choice else PlaceNow.PROPOSED
+            found.append(FoundPayee(now.budget_name, now.name, one.rows, place))
+    return tuple(found)
 
 
 def replay(
@@ -122,6 +181,8 @@ def replay(
     outcomes: dict[date, Counter[Outcome]] = {}
     not_compared: Counter[NotCompared] = Counter()
     ready: Counter[NotCompared] = Counter()
+    # By the ID of the payee.
+    wrong: dict[str, list[Direction | None]] = {}
     for row in past.tested():
         right = past.what_is_right(row)
         if not isinstance(right, NotCompared) and row.payee_id is None and _is_cash(row):
@@ -131,13 +192,26 @@ def replay(
             ready[right] += row.state is RowState.READY
         else:
             month = row.transaction.date.replace(day=1)
-            outcomes.setdefault(month, Counter())[_outcome(row, right)] += 1
+            outcome = _outcome(row, right)
+            outcomes.setdefault(month, Counter())[outcome] += 1
+            if outcome is Outcome.READY_WRONG and row.payee_id is not None:
+                direction = row.transaction.type_decision.direction
+                wrong.setdefault(row.payee_id, []).append(direction)
     return Replay(
         tuple(MonthOfReplay(month, some) for month, some in outcomes.items()),
         tuple(
             RowsNotCompared(reason, not_compared[reason], ready[reason])
             for reason in NotCompared
             if not_compared[reason]
+        ),
+        tuple(
+            sorted(
+                (
+                    WrongPayee(past.name_of(payee_id), len(some), frozenset(some))
+                    for payee_id, some in wrong.items()
+                ),
+                key=lambda one: (-one.rows, simple_text(one.name)),
+            )
         ),
     )
 
@@ -218,6 +292,10 @@ class _Past:
                 place = (row.account_id, row.transaction.amount)
                 confirmed.setdefault(place, []).append(row)
                 self._history.add_row(row, self._matched.get(row.id))
+
+    def name_of(self, payee_id: str) -> str:
+        """Return the name of a payee that was learned so far."""
+        return self._learned.payees[payee_id].name
 
     def what_is_right(self, row: OpenRow) -> str | NotCompared:
         """Return the category that the user chose in the budget, or why it is not known."""

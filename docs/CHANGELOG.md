@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-Sixth part of M4-04, first step: the replay of a budget (CE-27). There is no page for it yet.
+Sixth part of M4-04: the replay of a budget (CE-27).
 
-- New in the API: `GET /session/history/replay` says how many past rows would have been ready, suggested or left to the user, and how many of them right, by month. Each day is tested only with what the days before teach. It has only counts and saves nothing.
+- New: the page "Test with your past" shows how often the program would have been right with the past rows. Rows that are ready and wrong come first, with the payees that caused them. Each payee links to its proposal, or to the page Payees if it is saved. The test changes nothing.
+- New in the API: `GET /session/history/replay` says how many past rows would have been ready, suggested or left to the user, and how many of them right, by month. Each day is tested only with what the days before teach. It also names the payees that caused rows that are ready and wrong. It saves nothing.
 - Changed: the program now decides which payees are ticked at first and sends it with each proposal (`is_ticked_at_first`), so that the page and the replay use the same rule.
 
 Fifth part of M4-04, last step: other names for new payees, and what was left out.

@@ -17,6 +17,7 @@ import type {
   PayeeToApprove,
   Proposal,
   Proposals,
+  Replay,
   NameToChoose,
   Decision,
   FileRows,
@@ -130,6 +131,16 @@ export class FakeProgram {
   };
   /** What the program finds in every export of a budget that the page opens. */
   history: History = exampleHistory();
+  replay: Replay = {
+    revision: 1,
+    months: [],
+    not_compared: [],
+    files_not_counted: 0,
+    wrong_payees: [],
+    wrong_payees_not_shown: 0,
+  };
+  /** How often the page asked for the replay. */
+  replays = 0;
   proposals: Proposals = {
     revision: 0,
     payees: [],
@@ -318,6 +329,11 @@ export class FakeProgram {
               ...this.proposals,
               revision: this.session.revision,
             });
+      case "GET /api/v1/session/history/replay":
+        this.replays += 1;
+        return this.session.history_name === null
+          ? refuse(404, "NOT_FOUND")
+          : Response.json(this.replay);
       case "POST /api/v1/session/history/approval":
         return this.approve(init);
       case "DELETE /api/v1/session/history":

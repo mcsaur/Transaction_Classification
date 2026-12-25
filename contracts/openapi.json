@@ -2484,7 +2484,7 @@
     "/session/history/replay": {
       "get": {
         "summary": "Get Replay",
-        "description": "Return how good the program would have been in the past. Only counts, saves nothing.",
+        "description": "Return how good the program would have been in the past. Saves nothing.",
         "operationId": "get_replay",
         "responses": {
           "200": {
@@ -6431,6 +6431,17 @@
         "title": "PayeeToChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "PlaceNow": {
+        "type": "string",
+        "enum": [
+          "always",
+          "proposed",
+          "saved",
+          "nowhere"
+        ],
+        "title": "PlaceNow",
+        "description": "Where the user finds a payee of the budget now. A code never changes its meaning."
+      },
       "PreferencesAnswer": {
         "properties": {
           "theme": {
@@ -6979,6 +6990,17 @@
           "files_not_counted": {
             "type": "integer",
             "title": "Files Not Counted"
+          },
+          "wrong_payees": {
+            "items": {
+              "$ref": "#/components/schemas/WrongPayeeAnswer"
+            },
+            "type": "array",
+            "title": "Wrong Payees"
+          },
+          "wrong_payees_not_shown": {
+            "type": "integer",
+            "title": "Wrong Payees Not Shown"
           }
         },
         "type": "object",
@@ -6986,7 +7008,9 @@
           "revision",
           "months",
           "not_compared",
-          "files_not_counted"
+          "files_not_counted",
+          "wrong_payees",
+          "wrong_payees_not_shown"
         ],
         "title": "ReplayAnswer",
         "description": "How good the program would have been. Every bank row is counted once."
@@ -8608,6 +8632,34 @@
         ],
         "title": "ValueProblem",
         "description": "Why a text is not a usable value. A code never changes its meaning."
+      },
+      "WrongPayeeAnswer": {
+        "properties": {
+          "budget_name": {
+            "type": "string",
+            "title": "Budget Name"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PlaceNow"
+          }
+        },
+        "type": "object",
+        "required": [
+          "budget_name",
+          "name",
+          "rows",
+          "place"
+        ],
+        "title": "WrongPayeeAnswer",
+        "description": "A payee whose \"always\" choice made rows ready that have another category in the budget."
       },
       "Code": {
         "description": "The page decides by these codes, so an existing one never changes its meaning.",
