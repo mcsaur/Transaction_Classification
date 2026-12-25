@@ -239,6 +239,8 @@ class ProposedChoiceAnswer(BaseModel):
     category_id: str | None
     # Why no choice is proposed. null: it is. With "decide", the user can choose a category.
     reason: NoChoice | None
+    # The kinds of categories that can be approved. Empty if no choice can be made here.
+    suitable_kinds: list[CategoryKind]
 
 
 class CategoryOfPayeeAnswer(BaseModel):
@@ -263,6 +265,8 @@ class ProposalAnswer(BaseModel):
     choices: list[ProposedChoiceAnswer]
     # Possible categories to add, the most used first. They make no row ready.
     categories: list[CategoryOfPayeeAnswer]
+    # Whether saved texts find the payee already. If not, it needs one of these texts.
+    is_recognized: bool
 
 
 class NameNotUsedAnswer(BaseModel):
@@ -489,6 +493,7 @@ def _proposal(one: Proposal) -> ProposalAnswer:
             CategoryOfPayeeAnswer.model_validate(some, from_attributes=True)
             for some in one.categories
         ],
+        is_recognized=one.is_recognized,
     )
 
 

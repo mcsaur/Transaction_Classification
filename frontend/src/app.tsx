@@ -16,6 +16,7 @@ import { applyAppearance } from "@/lib/theme";
 import { AccountsPage } from "@/pages/accounts-page";
 import { BudgetCategoriesPage } from "@/pages/budget-categories-page";
 import { BudgetPage } from "@/pages/budget-page";
+import { BudgetPayeesPage } from "@/pages/budget-payees-page";
 import { CategoriesPage } from "@/pages/categories-page";
 import { MappingPage } from "@/pages/mapping-page";
 import { PayeesPage } from "@/pages/payees-page";
@@ -35,6 +36,7 @@ const CONTENT: Record<PageName, () => React.ReactNode> = {
 const BUDGET_CONTENT: Record<BudgetPageName, () => React.ReactNode> = {
   "Learn from a budget": BudgetPage,
   "Category names of your budget": BudgetCategoriesPage,
+  "Payees of your budget": BudgetPayeesPage,
 };
 
 export function App() {

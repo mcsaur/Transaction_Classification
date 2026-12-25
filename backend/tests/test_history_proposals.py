@@ -260,6 +260,10 @@ def test_a_vague_name_is_decided_for_each_payee(page: TestClient) -> None:
         "Both": "decide",
         "Mixed": "several_categories",
     }
+    kinds = {name: one["choices"][0]["suitable_kinds"] for name, one in proposals.items()}
+    assert "expense" in kinds["Games"]
+    assert "income" not in kinds["Games"]
+    assert kinds["Mixed"] == []
 
     chosen = [{"direction": OUT, "category_id": toys}]
     assert approve(page, as_proposed(proposals["Games"], choices=chosen)).status_code == 200
@@ -345,6 +349,7 @@ def test_the_type_follows_from_the_category(
         expected,
         None if expected else "does_not_suit",
     )
+    assert (kind in choice["suitable_kinds"]) is (expected is not None)
     if expected is None:
         return
     done = approve(page, as_proposed(one)).json()
@@ -363,6 +368,7 @@ def test_the_user_can_choose_another_category(page: TestClient) -> None:
     for category_id, code in ((wages, "CATEGORY_DOES_NOT_SUIT"), ("x", "UNKNOWN_CATEGORY")):
         wish = as_proposed(one, choices=[{"direction": OUT, "category_id": category_id}])
         assert approve(page, wish).json()["code"] == code
+    assert "income" not in one["choices"][0]["suitable_kinds"]
     assert page.get(PAYEES).json() == []
 
     wish = as_proposed(one, choices=[{"direction": OUT, "category_id": other}])
@@ -488,6 +494,7 @@ def test_a_text_is_for_the_bank_of_the_account(
 ) -> None:
     learn(page, ("GROCER", "Grocer", ANY), bank=bank)
     (one,) = found(page)["payees"]
+    assert one["is_recognized"] is False
     assert one["texts"][0]["text"] == text("exact", "grocer", institution)
     assert approve(page, as_proposed(one)).status_code == 200
 
@@ -501,7 +508,7 @@ def test_a_saved_payee_gets_what_is_missing(page: TestClient) -> None:
     learn(page, ("GROCER", "Grocer", "Food"), ("GROCER 2", "Grocer", "Food"))
     use(page, "Food")
     (one,) = found(page)["payees"]
-    assert (one["name"], one["payee_id"]) == ("GROCER", saved["id"])
+    assert (one["name"], one["payee_id"], one["is_recognized"]) == ("GROCER", saved["id"], True)
     assert [some["text"] for some in one["texts"]] == [text("exact", "grocer 2")]
 
     wrong = approve(page, as_proposed(one, kind="other"))

@@ -2142,6 +2142,8 @@ export interface components {
             choices: components["schemas"]["ProposedChoiceAnswer"][];
             /** Categories */
             categories: components["schemas"]["CategoryOfPayeeAnswer"][];
+            /** Is Recognized */
+            is_recognized: boolean;
         };
         /**
          * ProposalsAnswer
@@ -2179,6 +2181,8 @@ export interface components {
             /** Category Id */
             category_id: string | null;
             reason: components["schemas"]["NoChoice"] | null;
+            /** Suitable Kinds */
+            suitable_kinds: components["schemas"]["CategoryKind"][];
         };
         /**
          * ProposedTextAnswer

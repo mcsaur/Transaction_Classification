@@ -108,6 +108,8 @@ class ProposedChoice:
     category_id: str | None = None
     # None: it is proposed.
     reason: NoChoice | None = None
+    # The kinds of categories that the user can choose instead. Empty if none can be chosen.
+    suitable_kinds: tuple[CategoryKind, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -562,6 +564,7 @@ class _Learning:
     ) -> ProposedChoice:
         used: Counter[str] = Counter()
         is_vague = False
+        suitable = tuple(kind for kind in CategoryKind if _type_of(found, kind, direction))
 
         def no(reason: NoChoice) -> ProposedChoice:
             return ProposedChoice(direction, len(entries), reason=reason)
@@ -578,7 +581,9 @@ class _Learning:
         if len(used) > 1:
             return no(NoChoice.SEVERAL_CATEGORIES)
         if is_vague:
-            return no(NoChoice.DECIDE)
+            return ProposedChoice(
+                direction, len(entries), reason=NoChoice.DECIDE, suitable_kinds=suitable
+            )
         if not used:
             return no(NoChoice.NO_CATEGORY)
         ((category_id, count),) = used.items()
@@ -590,4 +595,6 @@ class _Learning:
         row_type = _type_of(found, category.kind, direction)
         if row_type is None:
             return no(NoChoice.DOES_NOT_SUIT)
-        return ProposedChoice(direction, len(entries), row_type, category_id)
+        return ProposedChoice(
+            direction, len(entries), row_type, category_id, suitable_kinds=suitable
+        )

@@ -52,6 +52,15 @@ function sent() {
   return program.nameChoices.at(-1)?.choices;
 }
 
+test("the next step is the payees", async () => {
+  program.categoryNames = [categoryName("Shop")];
+  await open();
+  await userEvent.click(screen.getByRole("link", { name: /to the payees/ }));
+  expect(
+    await screen.findByRole("heading", { name: "Payees of your budget" }),
+  ).toHaveFocus();
+});
+
 describe("the list", () => {
   test("is reached from the export, in the order of the program", async () => {
     program.history.category_names = 2;
