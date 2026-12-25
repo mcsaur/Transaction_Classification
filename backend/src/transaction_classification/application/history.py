@@ -20,11 +20,12 @@ from transaction_classification.application.profiles import (
     SignedColumn,
     Strict,
     Words,
+    check_amount_columns,
     comparable,
 )
 from transaction_classification.application.reading import RowProblem, SourceFile, SourceRow
 from transaction_classification.application.settings import Account, Currency
-from transaction_classification.core.cleanup import simple_text
+from transaction_classification.core.cleanup import simple_text, starts_with_words
 from transaction_classification.core.values import (
     ValueProblem,
     WrongValueError,
@@ -46,10 +47,18 @@ class EntryTypeColumn(Column):
     transfer: Annotated[Words, Field(min_length=1)]
 
 
+class PayeeColumn(Column):
+    """The payee of an entry."""
+
+    # Fixed words before the name of the other account. Only for exports without an entry type.
+    transfer_starts: Words = ()
+
+
 class CategoryNameColumn(Column):
     """The category of an entry, with a colon between its levels."""
 
-    # What the budget program writes if it has no real category.
+    # What the budget program writes if it has no real category. With a column for the main
+    # category, the whole name.
     placeholders: Words = ()
 
 
@@ -58,12 +67,24 @@ class HistoryColumns(Strict):
 
     transaction_date: DateColumn
     account: Column
-    payee: Column
+    payee: PayeeColumn
     category: CategoryNameColumn
-    amount: SignedColumn
+    # If the export has the main category in a column of its own.
+    main_category: Column | None = None
+    # Either one signed column, or one column for each direction.
+    amount: SignedColumn | None = None
+    money_out: Column | None = None
+    money_in: Column | None = None
     # An entry with several categories has one row for each, all with the same ID.
     entry_id: Column | None = None
     entry_type: EntryTypeColumn | None = None
+
+    @model_validator(mode="after")
+    def _is_clear(self) -> Self:
+        check_amount_columns(self.amount, self.money_out, self.money_in)
+        if self.entry_type is not None and self.payee.transfer_starts:
+            raise ValueError("transfer_starts has no effect, because entry_type decides")
+        return self
 
     def names(self) -> list[str]:
         """Return the names of all used columns."""
@@ -173,13 +194,13 @@ def name_key(name: str) -> NameKey:
 def read_history(file: SourceFile, layout: HistoryLayout, accounts: Sequence[Account]) -> History:
     """Convert the rows. An account is found by its name.
 
-    Differences in case do not matter, unless several accounts here differ only in that. Then the
-    name has to be exactly the same.
+    Differences in case and spaces do not matter, unless several accounts here differ only in
+    that. Then the name has to be exactly the same.
 
     The currency comes from the account here, because it says how many decimals an amount has.
     """
     known = _Accounts(accounts)
-    reader = _RowReader(layout)
+    reader = _RowReader(layout, file.rows)
     invalid = [InvalidHistoryRow(one.line, one.problem, one.column) for one in file.invalid]
     counted = Counter[str]()
     # The rows of each entry, by account and ID. A row without an ID is an entry of its own.
@@ -221,16 +242,20 @@ def read_history(file: SourceFile, layout: HistoryLayout, accounts: Sequence[Acc
     )
 
 
+def _account_key(name: str) -> str:
+    return " ".join(comparable(name).split())
+
+
 class _Accounts:
     def __init__(self, accounts: Sequence[Account]) -> None:
         usable = [one for one in accounts if one.currency_code in Currency]
         self._exact = {one.name: one for one in usable}
         self._similar: dict[str, list[Account]] = {}
         for one in usable:
-            self._similar.setdefault(comparable(one.name), []).append(one)
+            self._similar.setdefault(_account_key(one.name), []).append(one)
 
     def find(self, name: str) -> Account | None:
-        similar = self._similar.get(comparable(name), [])
+        similar = self._similar.get(_account_key(name), [])
         return self._exact.get(name) or (similar[0] if len(similar) == 1 else None)
 
 
@@ -245,7 +270,7 @@ class _Part:
 
 
 class _InvalidError(Exception):
-    def __init__(self, problem: ValueProblem, column: Column) -> None:
+    def __init__(self, problem: RowProblem | ValueProblem, column: Column) -> None:
         super().__init__(problem.value)
         self.problem = problem
         self.column = column.name
@@ -254,10 +279,13 @@ class _InvalidError(Exception):
 class _RowReader:
     """Knows the places of the columns, so that they are looked up only once."""
 
-    def __init__(self, layout: HistoryLayout) -> None:
+    def __init__(self, layout: HistoryLayout, rows: Sequence[SourceRow]) -> None:
         self._columns = columns = layout.columns
         self._decimal_character = layout.decimal_character
         self._places = {name: layout.position(Column(name=name)) for name in columns.names()}
+        # Also accounts that are not known here: the other side of a transfer can be one.
+        self._account_keys = {_account_key(name) for one in rows if (name := self.account(one))}
+        self._transfer_starts = [simple_text(one) for one in columns.payee.transfer_starts]
 
     def account(self, source: SourceRow) -> str:
         return self._value(source, self._columns.account)
@@ -269,25 +297,65 @@ class _RowReader:
     def part(self, source: SourceRow, account: Account) -> _Part:
         columns = self._columns
         try:
-            column: Column = columns.transaction_date
-            day = parse_date(self._value(source, column), columns.transaction_date.format)
-            column = columns.amount
-            amount = parse_amount(
-                self._value(source, column),
-                Currency(account.currency_code).decimals,
-                self._decimal_character,
+            day = parse_date(
+                self._value(source, columns.transaction_date), columns.transaction_date.format
             )
         except WrongValueError as error:
-            raise _InvalidError(error.problem, column) from None
-        kind = columns.entry_type
+            raise _InvalidError(error.problem, columns.transaction_date) from None
+        payee = self._value(source, columns.payee)
         return _Part(
             source.line,
             day,
-            -amount if columns.amount.money_out == "positive" else amount,
-            kind is not None and self._value(source, kind) in kind.transfer,
-            self._value(source, columns.payee) or None,
-            self._value(source, columns.category) or None,
+            self._amount(source, Currency(account.currency_code).decimals),
+            self._is_transfer(source, payee),
+            payee or None,
+            self._category(source) or None,
         )
+
+    def _amount(self, source: SourceRow, decimals: int) -> Decimal:
+        columns = self._columns
+        if columns.amount:
+            amount = self._parse_amount(source, columns.amount, decimals)
+            return -amount if columns.amount.money_out == "positive" else amount
+        if not columns.money_out or not columns.money_in:  # the layout has checked this
+            raise AssertionError
+        given = [
+            (column, self._parse_amount(source, column, decimals))
+            for column in (columns.money_out, columns.money_in)
+            if self._value(source, column)
+        ]
+        for column, _ in given:
+            # The column gives the direction. With a sign as well, it could mean two things.
+            if self._value(source, column).startswith(("+", "-")):
+                raise _InvalidError(RowProblem.UNEXPECTED_SIGN, column)
+        # Some programs write a zero in the column that is not used.
+        used = [one for one in given if one[1]]
+        if not given or len(used) > 1:
+            raise _InvalidError(RowProblem.NOT_ONE_AMOUNT, columns.money_out)
+        column, amount = (used or given)[0]
+        return -amount if used and column is columns.money_out else amount
+
+    def _parse_amount(self, source: SourceRow, column: Column, decimals: int) -> Decimal:
+        try:
+            return parse_amount(self._value(source, column), decimals, self._decimal_character)
+        except WrongValueError as error:
+            raise _InvalidError(error.problem, column) from None
+
+    def _is_transfer(self, source: SourceRow, payee: str) -> bool:
+        kind = self._columns.entry_type
+        if kind is not None:
+            return self._value(source, kind) in kind.transfer
+        if _account_key(payee) in self._account_keys:
+            return True
+        name = simple_text(payee)
+        return any(starts_with_words(name, one) for one in self._transfer_starts)
+
+    def _category(self, source: SourceRow) -> str:
+        """Return the whole name. If one of its two columns is empty, the other one is it."""
+        main = self._columns.main_category
+        names = [self._value(source, main)] if main else []
+        names.append(self._value(source, self._columns.category))
+        return ":".join(one for one in names if one)
 
     def _value(self, source: SourceRow, column: Column) -> str:
         return source.values[self._places[column.name]].strip()

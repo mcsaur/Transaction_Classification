@@ -113,10 +113,10 @@ def simple_text(text: str) -> str:
 def _longest_start(text: str, beginnings: Iterable[str]) -> str:
     """Return the longest of these beginnings that the text has, or nothing."""
     simple = (simple_text(one) for one in beginnings)
-    return max((one for one in simple if _starts_with_words(text, one)), key=len, default="")
+    return max((one for one in simple if starts_with_words(text, one)), key=len, default="")
 
 
-def _starts_with_words(text: str, words: str) -> bool:
+def starts_with_words(text: str, words: str) -> bool:
     """Say whether the text starts with these whole words, so not INTERESTING for INTEREST."""
     after = text[len(words) :]
     return text.startswith(words) and not (words[-1:].isalnum() and after[:1].isalnum())
