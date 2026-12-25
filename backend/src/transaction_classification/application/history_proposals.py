@@ -4,7 +4,7 @@ The rules are in Export Design, section 6. Nothing here is saved before the user
 """
 
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -249,17 +249,58 @@ class KnownSettings:
 def propose(
     entries: Iterable[HistoryEntry],
     matches: Iterable[Match],
-    open_groups: Iterable[RowGroup],
+    open_groups: Collection[RowGroup],
     names: Mapping[NameKey, NameChoice],
     known: KnownSettings,
     became: Mapping[str, str],
+    matched_too: Set[BankName] = frozenset(),
 ) -> Proposals:
     """Return what the budget says about the names of the banks, as far as it is new.
 
     became has the ID of the payee for names of the budget that were saved already, because the
-    user can give a payee another name.
+    user can give a payee another name. matched_too has more names of the bank with a match, for
+    which nothing is wanted now.
     """
-    return _Learning(entries, matches, open_groups, names, known, became).proposals()
+    learning = _Learning(entries, matches, open_groups, names, known, became, matched_too)
+    return learning.proposals()
+
+
+def bank_name(institution: str, cleaned_text: str) -> BankName:
+    """Return the name of a row as it belongs to one payee."""
+    return simple_text(institution), cleaned_text
+
+
+def is_ticked_at_first(one: Proposal, left_out: LeftOut = NOTHING_LEFT_OUT) -> bool:
+    """Say whether the payee is selected before the user changes anything.
+
+    This is the only place that decides it, for the page and for the replay. A payee whose start
+    would also fit other names is not selected, nor is one without anything to save.
+    """
+    if left_out.is_left_out or any(some.also_fits for some in one.texts):
+        return False
+    if any(not left_out.has(some) for some in one.texts):
+        return True
+    choices = {some.direction for some in one.choices if some.category_id} - left_out.directions
+    categories = {some.category_id for some in one.categories} - left_out.category_ids
+    return one.is_recognized and bool(choices or categories)
+
+
+def as_ticked_at_first(proposals: Proposals) -> list[WantedPayee]:
+    """Return what is approved if the user changes nothing."""
+    return [
+        WantedPayee(
+            one.budget_name,
+            kind=one.kind if one.payee is None else None,
+            ask_each_time=one.ask_each_time if one.payee is None else None,
+            texts=tuple(some.text for some in one.texts),
+            choices=tuple(
+                (some.direction, some.category_id) for some in one.choices if some.category_id
+            ),
+            category_ids=tuple(some.category_id for some in one.categories),
+        )
+        for one in proposals.payees
+        if is_ticked_at_first(one)
+    ]
 
 
 def check_approval(
@@ -431,7 +472,8 @@ def _layout_asks(found: Mapping[Direction, Sequence[TypeDecision]]) -> bool:
     return any(one.asks_each_time for rows in found.values() for one in rows)
 
 
-def _direction(entry: HistoryEntry) -> Direction | None:
+def direction_of(entry: HistoryEntry) -> Direction | None:
+    """Return where the money of an entry goes. None: there is none."""
     if entry.amount == 0:
         return None
     return Direction.MONEY_OUT if entry.amount < 0 else Direction.MONEY_IN
@@ -444,10 +486,11 @@ class _Learning:
         self,
         entries: Iterable[HistoryEntry],
         matches: Iterable[Match],
-        open_groups: Iterable[RowGroup],
+        open_groups: Collection[RowGroup],
         names: Mapping[NameKey, NameChoice],
         known: KnownSettings,
         became: Mapping[str, str],
+        matched_too: Set[BankName],
     ) -> None:
         self._names = names
         self._known = known
@@ -474,7 +517,8 @@ class _Learning:
                 key = simple_text(entry.payee)
                 self._entries.setdefault(key, []).append(entry)
                 self._spelling.setdefault(key, " ".join(entry.payee.split()))
-        self._open = set(open_groups)
+        self._open = open_groups
+        self._matched_too = matched_too
         self._cash_rows = 0
         self._matches: dict[BankName, list[Match]] = {}
         for one in sorted(matches, key=lambda one: one.row.transaction.date):
@@ -519,7 +563,7 @@ class _Learning:
         )
 
     def _bank_name(self, group: RowGroup) -> BankName:
-        return simple_text(self._institutions[group.account_id]), group.cleaned_text
+        return bank_name(self._institutions[group.account_id], group.cleaned_text)
 
     def _check_name(
         self, place: BankName, rows: Sequence[Match], payees: Sequence[str]
@@ -615,7 +659,11 @@ class _Learning:
             place = self._bank_name(group)
             if place in own or not text.fits(group.cleaned_text, place[0]):
                 continue
-            if place in self._matches or self._in_use.of(group).candidates:
+            if (
+                place in self._matches
+                or place in self._matched_too
+                or self._in_use.of(group).candidates
+            ):
                 return None
             others.add(group.cleaned_text)
         return tuple(sorted(others))
@@ -630,7 +678,7 @@ class _Learning:
     ) -> Iterable[ProposedChoice]:
         existing = self._chosen_directions(saved)
         for direction in Direction:
-            entries = [one for one in self._entries[payee] if _direction(one) is direction]
+            entries = [one for one in self._entries[payee] if direction_of(one) is direction]
             if not entries:
                 continue
             if asks:
@@ -663,7 +711,7 @@ class _Learning:
             used = Counter(
                 name.category_id
                 for entry in self._entries[payee]
-                if _direction(entry) is direction
+                if direction_of(entry) is direction
                 and entry.category is not None
                 and (name := self._names.get(name_key(entry.category)))
                 and name.category_id is not None

@@ -2481,6 +2481,45 @@
         }
       }
     },
+    "/session/history/replay": {
+      "get": {
+        "summary": "Get Replay",
+        "description": "Return how good the program would have been in the past. Only counts, saves nothing.",
+        "operationId": "get_replay",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/session/history/approval": {
       "post": {
         "summary": "Approve",
@@ -5439,6 +5478,46 @@
         "title": "MergeInto",
         "description": "The category that stays."
       },
+      "MonthAnswer": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$",
+            "title": "Month"
+          },
+          "ready_right": {
+            "type": "integer",
+            "title": "Ready Right"
+          },
+          "ready_wrong": {
+            "type": "integer",
+            "title": "Ready Wrong"
+          },
+          "suggested_right": {
+            "type": "integer",
+            "title": "Suggested Right"
+          },
+          "suggested_wrong": {
+            "type": "integer",
+            "title": "Suggested Wrong"
+          },
+          "left_to_user": {
+            "type": "integer",
+            "title": "Left To User"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "ready_right",
+          "ready_wrong",
+          "suggested_right",
+          "suggested_wrong",
+          "left_to_user"
+        ],
+        "title": "MonthAnswer",
+        "description": "What the program would have done with the rows of a month. They are in one place each."
+      },
       "NameAction": {
         "type": "string",
         "enum": [
@@ -5753,6 +5832,46 @@
         ],
         "title": "NotClearAnswer",
         "description": "Equal rows and entries of one day. Nobody can tell which belongs to which."
+      },
+      "NotCompared": {
+        "type": "string",
+        "enum": [
+          "transfer",
+          "split",
+          "not_clear",
+          "no_entry",
+          "no_category",
+          "ignored_name",
+          "vague_name",
+          "name_not_decided",
+          "archived",
+          "cash"
+        ],
+        "title": "NotCompared",
+        "description": "Why the budget does not say what is right. A code never changes its meaning."
+      },
+      "NotComparedAnswer": {
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/NotCompared"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "ready": {
+            "type": "integer",
+            "title": "Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "rows",
+          "ready"
+        ],
+        "title": "NotComparedAnswer",
+        "description": "Rows for which the budget does not say what is right."
       },
       "OpenBankCategoriesAnswer": {
         "properties": {
@@ -6565,6 +6684,10 @@
           "is_left_out": {
             "type": "boolean",
             "title": "Is Left Out"
+          },
+          "is_ticked_at_first": {
+            "type": "boolean",
+            "title": "Is Ticked At First"
           }
         },
         "type": "object",
@@ -6579,7 +6702,8 @@
           "choices",
           "categories",
           "is_recognized",
-          "is_left_out"
+          "is_left_out",
+          "is_ticked_at_first"
         ],
         "title": "ProposalAnswer",
         "description": "What could be saved for one payee of the budget."
@@ -6831,6 +6955,41 @@
         ],
         "title": "ReplacedChoice",
         "description": "The choice that a newer one replaced. It can come back exactly as it was."
+      },
+      "ReplayAnswer": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthAnswer"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "not_compared": {
+            "items": {
+              "$ref": "#/components/schemas/NotComparedAnswer"
+            },
+            "type": "array",
+            "title": "Not Compared"
+          },
+          "files_not_counted": {
+            "type": "integer",
+            "title": "Files Not Counted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "months",
+          "not_compared",
+          "files_not_counted"
+        ],
+        "title": "ReplayAnswer",
+        "description": "How good the program would have been. Every bank row is counted once."
       },
       "ReturnReason": {
         "type": "string",

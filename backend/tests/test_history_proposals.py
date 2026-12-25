@@ -729,6 +729,45 @@ def test_a_name_that_another_payee_has_is_refused(page: TestClient) -> None:
         assert answer.json()["code"] == "INVALID_INPUT"
 
 
+# --- What is ticked at first
+
+
+def test_the_program_says_what_is_ticked_at_first(page: TestClient) -> None:
+    learn(
+        page,
+        ("GROCER", "Grocer", "Food"),
+        ("GROCER", "Grocer", "Clothes"),
+        ("EXAMPLE STORE 1", "Store", "Food"),
+        ("EXAMPLE STORE 22", "Store", "Food"),
+        ("LATER", "Later", "Food"),
+    )
+    ids = use(page, "Food", "Clothes")
+    account = page.get("/api/v1/accounts").json()[0]["id"]
+    open_rows(page, account, (("EXAMPLE STORE 333", "", ""),), first=20)
+
+    def ticked() -> dict[str, bool]:
+        return {name: one["is_ticked_at_first"] for name, one in by_payee(page).items()}
+
+    # The start of the store fits one more name.
+    assert ticked() == {"Grocer": True, "Store": False, "Later": True}
+    grocer = by_payee(page)["Grocer"]
+    texts = [one["text"] for one in grocer["texts"]]
+    left_out: list[dict[str, Any]] = [
+        {"name": "Later", "is_left_out": True},
+        {"name": "Grocer", "texts": texts},
+    ]
+    approve(page, left_out=left_out)
+    # Without its text, a new payee has nothing to save.
+    assert ticked() == {"Grocer": False, "Store": False, "Later": False}
+
+    # A saved one can get more categories, unless all of them were left out.
+    clothes = [{"name": "Grocer", "category_ids": [ids["Clothes"]]}]
+    approve(page, as_proposed(grocer, category_ids=[ids["Food"]]), left_out=clothes)
+    assert ticked()["Grocer"] is False
+    approve(page, left_out=[{"name": "Grocer"}])
+    assert ticked()["Grocer"] is True
+
+
 # --- What was left out
 
 

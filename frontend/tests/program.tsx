@@ -1100,6 +1100,7 @@ function remember(one: Proposal, left: LeftOut): Proposal {
   return {
     ...one,
     is_left_out: left.is_left_out,
+    is_ticked_at_first: !left.is_left_out,
     texts: one.texts.map((some) => ({
       ...some,
       is_left_out: texts.includes(some.text.text),
@@ -1132,6 +1133,9 @@ export function proposal(
     categories: [],
     is_recognized: false,
     is_left_out: false,
+    is_ticked_at_first: !changes.texts?.some(
+      (text) => text.also_fits.length > 0,
+    ),
     ...changes,
   };
 }

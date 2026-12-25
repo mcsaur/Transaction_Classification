@@ -142,8 +142,7 @@ export function withChanges(
   const canSave =
     texts.length > 0 ||
     (one.is_recognized && choices.length + categories.length > 0);
-  const isTicked =
-    canSave && (changes.isTicked ?? (!one.is_left_out && !fitsOthers(one)));
+  const isTicked = canSave && (changes.isTicked ?? one.is_ticked_at_first);
   const leftOut: LeftOut = {
     name: one.budget_name,
     // Who never ticked a payee whose start fits others has not decided about it yet.

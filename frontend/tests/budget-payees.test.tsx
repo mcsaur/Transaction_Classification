@@ -438,6 +438,40 @@ describe("saving", () => {
   });
 });
 
+describe("what is ticked at first", () => {
+  test("is what the program says", async () => {
+    await open(
+      proposal("Shop", { is_ticked_at_first: false }),
+      proposal("Games", { texts: [START], is_ticked_at_first: true }),
+    );
+    expect(tick("Shop")).not.toBeChecked();
+    expect(tick("Games")).toBeChecked();
+  });
+
+  test("the first part that is wanted ticks the payee", async () => {
+    const some = { category_id: "toys", entries: 2, is_left_out: true };
+    const saved = {
+      payee_id: "payee-1",
+      texts: [],
+      categories: [some],
+      is_recognized: true,
+      is_ticked_at_first: false,
+    };
+    await open(
+      proposal("Shop", saved),
+      proposal("Later", { ...saved, is_left_out: true }),
+    );
+    const [ofShop, ofLater] = screen.getAllByRole("checkbox", { name: /Toys/ });
+    expect(tick("Shop")).toBeDisabled();
+    if (!ofShop || !ofLater) throw new Error("Both have the category.");
+    await userEvent.click(ofShop);
+    await userEvent.click(ofLater);
+    expect(tick("Shop")).toBeChecked();
+    // The user left out this payee itself.
+    expect(tick("Later")).not.toBeChecked();
+  });
+});
+
 describe("another name", () => {
   const nameOf = (name: string) =>
     screen.getByRole<HTMLInputElement>("textbox", { name: `Name of ${name}` });

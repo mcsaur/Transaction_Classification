@@ -546,10 +546,11 @@ describe("what the screen keeps consistent", () => {
         import: [],
         skip: [],
       });
-    });
-    expect(lastDraft().bank_category).toEqual({
-      name: "Amount",
-      empty_values: [],
+      // The page can send a draft between the two changes.
+      expect(lastDraft().bank_category).toEqual({
+        name: "Amount",
+        empty_values: [],
+      });
     });
   });
 

@@ -563,6 +563,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/history/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Replay
+         * @description Return how good the program would have been in the past. Only counts, saves nothing.
+         */
+        get: operations["get_replay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/history/approval": {
         parameters: {
             query?: never;
@@ -1744,6 +1764,24 @@ export interface components {
             into_id: string;
         };
         /**
+         * MonthAnswer
+         * @description What the program would have done with the rows of a month. They are in one place each.
+         */
+        MonthAnswer: {
+            /** Month */
+            month: string;
+            /** Ready Right */
+            ready_right: number;
+            /** Ready Wrong */
+            ready_wrong: number;
+            /** Suggested Right */
+            suggested_right: number;
+            /** Suggested Wrong */
+            suggested_wrong: number;
+            /** Left To User */
+            left_to_user: number;
+        };
+        /**
          * NameAction
          * @description What a category name of the budget becomes. A code never changes its meaning.
          * @enum {string}
@@ -1859,6 +1897,23 @@ export interface components {
             rows: components["schemas"]["BankRowInHistory"][];
             /** Entries */
             entries: components["schemas"]["EntryInHistory"][];
+        };
+        /**
+         * NotCompared
+         * @description Why the budget does not say what is right. A code never changes its meaning.
+         * @enum {string}
+         */
+        NotCompared: "transfer" | "split" | "not_clear" | "no_entry" | "no_category" | "ignored_name" | "vague_name" | "name_not_decided" | "archived" | "cash";
+        /**
+         * NotComparedAnswer
+         * @description Rows for which the budget does not say what is right.
+         */
+        NotComparedAnswer: {
+            reason: components["schemas"]["NotCompared"];
+            /** Rows */
+            rows: number;
+            /** Ready */
+            ready: number;
         };
         /**
          * OpenBankCategoriesAnswer
@@ -2185,6 +2240,8 @@ export interface components {
             is_recognized: boolean;
             /** Is Left Out */
             is_left_out: boolean;
+            /** Is Ticked At First */
+            is_ticked_at_first: boolean;
         };
         /**
          * ProposalsAnswer
@@ -2280,6 +2337,20 @@ export interface components {
             category: components["schemas"]["CategoryCandidate"];
             /** Is Active */
             is_active: boolean;
+        };
+        /**
+         * ReplayAnswer
+         * @description How good the program would have been. Every bank row is counted once.
+         */
+        ReplayAnswer: {
+            /** Revision */
+            revision: number;
+            /** Months */
+            months: components["schemas"]["MonthAnswer"][];
+            /** Not Compared */
+            not_compared: components["schemas"]["NotComparedAnswer"][];
+            /** Files Not Counted */
+            files_not_counted: number;
         };
         /**
          * ReturnReason
@@ -4859,6 +4930,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalsAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_replay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayAnswer"];
                 };
             };
             /** @description The program refused the request */

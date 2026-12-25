@@ -228,6 +228,8 @@ def use_everything(browser: Browser) -> None:
     status, text = browser.send("GET", "/session/history/proposals")
     assert (status, PAYEE in text) == (200, True)
     match = {"If_Match": f'"{json.loads(text)["revision"]}"'}
+    status, text = browser.send("GET", "/session/history/replay")
+    assert (status, PAYEE in text) == (200, False)
     approval = json.dumps({"payees": [{"name": PAYEE, "kind": "merchant"}]}).encode()
     status, text = browser.send(
         "POST",
