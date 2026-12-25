@@ -33,6 +33,7 @@ from transaction_classification.application.history import (
     HistoryLayout,
     read_history,
 )
+from transaction_classification.application.history_matches import AccountMatches, match_history
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
 from transaction_classification.application.payee_defaults import (
@@ -180,11 +181,14 @@ class OpenHistory:
 
 @dataclass(frozen=True)
 class HistoryState:
-    """The open export and what it contains for the accounts of this moment."""
+    """The open export and what it contains for the accounts and bank files of this moment."""
 
     revision: int
     file: OpenHistory
     content: History
+    matches: tuple[AccountMatches, ...]
+    # Bank files that are not compared, because they have no account or layout yet.
+    files_not_counted: int
 
 
 class Session:
@@ -258,13 +262,9 @@ class Session:
             # than this answer, and a decision based on it is refused.
             revision = self._current()
             if self._review is None or self._review.revision != revision:
-                rows = [
-                    OpenRow(self._row_ids[place], file_id, place[0], row, self._decisions.of(place))
-                    for place, (file_id, row) in self._rows_once().items()
-                ]
                 self._review = review(
                     revision,
-                    rows,
+                    self._open_rows(),
                     self._settings.payees(),
                     self._settings.accounts(),
                     self._settings.categories(),
@@ -528,6 +528,12 @@ class Session:
         accounts = self._settings.accounts()
         return try_text(groups, payees, accounts, new, payee_id, alias_id, not_counted, chosen)
 
+    def _open_rows(self) -> list[OpenRow]:
+        return [
+            OpenRow(self._row_ids[place], file_id, place[0], row, self._decisions.of(place))
+            for place, (file_id, row) in self._rows_once().items()
+        ]
+
     def _rows(self) -> tuple[list[tuple[RowGroup, BankTransaction]], int]:
         """Return the open rows with what decides their payee, each transaction once.
 
@@ -665,7 +671,7 @@ class Session:
             return self.history()
 
     def history(self) -> HistoryState:
-        """Return the open export, read for the accounts as they are now.
+        """Return the open export, read for the accounts and bank files as they are now.
 
         Raise FileNotOpenError.
         """
@@ -673,8 +679,11 @@ class Session:
             if self._history is None:
                 raise FileNotOpenError
             file, revision = self._history, self._current()
-        accounts = self._settings.accounts()
-        return HistoryState(revision, file, read_history(file.source, file.layout, accounts))
+            rows = self._open_rows()
+            not_counted = sum(one.content is None for one in self._files.values())
+        content = read_history(file.source, file.layout, self._settings.accounts())
+        matches = match_history(rows, content.entries)
+        return HistoryState(revision, file, content, matches, not_counted)
 
     def close_history(self, revision: int) -> SessionState:
         """Forget the export. The bank files stay open.

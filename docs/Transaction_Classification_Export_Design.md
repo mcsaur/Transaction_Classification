@@ -172,8 +172,10 @@ Months that someone has already categorized by hand are the best starting point.
 **Rules** (owner decisions, 2026-12-24):
 
 - **Accounts** are found by their name. Differences in case do not matter, unless two accounts here differ only in that; then the name has to be exactly the same. The page names those that it does not find, and the user renames them here. The names have to be right for the export anyway.
-- **Transfers and entries with several categories** are matched, but teach nothing. Such a split entry is matched by its total.
-- **Equal rows with different texts are not guessed.** If the budget has different payees or categories for rows with the same account, date and amount, and the bank texts differ too, nobody can tell which belongs to which. They are listed as "not clear" and teach nothing.
+- **Transfers and entries with several categories** are matched, but teach nothing. Such a split entry is matched by its total. Rows belong to one split entry only if both the ID and the account are the same: a transfer has one ID in two accounts, and each side is matched in its own account.
+- **Equal rows with different texts are not guessed.** If the budget has different payees or categories for rows with the same account, date and amount, and the bank texts differ too, nobody can tell which belongs to which. They are listed as "not clear" and teach nothing. The same goes for equal rows if one side has more of them than the other and nobody can tell which one is left. Bank texts are compared after the cleanup.
+- **Equal rows are clear if one side is all the same:** two coffees with the same text and payee, or two equal texts with different payees, can be paired in any order.
+- **Days that only one side covers** are counted, but not listed one by one. An export of several years next to a bank file of one month would otherwise list thousands of entries.
 - **For each category name** there are three choices, and nothing is added until the user chooses:
   - Use one of the existing categories. It is selected if the name is the same, without differences in case.
   - Add it as a new one, with a kind that the user confirms, because the export does not contain it.

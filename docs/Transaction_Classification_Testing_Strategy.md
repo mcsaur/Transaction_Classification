@@ -67,7 +67,7 @@ Real files may be used only by the owner on their own computer, outside the proj
 | FIN-18 | Bank changes its cleaned name or category | Same transaction number |
 | FIN-20 | Known, unknown and changed headers | Right profile, or the mapping screen; a layout saved there recognizes the next file |
 | FIN-21 | Cash withdrawn in USD with rebates, part of it deposited in CAD later | All under payee Cash, nothing counted as income or spending |
-| FIN-22 | Learning from a budget export with equal and missing rows | Matched by count; the rest listed; nothing kept but approved settings |
+| FIN-22 | Learning from a budget export with equal and missing rows | Matched by count; the rest listed, or counted if only one side covers the day; nothing kept but approved settings |
 | FIN-23 | MMEX CSV | One file per account, right columns, signs and quoting |
 | FIN-24 | Transfers: same day, two equal ones, three days apart, other currency, one side missing | As in Export Design §4; no amount twice |
 | FIN-25 | QIF with two accounts, a transfer, a slash in a category and line breaks in a text | Valid entries, one line per field, totals agree |

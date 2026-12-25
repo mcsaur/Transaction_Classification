@@ -660,6 +660,37 @@ export interface components {
             totals: components["schemas"]["TotalsAnswer"];
         };
         /**
+         * AccountMatchesAnswer
+         * @description What matches for one account.
+         *
+         *     For the bank rows, matched, rows_not_matched, rows_not_clear and rows_outside add up to all
+         *     open rows of the account. The same goes for the entries.
+         */
+        AccountMatchesAnswer: {
+            /** Account Id */
+            account_id: string;
+            /** Matched */
+            matched: number;
+            /** Rows Not Matched */
+            rows_not_matched: number;
+            /** Entries Not Matched */
+            entries_not_matched: number;
+            /** Rows Not Clear */
+            rows_not_clear: number;
+            /** Entries Not Clear */
+            entries_not_clear: number;
+            /** Rows Outside */
+            rows_outside: number;
+            /** Entries Outside */
+            entries_outside: number;
+            /** Rows */
+            rows: components["schemas"]["BankRowInHistory"][];
+            /** Entries */
+            entries: components["schemas"]["EntryInHistory"][];
+            /** Not Clear */
+            not_clear: components["schemas"]["NotClearAnswer"][];
+        };
+        /**
          * AccountToAdd
          * @description A new account. The reference key and the currency can never be changed.
          */
@@ -762,6 +793,21 @@ export interface components {
             categories_left: components["schemas"]["LeftCategoryAnswer"][];
             /** Categories Unused */
             categories_unused: number;
+        };
+        /**
+         * BankRowInHistory
+         * @description A bank row without a clear match. Money out is negative.
+         */
+        BankRowInHistory: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Original Text */
+            original_text: string;
         };
         /**
          * BankToTry
@@ -1078,6 +1124,32 @@ export interface components {
             after: string[];
         };
         /**
+         * EntryInHistory
+         * @description An entry of the budget without a clear match.
+         */
+        EntryInHistory: {
+            /** Line */
+            line: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            kind: components["schemas"]["EntryKind"];
+            /** Payee */
+            payee: string | null;
+            /** Category */
+            category: string | null;
+        };
+        /**
+         * EntryKind
+         * @description Which entries the program can learn from. A code never changes its meaning.
+         * @enum {string}
+         */
+        EntryKind: "ordinary" | "transfer" | "split";
+        /**
          * FileAnswer
          * @description An open file. It has no reading until it has a layout and an account.
          */
@@ -1198,6 +1270,10 @@ export interface components {
             invalid: components["schemas"]["InvalidHistoryRowAnswer"][];
             /** Accounts */
             accounts: components["schemas"]["HistoryAccountAnswer"][];
+            /** Matches */
+            matches: components["schemas"]["AccountMatchesAnswer"][];
+            /** Files Not Counted */
+            files_not_counted: number;
         };
         /**
          * HistoryProblem
@@ -1526,6 +1602,16 @@ export interface components {
             reasons: components["schemas"]["ReasonCount"][];
             /** Files Not Counted */
             files_not_counted: number;
+        };
+        /**
+         * NotClearAnswer
+         * @description Equal rows and entries of one day. Nobody can tell which belongs to which.
+         */
+        NotClearAnswer: {
+            /** Rows */
+            rows: components["schemas"]["BankRowInHistory"][];
+            /** Entries */
+            entries: components["schemas"]["EntryInHistory"][];
         };
         /**
          * OpenBankCategoriesAnswer

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Second part of M4-04: matching the budget with the bank files (FIN-22). There is no page for it yet.
+
+- Rows are matched by account, date and amount, and equal rows by count. If it is not clear which belongs to which, they are listed and nothing is guessed.
+- Rows without a match are listed. Those from days that only one side covers are counted.
+- New in the API, for `/session/history`: `matches` and `files_not_counted`.
+
 First part of M4-04: opening the export of a budget program (FR-038). There is no page for it yet.
 
 - New: layouts for exports of budget programs, a kind of their own, with one for Money Manager Ex (Import Profiles §7.1).

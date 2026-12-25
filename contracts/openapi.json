@@ -2688,6 +2688,79 @@
         "title": "AccountAnswerTotals",
         "description": "All open files of one account together, with each transaction once."
       },
+      "AccountMatchesAnswer": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "rows_not_matched": {
+            "type": "integer",
+            "title": "Rows Not Matched"
+          },
+          "entries_not_matched": {
+            "type": "integer",
+            "title": "Entries Not Matched"
+          },
+          "rows_not_clear": {
+            "type": "integer",
+            "title": "Rows Not Clear"
+          },
+          "entries_not_clear": {
+            "type": "integer",
+            "title": "Entries Not Clear"
+          },
+          "rows_outside": {
+            "type": "integer",
+            "title": "Rows Outside"
+          },
+          "entries_outside": {
+            "type": "integer",
+            "title": "Entries Outside"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BankRowInHistory"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/EntryInHistory"
+            },
+            "type": "array",
+            "title": "Entries"
+          },
+          "not_clear": {
+            "items": {
+              "$ref": "#/components/schemas/NotClearAnswer"
+            },
+            "type": "array",
+            "title": "Not Clear"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "matched",
+          "rows_not_matched",
+          "entries_not_matched",
+          "rows_not_clear",
+          "entries_not_clear",
+          "rows_outside",
+          "entries_outside",
+          "rows",
+          "entries",
+          "not_clear"
+        ],
+        "title": "AccountMatchesAnswer",
+        "description": "What matches for one account.\n\nFor the bank rows, matched, rows_not_matched, rows_not_clear and rows_outside add up to all\nopen rows of the account. The same goes for the entries."
+      },
       "AccountToAdd": {
         "properties": {
           "reference_key": {
@@ -2965,6 +3038,31 @@
         ],
         "title": "BankRenameAnswer",
         "description": "What another bank name means for the texts of the old bank. All zero: nothing."
+      },
+      "BankRowInHistory": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "original_text": {
+            "type": "string",
+            "title": "Original Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "amount",
+          "original_text"
+        ],
+        "title": "BankRowInHistory",
+        "description": "A bank row without a clear match. Money out is negative."
       },
       "BankToTry": {
         "properties": {
@@ -3776,6 +3874,69 @@
         "title": "EndWordsEntry",
         "description": "Words to remove at the end of texts with one of these beginnings."
       },
+      "EntryInHistory": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "date",
+          "amount",
+          "kind",
+          "payee",
+          "category"
+        ],
+        "title": "EntryInHistory",
+        "description": "An entry of the budget without a clear match."
+      },
+      "EntryKind": {
+        "type": "string",
+        "enum": [
+          "ordinary",
+          "transfer",
+          "split"
+        ],
+        "title": "EntryKind",
+        "description": "Which entries the program can learn from. A code never changes its meaning."
+      },
       "FileAnswer": {
         "properties": {
           "id": {
@@ -4146,6 +4307,17 @@
             },
             "type": "array",
             "title": "Accounts"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/AccountMatchesAnswer"
+            },
+            "type": "array",
+            "title": "Matches"
+          },
+          "files_not_counted": {
+            "type": "integer",
+            "title": "Files Not Counted"
           }
         },
         "type": "object",
@@ -4159,7 +4331,9 @@
           "first_date",
           "last_date",
           "invalid",
-          "accounts"
+          "accounts",
+          "matches",
+          "files_not_counted"
         ],
         "title": "HistoryAnswer",
         "description": "What the program read in the export.\n\nEntries are counted once for each account, so a transfer counts twice. An entry with several\ncategories has several rows."
@@ -4895,6 +5069,31 @@
         ],
         "title": "NamesAnswer",
         "description": "The names in the open files that no payee has, the most frequent first."
+      },
+      "NotClearAnswer": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BankRowInHistory"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/EntryInHistory"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "entries"
+        ],
+        "title": "NotClearAnswer",
+        "description": "Equal rows and entries of one day. Nobody can tell which belongs to which."
       },
       "OpenBankCategoriesAnswer": {
         "properties": {
