@@ -22,6 +22,7 @@ from transaction_classification.application.categories import (
 )
 from transaction_classification.application.payee_defaults import (
     ChoiceToSave,
+    LearnedPayee,
     NewPayeeDefault,
     PayeeDefault,
     PayeeDefaultChange,
@@ -261,6 +262,12 @@ class Settings(Protocol):
 
     def remember(self, new: ChoiceToSave) -> SavedChoice:
         """Save a choice together with its payee or a text: all or nothing (DB-05).
+
+        Raise the errors of add_payee, add_alias and save_payee_default.
+        """
+
+    def save_learned(self, learned: Sequence[LearnedPayee]) -> None:
+        """Save payees, texts and choices together: all or nothing.
 
         Raise the errors of add_payee, add_alias and save_payee_default.
         """

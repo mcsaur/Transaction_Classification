@@ -2,6 +2,7 @@
 
 from collections import Counter
 from collections.abc import Iterable
+from dataclasses import asdict
 from datetime import date
 from typing import Annotated
 
@@ -9,6 +10,9 @@ from fastapi import APIRouter, Header, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
+from transaction_classification.api.accounts import Name
+from transaction_classification.api.payee_defaults import RowChangesAnswer
+from transaction_classification.api.payees import MAX_ALIASES, CategoryIds
 from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.api.session import (
     CSV_BODY,
@@ -28,20 +32,31 @@ from transaction_classification.application.history_categories import (
     WantedChoice,
 )
 from transaction_classification.application.history_matches import AccountMatches
+from transaction_classification.application.history_proposals import (
+    NoChoice,
+    NoText,
+    Proposal,
+    WantedPayee,
+)
+from transaction_classification.application.payees import NewAlias, PayeeKind
 from transaction_classification.application.reading import MAX_VALUE_LENGTH, RowProblem
 from transaction_classification.application.review import OpenRow
 from transaction_classification.application.session import (
     CategoryNamesState,
     HistoryState,
+    ProposalsState,
     Session,
 )
 from transaction_classification.core.categories import CategoryKind
+from transaction_classification.core.payees import TextMatch
+from transaction_classification.core.types import Direction, TransactionType
 from transaction_classification.core.values import ValueProblem
 
 # Of each list for one account. The counts are always complete.
 MOST_SHOWN = 100
 # Category names. A budget has some dozens of them.
 MOST_NAMES = 1000
+MOST_PAYEES = 1000
 
 
 class HistoryAccountAnswer(BaseModel):
@@ -187,6 +202,136 @@ class NamesToChoose(BaseModel):
     choices: Annotated[list[NameToChoose], Field(max_length=MOST_NAMES)]
 
 
+class TextToLearn(BaseModel):
+    """An identifying text. The approval sends it back as it is here."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    match: TextMatch
+    text: Annotated[str, Field(max_length=MAX_VALUE_LENGTH)]
+    # null: for all banks, because the account has no bank name.
+    institution: Annotated[str, Field(max_length=MAX_VALUE_LENGTH)] | None
+
+
+class ProposedTextAnswer(BaseModel):
+    """A text that would identify the payee, and the names of the bank that it is for."""
+
+    text: TextToLearn
+    names: list[str]
+    rows: int
+    # Only for a start: the first other names without a payee that it would fit too.
+    also_fits: list[str]
+    also_fits_not_shown: int
+
+
+class ProposedChoiceAnswer(BaseModel):
+    """What the budget says about money in one direction."""
+
+    direction: Direction
+    # Entries of the budget, also those that no bank file covers.
+    entries: int
+    # null, except if a choice is proposed.
+    type: TransactionType | None
+    category_id: str | None
+    # Why no choice is proposed. null: it is. With "decide", the user can choose a category.
+    reason: NoChoice | None
+
+
+class CategoryOfPayeeAnswer(BaseModel):
+    """A category that the budget has for a payee, but that is not enough for "always"."""
+
+    category_id: str
+    # Entries of the budget, also those that no bank file covers.
+    entries: int
+
+
+class ProposalAnswer(BaseModel):
+    """What could be saved for one payee of the budget."""
+
+    name: str
+    # null: a new payee.
+    payee_id: str | None
+    kind: PayeeKind
+    ask_each_time: bool
+    # Matched bank rows.
+    rows: int
+    texts: list[ProposedTextAnswer]
+    choices: list[ProposedChoiceAnswer]
+    # Possible categories to add, the most used first. They make no row ready.
+    categories: list[CategoryOfPayeeAnswer]
+
+
+class NameNotUsedAnswer(BaseModel):
+    """A name of the bank for which nothing is proposed."""
+
+    name: str
+    # Empty: the account has no bank name.
+    institution: str
+    rows: int
+    reason: NoText
+    # What the budget calls it.
+    payees: list[str]
+
+
+class ProposalsAnswer(BaseModel):
+    """What could be learned from the budget, the payees with the most rows first."""
+
+    revision: int
+    payees: list[ProposalAnswer]
+    payees_not_shown: int
+    names_not_used: list[NameNotUsedAnswer]
+    names_not_used_not_shown: int
+    # Matched rows about cash. Their payee is found by its kind.
+    cash_rows: int
+    # There are such rows, but no payee of that kind. The user has to add it.
+    cash_payee_missing: bool
+    # Category names without a choice so far. Their entries teach no category yet.
+    category_names_not_decided: int
+    files_not_counted: int
+
+
+class ChoiceToApprove(BaseModel):
+    """A category for all later rows of the payee in one direction. The type follows from it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    direction: Direction
+    category_id: str
+
+
+class PayeeToApprove(BaseModel):
+    """What to save for one payee. A new one needs a kind and a text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    kind: PayeeKind | None = None
+    # null: as usual for the kind, or as the bank's layout says.
+    ask_each_time: Annotated[bool, Field(strict=True)] | None = None
+    texts: Annotated[list[TextToLearn], Field(max_length=MAX_ALIASES)] = []
+    choices: Annotated[list[ChoiceToApprove], Field(max_length=2)] = []
+    # The possible categories to add, of those that were proposed.
+    category_ids: CategoryIds = []
+
+
+class Approval(BaseModel):
+    """The payees that the user approves. All others stay proposals."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    payees: Annotated[list[PayeeToApprove], Field(min_length=1, max_length=MOST_PAYEES)]
+
+
+class LearnedAnswer(RowChangesAnswer):
+    """What was saved, and what that did to the open rows."""
+
+    revision: int
+    new_payees: int
+    texts: int
+    choices: int
+    possible_categories: int
+
+
 def history_routes(session: Session) -> APIRouter:
     """Return the addresses for the open export."""
     routes = APIRouter()
@@ -219,6 +364,38 @@ def history_routes(session: Session) -> APIRouter:
         """Remember these choices instead of all others, and save the new categories."""
         choices = [WantedChoice(**dict(one)) for one in wanted.choices]
         return _names(session.choose_category_names(choices, revision_in(if_match)), response)
+
+    @routes.get("/session/history/proposals")
+    def get_proposals(response: Response) -> ProposalsAnswer:
+        """Return what the program could learn. Saves nothing."""
+        return _proposals(session.proposals(), response)
+
+    @routes.post("/session/history/approval")
+    def approve(
+        approval: Approval, if_match: Annotated[str, Header()], response: Response
+    ) -> LearnedAnswer:
+        """Save the approved payees, texts and choices, or nothing."""
+        wanted = [
+            WantedPayee(
+                one.name,
+                one.kind,
+                one.ask_each_time,
+                tuple(NewAlias(**dict(text)) for text in one.texts),
+                tuple((choice.direction, choice.category_id) for choice in one.choices),
+                tuple(one.category_ids),
+            )
+            for one in approval.payees
+        ]
+        done = session.approve(wanted, revision_in(if_match))
+        response.headers["ETag"] = revision_out(done.revision)
+        return LearnedAnswer(
+            **asdict(done.rows),
+            revision=done.revision,
+            new_payees=done.new_payees,
+            texts=done.texts,
+            choices=done.choices,
+            possible_categories=done.possible_categories,
+        )
 
     return routes
 
@@ -259,6 +436,53 @@ def _names(state: CategoryNamesState, response: Response) -> CategoryNamesAnswer
             for one in state.names[:MOST_NAMES]
         ],
         names_not_shown=max(0, len(state.names) - MOST_NAMES),
+    )
+
+
+def _proposals(state: ProposalsState, response: Response) -> ProposalsAnswer:
+    response.headers["ETag"] = revision_out(state.revision)
+    found = state.content
+    return ProposalsAnswer(
+        revision=state.revision,
+        payees=[_proposal(one) for one in found.payees[:MOST_PAYEES]],
+        payees_not_shown=max(0, len(found.payees) - MOST_PAYEES),
+        names_not_used=[
+            NameNotUsedAnswer.model_validate(one, from_attributes=True)
+            for one in found.names_not_used[:MOST_SHOWN]
+        ],
+        names_not_used_not_shown=max(0, len(found.names_not_used) - MOST_SHOWN),
+        cash_rows=found.cash_rows,
+        cash_payee_missing=found.cash_payee_missing,
+        category_names_not_decided=state.names_not_decided,
+        files_not_counted=state.files_not_counted,
+    )
+
+
+def _proposal(one: Proposal) -> ProposalAnswer:
+    return ProposalAnswer(
+        name=one.name,
+        payee_id=one.payee.id if one.payee else None,
+        kind=one.kind,
+        ask_each_time=one.ask_each_time,
+        rows=one.rows,
+        texts=[
+            ProposedTextAnswer(
+                text=TextToLearn.model_validate(text.text, from_attributes=True),
+                names=list(text.names),
+                rows=text.rows,
+                also_fits=list(text.also_fits[:MOST_SHOWN]),
+                also_fits_not_shown=max(0, len(text.also_fits) - MOST_SHOWN),
+            )
+            for text in one.texts
+        ],
+        choices=[
+            ProposedChoiceAnswer.model_validate(choice, from_attributes=True)
+            for choice in one.choices
+        ],
+        categories=[
+            CategoryOfPayeeAnswer.model_validate(some, from_attributes=True)
+            for some in one.categories
+        ],
     )
 
 

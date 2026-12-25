@@ -543,6 +543,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/history/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Proposals
+         * @description Return what the program could learn. Saves nothing.
+         */
+        get: operations["get_proposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/history/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description Save the approved payees, texts and choices, or nothing.
+         */
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/rows": {
         parameters: {
             query?: never;
@@ -793,6 +833,14 @@ export interface components {
             /** Institution */
             institution?: string | null;
         };
+        /**
+         * Approval
+         * @description The payees that the user approves. All others stay proposals.
+         */
+        Approval: {
+            /** Payees */
+            payees: components["schemas"]["PayeeToApprove"][];
+        };
         BankCategoryName: string;
         BankName: string;
         /**
@@ -927,6 +975,16 @@ export interface components {
             names_not_shown: number;
         };
         /**
+         * CategoryOfPayeeAnswer
+         * @description A category that the budget has for a payee, but that is not enough for "always".
+         */
+        CategoryOfPayeeAnswer: {
+            /** Category Id */
+            category_id: string;
+            /** Entries */
+            entries: number;
+        };
+        /**
          * CategoryReason
          * @description Why a row has a suggested category, or why it has none. A code never changes its meaning.
          * @enum {string}
@@ -1036,6 +1094,15 @@ export interface components {
         ChoiceTakenBack: {
             /** Revision */
             revision: number;
+        };
+        /**
+         * ChoiceToApprove
+         * @description A category for all later rows of the payee in one direction. The type follows from it.
+         */
+        ChoiceToApprove: {
+            direction: components["schemas"]["Direction"];
+            /** Category Id */
+            category_id: string;
         };
         /**
          * ChoiceToRemember
@@ -1531,6 +1598,28 @@ export interface components {
             definition: components["schemas"]["ImportProfile"];
         };
         /**
+         * LearnedAnswer
+         * @description What was saved, and what that did to the open rows.
+         */
+        LearnedAnswer: {
+            /** Rows Back To Review */
+            rows_back_to_review: number;
+            /** Became Ready */
+            became_ready: number;
+            /** Back Because */
+            back_because: components["schemas"]["ChoiceEffect"][];
+            /** Revision */
+            revision: number;
+            /** New Payees */
+            new_payees: number;
+            /** Texts */
+            texts: number;
+            /** Choices */
+            choices: number;
+            /** Possible Categories */
+            possible_categories: number;
+        };
+        /**
          * LeftCategoryAnswer
          * @description A mapped category that stays at the old bank, because the new one has another for it.
          */
@@ -1631,6 +1720,21 @@ export interface components {
             category_id: string | null;
         };
         /**
+         * NameNotUsedAnswer
+         * @description A name of the bank for which nothing is proposed.
+         */
+        NameNotUsedAnswer: {
+            /** Name */
+            name: string;
+            /** Institution */
+            institution: string;
+            /** Rows */
+            rows: number;
+            reason: components["schemas"]["NoText"];
+            /** Payees */
+            payees: string[];
+        };
+        /**
          * NameThatFitsAnswer
          * @description A name that a tried text fits.
          */
@@ -1695,6 +1799,18 @@ export interface components {
             /** Choices */
             choices: components["schemas"]["NameToChoose"][];
         };
+        /**
+         * NoChoice
+         * @description Why no "always" choice is proposed. A code never changes its meaning.
+         * @enum {string}
+         */
+        NoChoice: "decide" | "asks_each_time" | "exists" | "no_bank_row" | "name_not_decided" | "no_category" | "several_categories" | "too_few" | "archived" | "does_not_suit";
+        /**
+         * NoText
+         * @description Why nothing is proposed for a name of the bank. A code never changes its meaning.
+         * @enum {string}
+         */
+        NoText: "several_payees" | "other_payee" | "switched_off" | "empty" | "wrong_name";
         /**
          * NotClearAnswer
          * @description Equal rows and entries of one day. Nobody can tell which belongs to which.
@@ -1893,6 +2009,32 @@ export interface components {
             category_ids: string[];
         };
         /**
+         * PayeeToApprove
+         * @description What to save for one payee. A new one needs a kind and a text.
+         */
+        PayeeToApprove: {
+            /** Name */
+            name: string;
+            kind?: components["schemas"]["PayeeKind"] | null;
+            /** Ask Each Time */
+            ask_each_time?: boolean | null;
+            /**
+             * Texts
+             * @default []
+             */
+            texts: components["schemas"]["TextToLearn"][];
+            /**
+             * Choices
+             * @default []
+             */
+            choices: components["schemas"]["ChoiceToApprove"][];
+            /**
+             * Category Ids
+             * @default []
+             */
+            category_ids: string[];
+        };
+        /**
          * PayeeToChange
          * @description What to change. Whatever is left out stays as it is.
          */
@@ -1975,6 +2117,79 @@ export interface components {
             types: components["schemas"]["TypeCount"][];
             /** Patterns */
             patterns: components["schemas"]["PatternUseAnswer"][];
+        };
+        /**
+         * ProposalAnswer
+         * @description What could be saved for one payee of the budget.
+         */
+        ProposalAnswer: {
+            /** Name */
+            name: string;
+            /** Payee Id */
+            payee_id: string | null;
+            kind: components["schemas"]["PayeeKind"];
+            /** Ask Each Time */
+            ask_each_time: boolean;
+            /** Rows */
+            rows: number;
+            /** Texts */
+            texts: components["schemas"]["ProposedTextAnswer"][];
+            /** Choices */
+            choices: components["schemas"]["ProposedChoiceAnswer"][];
+            /** Categories */
+            categories: components["schemas"]["CategoryOfPayeeAnswer"][];
+        };
+        /**
+         * ProposalsAnswer
+         * @description What could be learned from the budget, the payees with the most rows first.
+         */
+        ProposalsAnswer: {
+            /** Revision */
+            revision: number;
+            /** Payees */
+            payees: components["schemas"]["ProposalAnswer"][];
+            /** Payees Not Shown */
+            payees_not_shown: number;
+            /** Names Not Used */
+            names_not_used: components["schemas"]["NameNotUsedAnswer"][];
+            /** Names Not Used Not Shown */
+            names_not_used_not_shown: number;
+            /** Cash Rows */
+            cash_rows: number;
+            /** Cash Payee Missing */
+            cash_payee_missing: boolean;
+            /** Category Names Not Decided */
+            category_names_not_decided: number;
+            /** Files Not Counted */
+            files_not_counted: number;
+        };
+        /**
+         * ProposedChoiceAnswer
+         * @description What the budget says about money in one direction.
+         */
+        ProposedChoiceAnswer: {
+            direction: components["schemas"]["Direction"];
+            /** Entries */
+            entries: number;
+            type: components["schemas"]["TransactionType"] | null;
+            /** Category Id */
+            category_id: string | null;
+            reason: components["schemas"]["NoChoice"] | null;
+        };
+        /**
+         * ProposedTextAnswer
+         * @description A text that would identify the payee, and the names of the bank that it is for.
+         */
+        ProposedTextAnswer: {
+            text: components["schemas"]["TextToLearn"];
+            /** Names */
+            names: string[];
+            /** Rows */
+            rows: number;
+            /** Also Fits */
+            also_fits: string[];
+            /** Also Fits Not Shown */
+            also_fits_not_shown: number;
         };
         /**
          * ReasonCount
@@ -2354,6 +2569,17 @@ export interface components {
          */
         TextMatch: "exact" | "prefix";
         /**
+         * TextToLearn
+         * @description An identifying text. The approval sends it back as it is here.
+         */
+        TextToLearn: {
+            match: components["schemas"]["TextMatch"];
+            /** Text */
+            text: string;
+            /** Institution */
+            institution: string | null;
+        };
+        /**
          * TextToTry
          * @description An identifying text that is not saved.
          */
@@ -2553,7 +2779,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -4528,6 +4754,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryNamesAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_proposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalsAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedAnswer"];
                 };
             };
             /** @description The program refused the request */

@@ -245,7 +245,7 @@ The form asks "What was this for?" with the answers in Taxonomy Design §6.3, an
 
 **A default saves typing (owner decision, OD-38).** For a payee that is asked about each time, the correction offers "just this one" and "use as default" instead of "always". Later rows arrive with the default filled in and the status Needs review. The user accepts it with one key or click, or picks something else. Picking something else changes only this row; the default stays until the user sets a new one. "Confirm many" includes such a row only if the user selected it.
 
-**Learning from an existing budget (FR-038):** propose an "always" choice when a payee has at least two past transactions in one direction and all have the same category. The user approves the list ([Export Design](Transaction_Classification_Export_Design.md) §6).
+**Learning from an existing budget (FR-038):** propose an "always" choice when a payee has at least two past transactions in one direction and all have the same category. For a vague category name, the user decides payee by payee. The user approves the list ([Export Design](Transaction_Classification_Export_Design.md) §6).
 
 ### 8.2 Suggestions
 

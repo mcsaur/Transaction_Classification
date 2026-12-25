@@ -1,6 +1,7 @@
 """Recognizes the payee of a transaction by identifying texts (Engine Design, section 5.1)."""
 
 import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -93,7 +94,29 @@ def continues(name: str, start: str) -> bool:
     if not start or not name.startswith(start) or name == start:
         return False
     before, after = start[-1], name[len(start)]
-    return not (before.isalpha() and after.isalpha()) and not (before.isdigit() and after.isdigit())
+    cuts_word = _is_letter(before) and _is_letter(after)
+    return not cuts_word and not (before.isnumeric() and after.isnumeric())
+
+
+def _is_letter(character: str) -> bool:
+    """Say whether this is a letter or a mark that belongs to the letter before it."""
+    return character.isalpha() or unicodedata.category(character).startswith("M")
+
+
+def shared_start(names: Sequence[str]) -> str | None:
+    """Return the longest start of all names that ends with a whole word or number, or None.
+
+    The names are simplified. The last word of a name that the bank cut short is not a whole word
+    if another name continues it.
+    """
+    first, last = min(names), max(names)  # what these two share, all others share too
+    start = first[: next((n for n, one in enumerate(first) if last[n : n + 1] != one), len(first))]
+    while len(start) >= SHORTEST_PREFIX:
+        is_whole = all(name == start or continues(name, start) for name in names)
+        if (_is_letter(start[-1]) or start[-1].isnumeric()) and is_whole:
+            return start
+        start = start[:-1]
+    return None
 
 
 class PayeeOutcome(StrEnum):
