@@ -73,6 +73,18 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 | File names | Shown as text, never used as a path |
 | Shared bank layouts, target profiles and rules | Checked against a schema, previewed, cannot contain code |
 
+### 5.1 Looking up a store
+
+The button "Look up" (M4-05) is the only place where something from a bank row can reach the internet, and only through the user's browser (OD-33, owner decision, 2026-12-25).
+
+- **Nothing is looked up automatically.** The program itself sends nothing to the internet. The browser opens the search only when the user asks for it.
+- **The user sees the search words first,** in a field, and can change them. They start as the cleaned name. The program never adds the amount, date, account, bank or original text of the bank.
+- **No button** for people, for payees that are asked about each time, or for rows whose layout suggests a person.
+- **The search opens in a new tab without a referrer,** so the search engine does not learn where it came from, and its page cannot reach the program's page.
+- **The address of the search engine is in one place** in the code. Choosing another one can follow in P2.
+
+The search engine still learns the search words and the internet address of the user, and the browser can keep the search in its history.
+
 ## 6. Threats
 
 | ID | Threat | Main control |
@@ -88,7 +100,7 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 | T09 | A dependency or release is compromised | Lock files, scans, pinned CI actions, checksums for releases |
 | T10 | An AI experiment sends data away or follows text in a bank row (P2) | Local only, no tools, checked output, off by default |
 | T11 | Shared settings reveal private payees | Safe selection by default and a preview of every field |
-| T12 | Looking up a store tells a search engine where someone shops | Only on request, one name at a time, shown before it is sent; not offered for people |
+| T12 | Looking up a store tells a search engine where someone shops | §5.1: only on request, one name at a time, shown before it is sent and can be changed; no referrer; not offered for people |
 
 ## 7. Settings file and copies
 
@@ -128,7 +140,7 @@ Off unless the user installs a local model. The program sends only the cleaned p
 | SEC-10 | Shared profile with unknown fields or code | Refused |
 | SEC-11 | Export settings for sharing | No payee or account unless chosen |
 | SEC-12 | Model answers with an unknown category or follows text in a row (P2) | Ignored; the row goes to review |
-| SEC-13 | Look up a store with a name, city and amount in the row; try it on a payment to a person | The search holds the cleaned store name only; nothing is sent before the button is pressed; no button for people |
+| SEC-13 | Look up a store with a name, city and amount in the row; try it on a payment to a person | The search words start as the cleaned store name only and can be changed; nothing is sent before the user starts the search; no referrer; no button for people, for payees that are asked about each time, or for rows whose layout suggests a person |
 | SEC-14 | Read the file with the port and secret as another user; use an old secret after a restart | Refused |
 
 SEC-01 to SEC-07 and SEC-09 must pass before the owner uses real bank files (Roadmap, end of M5).

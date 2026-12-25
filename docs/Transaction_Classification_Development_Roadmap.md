@@ -97,7 +97,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M4-02 | "Always for this payee", in five parts: 1. saving the choices, with merging and deleting (**done**), 2. rows that are ready or filled in, with the reason (**done**), 3. saving payee, text and choice with a correction, and undo (**done**), 4. the form (**done**), 5. the choices on the Payees page (**done**). **Done.** See the notes below | CE-23, CE-28, DB-05, CE-14: next month's rows are ready, or have the default filled in. "A rule still wins" in CE-23 is tested with M6-01. Merging a category also moves the "always" choices, and the question before it counts them (DB-04) |
 | M4-03 | **Done.** People and refunds, in four parts: 1. the original category of a refund (**done**), then the earlier purchases to choose from (**done**), 2. the question what a payment from or to a person was for (**done**), 3. layouts that say "ask each time", for checks deposited by phone and payments between people (**done**), 4. layouts that suggest the kind of a new payee (**done**) | FIN-27, FIN-28 |
 | M4-04 | Learn from an existing budget, in seven parts: 1. opening the export, with a layout for MMEX (**done**), 2. matching the rows (**done**), 3. category names (**done**), 4. proposals and approval (**done**), 5. the page, in four pull requests: a. opening the export and what matches (**done**), b. category names (**done**), c. proposals and approval, with a link to the place for the cash payee if one is missing (**done**), d. another name for a new payee, and remembering in memory what the user left out (**done**), 6. replay, in two pull requests: a. the calculation and its API (**done**), b. the page (**done**), 7. exports of other programs, in three pull requests: a. reading them, with two amount columns, a column for the main category and transfers without a type (**done**), b. saving their layouts and trying them on an open export, with the number of entries that count as transfers (**done**), c. the mapping screen (**done**). The rules are in Export Design §6 | CE-26, 27; FIN-22. The replay with real files (CE-27) waits until the tests before real bank files pass (§7) |
-| M4-05 | Look up a store: a button that opens a web search | SEC-13 |
+| M4-05 | Look up a store: a button that opens a web search, as decided in OD-33 (Security §5.1). **Comes right after M5** (owner, 2026-12-25) | SEC-13 |
 
 **Notes for M4-01** (owner, 2026-12-23):
 
@@ -152,10 +152,19 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M5-01 | Transfers between own accounts. A row that the user filed under Transfer:Friends is never paired as one, with a test (owner, 2026-12-24) | FIN-21, FIN-24 |
-| M5-02 | Target profiles, export check and choice of dates. A confirmed row before a changeover date that was set later is not exported either | TGT-01 to 05; FIN-12, 32, 33 (stopping the export), 34; API-07 |
+| M5-01 | Transfers between own accounts, in four parts: 1. the rules and the numbers (**done**), 2. decisions in the session and the API, with undo, 3. the review shows a pair as one line, 4. the same changeover date for all accounts. A row that the user filed under Transfer:Friends is never paired as one, with a test (owner, 2026-12-24). See the notes below | FIN-21, FIN-24, FIN-34 |
+| M5-02 | Target profiles, export check and choice of dates. A confirmed row before a changeover date that was set later is not exported either. The export check lists all waiting transfers with their number and their total for each currency | TGT-01 to 05; FIN-12, 32, 33 (stopping the export); API-07 |
 | M5-03 | QIF and CSV writers, with the profiles `mmex-qif`, `mmex-csv` and `general-csv` | FIN-23, 25; SEC-07. The export check notices if two categories get the same name in the file, for example `A/B` and `A-B` when a slash becomes a hyphen, and names both |
 | M5-04 | Import steps in the page, and a recorded MMEX test of the real output | Testing Strategy §8 |
+
+**Notes for M5-01** (owner, 2026-12-25). The rules are in Export Design §4.
+
+- **A pair is one line in the review** (part 3), with both dates if they differ, and is confirmed with one click for both sides. It is ready only if both rows are ready because of an "always" choice.
+- **A warning** when the user rejects a pair or writes it as ordinary rows (part 3), because this is not remembered and a later export could add it a second time.
+- **A row that waits** (parts 2 and 3): the user names the other account, writes the row anyway after a warning, or says that the other account is not in this program. Then it becomes an ordinary entry with a payee and a category. No waiting row is left out silently.
+- **The changeover date** (part 4): when the user sets it for one account, the page offers to use the same date for the others.
+- **Transfer:Own Accounts** is found by its fixed key (part 2).
+- **Cash, rebates of machine fees and payments to people never wait** (part 1, **done**; Export Design §4). Card payments do. Remembering the other account comes later (§10).
 
 **Before real bank files are used:** SEC-01 to 07 and SEC-09 pass, and the first import goes into a copy of the database.
 
@@ -186,6 +195,8 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Small improvement: a link to a payee opens its own entry on the page Payees, not just the page. First for "Test with your past"; other pages can use it too | P1 | FR-008 |
 | M11: AI experiments. Compare a conventional classifier, embeddings and a small local model with the simple methods | P2 | FR-024 to 026 |
 | M12: splits, command line, more formats, industry codes | P2 | FR-021, 027, 028, 032 |
+| Remember the other account for a payee, so that a monthly card payment does not wait each time. A setting of its own, saved only if the user chooses it (owner, 2026-12-25) | P1 | FR-015 |
+| Small improvement: choose the search engine for "Look up" (OD-33) | P2 | FR-042 |
 | M13: public demo. Invented files only, no login, nothing kept; opening other files is switched off | P2 | Only after OD-39 |
 | M14: hosted mode for several people. Login through an identity provider, PostgreSQL, HTTPS, privacy duties, sessions across several processes | P2 | Only after OD-39; new requirements, because FR-022, NFR-09 and NFR-12 stay withdrawn |
 
@@ -231,4 +242,5 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M4-05.
+1. M5, starting with M5-01.
+2. M4-05, right after M5 (owner, 2026-12-25).
