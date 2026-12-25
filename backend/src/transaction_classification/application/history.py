@@ -136,6 +136,7 @@ class CategoryUse:
     # Parts of the rows. They say what kind of category it probably is.
     transfers: int
     money_in: int
+    money_out: int
 
 
 @dataclass(frozen=True)
@@ -304,6 +305,7 @@ def _categories(parts: Sequence[_Part]) -> tuple[CategoryUse, ...]:
             len(rows),
             transfers=sum(one.is_transfer for one in rows),
             money_in=sum(one.amount > 0 for one in rows),
+            money_out=sum(one.amount < 0 for one in rows),
         )
         for key, rows in by_key.items()
     )

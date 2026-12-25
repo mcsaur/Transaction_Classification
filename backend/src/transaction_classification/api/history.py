@@ -153,7 +153,8 @@ class CategoryNameAnswer(BaseModel):
     # Why it cannot be added as it is. null: it can.
     cannot_add: CannotAdd | None
     # The kind that a new one probably has. If it is fixed, the category above it has it already.
-    kind: CategoryKind
+    # null: the rows do not say it, so the user has to choose.
+    kind: CategoryKind | None
     kind_is_fixed: bool
     # The name of the category above it, if that would be added too.
     also_adds: str | None

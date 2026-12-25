@@ -908,7 +908,7 @@ export interface components {
             choice: components["schemas"]["NameChoiceAnswer"] | null;
             suggested: components["schemas"]["NameChoiceAnswer"] | null;
             cannot_add: components["schemas"]["CannotAdd"] | null;
-            kind: components["schemas"]["CategoryKind"];
+            kind: components["schemas"]["CategoryKind"] | null;
             /** Kind Is Fixed */
             kind_is_fixed: boolean;
             /** Also Adds */

@@ -3,17 +3,23 @@
 The choices exist only in memory, like the export. Only new categories are saved.
 """
 
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 from transaction_classification.application.categories import Category, NewPath
 from transaction_classification.application.history import CategoryUse, NameKey, name_key
+from transaction_classification.application.history_matches import Match
 from transaction_classification.core.categories import (
     LONGEST_NAME,
     CategoryKind,
     has_forbidden_character,
 )
+from transaction_classification.core.types import TransactionType
+
+# In percent: from how many rows in one direction a category is probably income or spending.
+CLEAR_DIRECTION = 70
 
 
 class NameAction(StrEnum):
@@ -78,7 +84,8 @@ class NameInBudget:
     # None: it can be added.
     cannot_add: CannotAdd | None
     # The kind that a new one probably has, or has to have, because the one above it exists.
-    kind: CategoryKind
+    # None: its rows do not say it.
+    kind: CategoryKind | None
     kind_is_fixed: bool
     # The category above it that would be added too.
     also_adds: str | None = field(repr=False)
@@ -86,6 +93,7 @@ class NameInBudget:
 
 def names_in_budget(
     uses: Sequence[CategoryUse],
+    matches: Iterable[Match],
     categories: Sequence[Category],
     choices: Mapping[NameKey, NameChoice],
     placeholders: Sequence[str],
@@ -93,7 +101,7 @@ def names_in_budget(
     """Return the names of the export, the most frequent first."""
     saved = _by_key(categories)
     ignored = {name_key(one) for one in placeholders}
-    kinds = _probable_kinds(uses)
+    kinds = _probable_kinds(uses, matches)
     found = []
     for use in uses:
         same = saved.get(use.key)
@@ -176,19 +184,35 @@ def _why_not(name: str, same: Category | None, above: Category | None) -> Cannot
     return CannotAdd.ARCHIVED if above is not None and not above.is_active else None
 
 
-def _probable_kinds(uses: Sequence[CategoryUse]) -> dict[str, CategoryKind]:
-    """Return a kind for each main category, because those below it have the same one."""
-    rows: dict[str, list[int]] = {}
+def _probable_kinds(
+    uses: Sequence[CategoryUse], matches: Iterable[Match]
+) -> dict[str, CategoryKind | None]:
+    """Return a kind for each main category, because those below it have the same one.
+
+    None: the rows do not say it. The words of a name are not used: it can be in any language.
+    """
+    of_bank: dict[str, Counter[bool]] = {}
+    for one in matches:
+        if one.entry.category is not None:
+            is_transfer = (
+                one.row.transaction.type_decision.type is TransactionType.TRANSFER_CANDIDATE
+            )
+            of_bank.setdefault(name_key(one.entry.category)[0], Counter())[is_transfer] += 1
+    by_main: dict[str, list[CategoryUse]] = {}
     for use in uses:
-        counted = rows.setdefault(use.key[0], [0, 0, 0])
-        counted[0] += use.rows
-        counted[1] += use.transfers
-        counted[2] += use.money_in
-    kinds = {}
-    for main, (all_rows, transfers, money_in) in rows.items():
-        kinds[main] = CategoryKind.EXPENSE
-        if transfers * 2 > all_rows:
-            kinds[main] = CategoryKind.TRANSFER
-        elif money_in * 2 > all_rows:
-            kinds[main] = CategoryKind.INCOME
-    return kinds
+        by_main.setdefault(use.key[0], []).append(use)
+    return {
+        main: _probable_kind(some, of_bank.get(main, Counter())) for main, some in by_main.items()
+    }
+
+
+def _probable_kind(uses: Sequence[CategoryUse], of_bank: Counter[bool]) -> CategoryKind | None:
+    rows = sum(use.rows for use in uses)
+    # Not everyone enters transfers as such, so the bank rows count too.
+    if of_bank[True] > of_bank[False] or sum(use.transfers for use in uses) * 2 > rows:
+        return CategoryKind.TRANSFER
+    if sum(use.money_in for use in uses) * 100 >= rows * CLEAR_DIRECTION:
+        return CategoryKind.INCOME
+    if sum(use.money_out for use in uses) * 100 >= rows * CLEAR_DIRECTION:
+        return CategoryKind.EXPENSE
+    return None

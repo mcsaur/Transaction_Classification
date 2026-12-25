@@ -739,6 +739,7 @@ class Session:
             state = self.history()
             names = names_in_budget(
                 state.content.categories,
+                [match for account in state.matches for match in account.matches],
                 self._settings.categories(),
                 self._name_choices,
                 state.file.layout.columns.category.placeholders,

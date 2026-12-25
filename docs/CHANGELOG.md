@@ -6,7 +6,7 @@ Third part of M4-04: the category names of the budget. There is no page for it y
 
 - For each name, the user chooses an existing category, a new one with a kind, "ignore", or to decide payee by payee. Nothing is chosen or added before that. The same name and placeholders such as `Unknown` have a suggestion.
 - Names that cannot be added as they are say why. A missing main category is added too.
-- New in Export Design §6: which rows count, how the kind is suggested, and that the choices are kept only in memory.
+- New in Export Design §6: which rows count, how the kind is suggested (also from the matched bank rows; owner decision), and that the choices are kept only in memory.
 - New in history layouts: `placeholders` (Import Profiles §7.1).
 - New in the API: `/session/history/category-map`, and the codes `WRONG_CATEGORY_NAME` and `NAME_CANNOT_BE_ADDED`.
 

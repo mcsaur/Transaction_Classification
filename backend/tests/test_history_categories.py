@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from .test_history import HISTORY
-from .test_history_matches import BUDGET, entry
+from .test_history_matches import BUDGET, entry, open_both
 from .test_session_api import PATH, at, new_account
 
 NAMES = f"{HISTORY}/category-map"
@@ -146,6 +146,7 @@ def test_the_kind_is_suggested_for_a_main_category_and_all_below_it(page: TestCl
         entry(1, "03", "Work", IN, category="Income:Salary")
         + entry(2, "03", "Work", IN, category="Income:Salary")
         + entry(3, "03", "Two", OUT, kind="Transfer", category="Moved")
+        + entry(4, "03", "Work", IN, category="Income:Salary")
     )
     names = open_budget(page, "Income:Correction", "Food:Snacks", "Savings:House", more=more)
 
@@ -214,10 +215,72 @@ def test_a_category_below_another_one_is_no_main_category(page: TestClient) -> N
     ]
 
 
-@pytest.mark.parametrize(("money_in", "kind"), [(1, "expense"), (2, "expense"), (3, "income")])
-def test_some_refunds_do_not_make_an_income(page: TestClient, money_in: int, kind: str) -> None:
-    more = "".join(entry(day, "03", "Shop", IN, category="Clothes") for day in range(money_in))
-    assert open_budget(page, "Clothes", "Clothes", more=more)["Clothes"]["kind"] == kind
+@pytest.mark.parametrize(
+    ("money_in", "money_out", "kind"),
+    [
+        (0, 1, "expense"),
+        (3, 7, "expense"),
+        (4, 7, None),
+        (5, 5, None),
+        (7, 4, None),
+        (7, 3, "income"),
+    ],
+)
+def test_the_kind_needs_a_clear_direction(
+    page: TestClient, money_in: int, money_out: int, kind: str | None
+) -> None:
+    rows = [IN] * money_in + [OUT] * money_out
+    more = "".join(
+        # The direction counts for a main category together with those below it.
+        entry(number, "03", "Shop", amount, category=("Clothes", "Clothes:Shoes")[number % 2])
+        for number, amount in enumerate(rows)
+    )
+    names = open_budget(page, more=more)
+
+    assert {one["kind"] for one in names.values()} == {kind}
+    assert not any(one["kind_is_fixed"] for one in names.values())
+
+
+E_TRANSFER, SHOP = "INTERAC E-TRANSFER", "INVENTED SHOP"
+
+
+@pytest.mark.parametrize(
+    ("texts", "kind"),
+    [
+        # The budget calls all of them ordinary, and most bring money in.
+        ([E_TRANSFER, E_TRANSFER, E_TRANSFER], "transfer"),
+        ([E_TRANSFER, E_TRANSFER, SHOP], "transfer"),
+        ([E_TRANSFER, SHOP, SHOP], "income"),
+        ([E_TRANSFER, SHOP], "income"),  # half of them is not most
+        # Only matched bank rows count, not all rows of the export.
+        ([E_TRANSFER], "transfer"),
+        ([], "income"),
+    ],
+)
+def test_possible_transfers_of_the_bank_count_too(
+    page: TestClient, texts: list[str], kind: str
+) -> None:
+    amounts = ["-20.00", "30.00", "40.00", "50.00"]
+    budget = "".join(
+        entry(number, "04", "Two", amount, category=("Moved", "Moved:House")[number % 2])
+        for number, amount in enumerate(amounts)
+    )
+    bank = "".join(
+        f"10/04/2026,{text},{amount[1:]},\n"
+        if amount[0] == "-"
+        else f"10/04/2026,{text},,{amount}\n"
+        for text, amount in zip(texts, amounts, strict=False)
+    )
+    # A bank row that the budget does not have changes nothing.
+    bank += f"10/04/2026,{E_TRANSFER},,99.00\n"
+    (found,) = open_both(page, bank, budget + entry(9, "04", "Shop", "-7.00", category="Food"))[
+        "matches"
+    ]
+    assert found["matched"] == len(texts)
+
+    names = by_name(page)
+    assert (names["Moved"]["kind"], names["Moved:House"]["kind"]) == (kind, kind)
+    assert names["Food"]["kind"] == "expense"
 
 
 def test_a_missing_category_above_is_added_once(page: TestClient) -> None:

@@ -3363,7 +3363,14 @@
             ]
           },
           "kind": {
-            "$ref": "#/components/schemas/CategoryKind"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind_is_fixed": {
             "type": "boolean",
