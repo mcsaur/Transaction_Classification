@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import uuid
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -41,6 +41,7 @@ from transaction_classification.application.categories import (
     CategoryChange,
     Merged,
     NewCategory,
+    NewPath,
     StarterCategory,
 )
 from transaction_classification.application.payee_defaults import (
@@ -687,6 +688,16 @@ class UserSettings:
         """
         with self._changing_rows() as connection:
             return CategoryTable(connection, self._user_id).add(new)
+
+    def add_category_paths(self, new: Sequence[NewPath], used: Collection[str]) -> list[Category]:
+        """Save new categories, all or nothing, and return them in the same order.
+
+        Raise UnknownCategoryError, ArchivedCategoryError, or the same errors as add_category.
+        """
+        with self._changing_rows() as connection:
+            table = CategoryTable(connection, self._user_id)
+            table.check_in_use(used)
+            return table.add_paths(new)
 
     def add_starter_categories(self, starter: Sequence[StarterCategory]) -> list[Category]:
         """Save the starter list, all or nothing. Raise CategoriesExistError if there are any."""

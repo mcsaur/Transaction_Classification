@@ -8,7 +8,7 @@
     "transaction_date": { "name": "Date", "format": "YYYY-MM-DD" },
     "account": { "name": "Account" },
     "payee": { "name": "Payee" },
-    "category": { "name": "Category" },
+    "category": { "name": "Category", "placeholders": ["Unknown"] },
     "amount": { "name": "Amount", "money_out": "negative" },
     "entry_id": { "name": "ID" },
     "entry_type": { "name": "Type", "transfer": ["Transfer"] }

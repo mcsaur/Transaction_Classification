@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.api.session import (
@@ -22,14 +22,26 @@ from transaction_classification.application.history import (
     HistoryEntry,
     HistoryProblem,
 )
+from transaction_classification.application.history_categories import (
+    CannotAdd,
+    NameAction,
+    WantedChoice,
+)
 from transaction_classification.application.history_matches import AccountMatches
-from transaction_classification.application.reading import RowProblem
+from transaction_classification.application.reading import MAX_VALUE_LENGTH, RowProblem
 from transaction_classification.application.review import OpenRow
-from transaction_classification.application.session import HistoryState, Session
+from transaction_classification.application.session import (
+    CategoryNamesState,
+    HistoryState,
+    Session,
+)
+from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.values import ValueProblem
 
 # Of each list for one account. The counts are always complete.
 MOST_SHOWN = 100
+# Category names. A budget has some dozens of them.
+MOST_NAMES = 1000
 
 
 class HistoryAccountAnswer(BaseModel):
@@ -121,6 +133,60 @@ class HistoryAnswer(BaseModel):
     files_not_counted: int
 
 
+class NameChoiceAnswer(BaseModel):
+    """What a category name becomes. It is never "add", because a new category is saved at once."""
+
+    action: NameAction
+    # Only for "use".
+    category_id: str | None
+
+
+class CategoryNameAnswer(BaseModel):
+    """A category name of the budget with everything that helps to decide about it."""
+
+    name: str
+    rows: int
+    # null: not decided yet.
+    choice: NameChoiceAnswer | None
+    # Only a suggestion. Nothing happens until it is sent as a choice.
+    suggested: NameChoiceAnswer | None
+    # Why it cannot be added as it is. null: it can.
+    cannot_add: CannotAdd | None
+    # The kind that a new one probably has. If it is fixed, the category above it has it already.
+    # null: the rows do not say it, so the user has to choose.
+    kind: CategoryKind | None
+    kind_is_fixed: bool
+    # The name of the category above it, if that would be added too.
+    also_adds: str | None
+
+
+class CategoryNamesAnswer(BaseModel):
+    """The category names of the budget, the most frequent first."""
+
+    revision: int
+    names: list[CategoryNameAnswer]
+    names_not_shown: int
+
+
+class NameToChoose(BaseModel):
+    """A choice for one name: "use" needs category_id, and "add" needs kind."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, Field(max_length=MAX_VALUE_LENGTH)]
+    action: NameAction
+    category_id: str | None = None
+    kind: CategoryKind | None = None
+
+
+class NamesToChoose(BaseModel):
+    """All choices that there should be. A name that is left out has none any more."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    choices: Annotated[list[NameToChoose], Field(max_length=MOST_NAMES)]
+
+
 def history_routes(session: Session) -> APIRouter:
     """Return the addresses for the open export."""
     routes = APIRouter()
@@ -141,6 +207,18 @@ def history_routes(session: Session) -> APIRouter:
     @routes.delete("/session/history")
     def close_history(if_match: Annotated[str, Header()], response: Response) -> SessionAnswer:
         return session_answer(session.close_history(revision_in(if_match)), response)
+
+    @routes.get("/session/history/category-map")
+    def get_category_names(response: Response) -> CategoryNamesAnswer:
+        return _names(session.category_names(), response)
+
+    @routes.put("/session/history/category-map")
+    def choose_category_names(
+        wanted: NamesToChoose, if_match: Annotated[str, Header()], response: Response
+    ) -> CategoryNamesAnswer:
+        """Remember these choices instead of all others, and save the new categories."""
+        choices = [WantedChoice(**dict(one)) for one in wanted.choices]
+        return _names(session.choose_category_names(choices, revision_in(if_match)), response)
 
     return routes
 
@@ -169,6 +247,18 @@ def _answer(state: HistoryState, response: Response) -> HistoryAnswer:
         ],
         matches=[_matches(one) for one in state.matches],
         files_not_counted=state.files_not_counted,
+    )
+
+
+def _names(state: CategoryNamesState, response: Response) -> CategoryNamesAnswer:
+    response.headers["ETag"] = revision_out(state.revision)
+    return CategoryNamesAnswer(
+        revision=state.revision,
+        names=[
+            CategoryNameAnswer.model_validate(one, from_attributes=True)
+            for one in state.names[:MOST_NAMES]
+        ],
+        names_not_shown=max(0, len(state.names) - MOST_NAMES),
     )
 
 

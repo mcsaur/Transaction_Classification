@@ -2346,6 +2346,102 @@
         }
       }
     },
+    "/session/history/category-map": {
+      "get": {
+        "summary": "Get Category Names",
+        "operationId": "get_category_names",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryNamesAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Choose Category Names",
+        "description": "Remember these choices instead of all others, and save the new categories.",
+        "operationId": "choose_category_names",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamesToChoose"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryNamesAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/session/rows": {
       "post": {
         "summary": "Find Rows",
@@ -3081,6 +3177,19 @@
         "title": "BankToTry",
         "description": "A bank name that is not saved."
       },
+      "CannotAdd": {
+        "type": "string",
+        "enum": [
+          "exists",
+          "archived",
+          "misplaced_colon",
+          "too_many_levels",
+          "forbidden_character",
+          "too_long"
+        ],
+        "title": "CannotAdd",
+        "description": "Why a name cannot become a new category. A code never changes its meaning."
+      },
       "CategoryAnswer": {
         "properties": {
           "id": {
@@ -3212,6 +3321,113 @@
         ],
         "title": "CategoryKind",
         "description": "What a category means in a budget, in the order of the page. A code never changes."
+      },
+      "CategoryNameAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameChoiceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameChoiceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cannot_add": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CannotAdd"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind_is_fixed": {
+            "type": "boolean",
+            "title": "Kind Is Fixed"
+          },
+          "also_adds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Also Adds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "rows",
+          "choice",
+          "suggested",
+          "cannot_add",
+          "kind",
+          "kind_is_fixed",
+          "also_adds"
+        ],
+        "title": "CategoryNameAnswer",
+        "description": "A category name of the budget with everything that helps to decide about it."
+      },
+      "CategoryNamesAnswer": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryNameAnswer"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "names_not_shown": {
+            "type": "integer",
+            "title": "Names Not Shown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "names",
+          "names_not_shown"
+        ],
+        "title": "CategoryNamesAnswer",
+        "description": "The category names of the budget, the most frequent first."
       },
       "CategoryReason": {
         "type": "string",
@@ -4941,6 +5157,42 @@
         "title": "MergeInto",
         "description": "The category that stays."
       },
+      "NameAction": {
+        "type": "string",
+        "enum": [
+          "use",
+          "add",
+          "ignore",
+          "per_payee"
+        ],
+        "title": "NameAction",
+        "description": "What a category name of the budget becomes. A code never changes its meaning."
+      },
+      "NameChoiceAnswer": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/NameAction"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "category_id"
+        ],
+        "title": "NameChoiceAnswer",
+        "description": "What a category name becomes. It is never \"add\", because a new category is saved at once."
+      },
       "NameThatFitsAnswer": {
         "properties": {
           "name": {
@@ -4967,6 +5219,47 @@
         ],
         "title": "NameThatFitsAnswer",
         "description": "A name that a tried text fits."
+      },
+      "NameToChoose": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Name"
+          },
+          "action": {
+            "$ref": "#/components/schemas/NameAction"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "action"
+        ],
+        "title": "NameToChoose",
+        "description": "A choice for one name: \"use\" needs category_id, and \"add\" needs kind."
       },
       "NameWithoutPayeeAnswer": {
         "properties": {
@@ -5069,6 +5362,25 @@
         ],
         "title": "NamesAnswer",
         "description": "The names in the open files that no payee has, the most frequent first."
+      },
+      "NamesToChoose": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/NameToChoose"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Choices"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "choices"
+        ],
+        "title": "NamesToChoose",
+        "description": "All choices that there should be. A name that is left out has none any more."
       },
       "NotClearAnswer": {
         "properties": {
@@ -7432,6 +7744,8 @@
           "LAYOUT_DOES_NOT_FIT",
           "FILES_ARE_OPEN",
           "HISTORY_ALREADY_OPEN",
+          "WRONG_CATEGORY_NAME",
+          "NAME_CANNOT_BE_ADDED",
           "OLD_REVISION",
           "FILE_TOO_LARGE",
           "TOO_MANY_ROWS",
