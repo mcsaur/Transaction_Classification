@@ -5,6 +5,7 @@ import {
   approveProposals,
   getProposals,
   type Learned,
+  type LeftOut,
   type PayeeToApprove,
   type Proposal,
   type Proposals,
@@ -27,17 +28,19 @@ export function useProposals() {
   });
 }
 
-/** Saves the approved payees together. The list is new when it is done. */
+/** Saves the approved payees together, and remembers what was left out. The list is new when it is done. */
 export function useApprove() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({
       payees,
+      leftOut,
       revision,
     }: {
       payees: PayeeToApprove[];
+      leftOut: LeftOut[];
       revision: number;
-    }) => approveProposals(payees, revision),
+    }) => approveProposals(payees, leftOut, revision),
     onSettled: () => {
       forgetSession(client);
       return Promise.all(
@@ -58,11 +61,13 @@ export function useApprove() {
 /** What the user changed for one payee. */
 export interface PayeeChanges {
   isTicked?: boolean;
+  /** As it was typed. Only for a new payee. */
+  name?: string;
   kind?: Proposal["kind"];
   /** Undefined: as usual for the kind. */
   asks?: boolean | undefined;
-  /** The texts (by their key) and possible categories (by their ID) that are left out. */
-  leftOut?: ReadonlySet<string>;
+  /** Whether a text (by its key) or a possible category (by its ID) is ticked. */
+  parts?: ReadonlyMap<string, boolean>;
   /** The category of the "always" choice for a direction. Empty: no choice. */
   picked?: Partial<Record<Direction, string>>;
 }
@@ -73,12 +78,16 @@ export interface ChosenPayee {
   isTicked: boolean;
   /** Whether what is selected can be saved: a payee needs a text that finds it. */
   canSave: boolean;
+  /** Another name than in the budget, which can be empty while the user types. Null: the same. */
+  newName: string | null;
   kind: Proposal["kind"];
   asks: boolean;
   texts: Text[];
   /** Empty for a payee that is asked about each time. */
   choices: { direction: Direction; category_id: string }[];
   categories: string[];
+  /** What is not suggested again until the export is closed. Null: nothing, also not before. */
+  leftOut: LeftOut | null;
 }
 
 /** Names a text on the page. */
@@ -96,60 +105,114 @@ export function canChoose({ reason }: Choice): boolean {
   return reason === null || reason === "decide";
 }
 
-/** What is selected for a payee. `isSaved`: something was left out when it was saved here. */
+/** What is selected for a payee. Without changes: what is suggested, except what was left out. */
 export function withChanges(
   one: Proposal,
   changes: PayeeChanges = {},
-  isSaved = false,
 ): ChosenPayee {
+  const name = changes.name?.trim() ?? one.budget_name;
   const kind = changes.kind ?? one.kind;
   const asks =
     changes.asks ??
     (changes.kind
       ? asksEachTime(changes.kind, one.ask_each_time)
       : one.ask_each_time);
-  const isIn = (key: string) => !changes.leftOut?.has(key);
-  const texts = one.texts.filter((text) => isIn(keyOf(text)));
-  const choices = one.choices.flatMap((choice) => {
-    const { direction } = choice;
-    const category_id = changes.picked?.[direction] ?? choice.category_id ?? "";
-    return asks || !canChoose(choice) || category_id === ""
-      ? []
-      : [{ direction, category_id }];
-  });
+  const isIn = (key: string, wasLeftOut: boolean) =>
+    changes.parts?.get(key) ?? !wasLeftOut;
+  const texts = one.texts.filter((text) => isIn(keyOf(text), text.is_left_out));
+  const possible = one.categories.filter((some) =>
+    isIn(some.category_id, some.is_left_out),
+  );
+  const picked = one.choices.filter(canChoose).map((choice) => ({
+    choice,
+    category_id:
+      changes.picked?.[choice.direction] ??
+      (choice.is_left_out ? "" : (choice.category_id ?? "")),
+  }));
+  const choices = asks
+    ? []
+    : picked
+        .filter(({ category_id }) => category_id !== "")
+        .map(({ choice: { direction }, category_id }) => ({
+          direction,
+          category_id,
+        }));
   const categories =
-    asks || kind === "person"
-      ? []
-      : one.categories.map((some) => some.category_id).filter(isIn);
+    asks || kind === "person" ? [] : possible.map((some) => some.category_id);
   const canSave =
     texts.length > 0 ||
     (one.is_recognized && choices.length + categories.length > 0);
   const isTicked =
-    canSave && (changes.isTicked ?? (!isSaved && !fitsOthers(one)));
+    canSave && (changes.isTicked ?? (!one.is_left_out && !fitsOthers(one)));
+  const leftOut: LeftOut = {
+    name: one.budget_name,
+    // Who never ticked a payee whose start fits others has not decided about it yet.
+    is_left_out:
+      changes.isTicked === undefined
+        ? one.is_left_out
+        : !changes.isTicked && !fitsOthers(one),
+    texts: one.texts
+      .filter((text) => !texts.includes(text))
+      .map(({ text }) => text),
+    // A choice that is not possible at the moment stays as it was. A category for a vague name is missing at first. Saving the payee without it decides that.
+    directions: picked
+      .filter(
+        ({ choice, category_id }) =>
+          category_id === "" &&
+          (choice.reason === null || choice.is_left_out || isTicked),
+      )
+      .map(({ choice }) => choice.direction)
+      .concat(
+        one.choices
+          .filter((choice) => choice.is_left_out && !canChoose(choice))
+          .map(({ direction }) => direction),
+      ),
+    category_ids: one.categories
+      .filter((some) => !possible.includes(some))
+      .map((some) => some.category_id),
+  };
+  const wasAllIn =
+    !one.is_left_out &&
+    ![...one.texts, ...one.choices, ...one.categories].some(
+      (part) => part.is_left_out,
+    );
+  const isAllIn =
+    !leftOut.is_left_out &&
+    leftOut.texts.length +
+      leftOut.directions.length +
+      leftOut.category_ids.length ===
+      0;
   return {
     one,
     isTicked,
     canSave,
+    newName: one.payee_id !== null || name === one.budget_name ? null : name,
     kind,
     asks,
     texts,
     choices,
     categories,
+    leftOut: isAllIn && wasAllIn ? null : leftOut,
   };
 }
 
 /** Whether leaving the page would lose something that the user did. */
-export function isChanged(now: ChosenPayee, isSaved: boolean): boolean {
-  const first = withChanges(now.one, {}, isSaved);
-  return JSON.stringify(now) !== JSON.stringify(first);
+export function isChanged(now: ChosenPayee): boolean {
+  return JSON.stringify(now) !== JSON.stringify(withChanges(now.one));
+}
+
+/** Whether saving would remember something new about what was left out, also without a payee. */
+export function leavesOutMore({ one, leftOut }: ChosenPayee): boolean {
+  return JSON.stringify(leftOut) !== JSON.stringify(withChanges(one).leftOut);
 }
 
 /** What is sent for a payee. */
 export function toApprove(chosen: ChosenPayee): PayeeToApprove {
-  const { one, kind, asks, texts, choices, categories } = chosen;
+  const { one, newName, kind, asks, texts, choices, categories } = chosen;
   return {
-    name: one.name,
+    name: one.budget_name,
     ...(one.payee_id === null && { kind, ask_each_time: asks }),
+    ...(newName !== null && { new_name: newName }),
     texts: texts.map(({ text }) => text),
     choices,
     category_ids: categories,
@@ -157,19 +220,20 @@ export function toApprove(chosen: ChosenPayee): PayeeToApprove {
 }
 
 /** The payees in the order in which they are shown. The program puts the most rows first. */
-export function inGroups(payees: Proposal[], saved: ReadonlySet<string>) {
+export function inGroups(payees: Proposal[]) {
   const groups = {
     look: [] as Proposal[],
     always: [] as Proposal[],
     others: [] as Proposal[],
     leftOut: [] as Proposal[],
   };
-  for (const one of payees) groups[groupOf(one, saved.has(one.name))].push(one);
+  for (const one of payees) groups[groupOf(one)].push(one);
   return groups;
 }
 
-function groupOf(one: Proposal, isSaved: boolean) {
-  if (isSaved) return "leftOut";
+function groupOf(one: Proposal) {
+  const first = withChanges(one);
+  if (!first.isTicked && first.leftOut !== null) return "leftOut";
   if (needsLook(one)) return "look";
   return one.choices.some(({ reason }) => reason === null)
     ? "always"
@@ -194,7 +258,10 @@ export function describeSave(ticked: ChosenPayee[]): string {
 }
 
 /** Says what was saved, and what that did to the open rows. */
-export function describeSaved(payees: number, done: Learned): string {
+export function describeSaved(ticked: ChosenPayee[], done: Learned): string {
+  if (ticked.length === 0)
+    return "What you left out is remembered until you close the export.";
+  const renamed = ticked.filter(({ newName }) => newName !== null).length;
   const parts = [
     done.new_payees > 0 && count(done.new_payees, "new payee"),
     done.texts > 0 && count(done.texts, "text"),
@@ -206,8 +273,11 @@ export function describeSaved(payees: number, done: Learned): string {
         "possible categories",
       ),
   ].filter(Boolean);
-  const saved = `${count(payees, "payee was", "payees were")} saved: ${parts.join(", ")}.`;
-  return [saved, whatRowsDid(done)].filter(Boolean).join(" ");
+  const saved = `${count(ticked.length, "payee was", "payees were")} saved: ${parts.join(", ")}.`;
+  const names =
+    renamed > 0 &&
+    `${count(renamed, "payee")} got another name. The list is at the top of the page.`;
+  return [saved, names, whatRowsDid(done)].filter(Boolean).join(" ");
 }
 
 export const MOVED: Record<Direction, string> = {
@@ -242,11 +312,23 @@ export const WHY_NO_TEXT: Record<
     "The name in the budget is empty, too long, or has unusual characters.",
 };
 
+/** Returns the places of the payees whose new names the program refused. */
+export function placesOfTakenNames(error: unknown): number[] {
+  if (!(error instanceof ApiError) || error.code !== "PAYEE_NAME_TAKEN")
+    return [];
+  return error.fields.flatMap((field) => {
+    const place = /^body\.payees\.(\d+)\.new_name$/.exec(field)?.[1];
+    return place === undefined ? [] : [Number(place)];
+  });
+}
+
 /** Says why nothing was saved. */
 export function whyNotApproved(error: unknown): string {
   switch (error instanceof ApiError && error.code) {
     case "NOT_FOUND":
       return "Nothing was saved, because the export was closed in another tab.";
+    case "PAYEE_NAME_TAKEN":
+      return "Nothing was saved, because other payees have some of the new names already. Choose other names.";
     case "UNKNOWN_CATEGORY":
     case "ARCHIVED_CATEGORY":
     case "CATEGORY_DOES_NOT_SUIT":

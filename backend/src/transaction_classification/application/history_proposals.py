@@ -84,6 +84,15 @@ class WrongProposalError(Exception):
     """What the user sent is not a part of the proposals, or something is missing."""
 
 
+class NewNamesTakenError(Exception):
+    """Other payees have these new names already. Joining two payees is not possible yet."""
+
+    def __init__(self, places: Sequence[int]) -> None:
+        """Take the places of the payees in what the user sent. Names do not belong in errors."""
+        super().__init__()
+        self.places = tuple(places)
+
+
 @dataclass(frozen=True)
 class ProposedText:
     """A text that would identify the payee."""
@@ -125,6 +134,8 @@ class CategoryOfPayee:
 class Proposal:
     """What could be saved for one payee of the budget."""
 
+    # As the budget writes it. It says which proposal is meant.
+    budget_name: str = field(repr=False)
     # The name of the saved payee, or as the budget writes it.
     name: str = field(repr=False)
     # None: a new one.
@@ -167,12 +178,16 @@ class Proposals:
     cash_rows: int
     # There are such rows, but no payee for them.
     cash_payee_missing: bool
+    # Names that a new payee cannot get, as they are compared: those of all saved payees and of
+    # all others in the budget, also without a proposal.
+    taken_names: frozenset[str] = field(repr=False)
 
 
 @dataclass(frozen=True)
 class WantedPayee:
     """What the user approves for one payee."""
 
+    # In the budget.
     name: str = field(repr=False)
     # Only for a new one, and there it has to be given.
     kind: PayeeKind | None = None
@@ -183,6 +198,42 @@ class WantedPayee:
     choices: tuple[tuple[Direction, str], ...] = ()
     # Possible categories to add.
     category_ids: tuple[str, ...] = ()
+    # Only for a new one. None: as in the budget.
+    new_name: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True)
+class WantedLeftOut:
+    """What the user left out for one payee."""
+
+    # In the budget.
+    name: str = field(repr=False)
+    # The payee itself.
+    is_left_out: bool = False
+    texts: tuple[NewAlias, ...] = ()
+    # Of "always" choices.
+    directions: tuple[Direction, ...] = ()
+    category_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class LeftOut:
+    """What the user left out for one payee, so that it is not suggested again."""
+
+    is_left_out: bool
+    # The names of the bank, because their text can become another one with more bank files.
+    names: frozenset[BankName] = field(repr=False)
+    directions: frozenset[Direction]
+    category_ids: frozenset[str]
+
+    def has(self, text: ProposedText) -> bool:
+        """Say whether the user left out this text for one of its names."""
+        return not self.names.isdisjoint(_places(text))
+
+
+NOTHING_LEFT_OUT = LeftOut(
+    is_left_out=False, names=frozenset(), directions=frozenset(), category_ids=frozenset()
+)
 
 
 @dataclass(frozen=True)
@@ -201,9 +252,14 @@ def propose(
     open_groups: Iterable[RowGroup],
     names: Mapping[NameKey, NameChoice],
     known: KnownSettings,
+    became: Mapping[str, str],
 ) -> Proposals:
-    """Return what the budget says about the names of the banks, as far as it is new."""
-    return _Learning(entries, matches, open_groups, names, known).proposals()
+    """Return what the budget says about the names of the banks, as far as it is new.
+
+    became has the ID of the payee for names of the budget that were saved already, because the
+    user can give a payee another name.
+    """
+    return _Learning(entries, matches, open_groups, names, known, became).proposals()
 
 
 def check_approval(
@@ -211,14 +267,68 @@ def check_approval(
 ) -> list[LearnedPayee]:
     """Return what to save. Nothing that was not proposed can get in.
 
-    Raise WrongProposalError, UnknownCategoryError or CategoryDoesNotSuitError.
+    Raise WrongProposalError, NewNamesTakenError, UnknownCategoryError or CategoryDoesNotSuitError.
     """
-    by_name = {simple_text(one.name): one for one in proposals.payees}
+    by_name = {simple_text(one.budget_name): one for one in proposals.payees}
     keys = [simple_text(one.name) for one in wanted]
     if len(set(keys)) < len(keys) or not set(keys) <= set(by_name):
         raise WrongProposalError
+    _check_new_names(wanted, proposals.taken_names)
     kinds = {one.id: one.kind for one in categories}
     return [_approved(one, by_name[key], kinds) for key, one in zip(keys, wanted, strict=True)]
+
+
+def _check_new_names(wanted: Sequence[WantedPayee], taken: frozenset[str]) -> None:
+    """Raise NewNamesTakenError for all of them together, so that the user sees each one."""
+    new = {
+        place: simple_text(one.new_name)
+        for place, one in enumerate(wanted)
+        if one.new_name is not None and simple_text(one.new_name) != simple_text(one.name)
+    }
+    used = Counter(new.values())
+    if wrong := [place for place, name in new.items() if name in taken or used[name] > 1]:
+        raise NewNamesTakenError(wrong)
+
+
+def check_left_out(
+    left_out: Sequence[WantedLeftOut], proposals: Proposals, before: Mapping[str, LeftOut]
+) -> dict[str, LeftOut]:
+    """Return everything to remember, by the name in the budget as names are compared.
+
+    What is not proposed now stays as it was before, for example because a bank file is closed.
+    Raise WrongProposalError for something that is not proposed.
+    """
+    by_name = {simple_text(one.budget_name): one for one in proposals.payees}
+    found: dict[str, LeftOut] = {}
+    for one in left_out:
+        key = simple_text(one.name)
+        proposal = by_name.get(key)
+        if proposal is None or key in found:
+            raise WrongProposalError
+        texts = {text.text: text for text in proposal.texts}
+        directions = {choice.direction for choice in proposal.choices}
+        categories = {some.category_id for some in proposal.categories}
+        if not (
+            set(one.texts) <= set(texts)
+            and set(one.directions) <= directions
+            and set(one.category_ids) <= categories
+        ):
+            raise WrongProposalError
+        old = before.get(key, NOTHING_LEFT_OUT)
+        shown = {place for text in proposal.texts for place in _places(text)}
+        names = {place for text in one.texts for place in _places(texts[text])}
+        found[key] = LeftOut(
+            is_left_out=one.is_left_out,
+            names=(old.names - shown) | names,
+            directions=(old.directions - directions) | set(one.directions),
+            category_ids=(old.category_ids - categories) | set(one.category_ids),
+        )
+    return {**before, **found}
+
+
+def _places(text: ProposedText) -> Iterable[BankName]:
+    bank = simple_text(text.text.institution or "")
+    return ((bank, name) for name in text.names)
 
 
 def _approved(
@@ -235,7 +345,8 @@ def _approved(
         and not proposal.is_recognized
     ):
         raise WrongProposalError
-    if is_new != (wanted.kind is not None) or (not is_new and wanted.ask_each_time is not None):
+    only_new = (wanted.ask_each_time, wanted.new_name)
+    if is_new != (wanted.kind is not None) or (not is_new and only_new != (None, None)):
         raise WrongProposalError
     asks = proposal.ask_each_time
     if wanted.kind is not None:
@@ -264,7 +375,8 @@ def _approved(
             raise CategoryDoesNotSuitError
         choices.append(_choice(payee_id, direction, row_type, category_id, found, kinds))
     if proposal.payee is None and wanted.kind is not None:
-        new = NewPayee(proposal.name, wanted.kind, asks, aliases=texts, category_ids=chosen)
+        name = wanted.new_name or proposal.name
+        new = NewPayee(name, wanted.kind, asks, aliases=texts, category_ids=chosen)
         return LearnedPayee(new, payee_id, 0, choices=tuple(choices))
     revision = proposal.payee.revision if proposal.payee else 0
     return LearnedPayee(None, payee_id, revision, texts, tuple(choices), chosen)
@@ -335,12 +447,17 @@ class _Learning:
         open_groups: Iterable[RowGroup],
         names: Mapping[NameKey, NameChoice],
         known: KnownSettings,
+        became: Mapping[str, str],
     ) -> None:
         self._names = names
         self._known = known
         self._institutions = {one.id: one.institution for one in known.accounts}
         self._in_use = PayeesInUse(known.payees, known.accounts)
         self._saved = {simple_text(one.name): one for one in known.payees}
+        self._taken_names = frozenset(self._saved)
+        # The payee that a name became counts, whatever its name is now. It may be deleted.
+        by_id = {one.id: one for one in known.payees}
+        self._saved |= {name: by_id[key] for name, key in became.items() if key in by_id}
         self._categories = {one.id: one for one in known.categories}
         self._texts_switched_off = {
             (one.institution, one.match, one.text)
@@ -398,6 +515,7 @@ class _Learning:
             self._cash_rows,
             cash_payee_missing=self._cash_rows > 0
             and not any(one.is_active and one.kind is PayeeKind.CASH for one in self._known.payees),
+            taken_names=self._taken_names | self._entries.keys(),
         )
 
     def _bank_name(self, group: RowGroup) -> BankName:
@@ -448,6 +566,7 @@ class _Learning:
             kind, asks = saved.kind, saved.ask_each_time
         choices = tuple(self._choices(payee, saved, found, asks=asks))
         return Proposal(
+            budget_name=self._spelling[payee],
             name=self._spelling[payee] if saved is None else saved.name,
             payee=saved,
             kind=kind,

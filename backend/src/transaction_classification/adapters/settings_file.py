@@ -629,13 +629,14 @@ class UserSettings:
                 has_new_text=bool(new.text or (new.new_payee and new.new_payee.aliases)),
             )
 
-    def save_learned(self, learned: Sequence[LearnedPayee]) -> None:
-        """Save payees, texts and choices together: all or nothing.
+    def save_learned(self, learned: Sequence[LearnedPayee]) -> list[str]:
+        """Save payees, texts and choices together: all or nothing. Return the IDs of the payees.
 
         Raise the errors of add_payee, add_alias and save_payee_default.
         """
         with _explained(), self._changing_rows() as connection:
             table = PayeeDefaultTable(connection, self._user_id)
+            saved = []
             for one in learned:
                 payee_id = one.payee_id
                 if one.new_payee is not None:
@@ -650,6 +651,8 @@ class UserSettings:
                     categories.give_payee(payee_id, (*has, *one.category_ids))
                 for choice in one.choices:
                     table.save(replace(choice, payee_id=payee_id))
+                saved.append(payee_id)
+            return saved
 
     def take_back(self, choice_id: str, replaced: PayeeDefault | None) -> None:
         """Remove a choice, and bring back the one that it replaced exactly as it was.

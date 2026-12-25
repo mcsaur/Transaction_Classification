@@ -1,5 +1,6 @@
 """Learning payees, texts and choices from a budget: CE-26. All names are invented."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -78,16 +79,22 @@ def by_payee(page: TestClient) -> dict[str, Any]:
     return {one["name"]: one for one in found(page)["payees"]}
 
 
-def approve(page: TestClient, *payees: dict[str, Any], revision: int = 0) -> httpx2.Response:
+def approve(
+    page: TestClient,
+    *payees: dict[str, Any],
+    revision: int = 0,
+    left_out: Sequence[dict[str, Any]] = (),
+) -> httpx2.Response:
     now = revision or found(page)["revision"]
-    return page.post(APPROVAL, json={"payees": list(payees)}, headers=at(now))
+    body = {"payees": list(payees), "left_out": list(left_out)}
+    return page.post(APPROVAL, json=body, headers=at(now))
 
 
 def as_proposed(one: dict[str, Any], **other: object) -> dict[str, Any]:
     """Return a proposal as the page sends it if the user changes nothing."""
     new = {"kind": one["kind"], "ask_each_time": one["ask_each_time"]}
     return {
-        "name": one["name"],
+        "name": one["budget_name"],
         **({} if one["payee_id"] else new),
         "texts": [text["text"] for text in one["texts"]],
         "choices": [
@@ -143,6 +150,7 @@ def test_a_choice_for_consistent_payees_none_for_mixed_ones_and_people(page: Tes
             "rows": 2,
             "also_fits": [],
             "also_fits_not_shown": 0,
+            "is_left_out": False,
         }
     ]
     # Nothing is saved before the user approves.
@@ -418,6 +426,7 @@ def test_several_names_get_one_start_if_nobody_else_has_it(page: TestClient) -> 
             # Not matched with the budget, so the user sees it before approving.
             "also_fits": ["example store 333"],
             "also_fits_not_shown": 0,
+            "is_left_out": False,
         }
     ]
     assert approve(page, as_proposed(one)).status_code == 200
@@ -627,6 +636,249 @@ def test_without_cash_rows_no_cash_payee_is_missing(page: TestClient) -> None:
     assert (found(page)["cash_rows"], found(page)["cash_payee_missing"]) == (0, False)
 
 
+# --- Another name for a new payee
+
+
+def test_a_new_payee_can_get_another_name_and_leaves_the_list(page: TestClient) -> None:
+    learn(page, ("GROCER", "GROCER  INC", "Food"), ("GROCER", "GROCER INC", "Food"))
+    use(page, "Food")
+    (one,) = found(page)["payees"]
+    done = approve(page, as_proposed(one, new_name=" Grocer "))
+    assert done.json()["new_payees"] == 1
+    (saved,) = page.get(PAYEES).json()
+    assert saved["name"] == "Grocer"
+    now = found(page)
+    # Not as a name that belongs to another payee either.
+    assert (now["payees"], now["names_not_used"]) == ([], [])
+    assert now["renamed"] == [{"budget_name": "GROCER INC", "name": "Grocer"}]
+
+    # The payee counts, not its name.
+    change = {"name": "Corner Grocer"}
+    answer = page.patch(f"{PAYEES}/{saved['id']}", json=change, headers=at(saved["revision"]))
+    assert answer.status_code == 200
+    now = found(page)
+    assert (now["payees"], now["names_not_used"]) == ([], [])
+    assert now["renamed"] == [{"budget_name": "GROCER INC", "name": "Corner Grocer"}]
+
+    # With the name of the budget again, there is nothing to rename.
+    change = {"name": "GROCER INC"}
+    revision = answer.json()["revision"]
+    answer = page.patch(f"{PAYEES}/{saved['id']}", json=change, headers=at(revision))
+    assert found(page)["renamed"] == []
+    change, revision = {"name": "Corner Grocer"}, answer.json()["revision"]
+    page.patch(f"{PAYEES}/{saved['id']}", json=change, headers=at(revision))
+
+    # Closing the export forgets it.
+    revision = page.get(PATH).json()["revision"]
+    assert page.delete(HISTORY, headers=at(revision)).status_code == 200
+    budget = BUDGET + entry(1, "01", "GROCER INC", "-1.00")
+    page.post(HISTORY, content=budget, headers={"X-File-Name": "budget.csv"})
+    now = found(page)
+    assert now["renamed"] == []
+    assert [one["reason"] for one in now["names_not_used"]] == ["other_payee"]
+
+
+def test_what_was_left_out_is_still_proposed_for_a_renamed_payee(page: TestClient) -> None:
+    learn(page, ("GROCER", "Grocer", "Food"), ("GROCER", "Grocer", "Clothes"))
+    use(page, "Food", "Clothes")
+    (one,) = found(page)["payees"]
+    assert approve(page, as_proposed(one, new_name="Nice", category_ids=[])).status_code == 200
+    (one,) = found(page)["payees"]
+    assert (one["budget_name"], one["name"], one["texts"]) == ("Grocer", "Nice", [])
+    # It is saved now, so its name is changed on the page for payees.
+    refused = approve(page, as_proposed(one, new_name="Nicer"))
+    assert refused.json()["code"] == "WRONG_PROPOSAL"
+    assert approve(page, as_proposed(one)).json()["possible_categories"] == 2
+    assert found(page)["payees"] == []
+
+
+def test_a_deleted_payee_is_proposed_again(page: TestClient) -> None:
+    learn(page, ("GROCER", "Grocer", ANY))
+    (one,) = found(page)["payees"]
+    approve(page, as_proposed(one, new_name="Nice"))
+    (saved,) = page.get(PAYEES).json()
+    assert page.delete(f"{PAYEES}/{saved['id']}", headers=at(1)).status_code == 204
+    now = found(page)
+    assert now["renamed"] == []
+    assert [one["name"] for one in now["payees"]] == ["Grocer"]
+    assert now["payees"][0]["payee_id"] is None
+
+
+def test_a_name_that_another_payee_has_is_refused(page: TestClient) -> None:
+    page.post(PAYEES, json={"name": "Saved", "kind": "merchant"})
+    rows = [(name.upper(), name, ANY) for name in ("Baker", "Butcher", "Kiosk", "Shop")]
+    # This one has no bank row, so it is not in the list.
+    more = entry(40, "28", "Only here", "-77.00")
+    learn(page, *rows, more=more)
+    now = by_payee(page)
+    new = {"Baker": "SAVED", "Butcher": "only  here", "Kiosk": "shop", "Shop": "SHOP"}
+    refused = approve(page, *(as_proposed(now[name], new_name=new[name]) for name in new))
+    assert (refused.status_code, refused.json()["code"]) == (409, "PAYEE_NAME_TAKEN")
+    # All of them together. Another spelling of its own name is fine.
+    assert refused.json()["errors"] == [
+        {"field": f"body.payees.{place}.new_name", "code": "name_taken"} for place in range(3)
+    ]
+    assert "Only here" not in refused.text
+
+    twice = approve(page, *(as_proposed(now[name], new_name="Both") for name in ("Baker", "Shop")))
+    assert len(twice.json()["errors"]) == 2
+    assert len(page.get(PAYEES).json()) == 1
+    assert approve(page, as_proposed(now["Shop"], new_name="SHOP")).status_code == 200
+    for wrong in ("", " ", "x" * 81, "two\nlines"):
+        answer = approve(page, as_proposed(now["Baker"], new_name=wrong))
+        assert answer.json()["code"] == "INVALID_INPUT"
+
+
+# --- What was left out
+
+
+def test_what_was_left_out_is_remembered_until_the_export_is_closed(page: TestClient) -> None:
+    learn(
+        page,
+        ("GROCER", "Grocer", "Food"),
+        ("GROCER", "Grocer", "Clothes"),
+        ("KIOSK", "Kiosk", "Food"),
+        ("KIOSK", "Kiosk", "Food"),
+    )
+    ids = use(page, "Food", "Clothes")
+    now = by_payee(page)
+    assert not any(one["is_left_out"] for one in now.values())
+    grocer = as_proposed(now["Grocer"], category_ids=[ids["Food"]])
+    left_out: list[dict[str, Any]] = [
+        {"name": "Grocer", "category_ids": [ids["Clothes"]]},
+        {
+            "name": "Kiosk",
+            "is_left_out": True,
+            "directions": [OUT],
+            "texts": [now["Kiosk"]["texts"][0]["text"]],
+        },
+    ]
+    before = found(page)["revision"]
+    done = approve(page, grocer, left_out=left_out)
+    assert done.status_code == 200
+    now = by_payee(page)
+    assert [(one["category_id"], one["is_left_out"]) for one in now["Grocer"]["categories"]] == [
+        (ids["Clothes"], True)
+    ]
+    assert now["Grocer"]["is_left_out"] is False
+    kiosk = now["Kiosk"]
+    assert (kiosk["is_left_out"], kiosk["choices"][0]["is_left_out"]) == (True, True)
+    assert kiosk["texts"][0]["is_left_out"] is True
+
+    # Another tab with the state before must not overwrite it.
+    assert approve(page, left_out=left_out, revision=before).status_code == 412
+    # For payees that are not named, it stays. Only remembering is possible too.
+    assert approve(page, as_proposed(kiosk)).status_code == 200
+    assert by_payee(page)["Grocer"]["categories"][0]["is_left_out"] is True
+    before = found(page)["revision"]
+    done = approve(page, left_out=[{"name": "Grocer"}])
+    assert done.json()["revision"] == before + 1
+    assert by_payee(page)["Grocer"]["categories"][0]["is_left_out"] is False
+
+    gone = {"name": "Grocer", "is_left_out": True}
+    approve(page, left_out=[gone])
+    revision = page.get(PATH).json()["revision"]
+    page.delete(HISTORY, headers=at(revision))
+    budget = BUDGET + "".join(entry(day, f"0{day}", "Grocer", f"-{day}.00") for day in (1, 2))
+    page.post(HISTORY, content=budget, headers={"X-File-Name": "budget.csv"})
+    again = {"name": "Food", "action": "use", "category_id": ids["Food"]}
+    assert choose(page, again).status_code == 200
+    assert by_payee(page)["Grocer"]["is_left_out"] is False
+
+
+def test_each_payee_is_remembered_for_itself_and_can_come_back(page: TestClient) -> None:
+    learn(page, ("GROCER", "Grocer", ANY), ("KIOSK", "Kiosk", ANY))
+    texts = [by_payee(page)["Grocer"]["texts"][0]["text"]]
+    approve(page, left_out=[{"name": "Grocer", "texts": texts}])
+    approve(page, left_out=[{"name": "Kiosk", "is_left_out": True}])
+    now = by_payee(page)
+    assert now["Kiosk"]["is_left_out"] is True
+    assert now["Grocer"]["texts"][0]["is_left_out"] is True
+
+    approve(page, left_out=[{"name": "Grocer"}])
+    now = by_payee(page)
+    assert now["Grocer"]["texts"][0]["is_left_out"] is False
+    assert now["Kiosk"]["is_left_out"] is True
+
+
+def test_a_text_that_was_left_out_does_not_come_back_as_a_start(page: TestClient) -> None:
+    more = (("COFFEEHOUSE SOUTH", "Coffee", ANY), ("COFFEEHOUSE EAST", "Coffee", ANY))
+    budget = "".join(entry(day, f"{day}", "Coffee", f"-{day}.00") for day in (20, 21))
+    learn(page, ("COFFEEHOUSE NORTH", "Coffee", ANY), more=budget)
+    (one,) = found(page)["payees"]
+    texts = [one["texts"][0]["text"]]
+    assert approve(page, left_out=[{"name": "Coffee", "texts": texts}]).status_code == 200
+
+    # With another bank file, a start for all three names is proposed instead.
+    open_rows(page, page.get("/api/v1/accounts").json()[0]["id"], more, first=20)
+    (one,) = found(page)["payees"]
+    (proposed,) = one["texts"]
+    assert proposed["text"] == text("prefix", "coffeehouse")
+    assert proposed["is_left_out"] is True
+
+
+def test_what_is_not_proposed_now_stays_left_out(page: TestClient) -> None:
+    more = (("KIOSK SOUTH", "Kiosk", "Food"), ("KIOSK SOUTH", "Kiosk", "Food"))
+    budget = "".join(entry(day, f"{day}", "Kiosk", f"-{day}.00") for day in (20, 21))
+    learn(page, ("OTHER", "Kiosk", "Food"), more=budget)
+    use(page, "Food")
+    account = page.get("/api/v1/accounts").json()[0]["id"]
+    open_rows(page, account, more, first=20)
+    state = page.get(PATH).json()
+    (one,) = found(page)["payees"]
+    texts = [some["text"] for some in one["texts"] if "south" in some["text"]["text"]]
+    assert len(texts) == 1
+    approve(page, left_out=[{"name": "Kiosk", "texts": texts}])
+
+    path = f"{FILES}/{state['files'][-1]['id']}"
+    assert page.delete(path, headers=at(page.get(PATH).json()["revision"])).status_code == 200
+    (one,) = found(page)["payees"]
+    assert len(one["texts"]) == 1
+    # The page can only say something about what it shows.
+    assert approve(page, left_out=[{"name": "Kiosk", "directions": [OUT]}]).status_code == 200
+
+    open_rows(page, account, more, first=20)
+    (one,) = found(page)["payees"]
+    assert {some["text"]["text"]: some["is_left_out"] for some in one["texts"]} == {
+        "other": False,
+        "kiosk south": True,
+    }
+    assert [some["is_left_out"] for some in one["choices"]] == [True]
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"name": "Nobody"},
+        {"name": "Grocer", "texts": [text("exact", "other")]},
+        {"name": "Grocer", "directions": [IN]},
+        {"name": "Grocer", "category_ids": ["x"]},
+    ],
+)
+def test_only_what_was_proposed_can_be_left_out(page: TestClient, wrong: dict[str, Any]) -> None:
+    learn(page, ("GROCER", "Grocer", ANY))
+    (one,) = found(page)["payees"]
+    refused = approve(page, as_proposed(one), left_out=[wrong])
+    assert refused.json()["code"] == "WRONG_PROPOSAL"
+    twice = [{"name": "Grocer"}, {"name": "GROCER"}]
+    assert approve(page, left_out=twice).json()["code"] == "WRONG_PROPOSAL"
+    assert page.get(PAYEES).json() == []
+
+
+def test_a_category_that_is_merged_stays_left_out(page: TestClient) -> None:
+    learn(page, ("GROCER", "Grocer", "Food"), ("GROCER", "Grocer", "Clothes"))
+    ids = use(page, "Food", "Clothes")
+    other = add(page, "Other")["id"]
+    approve(page, left_out=[{"name": "Grocer", "category_ids": [ids["Food"]]}])
+    path = f"/api/v1/categories/{ids['Food']}/merge"
+    assert page.post(path, json={"into_id": other}, headers=at(1)).status_code == 200
+    (one,) = found(page)["payees"]
+    assert {some["category_id"]: some["is_left_out"] for some in one["categories"]} == {
+        other: True,
+        ids["Clothes"]: False,
+    }
+
+
 # --- Possible categories
 
 
@@ -650,9 +902,9 @@ def test_a_mixed_payee_gets_its_categories_as_possible_ones(page: TestClient) ->
     (one,) = found(page)["payees"]
 
     assert one["categories"] == [
-        {"category_id": ids["Toys"], "entries": 3},
-        {"category_id": ids["Clothes"], "entries": 2},
-        {"category_id": ids["Food"], "entries": 1},
+        {"category_id": ids["Toys"], "entries": 3, "is_left_out": False},
+        {"category_id": ids["Clothes"], "entries": 2, "is_left_out": False},
+        {"category_id": ids["Food"], "entries": 1, "is_left_out": False},
     ]
     # The user leaves out one of them.
     kept = [ids["Clothes"], ids["Toys"]]
@@ -684,7 +936,7 @@ def test_a_store_with_one_entry_gets_its_category_as_a_possible_one(page: TestCl
     food = use(page, "Food")["Food"]
     (one,) = found(page)["payees"]
     assert [some["reason"] for some in one["choices"]] == ["too_few"]
-    assert one["categories"] == [{"category_id": food, "entries": 1}]
+    assert one["categories"] == [{"category_id": food, "entries": 1, "is_left_out": False}]
     done = approve(page, as_proposed(one)).json()
     assert (done["possible_categories"], done["choices"], done["became_ready"]) == (1, 0, 0)
     assert page.get(DEFAULTS).json() == []

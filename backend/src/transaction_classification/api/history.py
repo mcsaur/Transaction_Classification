@@ -4,11 +4,11 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import asdict
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Self
 
 from fastapi import APIRouter, Header, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from transaction_classification.api.accounts import Name
 from transaction_classification.api.payee_defaults import RowChangesAnswer
@@ -33,9 +33,12 @@ from transaction_classification.application.history_categories import (
 )
 from transaction_classification.application.history_matches import AccountMatches
 from transaction_classification.application.history_proposals import (
+    NOTHING_LEFT_OUT,
+    LeftOut,
     NoChoice,
     NoText,
     Proposal,
+    WantedLeftOut,
     WantedPayee,
 )
 from transaction_classification.application.payees import NewAlias, PayeeKind
@@ -48,6 +51,7 @@ from transaction_classification.application.session import (
     Session,
 )
 from transaction_classification.core.categories import CategoryKind
+from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.payees import TextMatch
 from transaction_classification.core.types import Direction, TransactionType
 from transaction_classification.core.values import ValueProblem
@@ -226,6 +230,8 @@ class ProposedTextAnswer(BaseModel):
     # Only for a start: the first other names without a payee that it would fit too.
     also_fits: list[str]
     also_fits_not_shown: int
+    # The user left it out before, for one of its names.
+    is_left_out: bool
 
 
 class ProposedChoiceAnswer(BaseModel):
@@ -241,6 +247,7 @@ class ProposedChoiceAnswer(BaseModel):
     reason: NoChoice | None
     # The kinds of categories that can be approved. Empty if no choice can be made here.
     suitable_kinds: list[CategoryKind]
+    is_left_out: bool
 
 
 class CategoryOfPayeeAnswer(BaseModel):
@@ -249,11 +256,22 @@ class CategoryOfPayeeAnswer(BaseModel):
     category_id: str
     # Entries of the budget, also those that no bank file covers.
     entries: int
+    is_left_out: bool
+
+
+class RenamedAnswer(BaseModel):
+    """A payee that got another name here. The user should rename it in the budget too."""
+
+    budget_name: str
+    name: str
 
 
 class ProposalAnswer(BaseModel):
     """What could be saved for one payee of the budget."""
 
+    # As the budget writes it. An approval names the payee by it.
+    budget_name: str
+    # The name of the saved payee. For a new one, as the budget writes it.
     name: str
     # null: a new payee.
     payee_id: str | None
@@ -267,6 +285,8 @@ class ProposalAnswer(BaseModel):
     categories: list[CategoryOfPayeeAnswer]
     # Whether saved texts find the payee already. If not, it needs one of these texts.
     is_recognized: bool
+    # The user left out the payee itself before, so it is not selected again.
+    is_left_out: bool
 
 
 class NameNotUsedAnswer(BaseModel):
@@ -296,6 +316,7 @@ class ProposalsAnswer(BaseModel):
     # Category names without a choice so far. Their entries teach no category yet.
     category_names_not_decided: int
     files_not_counted: int
+    renamed: list[RenamedAnswer]
 
 
 class ChoiceToApprove(BaseModel):
@@ -312,7 +333,10 @@ class PayeeToApprove(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    # In the budget.
     name: Name
+    # Only for a new one. null: as in the budget.
+    new_name: Name | None = None
     kind: PayeeKind | None = None
     # null: as usual for the kind, or as the bank's layout says.
     ask_each_time: Annotated[bool, Field(strict=True)] | None = None
@@ -322,12 +346,36 @@ class PayeeToApprove(BaseModel):
     category_ids: CategoryIds = []
 
 
+class LeftOutToRemember(BaseModel):
+    """What the user left out for one payee. It is kept only in memory."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # In the budget.
+    name: Name
+    # The payee itself.
+    is_left_out: Annotated[bool, Field(strict=True)] = False
+    texts: Annotated[list[TextToLearn], Field(max_length=MAX_ALIASES)] = []
+    # Of "always" choices.
+    directions: Annotated[list[Direction], Field(max_length=2)] = []
+    category_ids: CategoryIds = []
+
+
 class Approval(BaseModel):
     """The payees that the user approves. All others stay proposals."""
 
     model_config = ConfigDict(extra="forbid")
 
-    payees: Annotated[list[PayeeToApprove], Field(min_length=1, max_length=MOST_PAYEES)]
+    # Can be empty if there is something to remember.
+    payees: Annotated[list[PayeeToApprove], Field(max_length=MOST_PAYEES)]
+    # Replaces what was remembered for these payees. For all others, it stays.
+    left_out: Annotated[list[LeftOutToRemember], Field(max_length=MOST_PAYEES)] = []
+
+    @model_validator(mode="after")
+    def _has_something(self) -> Self:
+        if not self.payees and not self.left_out:
+            raise ValueError
+        return self
 
 
 class LearnedAnswer(RowChangesAnswer):
@@ -391,10 +439,12 @@ def history_routes(session: Session) -> APIRouter:
                 tuple(NewAlias(**dict(text)) for text in one.texts),
                 tuple((choice.direction, choice.category_id) for choice in one.choices),
                 tuple(one.category_ids),
+                one.new_name,
             )
             for one in approval.payees
         ]
-        done = session.approve(wanted, revision_in(if_match))
+        left_out = _left_out(approval.left_out)
+        done = session.approve(wanted, revision_in(if_match), left_out)
         response.headers["ETag"] = revision_out(done.revision)
         return LearnedAnswer(
             **asdict(done.rows),
@@ -406,6 +456,19 @@ def history_routes(session: Session) -> APIRouter:
         )
 
     return routes
+
+
+def _left_out(sent: Iterable[LeftOutToRemember]) -> list[WantedLeftOut]:
+    return [
+        WantedLeftOut(
+            one.name,
+            one.is_left_out,
+            tuple(NewAlias(**dict(text)) for text in one.texts),
+            tuple(one.directions),
+            tuple(one.category_ids),
+        )
+        for one in sent
+    ]
 
 
 def _answer(state: HistoryState, response: Response) -> HistoryAnswer:
@@ -454,7 +517,10 @@ def _proposals(state: ProposalsState, response: Response) -> ProposalsAnswer:
     found = state.content
     return ProposalsAnswer(
         revision=state.revision,
-        payees=[_proposal(one) for one in found.payees[:MOST_PAYEES]],
+        payees=[
+            _proposal(one, state.left_out.get(simple_text(one.budget_name), NOTHING_LEFT_OUT))
+            for one in found.payees[:MOST_PAYEES]
+        ],
         payees_not_shown=max(0, len(found.payees) - MOST_PAYEES),
         names_not_used=[
             NameNotUsedAnswer.model_validate(one, from_attributes=True)
@@ -465,11 +531,13 @@ def _proposals(state: ProposalsState, response: Response) -> ProposalsAnswer:
         cash_payee_missing=found.cash_payee_missing,
         category_names_not_decided=state.names_not_decided,
         files_not_counted=state.files_not_counted,
+        renamed=[RenamedAnswer(budget_name=old, name=new) for old, new in state.renamed],
     )
 
 
-def _proposal(one: Proposal) -> ProposalAnswer:
+def _proposal(one: Proposal, left_out: LeftOut) -> ProposalAnswer:
     return ProposalAnswer(
+        budget_name=one.budget_name,
         name=one.name,
         payee_id=one.payee.id if one.payee else None,
         kind=one.kind,
@@ -482,18 +550,32 @@ def _proposal(one: Proposal) -> ProposalAnswer:
                 rows=text.rows,
                 also_fits=list(text.also_fits[:MOST_SHOWN]),
                 also_fits_not_shown=max(0, len(text.also_fits) - MOST_SHOWN),
+                is_left_out=left_out.has(text),
             )
             for text in one.texts
         ],
         choices=[
-            ProposedChoiceAnswer.model_validate(choice, from_attributes=True)
+            ProposedChoiceAnswer(
+                direction=choice.direction,
+                entries=choice.entries,
+                type=choice.type,
+                category_id=choice.category_id,
+                reason=choice.reason,
+                suitable_kinds=list(choice.suitable_kinds),
+                is_left_out=choice.direction in left_out.directions,
+            )
             for choice in one.choices
         ],
         categories=[
-            CategoryOfPayeeAnswer.model_validate(some, from_attributes=True)
+            CategoryOfPayeeAnswer(
+                category_id=some.category_id,
+                entries=some.entries,
+                is_left_out=some.category_id in left_out.category_ids,
+            )
             for some in one.categories
         ],
         is_recognized=one.is_recognized,
+        is_left_out=left_out.is_left_out,
     )
 
 

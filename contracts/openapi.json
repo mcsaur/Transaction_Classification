@@ -3181,8 +3181,16 @@
             },
             "type": "array",
             "maxItems": 1000,
-            "minItems": 1,
             "title": "Payees"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOutToRemember"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Left Out",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -3557,12 +3565,17 @@
           "entries": {
             "type": "integer",
             "title": "Entries"
+          },
+          "is_left_out": {
+            "type": "boolean",
+            "title": "Is Left Out"
           }
         },
         "type": "object",
         "required": [
           "category_id",
-          "entries"
+          "entries",
+          "is_left_out"
         ],
         "title": "CategoryOfPayeeAnswer",
         "description": "A category that the budget has for a payee, but that is not enough for \"always\"."
@@ -5216,6 +5229,56 @@
         "title": "LeftCategoryAnswer",
         "description": "A mapped category that stays at the old bank, because the new one has another for it."
       },
+      "LeftOutToRemember": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "is_left_out": {
+            "type": "boolean",
+            "title": "Is Left Out",
+            "default": false
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/TextToLearn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Texts",
+            "default": []
+          },
+          "directions": {
+            "items": {
+              "$ref": "#/components/schemas/Direction"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Directions",
+            "default": []
+          },
+          "category_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Category Ids",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "LeftOutToRemember",
+        "description": "What the user left out for one payee. It is kept only in memory."
+      },
       "LeftTextAnswer": {
         "properties": {
           "payee_name": {
@@ -6144,6 +6207,20 @@
             "pattern": "^[^\\x00-\\x1f\\x7f]*$",
             "title": "Name"
           },
+          "new_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Name"
+          },
           "kind": {
             "anyOf": [
               {
@@ -6430,6 +6507,10 @@
       },
       "ProposalAnswer": {
         "properties": {
+          "budget_name": {
+            "type": "string",
+            "title": "Budget Name"
+          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -6480,10 +6561,15 @@
           "is_recognized": {
             "type": "boolean",
             "title": "Is Recognized"
+          },
+          "is_left_out": {
+            "type": "boolean",
+            "title": "Is Left Out"
           }
         },
         "type": "object",
         "required": [
+          "budget_name",
           "name",
           "payee_id",
           "kind",
@@ -6492,7 +6578,8 @@
           "texts",
           "choices",
           "categories",
-          "is_recognized"
+          "is_recognized",
+          "is_left_out"
         ],
         "title": "ProposalAnswer",
         "description": "What could be saved for one payee of the budget."
@@ -6540,6 +6627,13 @@
           "files_not_counted": {
             "type": "integer",
             "title": "Files Not Counted"
+          },
+          "renamed": {
+            "items": {
+              "$ref": "#/components/schemas/RenamedAnswer"
+            },
+            "type": "array",
+            "title": "Renamed"
           }
         },
         "type": "object",
@@ -6552,7 +6646,8 @@
           "cash_rows",
           "cash_payee_missing",
           "category_names_not_decided",
-          "files_not_counted"
+          "files_not_counted",
+          "renamed"
         ],
         "title": "ProposalsAnswer",
         "description": "What could be learned from the budget, the payees with the most rows first."
@@ -6603,6 +6698,10 @@
             },
             "type": "array",
             "title": "Suitable Kinds"
+          },
+          "is_left_out": {
+            "type": "boolean",
+            "title": "Is Left Out"
           }
         },
         "type": "object",
@@ -6612,7 +6711,8 @@
           "type",
           "category_id",
           "reason",
-          "suitable_kinds"
+          "suitable_kinds",
+          "is_left_out"
         ],
         "title": "ProposedChoiceAnswer",
         "description": "What the budget says about money in one direction."
@@ -6643,6 +6743,10 @@
           "also_fits_not_shown": {
             "type": "integer",
             "title": "Also Fits Not Shown"
+          },
+          "is_left_out": {
+            "type": "boolean",
+            "title": "Is Left Out"
           }
         },
         "type": "object",
@@ -6651,7 +6755,8 @@
           "names",
           "rows",
           "also_fits",
-          "also_fits_not_shown"
+          "also_fits_not_shown",
+          "is_left_out"
         ],
         "title": "ProposedTextAnswer",
         "description": "A text that would identify the payee, and the names of the bank that it is for."
@@ -6685,6 +6790,25 @@
         ],
         "title": "Reference",
         "description": "A part of a text that can change every time and says nothing about the payee."
+      },
+      "RenamedAnswer": {
+        "properties": {
+          "budget_name": {
+            "type": "string",
+            "title": "Budget Name"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "budget_name",
+          "name"
+        ],
+        "title": "RenamedAnswer",
+        "description": "A payee that got another name here. The user should rename it in the budget too."
       },
       "ReplacedChoice": {
         "properties": {

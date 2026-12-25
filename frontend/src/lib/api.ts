@@ -19,6 +19,7 @@ export type NameToChoose = components["schemas"]["NameToChoose"];
 export type Proposals = components["schemas"]["ProposalsAnswer"];
 export type Proposal = Proposals["payees"][number];
 export type PayeeToApprove = components["schemas"]["PayeeToApprove"];
+export type LeftOut = components["schemas"]["LeftOutToRemember"];
 export type Learned = components["schemas"]["LearnedAnswer"];
 export type HistoryMatches = History["matches"][number];
 export type FileRows = components["schemas"]["FileRows"];
@@ -71,11 +72,18 @@ export class ApiError extends Error {
   readonly code: Problem["code"] | "NO_ANSWER";
   /** The open rows that are the reason, if it is not about all of them. */
   readonly rowIds: string[];
+  /** The wrong values, for example "body.payees.3.new_name". */
+  readonly fields: string[];
 
-  constructor(code: ApiError["code"], rowIds: string[] = []) {
+  constructor(
+    code: ApiError["code"],
+    rowIds: string[] = [],
+    fields: string[] = [],
+  ) {
     super(code);
     this.code = code;
     this.rowIds = rowIds;
+    this.fields = fields;
   }
 }
 
@@ -103,7 +111,11 @@ async function ask(path: Address, init?: RequestInit): Promise<Response> {
   } catch {
     // Not from the program's own code. The page cannot say more than that it did not work.
   }
-  throw new ApiError(problem.code ?? "UNEXPECTED_ERROR", problem.row_ids);
+  throw new ApiError(
+    problem.code ?? "UNEXPECTED_ERROR",
+    problem.row_ids,
+    problem.errors?.map(({ field }) => field),
+  );
 }
 
 export async function getPreferences(): Promise<Preferences> {
@@ -414,14 +426,15 @@ export async function getProposals(): Promise<Proposals> {
   return (await answer.json()) as Proposals;
 }
 
-/** Saves the approved payees, all or nothing. */
+/** Saves the approved payees, all or nothing, and remembers what the user left out. */
 export async function approveProposals(
   payees: PayeeToApprove[],
+  left_out: LeftOut[],
   revision: number,
 ): Promise<Learned> {
   const answer = await ask(
     "/session/history/approval",
-    asPost({ payees }, revision),
+    asPost({ payees, left_out }, revision),
   );
   return (await answer.json()) as Learned;
 }

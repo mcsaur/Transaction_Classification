@@ -35,6 +35,7 @@ import {
   whyNoCategory,
   whyNotSaved,
   whyNoText,
+  LONGEST_NAME,
 } from "@/lib/payees";
 import { whyNotDone } from "@/lib/problems";
 
@@ -188,8 +189,6 @@ export function PayeeForm({
     </Form>
   );
 }
-
-const LONGEST_NAME = 80;
 
 /** The bank's own name for the payee is usually nicer than the cleaned text. */
 function suggestedName(found?: NameWithoutPayee): string {

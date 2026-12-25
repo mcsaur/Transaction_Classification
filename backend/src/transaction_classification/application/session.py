@@ -3,7 +3,7 @@
 import threading
 import uuid
 from collections import Counter
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from transaction_classification.application.bank_categories import (
@@ -46,9 +46,12 @@ from transaction_classification.application.history_categories import (
 from transaction_classification.application.history_matches import AccountMatches, match_history
 from transaction_classification.application.history_proposals import (
     KnownSettings,
+    LeftOut,
     Proposals,
+    WantedLeftOut,
     WantedPayee,
     check_approval,
+    check_left_out,
     propose,
 )
 from transaction_classification.application.layouts import Layouts
@@ -85,6 +88,7 @@ from transaction_classification.application.row_payees import (
 )
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
 from transaction_classification.core.choices import ChoiceEffect
+from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.numbers import row_number
 from transaction_classification.core.review import RowState
 from transaction_classification.core.same_rows import RowKey, row_keys
@@ -230,6 +234,10 @@ class ProposalsState:
     names_not_decided: int
     # Bank files that are not compared, because they have no account or layout yet.
     files_not_counted: int
+    # What the user left out, by the name in the budget as names are compared.
+    left_out: Mapping[str, LeftOut]
+    # Payees that got another name here: the one in the budget, and the one now.
+    renamed: tuple[tuple[str, str], ...] = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -256,6 +264,12 @@ class Session:
         self._history: OpenHistory | None = None
         # What the user decided about its category names.
         self._name_choices: dict[NameKey, NameChoice] = {}
+        # What the user approved of the export so far. The keys are names of the budget as names
+        # are compared: the payee that each one became, those that got another name with their
+        # spelling in the budget, and what was left out.
+        self._became: dict[str, str] = {}
+        self._renamed: dict[str, str] = {}
+        self._left_out: dict[str, LeftOut] = {}
         # Grows with every change and never starts again, also not after finish().
         # The changes of the settings are added, see _current().
         self._revision = 1
@@ -453,6 +467,12 @@ class Session:
                 key: replace(one, category_id=into_id) if one.category_id == category_id else one
                 for key, one in self._name_choices.items()
             }
+            self._left_out = {
+                key: replace(one, category_ids=one.category_ids - {category_id} | {into_id})
+                if category_id in one.category_ids
+                else one
+                for key, one in self._left_out.items()
+            }
             self._deleted_choices = {
                 one.id: replace(one, category_id=into_id) if one.category_id == category_id else one
                 for one in self._deleted_choices.values()
@@ -596,6 +616,9 @@ class Session:
     def _forget_history(self) -> None:
         self._history = None
         self._name_choices = {}
+        self._became = {}
+        self._renamed = {}
+        self._left_out = {}
 
     def _open_rows(self) -> list[OpenRow]:
         return [
@@ -814,6 +837,13 @@ class Session:
         """
         with self._lock:
             state = self.history()
+            payees = self._settings.payees()
+            names = {one.id: one.name for one in payees}
+            renamed = (
+                (old, names[self._became[key]])
+                for key, old in self._renamed.items()
+                if self._became[key] in names
+            )
             return ProposalsState(
                 state.revision,
                 propose(
@@ -823,26 +853,47 @@ class Session:
                     self._name_choices,
                     KnownSettings(
                         self._settings.accounts(),
-                        self._settings.payees(),
+                        payees,
                         self._settings.payee_defaults(),
                         self._settings.categories(),
                     ),
+                    self._became,
                 ),
                 sum(one.key not in self._name_choices for one in state.content.categories),
                 state.files_not_counted,
+                dict(self._left_out),
+                tuple(one for one in renamed if one[0] != one[1]),
             )
 
-    def approve(self, wanted: Sequence[WantedPayee], revision: int) -> Learned:
+    def approve(
+        self,
+        wanted: Sequence[WantedPayee],
+        revision: int,
+        left_out: Sequence[WantedLeftOut] = (),
+    ) -> Learned:
         """Save what the user approves of the proposals: all or nothing.
 
-        Raise FileNotOpenError, OldRevisionError, the errors of check_approval(), or those of
-        Settings.save_learned.
+        Remember in memory which payee each name became, and what was left out. left_out replaces
+        what was remembered for the payees in it. Raise FileNotOpenError, OldRevisionError, the
+        errors of check_approval() and check_left_out(), or those of Settings.save_learned.
         """
         with self._lock:
             now = self.proposals().content
             self._check(revision)
             learned = check_approval(wanted, now, self._settings.categories())
-            _, rows = self._count_rows(lambda: self._settings.save_learned(learned))
+            remembered = check_left_out(left_out, now, self._left_out)
+            saved: list[str] = []
+            rows = RowChanges(0, 0, ())
+            if learned:
+                saved, rows = self._count_rows(lambda: self._settings.save_learned(learned))
+            for one, payee_id in zip(wanted, saved, strict=True):
+                key = simple_text(one.name)
+                self._became[key] = payee_id
+                if one.new_name is not None:
+                    self._renamed[key] = one.name
+            if left_out:
+                self._left_out = remembered
+                self._revision += 1
             return Learned(
                 self._current(),
                 new_payees=sum(one.new_payee is not None for one in learned),

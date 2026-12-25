@@ -31,6 +31,9 @@ import { explain } from "@/lib/problems";
 /** The program refuses a shorter start, because it would fit too many names. */
 export const SHORTEST_START = 5;
 
+/** The program refuses a longer name. */
+export const LONGEST_NAME = 80;
+
 /** Waits this long after the last key before it tries a text. */
 const TYPING_PAUSE_MS = 300;
 

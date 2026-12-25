@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Fifth part of M4-04, last step: other names for new payees, and what was left out.
+
+- New: a new payee of a budget can get another name before it is saved. The page lists the changed names and reminds the user to rename them in the budget program too. A name that another payee has is refused.
+- New: what the user left out is remembered in memory until the export is closed, and never comes back ticked by itself.
+- New in the API, for the proposals and their approval: `budget_name`, `new_name`, `renamed`, `left_out` and `is_left_out`.
+
 Fifth part of M4-04, third step: the payees of a budget. Another name for a new payee follows.
 
 - New: a page that lists the payees that the program could learn from the open export, with their texts, "always" choices and possible categories. The user unticks or changes what is not right, and saves all at once or in parts.

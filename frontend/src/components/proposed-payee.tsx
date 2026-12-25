@@ -6,7 +6,7 @@ import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import type { Category, Proposal } from "@/lib/api";
 import { nameOf } from "@/lib/categories";
-import { KIND_NAMES, whyAskEachTime } from "@/lib/payees";
+import { KIND_NAMES, LONGEST_NAME, whyAskEachTime } from "@/lib/payees";
 import {
   canChoose,
   fitsOthers,
@@ -24,24 +24,28 @@ export function ProposedPayee({
   chosen,
   categories,
   changes,
+  nameProblem,
   onChange,
 }: {
   chosen: ChosenPayee;
   categories: Category[];
   changes: PayeeChanges;
+  /** What is wrong with the new name. */
+  nameProblem: string | undefined;
   onChange: (changes: PayeeChanges) => void;
 }) {
-  const { one, isTicked, canSave, kind, asks } = chosen;
+  const { one, isTicked, canSave, newName, kind, asks } = chosen;
   const [isOpen, setIsOpen] = useState(needsLook(one));
+  // It also stays open while the user types another name.
+  if (nameProblem !== undefined && !isOpen) setIsOpen(true);
+  // Empty while the user types.
+  const name = newName || one.name;
   const details = useId();
   const change = (next: PayeeChanges) => {
     onChange({ ...changes, ...next });
   };
   const leaveOut = (key: string, isIn: boolean) => {
-    const leftOut = new Set(changes.leftOut);
-    if (isIn) leftOut.delete(key);
-    else leftOut.add(key);
-    change({ leftOut });
+    change({ parts: new Map(changes.parts).set(key, isIn) });
   };
   const what = one.payee_id === null ? "New" : "Saved already";
   return (
@@ -49,8 +53,11 @@ export function ProposedPayee({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 break-words">
           <Checkbox
-            label={one.name}
+            label={name}
             hint={
+              (name === one.budget_name
+                ? ""
+                : `In the budget: ${one.budget_name}. `) +
               `${count(one.rows, "row")}. ${what}: ${KIND_NAMES[kind]}.` +
               (asks ? " You are asked each time." : "") +
               (canSave ? "" : ` ${whatIsMissing(one)}`)
@@ -103,6 +110,8 @@ export function ProposedPayee({
               categories={categories}
               onLeaveOut={leaveOut}
               onChange={change}
+              typedName={changes.name ?? one.budget_name}
+              nameProblem={nameProblem}
               picked={changes.picked}
             />
           )}
@@ -177,12 +186,16 @@ function describeText({ text }: Proposal["texts"][number]): string {
 function Details({
   chosen: { one, kind, asks, texts, choices },
   categories,
+  typedName,
+  nameProblem,
   picked,
   onLeaveOut,
   onChange,
 }: {
   chosen: ChosenPayee;
   categories: Category[];
+  typedName: string;
+  nameProblem: string | undefined;
   picked: PayeeChanges["picked"];
   onLeaveOut: (key: string, isIn: boolean) => void;
   onChange: (changes: PayeeChanges) => void;
@@ -191,6 +204,23 @@ function Details({
     <div className="flex flex-col gap-3 pb-2">
       {one.payee_id === null && (
         <>
+          <Field
+            label={`Name of ${one.budget_name}`}
+            hint="If you change it, change it in your budget program too."
+            error={nameProblem}
+          >
+            {(input) => (
+              <input
+                {...input}
+                value={typedName}
+                maxLength={LONGEST_NAME}
+                autoComplete="off"
+                onChange={(event) => {
+                  onChange({ name: event.currentTarget.value });
+                }}
+              />
+            )}
+          </Field>
           <Field label={`Kind of ${one.name}`} error={undefined}>
             {(input) => (
               <select

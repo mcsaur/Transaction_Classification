@@ -45,7 +45,10 @@ from transaction_classification.application.history_categories import (
     NameCannotBeAddedError,
     WrongCategoryNameError,
 )
-from transaction_classification.application.history_proposals import WrongProposalError
+from transaction_classification.application.history_proposals import (
+    NewNamesTakenError,
+    WrongProposalError,
+)
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
 from transaction_classification.application.payee_defaults import (
     PayeeDefaultExistsError,
@@ -386,6 +389,7 @@ def answer_errors(api: FastAPI) -> None:
     api.exception_handler(RequestValidationError)(_invalid)
     for kind in _OF_THE_PROGRAM:
         api.exception_handler(kind)(_not_done)
+    api.exception_handler(NewNamesTakenError)(_names_taken)
     api.exception_handler(FileRefusedError)(_file_refused)
     api.exception_handler(ClientDisconnect)(_gone)
     api.exception_handler(Exception)(_unexpected)
@@ -442,6 +446,13 @@ async def _invalid(_: Request, error: RequestValidationError) -> Response:
 async def _not_done(_: Request, error: Exception) -> Response:
     row_ids = error.row_ids if isinstance(error, PayeeNotRecognizedError) else ()
     return problem(*_OF_THE_PROGRAM[type(error)], row_ids=row_ids)
+
+
+async def _names_taken(_: Request, error: NewNamesTakenError) -> Response:
+    detail = "Other payees have some of the new names already. Nothing was saved."
+    fields = (f"body.payees.{place}.new_name" for place in error.places)
+    errors = [FieldProblem(field=one, code="name_taken") for one in fields]
+    return problem(409, Code.PAYEE_NAME_TAKEN, detail, errors)
 
 
 async def _file_refused(_: Request, error: FileRefusedError) -> Response:
