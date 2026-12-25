@@ -1,0 +1,26 @@
+{
+  "accounts": { "Example Chequing": "CAD", "Example Savings": "CAD" },
+  "entries": [
+    { "line": 2, "account": "Example Chequing", "date": "2026-10-02", "amount": "-41.23", "kind": "ordinary", "payee": "Example Grocer", "category": "Food:Groceries" },
+    { "line": 3, "account": "Example Chequing", "date": "2026-10-02", "amount": "-12.34", "kind": "ordinary", "payee": "Example Stream", "category": "Miscellaneous" },
+    { "line": 4, "account": "Example Chequing", "date": "2026-10-06", "amount": "22.22", "kind": "ordinary", "payee": "Example Hardware", "category": "Home:Improvement" },
+    { "line": 5, "account": "Example Chequing", "date": "2026-10-07", "amount": "-20.00", "kind": "split", "payee": "Example Store", "category": null },
+    { "line": 7, "account": "Example Chequing", "date": "2026-10-08", "amount": "-200.00", "kind": "transfer", "payee": "Example Savings", "category": "Transfer:Own Accounts" },
+    { "line": 8, "account": "Example Chequing", "date": "2026-10-09", "amount": "-7.00", "kind": "ordinary", "payee": "Sample Café", "category": null },
+    { "line": 15, "account": "Example Savings", "date": "2026-10-08", "amount": "200.00", "kind": "transfer", "payee": "Example Chequing", "category": "Transfer:Own Accounts" }
+  ],
+  "invalid": [
+    { "line": 9, "problem": "not_a_date", "column": "Date" },
+    { "line": 10, "problem": "too_many_decimals", "column": "Amount" },
+    { "line": 11, "problem": "incomplete_entry", "column": null },
+    { "line": 12, "problem": "no_account", "column": "Account" },
+    { "line": 14, "problem": "wrong_number_of_columns", "column": null }
+  ],
+  "found_accounts": [
+    { "name": "Example Chequing", "known": true, "rows": 9 },
+    { "name": "example chequing", "known": true, "rows": 1 },
+    { "name": "Example Card", "known": false, "rows": 1 },
+    { "name": "Example Savings", "known": true, "rows": 1 }
+  ],
+  "lines": 15
+}

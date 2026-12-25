@@ -10,7 +10,7 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from transaction_classification.api.session import _read_body
+from transaction_classification.api.session import read_body
 from transaction_classification.application.reading import MAX_FILE_BYTES, FileRefusedError
 
 PATH = "/api/v1/session"
@@ -226,7 +226,7 @@ def test_a_huge_request_never_fills_the_memory() -> None:
     tracemalloc.start()
     try:
         with pytest.raises(FileRefusedError):
-            asyncio.run(_read_body(cast("Request", Endless())))
+            asyncio.run(read_body(cast("Request", Endless())))
         _, most = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()

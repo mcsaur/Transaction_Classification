@@ -503,6 +503,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get History */
+        get: operations["get_history"];
+        put?: never;
+        /** Open History */
+        post: operations["open_history"];
+        /** Close History */
+        delete: operations["close_history"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/rows": {
         parameters: {
             query?: never;
@@ -1140,6 +1159,53 @@ export interface components {
             marker?: components["schemas"]["MarkerEntry"] | null;
         };
         /**
+         * HistoryAccountAnswer
+         * @description An account that the export names.
+         */
+        HistoryAccountAnswer: {
+            /** Name */
+            name: string;
+            /** Account Id */
+            account_id: string | null;
+            /** Rows */
+            rows: number;
+        };
+        /**
+         * HistoryAnswer
+         * @description What the program read in the export.
+         *
+         *     Entries are counted once for each account, so a transfer counts twice. An entry with several
+         *     categories has several rows.
+         */
+        HistoryAnswer: {
+            /** Revision */
+            revision: number;
+            /** Name */
+            name: string;
+            /** Layout Name */
+            layout_name: string;
+            /** Entries */
+            entries: number;
+            /** Transfers */
+            transfers: number;
+            /** Splits */
+            splits: number;
+            /** First Date */
+            first_date: string | null;
+            /** Last Date */
+            last_date: string | null;
+            /** Invalid */
+            invalid: components["schemas"]["InvalidHistoryRowAnswer"][];
+            /** Accounts */
+            accounts: components["schemas"]["HistoryAccountAnswer"][];
+        };
+        /**
+         * HistoryProblem
+         * @description Why a row of an export cannot be used, besides the reasons that bank files have too.
+         * @enum {string}
+         */
+        HistoryProblem: "no_account" | "incomplete_entry";
+        /**
          * ImportProfile
          * @description The layout of one kind of bank file.
          */
@@ -1205,6 +1271,18 @@ export interface components {
              *     }
              */
             text_cleanup: components["schemas"]["TextCleanupEntry"];
+        };
+        /**
+         * InvalidHistoryRowAnswer
+         * @description A row that cannot be used, with the reason. Its content is not repeated.
+         */
+        InvalidHistoryRowAnswer: {
+            /** Line */
+            line: number;
+            /** Problem */
+            problem: components["schemas"]["RowProblem"] | components["schemas"]["ValueProblem"] | components["schemas"]["HistoryProblem"];
+            /** Column */
+            column: string | null;
         };
         /**
          * InvalidRowAnswer
@@ -2297,7 +2375,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -4068,6 +4146,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrialAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    open_history: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-file-name": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    close_history: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionAnswer"];
                 };
             };
             /** @description The program refused the request */

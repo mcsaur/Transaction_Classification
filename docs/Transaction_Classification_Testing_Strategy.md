@@ -39,7 +39,7 @@ Core tests run without files, network or database. Clock, random values and fold
 | `three_months` | Overlapping downloads with repeated payees, salary, card payments, friends and refunds |
 | `same_day` | Identical purchases, and a download that ends between them |
 | `rule_cases` | Gas station and drugstore amounts at and around the limits |
-| `budget_history` | An invented export of a budget program that matches part of the bank files |
+| `budget_history` | An invented export of a budget program that matches part of the bank files (`fixtures/synthetic/history-files`) |
 | `second_target` | A target profile for an invented program that differs from MMEX in every option |
 | `hostile` | HTML, formulas, QIF control lines, strange encodings, slow patterns |
 | `ten_thousand` | Generated with a fixed seed |

@@ -48,13 +48,13 @@ _LONG_NUMBER = re.compile(r"\d(-?\d){4,}")
 _FROM_A_ROW = re.compile(r"\d{1,4}([-/.])\d{1,2}\1\d{1,4}|\d[.,]\d{2}(?!\d)")
 
 
-class _Strict(BaseModel):
+class Strict(BaseModel):
     """Refuses unknown fields: an older program must not silently ignore a newer one."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
 
-class Column(_Strict):
+class Column(Strict):
     """A column of the file, by its name in the header."""
 
     name: Name
@@ -93,7 +93,7 @@ class StatusColumn(Column):
         return self
 
 
-class Columns(_Strict):
+class Columns(Strict):
     """What each column means. All other columns are ignored."""
 
     transaction_date: DateColumn
@@ -126,7 +126,7 @@ def _no_private_text(value: str) -> str:
     return value
 
 
-class TypePatternEntry(_Strict):
+class TypePatternEntry(Strict):
     """A text pattern of the layout: if a row fits, it has this type (Engine Design 4.1)."""
 
     field: PatternField
@@ -170,7 +170,7 @@ class TypePatternEntry(_Strict):
         )
 
 
-class TypeFallbackEntry(_Strict):
+class TypeFallbackEntry(Strict):
     """The type when no pattern fits, for each direction. Shown as assumed."""
 
     money_out: TransactionType = TransactionType.EXPENSE
@@ -184,14 +184,14 @@ BankWords = Annotated[
 ]
 
 
-class MarkerEntry(_Strict):
+class MarkerEntry(Strict):
     """A text that always stands at the same place, counted from 1."""
 
     position: Annotated[int, Field(ge=1, le=2000)]
     text: BankWords
 
 
-class FixedPositionsEntry(_Strict):
+class FixedPositionsEntry(Strict):
     """Rows with a fixed place for each part. The name of the payee is the first part."""
 
     name_length: Annotated[int, Field(ge=1, le=2000)]
@@ -211,14 +211,14 @@ class FixedPositionsEntry(_Strict):
         return self
 
 
-class EndWordsEntry(_Strict):
+class EndWordsEntry(Strict):
     """Words to remove at the end of texts with one of these beginnings."""
 
     words: BankWords
     after: Annotated[tuple[BankWords, ...], Field(min_length=1, max_length=100)]
 
 
-class TextCleanupEntry(_Strict):
+class TextCleanupEntry(Strict):
     """What the bank adds to the name of a payee (Engine Design 4)."""
 
     # The first one that fits is used.
@@ -229,8 +229,8 @@ class TextCleanupEntry(_Strict):
     references: Annotated[tuple[Reference, ...], Field(max_length=len(Reference))] = ()
 
 
-class ImportProfile(_Strict):
-    """The layout of one kind of bank file."""
+class FileLayout(Strict):
+    """How any file is laid out that the program reads: a bank file or a budget export."""
 
     # The version of this description. It grows when an existing field changes its meaning.
     schema_version: Literal[1]
@@ -243,6 +243,37 @@ class ImportProfile(_Strict):
     decimal_character: DecimalCharacter = "."
     lines_before_header: Annotated[int, Field(ge=0, le=50)] = 0
     header: Annotated[tuple[HeaderName, ...], Field(min_length=1)]
+
+    def check_columns(self, names: list[str]) -> None:
+        """Check the names of the used columns. Raise ValueError."""
+        if any(looks_like_a_row(name) for name in self.header):
+            raise ValueError("the header looks like a transaction, not like names of columns")
+        header = [comparable(name) for name in self.header]
+        used = [comparable(name) for name in names]
+        if len(set(used)) < len(used):
+            raise ValueError("a column is used twice")
+        if not set(used) <= set(header):
+            raise ValueError("a used column is not in the header")
+        if any(header.count(name) > 1 for name in used):
+            raise ValueError("another column in the header has the same name as a used one")
+
+    @property
+    def read_options(self) -> ReadOptions:
+        """Return what the reader needs to know."""
+        return ReadOptions(self.delimiter, self.encoding, self.lines_before_header)
+
+    def matches(self, header: tuple[str, ...]) -> bool:
+        """Say whether a file has exactly this header: same names, same order, nothing extra."""
+        return [comparable(name) for name in header] == [comparable(name) for name in self.header]
+
+    def position(self, column: Column) -> int:
+        """Return where the column is in a row."""
+        return [comparable(name) for name in self.header].index(comparable(column.name))
+
+
+class ImportProfile(FileLayout):
+    """The layout of one kind of bank file."""
+
     columns: Columns
     # The first one that fits decides the type.
     type_patterns: Annotated[tuple[TypePatternEntry, ...], Field(max_length=100)] = ()
@@ -251,16 +282,7 @@ class ImportProfile(_Strict):
 
     @model_validator(mode="after")
     def _columns_are_clear(self) -> Self:
-        if any(looks_like_a_row(name) for name in self.header):
-            raise ValueError("the header looks like a transaction, not like names of columns")
-        header = [comparable(name) for name in self.header]
-        used = [comparable(name) for name in self.columns.names()]
-        if len(set(used)) < len(used):
-            raise ValueError("a column is used twice")
-        if not set(used) <= set(header):
-            raise ValueError("a used column is not in the header")
-        if any(header.count(name) > 1 for name in used):
-            raise ValueError("another column in the header has the same name as a used one")
+        self.check_columns(self.columns.names())
         if self.columns.bank_category is None and any(
             one.field is PatternField.BANK_CATEGORY for one in self.type_patterns
         ):
@@ -297,19 +319,6 @@ class ImportProfile(_Strict):
             frozenset(given.references),
         )
 
-    @property
-    def read_options(self) -> ReadOptions:
-        """Return what the reader needs to know."""
-        return ReadOptions(self.delimiter, self.encoding, self.lines_before_header)
-
-    def matches(self, header: tuple[str, ...]) -> bool:
-        """Say whether a file has exactly this header: same names, same order, nothing extra."""
-        return [comparable(name) for name in header] == [comparable(name) for name in self.header]
-
-    def position(self, column: Column) -> int:
-        """Return where the column is in a row."""
-        return [comparable(name) for name in self.header].index(comparable(column.name))
-
 
 def looks_like_a_row(name: str) -> bool:
     """Say whether this is a value. A profile is saved, and must not contain a transaction."""
@@ -323,8 +332,8 @@ def comparable(name: str) -> str:
     return name.strip().casefold()
 
 
-def matching_profiles(
-    header: tuple[str, ...], profiles: tuple[ImportProfile, ...]
-) -> tuple[ImportProfile, ...]:
+def matching_profiles[Layout: FileLayout](
+    header: tuple[str, ...], profiles: tuple[Layout, ...]
+) -> tuple[Layout, ...]:
     """Return the profiles for this header. Without exactly one, the user has to decide."""
     return tuple(profile for profile in profiles if profile.matches(header))

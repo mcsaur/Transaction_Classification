@@ -40,6 +40,7 @@ from transaction_classification.application.decisions import (
     RowNotCompleteError,
     RowNotFoundError,
 )
+from transaction_classification.application.history import HistoryAlreadyOpenError
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
 from transaction_classification.application.payee_defaults import (
     PayeeDefaultExistsError,
@@ -121,6 +122,7 @@ class Code(StrEnum):
     LAYOUT_ALREADY_CHOSEN = "LAYOUT_ALREADY_CHOSEN"
     LAYOUT_DOES_NOT_FIT = "LAYOUT_DOES_NOT_FIT"
     FILES_ARE_OPEN = "FILES_ARE_OPEN"
+    HISTORY_ALREADY_OPEN = "HISTORY_ALREADY_OPEN"
     OLD_REVISION = "OLD_REVISION"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
     TOO_MANY_ROWS = "TOO_MANY_ROWS"
@@ -308,6 +310,11 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         409,
         Code.FILES_ARE_OPEN,
         "Files are still open. Stopping the program would discard them.",
+    ),
+    HistoryAlreadyOpenError: (
+        409,
+        Code.HISTORY_ALREADY_OPEN,
+        "An export of a budget program is open already. Close it first.",
     ),
 }
 

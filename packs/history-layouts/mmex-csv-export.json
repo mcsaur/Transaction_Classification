@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "key": "mmex-csv-export",
+  "name": "Money Manager Ex",
+  "format_key": "csv",
+  "header": ["ID", "Date", "Status", "Type", "Account", "Payee", "Category", "Amount", "Currency", "Number", "Notes"],
+  "columns": {
+    "transaction_date": { "name": "Date", "format": "YYYY-MM-DD" },
+    "account": { "name": "Account" },
+    "payee": { "name": "Payee" },
+    "category": { "name": "Category" },
+    "amount": { "name": "Amount", "money_out": "negative" },
+    "entry_id": { "name": "ID" },
+    "entry_type": { "name": "Type", "transfer": ["Transfer"] }
+  }
+}

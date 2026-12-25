@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+First part of M4-04: opening the export of a budget program (FR-038). There is no page for it yet.
+
+- New: layouts for exports of budget programs, a kind of their own, with one for Money Manager Ex (Import Profiles §7.1).
+- The export is kept only in memory. Transfers and entries with several categories are recognized. Accounts are found by their name.
+- Owner decisions (Export Design §6): how rows that are not clear, category names, accounts and payees are treated.
+- New in the API: `/session/history` with `POST`, `GET` and `DELETE`, and the code `HISTORY_ALREADY_OPEN`.
+
 Fourth part of M4-03: bank layouts that suggest the kind of a new payee. M4-03 is done.
 
 - New: a pattern of a bank layout can suggest the kind of a new payee (`suggested_kind`), so far only "Person". The Simplii layout uses it for Interac e-Transfers, the USAA layout for Zelle. The user sees it in the form and can change it.

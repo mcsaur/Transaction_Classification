@@ -18,6 +18,7 @@ from transaction_classification.api.errors import (
     UnexpectedErrors,
     answer_errors,
 )
+from transaction_classification.api.history import history_routes
 from transaction_classification.api.layouts import layouts_routes
 from transaction_classification.api.page import page_routes
 from transaction_classification.api.payee_defaults import payee_defaults_routes
@@ -95,6 +96,7 @@ def create_api(
     api.include_router(payee_defaults_routes(settings, session))
     api.include_router(preferences_routes(settings))
     api.include_router(session_routes(session))
+    api.include_router(history_routes(session))
     api.include_router(review_routes(session))
 
     @api.post("/quit", status_code=204)
