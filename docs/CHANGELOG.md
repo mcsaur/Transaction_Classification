@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Sixth part of M4-04, first step: the replay of a budget (CE-27). There is no page for it yet.
+
+- New in the API: `GET /session/history/replay` says how many past rows would have been ready, suggested or left to the user, and how many of them right, by month. Each day is tested only with what the days before teach. It has only counts and saves nothing.
+- Changed: the program now decides which payees are ticked at first and sends it with each proposal (`is_ticked_at_first`), so that the page and the replay use the same rule.
+
 Fifth part of M4-04, last step: other names for new payees, and what was left out.
 
 - New: a new payee of a budget can get another name before it is saved. The page lists the changed names and reminds the user to rename them in the budget program too. A name that another payee has is refused.

@@ -77,6 +77,7 @@ from transaction_classification.application.reading import (
     SourceFile,
 )
 from transaction_classification.application.remember import Remember, choice_to_save
+from transaction_classification.application.replay import Replay, replay
 from transaction_classification.application.review import OpenRow, Review, ReviewRow, review
 from transaction_classification.application.row_payees import (
     NamesWithoutPayee,
@@ -238,6 +239,16 @@ class ProposalsState:
     left_out: Mapping[str, LeftOut]
     # Payees that got another name here: the one in the budget, and the one now.
     renamed: tuple[tuple[str, str], ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
+class ReplayState:
+    """How good the program would have been, and for which state of the session."""
+
+    revision: int
+    content: Replay
+    # Bank files that are not compared, because they have no account or layout yet.
+    files_not_counted: int
 
 
 @dataclass(frozen=True)
@@ -864,6 +875,21 @@ class Session:
                 dict(self._left_out),
                 tuple(one for one in renamed if one[0] != one[1]),
             )
+
+    def replay(self) -> ReplayState:
+        """Return how good the program would have been with the past rows of the export.
+
+        Changes nothing, not even in memory. Raise FileNotOpenError.
+        """
+        with self._lock:
+            state = self.history()
+            rows, names = self._open_rows(), self._name_choices
+            accounts, categories = self._settings.accounts(), self._settings.categories()
+        return ReplayState(
+            state.revision,
+            replay(rows, state.content.entries, state.matches, names, accounts, categories),
+            state.files_not_counted,
+        )
 
     def approve(
         self,

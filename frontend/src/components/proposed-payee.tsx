@@ -45,7 +45,12 @@ export function ProposedPayee({
     onChange({ ...changes, ...next });
   };
   const leaveOut = (key: string, isIn: boolean) => {
-    change({ parts: new Map(changes.parts).set(key, isIn) });
+    change({
+      parts: new Map(changes.parts).set(key, isIn),
+      // The first part that is wanted ticks the payee, unless the user has to check it first.
+      ...(!one.is_left_out &&
+        !fitsOthers(one) && { isTicked: changes.isTicked ?? true }),
+    });
   };
   const what = one.payee_id === null ? "New" : "Saved already";
   return (

@@ -40,9 +40,11 @@ from transaction_classification.application.history_proposals import (
     Proposal,
     WantedLeftOut,
     WantedPayee,
+    is_ticked_at_first,
 )
 from transaction_classification.application.payees import NewAlias, PayeeKind
 from transaction_classification.application.reading import MAX_VALUE_LENGTH, RowProblem
+from transaction_classification.application.replay import NotCompared, Outcome
 from transaction_classification.application.review import OpenRow
 from transaction_classification.application.session import (
     CategoryNamesState,
@@ -287,6 +289,8 @@ class ProposalAnswer(BaseModel):
     is_recognized: bool
     # The user left out the payee itself before, so it is not selected again.
     is_left_out: bool
+    # Whether the page selects the payee before the user changes anything.
+    is_ticked_at_first: bool
 
 
 class NameNotUsedAnswer(BaseModel):
@@ -317,6 +321,38 @@ class ProposalsAnswer(BaseModel):
     category_names_not_decided: int
     files_not_counted: int
     renamed: list[RenamedAnswer]
+
+
+class MonthAnswer(BaseModel):
+    """What the program would have done with the rows of a month. They are in one place each."""
+
+    month: Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")]
+    # The user would not have looked at these.
+    ready_right: int
+    ready_wrong: int
+    suggested_right: int
+    suggested_wrong: int
+    # Without a suggestion, or with several categories to choose from.
+    left_to_user: int
+
+
+class NotComparedAnswer(BaseModel):
+    """Rows for which the budget does not say what is right."""
+
+    reason: NotCompared
+    rows: int
+    # The user would not have looked at these either.
+    ready: int
+
+
+class ReplayAnswer(BaseModel):
+    """How good the program would have been. Every bank row is counted once."""
+
+    revision: int
+    # In order, only those with compared rows.
+    months: list[MonthAnswer]
+    not_compared: list[NotComparedAnswer]
+    files_not_counted: int
 
 
 class ChoiceToApprove(BaseModel):
@@ -425,6 +461,27 @@ def history_routes(session: Session) -> APIRouter:
     def get_proposals(response: Response) -> ProposalsAnswer:
         """Return what the program could learn. Saves nothing."""
         return _proposals(session.proposals(), response)
+
+    @routes.get("/session/history/replay")
+    def get_replay(response: Response) -> ReplayAnswer:
+        """Return how good the program would have been in the past. Only counts, saves nothing."""
+        state = session.replay()
+        response.headers["ETag"] = revision_out(state.revision)
+        return ReplayAnswer(
+            revision=state.revision,
+            months=[
+                MonthAnswer(
+                    month=f"{one.month:%Y-%m}",
+                    **{outcome.value: one.outcomes.get(outcome, 0) for outcome in Outcome},
+                )
+                for one in state.content.months
+            ],
+            not_compared=[
+                NotComparedAnswer(reason=one.reason, rows=one.rows, ready=one.ready)
+                for one in state.content.not_compared
+            ],
+            files_not_counted=state.files_not_counted,
+        )
 
     @routes.post("/session/history/approval")
     def approve(
@@ -576,6 +633,7 @@ def _proposal(one: Proposal, left_out: LeftOut) -> ProposalAnswer:
         ],
         is_recognized=one.is_recognized,
         is_left_out=left_out.is_left_out,
+        is_ticked_at_first=is_ticked_at_first(one, left_out),
     )
 
 
