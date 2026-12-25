@@ -17,7 +17,7 @@ from transaction_classification.application.review import Decision, ReviewRow
 from transaction_classification.application.row_payees import NEW_PAYEE, PayeesInUse, RowGroup
 from transaction_classification.application.settings import Account
 from transaction_classification.core.payees import PayeeReason
-from transaction_classification.core.types import TransactionType
+from transaction_classification.core.types import TransactionType, TypeDecision
 
 
 class RowsNotAlikeError(Exception):
@@ -88,7 +88,9 @@ def choice_to_save(
             account_id=first.account_id if wish.only_this_account else None,
             type=decision.type,
             category_id=decision.category_id,
-            layout_type=_layout_type([row for row, _ in decided], decision.type),
+            layout_type=layout_type(
+                [row.transaction.type_decision for row, _ in decided], decision.type
+            ),
         ),
         new_payee=new,
         payee_revision=payee.revision,
@@ -151,12 +153,11 @@ def _check_recognized(
         raise PayeeNotRecognizedError(missing)
 
 
-def _layout_type(rows: Sequence[ReviewRow], chosen: TransactionType) -> TransactionType:
+def layout_type(found: Sequence[TypeDecision], chosen: TransactionType) -> TransactionType:
     """Return what the layout said about the rows, for the check of later ones.
 
     An assumed type says nothing, and the chosen one needs no exception. If several are left, the
     first one in the list counts, and later rows like the others stay in review.
     """
-    found = [row.transaction.type_decision for row in rows]
     said = (one.type for one in found if not one.is_assumed and one.type is not chosen)
     return next(said, found[0].type)

@@ -53,6 +53,21 @@ class ChoiceToSave:
 
 
 @dataclass(frozen=True)
+class LearnedPayee:
+    """What the user approved for one payee of a budget."""
+
+    # If the payee is not saved yet, with its texts. Its ID in the choices does not count then.
+    new_payee: NewPayee | None
+    # Otherwise the payee and its revision, and more texts for it.
+    payee_id: str
+    payee_revision: int
+    texts: tuple[NewAlias, ...] = ()
+    choices: tuple[NewPayeeDefault, ...] = ()
+    # Possible categories for a saved payee, next to those that it has.
+    category_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class SavedChoice:
     """What was saved together, and what it replaced. Undoing can bring that back."""
 

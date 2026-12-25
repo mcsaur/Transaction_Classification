@@ -44,6 +44,13 @@ from transaction_classification.application.history_categories import (
     names_in_budget,
 )
 from transaction_classification.application.history_matches import AccountMatches, match_history
+from transaction_classification.application.history_proposals import (
+    KnownSettings,
+    Proposals,
+    WantedPayee,
+    check_approval,
+    propose,
+)
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
 from transaction_classification.application.payee_defaults import (
@@ -207,6 +214,30 @@ class CategoryNamesState:
 
     revision: int
     names: tuple[NameInBudget, ...]
+
+
+@dataclass(frozen=True)
+class ProposalsState:
+    """What could be learned from the open export now."""
+
+    revision: int
+    content: Proposals
+    # Category names without a choice so far. Their entries teach no category yet.
+    names_not_decided: int
+    # Bank files that are not compared, because they have no account or layout yet.
+    files_not_counted: int
+
+
+@dataclass(frozen=True)
+class Learned:
+    """What was saved from a budget, and what that did to the open rows."""
+
+    revision: int
+    new_payees: int
+    texts: int
+    choices: int
+    possible_categories: int
+    rows: RowChanges
 
 
 class Session:
@@ -769,6 +800,51 @@ class Session:
             self._name_choices = choices
             self._revision += 1
             return self.category_names()
+
+    def proposals(self) -> ProposalsState:
+        """Return the payees, texts and "always" choices that the export suggests.
+
+        Saves nothing. Raise FileNotOpenError.
+        """
+        with self._lock:
+            state = self.history()
+            return ProposalsState(
+                state.revision,
+                propose(
+                    state.content.entries,
+                    [match for account in state.matches for match in account.matches],
+                    {group for group, _ in self._rows()[0]},
+                    self._name_choices,
+                    KnownSettings(
+                        self._settings.accounts(),
+                        self._settings.payees(),
+                        self._settings.payee_defaults(),
+                        self._settings.categories(),
+                    ),
+                ),
+                sum(one.key not in self._name_choices for one in state.content.categories),
+                state.files_not_counted,
+            )
+
+    def approve(self, wanted: Sequence[WantedPayee], revision: int) -> Learned:
+        """Save what the user approves of the proposals: all or nothing.
+
+        Raise FileNotOpenError, OldRevisionError, the errors of check_approval(), or those of
+        Settings.save_learned.
+        """
+        with self._lock:
+            now = self.proposals().content
+            self._check(revision)
+            learned = check_approval(wanted, now, self._settings.categories())
+            _, rows = self._count_rows(lambda: self._settings.save_learned(learned))
+            return Learned(
+                self._current(),
+                new_payees=sum(one.new_payee is not None for one in learned),
+                texts=sum(len(one.texts) for one in wanted),
+                choices=sum(len(one.choices) for one in learned),
+                possible_categories=sum(len(one.category_ids) for one in wanted),
+                rows=rows,
+            )
 
     def check_stop(self, agreed_revision: int | None) -> None:
         """Say whether the program may stop now, which discards everything.

@@ -2442,6 +2442,105 @@
         }
       }
     },
+    "/session/history/proposals": {
+      "get": {
+        "summary": "Get Proposals",
+        "description": "Return what the program could learn. Saves nothing.",
+        "operationId": "get_proposals",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalsAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/history/approval": {
+      "post": {
+        "summary": "Approve",
+        "description": "Save the approved payees, texts and choices, or nothing.",
+        "operationId": "approve",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnedAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/session/rows": {
       "post": {
         "summary": "Find Rows",
@@ -3074,6 +3173,26 @@
         "title": "AliasToChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "Approval": {
+        "properties": {
+          "payees": {
+            "items": {
+              "$ref": "#/components/schemas/PayeeToApprove"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Payees"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "payees"
+        ],
+        "title": "Approval",
+        "description": "The payees that the user approves. All others stay proposals."
+      },
       "BankCategoryName": {
         "type": "string",
         "maxLength": 2000,
@@ -3429,6 +3548,25 @@
         "title": "CategoryNamesAnswer",
         "description": "The category names of the budget, the most frequent first."
       },
+      "CategoryOfPayeeAnswer": {
+        "properties": {
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "entries": {
+            "type": "integer",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "entries"
+        ],
+        "title": "CategoryOfPayeeAnswer",
+        "description": "A category that the budget has for a payee, but that is not enough for \"always\"."
+      },
       "CategoryReason": {
         "type": "string",
         "enum": [
@@ -3722,6 +3860,25 @@
         ],
         "title": "ChoiceTakenBack",
         "description": "The revision after an \"always\" choice was taken back."
+      },
+      "ChoiceToApprove": {
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "direction",
+          "category_id"
+        ],
+        "title": "ChoiceToApprove",
+        "description": "A category for all later rows of the payee in one direction. The type follows from it."
       },
       "ChoiceToRemember": {
         "properties": {
@@ -4973,6 +5130,58 @@
         "title": "LayoutToAdd",
         "description": "A new layout of the user."
       },
+      "LearnedAnswer": {
+        "properties": {
+          "rows_back_to_review": {
+            "type": "integer",
+            "title": "Rows Back To Review"
+          },
+          "became_ready": {
+            "type": "integer",
+            "title": "Became Ready"
+          },
+          "back_because": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceEffect"
+            },
+            "type": "array",
+            "title": "Back Because"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "new_payees": {
+            "type": "integer",
+            "title": "New Payees"
+          },
+          "texts": {
+            "type": "integer",
+            "title": "Texts"
+          },
+          "choices": {
+            "type": "integer",
+            "title": "Choices"
+          },
+          "possible_categories": {
+            "type": "integer",
+            "title": "Possible Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows_back_to_review",
+          "became_ready",
+          "back_because",
+          "revision",
+          "new_payees",
+          "texts",
+          "choices",
+          "possible_categories"
+        ],
+        "title": "LearnedAnswer",
+        "description": "What was saved, and what that did to the open rows."
+      },
       "LeftCategoryAnswer": {
         "properties": {
           "bank_category": {
@@ -5193,6 +5402,42 @@
         "title": "NameChoiceAnswer",
         "description": "What a category name becomes. It is never \"add\", because a new category is saved at once."
       },
+      "NameNotUsedAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/NoText"
+          },
+          "payees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Payees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "institution",
+          "rows",
+          "reason",
+          "payees"
+        ],
+        "title": "NameNotUsedAnswer",
+        "description": "A name of the bank for which nothing is proposed."
+      },
       "NameThatFitsAnswer": {
         "properties": {
           "name": {
@@ -5381,6 +5626,35 @@
         ],
         "title": "NamesToChoose",
         "description": "All choices that there should be. A name that is left out has none any more."
+      },
+      "NoChoice": {
+        "type": "string",
+        "enum": [
+          "decide",
+          "asks_each_time",
+          "exists",
+          "no_bank_row",
+          "name_not_decided",
+          "no_category",
+          "several_categories",
+          "too_few",
+          "archived",
+          "does_not_suit"
+        ],
+        "title": "NoChoice",
+        "description": "Why no \"always\" choice is proposed. A code never changes its meaning."
+      },
+      "NoText": {
+        "type": "string",
+        "enum": [
+          "several_payees",
+          "other_payee",
+          "switched_off",
+          "empty",
+          "wrong_name"
+        ],
+        "title": "NoText",
+        "description": "Why nothing is proposed for a name of the bank. A code never changes its meaning."
       },
       "NotClearAnswer": {
         "properties": {
@@ -5851,6 +6125,72 @@
         "title": "PayeeToAdd",
         "description": "A new payee. Without ask_each_time, the kind decides."
       },
+      "PayeeToApprove": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ask_each_time": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Each Time"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/TextToLearn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Texts",
+            "default": []
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceToApprove"
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Choices",
+            "default": []
+          },
+          "category_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Category Ids",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PayeeToApprove",
+        "description": "What to save for one payee. A new one needs a kind and a text."
+      },
       "PayeeToChange": {
         "properties": {
           "name": {
@@ -6077,6 +6417,221 @@
         ],
         "title": "PreviewReading",
         "description": "What the draft makes of the rows. Only for a usable layout and a file with an account."
+      },
+      "ProposalAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PayeeKind"
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "title": "Ask Each Time"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedTextAnswer"
+            },
+            "type": "array",
+            "title": "Texts"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedChoiceAnswer"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryOfPayeeAnswer"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "payee_id",
+          "kind",
+          "ask_each_time",
+          "rows",
+          "texts",
+          "choices",
+          "categories"
+        ],
+        "title": "ProposalAnswer",
+        "description": "What could be saved for one payee of the budget."
+      },
+      "ProposalsAnswer": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "payees": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalAnswer"
+            },
+            "type": "array",
+            "title": "Payees"
+          },
+          "payees_not_shown": {
+            "type": "integer",
+            "title": "Payees Not Shown"
+          },
+          "names_not_used": {
+            "items": {
+              "$ref": "#/components/schemas/NameNotUsedAnswer"
+            },
+            "type": "array",
+            "title": "Names Not Used"
+          },
+          "names_not_used_not_shown": {
+            "type": "integer",
+            "title": "Names Not Used Not Shown"
+          },
+          "cash_rows": {
+            "type": "integer",
+            "title": "Cash Rows"
+          },
+          "cash_payee_missing": {
+            "type": "boolean",
+            "title": "Cash Payee Missing"
+          },
+          "category_names_not_decided": {
+            "type": "integer",
+            "title": "Category Names Not Decided"
+          },
+          "files_not_counted": {
+            "type": "integer",
+            "title": "Files Not Counted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "payees",
+          "payees_not_shown",
+          "names_not_used",
+          "names_not_used_not_shown",
+          "cash_rows",
+          "cash_payee_missing",
+          "category_names_not_decided",
+          "files_not_counted"
+        ],
+        "title": "ProposalsAnswer",
+        "description": "What could be learned from the budget, the payees with the most rows first."
+      },
+      "ProposedChoiceAnswer": {
+        "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/Direction"
+          },
+          "entries": {
+            "type": "integer",
+            "title": "Entries"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransactionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "direction",
+          "entries",
+          "type",
+          "category_id",
+          "reason"
+        ],
+        "title": "ProposedChoiceAnswer",
+        "description": "What the budget says about money in one direction."
+      },
+      "ProposedTextAnswer": {
+        "properties": {
+          "text": {
+            "$ref": "#/components/schemas/TextToLearn"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "also_fits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Also Fits"
+          },
+          "also_fits_not_shown": {
+            "type": "integer",
+            "title": "Also Fits Not Shown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "names",
+          "rows",
+          "also_fits",
+          "also_fits_not_shown"
+        ],
+        "title": "ProposedTextAnswer",
+        "description": "A text that would identify the payee, and the names of the bank that it is for."
       },
       "ReasonCount": {
         "properties": {
@@ -7153,6 +7708,39 @@
         "title": "TextMatch",
         "description": "How a text is compared with the cleaned text of a row."
       },
+      "TextToLearn": {
+        "properties": {
+          "match": {
+            "$ref": "#/components/schemas/TextMatch"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Text"
+          },
+          "institution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institution"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "match",
+          "text",
+          "institution"
+        ],
+        "title": "TextToLearn",
+        "description": "An identifying text. The approval sends it back as it is here."
+      },
       "TextToTry": {
         "properties": {
           "match": {
@@ -7746,6 +8334,7 @@
           "HISTORY_ALREADY_OPEN",
           "WRONG_CATEGORY_NAME",
           "NAME_CANNOT_BE_ADDED",
+          "WRONG_PROPOSAL",
           "OLD_REVISION",
           "FILE_TOO_LARGE",
           "TOO_MANY_ROWS",

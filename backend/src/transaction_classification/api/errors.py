@@ -45,6 +45,7 @@ from transaction_classification.application.history_categories import (
     NameCannotBeAddedError,
     WrongCategoryNameError,
 )
+from transaction_classification.application.history_proposals import WrongProposalError
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
 from transaction_classification.application.payee_defaults import (
     PayeeDefaultExistsError,
@@ -129,6 +130,7 @@ class Code(StrEnum):
     HISTORY_ALREADY_OPEN = "HISTORY_ALREADY_OPEN"
     WRONG_CATEGORY_NAME = "WRONG_CATEGORY_NAME"
     NAME_CANNOT_BE_ADDED = "NAME_CANNOT_BE_ADDED"
+    WRONG_PROPOSAL = "WRONG_PROPOSAL"
     OLD_REVISION = "OLD_REVISION"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
     TOO_MANY_ROWS = "TOO_MANY_ROWS"
@@ -331,6 +333,11 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         409,
         Code.NAME_CANNOT_BE_ADDED,
         "A name cannot become a category as it is. Nothing was saved.",
+    ),
+    WrongProposalError: (
+        422,
+        Code.WRONG_PROPOSAL,
+        "Only what was proposed can be saved, each payee once and with a text. Nothing was saved.",
     ),
 }
 

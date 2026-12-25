@@ -224,6 +224,20 @@ def use_everything(browser: Browser) -> None:
         status, text = browser.send("PUT", path, names, **as_json, **match)
         assert (status, TEXT in text) == (expected, expected == 200)
 
+    # Proposals are kept only in memory too. Nothing here is approved, so nothing may be saved.
+    status, text = browser.send("GET", "/session/history/proposals")
+    assert (status, PAYEE in text) == (200, True)
+    match = {"If_Match": f'"{json.loads(text)["revision"]}"'}
+    approval = json.dumps({"payees": [{"name": PAYEE, "kind": "merchant"}]}).encode()
+    status, text = browser.send(
+        "POST",
+        "/session/history/approval",
+        approval,
+        **as_json,
+        **match,
+    )
+    assert (status, PAYEE in text) == (422, False)
+
     # Files without a layout stay open, and drafts are tried on them.
     for content in (f"{TEXT},Other\n{ROW}".encode(), (HEADER + ROW).encode() + b"\xc9"):
         status, text = open_file(content)

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Fourth part of M4-04: proposals from the budget and their approval (CE-26). There is no page for it yet.
+
+- For each payee of the budget, the program proposes texts that identify it and, if the past entries agree, an "always" choice. Mixed payees and people get no choice. The user decides about vague categories payee by payee.
+- Owner decision: a payee with several categories, or with too few entries for an "always" choice, gets its categories as possible ones, which are only suggested.
+- Only what the user approves is saved, all or nothing. Saved payees and choices are never replaced.
+- New rules in Export Design §6: shared starts, which entries count, how the type is found, and what gets only a note.
+- New in the API: `/session/history/proposals` and `/session/history/approval`, and the code `WRONG_PROPOSAL`.
+
 Third part of M4-04: the category names of the budget. There is no page for it yet.
 
 - For each name, the user chooses an existing category, a new one with a kind, "ignore", or to decide payee by payee. Nothing is chosen or added before that. The same name and placeholders such as `Unknown` have a suggestion.
