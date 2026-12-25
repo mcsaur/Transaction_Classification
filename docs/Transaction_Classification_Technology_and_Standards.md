@@ -53,7 +53,7 @@ backend/
 frontend/
   package.json  package-lock.json  src/  tests/
 packs/
-  import-profiles/   target-profiles/   starter-categories/
+  import-profiles/   history-layouts/   target-profiles/   starter-categories/
 contracts/openapi.json
 scripts/check.py     all checks with one command
 fixtures/synthetic/  invented files and expected results

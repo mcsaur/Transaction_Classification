@@ -27,6 +27,12 @@ from transaction_classification.application.decisions import (
     RowNotFoundError,
     decide,
 )
+from transaction_classification.application.history import (
+    History,
+    HistoryAlreadyOpenError,
+    HistoryLayout,
+    read_history,
+)
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft, Preview, preview
 from transaction_classification.application.payee_defaults import (
@@ -37,7 +43,11 @@ from transaction_classification.application.payee_defaults import (
     SavedChoice,
 )
 from transaction_classification.application.payees import NewAlias, PayeeNotFoundError
-from transaction_classification.application.profiles import ImportProfile, matching_profiles
+from transaction_classification.application.profiles import (
+    FileLayout,
+    ImportProfile,
+    matching_profiles,
+)
 from transaction_classification.application.reading import (
     MAX_ROWS,
     FileProblem,
@@ -159,6 +169,24 @@ class NumberedRow:
     number: str = field(repr=False)
 
 
+@dataclass(frozen=True)
+class OpenHistory:
+    """An export of a budget program in memory. repr() shows nothing that comes from the file."""
+
+    name: str = field(repr=False)
+    layout: HistoryLayout = field(repr=False)
+    source: SourceFile = field(repr=False)
+
+
+@dataclass(frozen=True)
+class HistoryState:
+    """The open export and what it contains for the accounts of this moment."""
+
+    revision: int
+    file: OpenHistory
+    content: History
+
+
 class Session:
     """The working session of one running program. Several requests can use it at once."""
 
@@ -168,6 +196,7 @@ class Session:
         self._reader = reader
         self.layouts = layouts
         self._files: dict[str, OpenFile] = {}
+        self._history: OpenHistory | None = None
         # Grows with every change and never starts again, also not after finish().
         # The changes of the settings are added, see _current().
         self._revision = 1
@@ -536,7 +565,7 @@ class Session:
             lines = self._reader.count_lines(content) - 1
             file = OpenFile(file_id, name, None, None, lines, content, fitting)
         with self._lock:
-            self._check_limit(file)
+            self._check_limit(file.lines)
             self._files[file.id] = file
             return self._changed()
 
@@ -612,6 +641,51 @@ class Session:
         with self._lock:
             self._check(revision)
             self._files.clear()
+            self._history = None
+            return self._changed()
+
+    def open_history(self, name: str, content: bytes) -> HistoryState:
+        """Open the export of a budget program next to the bank files.
+
+        Raise HistoryAlreadyOpenError, or FileRefusedError if it cannot be used.
+        """
+        fitting = self._fitting(content, self.layouts.for_history)
+        if len(fitting) != 1:
+            self._reader.count_lines(content)  # has a better reason for an empty file, for example
+            raise FileRefusedError(FileProblem.UNKNOWN_LAYOUT)
+        source = self._reader.read(content, fitting[0].read_options)
+        with self._lock:
+            if self._history is not None:
+                raise HistoryAlreadyOpenError
+            self._check_limit(source.lines)
+            self._history = OpenHistory(name, fitting[0], source)
+            # The bank rows stay as they are. But whoever agreed to discard everything before
+            # did not know about this file.
+            self._revision += 1
+            return self.history()
+
+    def history(self) -> HistoryState:
+        """Return the open export, read for the accounts as they are now.
+
+        Raise FileNotOpenError.
+        """
+        with self._lock:
+            if self._history is None:
+                raise FileNotOpenError
+            file, revision = self._history, self._current()
+        accounts = self._settings.accounts()
+        return HistoryState(revision, file, read_history(file.source, file.layout, accounts))
+
+    def close_history(self, revision: int) -> SessionState:
+        """Forget the export. The bank files stay open.
+
+        Raise FileNotOpenError, or OldRevisionError if revision is not the current one.
+        """
+        with self._lock:
+            if self._history is None:
+                raise FileNotOpenError
+            self._check(revision)
+            self._history = None
             return self._changed()
 
     def check_stop(self, agreed_revision: int | None) -> None:
@@ -621,17 +695,21 @@ class Session:
         FilesAreOpenError without an agreement and OldRevisionError for another state.
         """
         with self._lock:
-            if not self._files:
+            if not self._files and self._history is None:
                 return
             if agreed_revision is None:
                 raise FilesAreOpenError
             self._check(agreed_revision)
 
     def _recognize(self, content: bytes) -> tuple[ImportProfile, ...]:
-        """Return the layouts that fit. Reads the header in every way that a layout names."""
-        found: list[ImportProfile] = []
         # Read anew, so that a layout saved a moment ago is used.
-        profiles = self.layouts.to_recognize()
+        return self._fitting(content, self.layouts.to_recognize())
+
+    def _fitting[Layout: FileLayout](
+        self, content: bytes, profiles: tuple[Layout, ...]
+    ) -> tuple[Layout, ...]:
+        """Return the layouts that fit. Reads the header in every way that a layout names."""
+        found: list[Layout] = []
         ways = dict.fromkeys(profile.read_options for profile in profiles)
         for way in ways:
             try:
@@ -665,9 +743,11 @@ class Session:
             choices=(),
         )
 
-    def _check_limit(self, file: OpenFile) -> None:
+    def _check_limit(self, lines: int) -> None:
         others = sum(one.lines for one in self._files.values())
-        if file.lines + others > MAX_ROWS:
+        if self._history is not None:
+            others += self._history.source.lines
+        if lines + others > MAX_ROWS:
             raise FileRefusedError(FileProblem.TOO_MANY_ROWS)
 
     def _other_accounts(self, file: OpenFile) -> tuple[str, ...]:

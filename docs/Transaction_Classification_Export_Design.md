@@ -162,12 +162,30 @@ This also settles rows that were imported while still pending, and expected paym
 
 Months that someone has already categorized by hand are the best starting point. They are read once from an export of the budget program:
 
-1. Export the old transactions as CSV. The columns are mapped on the same screen as a bank file: date, account, payee, category, amount. A ready-made layout for Money Manager Ex is included.
+1. Export the old transactions as CSV. The columns are mapped on the same screen as a bank file: date, account, payee, category, amount. A ready-made layout for Money Manager Ex is included ([Import Profiles](Transaction_Classification_Import_Profiles.md) §7.1).
 2. Open this file together with the bank files of the same period. Rows are matched by account, date and amount; equal rows by count. Unmatched rows are listed, not guessed.
-3. Every category name is listed with its count. The user keeps, renames or merges names. A vague one, such as Miscellaneous, is decided payee by payee. Placeholders such as `Unknown` are ignored.
+3. Every category name is listed with its number of rows, the most frequent first. For each one, the user chooses (see below). A vague one, such as Miscellaneous, is decided payee by payee.
 4. For each bank text, the program proposes a payee, an identifying text and, where past choices agree, an "always" choice. Payees with mixed categories and people get none.
 5. The user approves. Only approved settings are saved; the file is discarded with the session.
 6. Set the changeover date (§5.1).
+
+**Rules** (owner decisions, 2026-12-24):
+
+- **Accounts** are found by their name. Differences in case do not matter, unless two accounts here differ only in that; then the name has to be exactly the same. The page names those that it does not find, and the user renames them here. The names have to be right for the export anyway.
+- **Transfers and entries with several categories** are matched, but teach nothing. Such a split entry is matched by its total.
+- **Equal rows with different texts are not guessed.** If the budget has different payees or categories for rows with the same account, date and amount, and the bank texts differ too, nobody can tell which belongs to which. They are listed as "not clear" and teach nothing.
+- **For each category name** there are three choices, and nothing is added until the user chooses:
+  - Use one of the existing categories. It is selected if the name is the same, without differences in case.
+  - Add it as a new one, with a kind that the user confirms, because the export does not contain it.
+  - Ignore it. Its rows teach no category, but still the payee. A placeholder such as `Unknown` starts like this.
+- A name with a colon in the wrong place, with more than two levels or with square brackets cannot be added as it is (§7.1). The page says why and offers the other choices.
+- **Categories are saved in a step of their own,** before the payees, because the proposals need them.
+- **Payees** are saved all together or not at all. A new one starts as a store, or as a person if the bank's layout suggests it, and the user can change that. Payees that are asked about each time get no "always" choice.
+- **A bank name for which the budget has several payees** gets no proposal, only a note.
+- **Replay** (CE-27): the page shows only counts, for example how many rows would have been ready and how many of them right.
+- **One export at a time.** Its rows count towards the limit of the session. "Finish" and Quit discard it too.
+
+Checked by the owner with a real export, counts only: all 614 bank rows of three accounts matched by account, date and amount. Of 9 groups of equal rows, 1 is not clear (2 rows). Of 55 category names, 14 are in the starter list, and none has more than two levels. 12 of 204 payees have several categories.
 
 ## 7. File formats
 

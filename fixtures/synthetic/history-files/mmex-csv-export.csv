@@ -1,0 +1,15 @@
+ID,Date,Status,Type,Account,Payee,Category,Amount,Currency,Number,Notes
+101,2026-10-02,R,Withdrawal,Example Chequing,Example Grocer,Food:Groceries,-41.23,CAD,,
+102,2026-10-02,,Withdrawal,example chequing,Example Stream,Miscellaneous,-12.34,CAD,,"A note, with ""quotes"""
+103,2026-10-06,,Deposit,Example Chequing,Example Hardware,Home:Improvement,22.22,CAD,,
+104,2026-10-07,,Withdrawal,Example Chequing,Example Store,Food:Snacks,-5.10,CAD,,
+104,2026-10-07,,Withdrawal,Example Chequing,Example Store,Personal:Beauty,-14.90,CAD,,
+105,2026-10-08,,Transfer,Example Chequing,Example Savings,Transfer:Own Accounts,-200.00,CAD,#105,
+106,2026-10-09,,Withdrawal,Example Chequing,Sample Café,,-7.00,CAD,,
+107,2026-13-09,,Withdrawal,Example Chequing,Example Store,Food:Snacks,-1.00,CAD,,
+108,2026-10-10,,Withdrawal,Example Chequing,Example Store,Food:Snacks,-1.005,CAD,,
+108,2026-10-10,,Withdrawal,Example Chequing,Example Store,Personal:Beauty,-2.00,CAD,,
+109,2026-10-10,,Withdrawal,,Example Store,Food:Snacks,-1.00,CAD,,
+110,2026-10-11,,Withdrawal,Example Card,Example Store,Food:Snacks,-9.99,CAD,,
+111,2026-10-11,,Withdrawal,Example Chequing,Example Store
+105,2026-10-08,,Transfer,Example Savings,Example Chequing,Transfer:Own Accounts,200.00,CAD,#105,

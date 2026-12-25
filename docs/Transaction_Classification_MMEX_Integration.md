@@ -15,7 +15,7 @@ Money Manager Ex (MMEX) is the first supported budget program. This document cov
 
 Use one or the other for a period, never both. Two target profiles describe them: `mmex-qif` and `mmex-csv`.
 
-**To learn from an existing MMEX budget,** choose **Export as → MMEX CSV File** with all accounts, and open the file as in Export Design §6. If category names change, rename them in MMEX first, so that the import finds them.
+**To learn from an existing MMEX budget,** choose **Export as → MMEX CSV File** with all accounts, and open the file as in Export Design §6. The ready-made layout fits if MMEX is set to English, the date format of the export is `YYYY-MM-DD` and the CSV delimiter in the MMEX options is a comma. Read from the source code of 1.9.5: a transfer is written once for each account, with the name of the other account as payee, and an entry with several categories as one row for each, all with the same ID. If category names change, rename them in MMEX first, so that the import finds them.
 
 ## 2. What the MMEX CSV importer does
 

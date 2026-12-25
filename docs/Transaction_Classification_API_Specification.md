@@ -233,12 +233,15 @@ Several rows need the same payee, direction, type and category, and the same acc
 
 | Method and path | Purpose |
 |---|---|
-| `POST /session/history` | Open a CSV export of a budget program, with a known or new column mapping |
-| `GET /session/history` | Matched and unmatched rows per account, category names with counts |
-| `PUT /session/history/category-map` | Old name to new name, or "decide per payee" |
-| `GET /session/history/proposals` | Payees, identifying texts and "always" choices, with how often each was used |
-| `POST /session/history/approval` | Save the chosen proposals |
-| `DELETE /session/history` | Close it |
+| `POST /session/history` | Open a CSV export of a budget program. Body and header as for `/session/files`. Its layout has to be known (`UNKNOWN_LAYOUT`), and only one export can be open (`HISTORY_ALREADY_OPEN`). `201` with the same answer as `GET` |
+| `GET /session/history` | Name and layout, the number of entries, transfers and split entries, first and last date, the invalid rows with line, reason and column, and each account name with its rows and its `account_id`, or `null` if no account here has this name, or several do with other capitals. It is read for the accounts as they are at that moment. Planned (part 2): matched and unmatched rows |
+| `DELETE /session/history` | Close it, with `If-Match`. Answers with the session. The bank files stay open |
+| `GET`, `PUT /session/history/category-map` | Planned (part 3): the category names with their counts, and for each one an existing category, a new one, "ignore" or "decide per payee". Also adds the new categories |
+| `GET /session/history/proposals` | Planned (part 4): payees, identifying texts and "always" choices, with how often each was used |
+| `POST /session/history/approval` | Planned (part 4): save the chosen proposals, all or nothing |
+| `GET /session/history/replay` | Planned (part 6): how many rows would have been ready, suggested or right. Counts only |
+
+Opening and closing give the session a new revision, so an agreement to finish or quit from before does not count any more. Quitting is refused with `FILES_ARE_OPEN` also if only an export is open.
 
 ## 4. Settings
 

@@ -14,6 +14,7 @@ from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.private_folder import create_private_folder
 from transaction_classification.adapters.profile_files import (
     ProfileFileError,
+    load_history_layouts,
     load_import_profiles,
 )
 from transaction_classification.adapters.running_program import (
@@ -62,6 +63,7 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
         )
     try:
         profiles = load_import_profiles(PACKS_FOLDER)
+        history_layouts = load_history_layouts(PACKS_FOLDER)
         starter = load_starter_categories(PACKS_FOLDER)
     except ProfileFileError as error:
         return _cannot_start(f"A file of the program cannot be used.\n{error}")
@@ -83,7 +85,8 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                             f"A copy from before is here:\n{settings.copy_before_upgrade}"
                         )
                     user_settings = settings.for_user(settings.local_user_id)
-                    session = Session(user_settings, CsvReader(), Layouts(user_settings, profiles))
+                    layouts = Layouts(user_settings, profiles, history_layouts)
+                    session = Session(user_settings, CsvReader(), layouts)
                     return _serve(
                         page_folder, own_folder, user_settings, session, starter, open_browser
                     )

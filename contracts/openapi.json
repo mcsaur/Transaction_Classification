@@ -2203,6 +2203,149 @@
         }
       }
     },
+    "/session/history": {
+      "post": {
+        "summary": "Open History",
+        "operationId": "open_history",
+        "parameters": [
+          {
+            "name": "x-file-name",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-File-Name"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Get History",
+        "operationId": "get_history",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Close History",
+        "operationId": "close_history",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/session/rows": {
       "post": {
         "summary": "Find Rows",
@@ -3909,6 +4052,127 @@
         "title": "FixedPositionsEntry",
         "description": "Rows with a fixed place for each part. The name of the payee is the first part."
       },
+      "HistoryAccountAnswer": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "account_id",
+          "rows"
+        ],
+        "title": "HistoryAccountAnswer",
+        "description": "An account that the export names."
+      },
+      "HistoryAnswer": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "layout_name": {
+            "type": "string",
+            "title": "Layout Name"
+          },
+          "entries": {
+            "type": "integer",
+            "title": "Entries"
+          },
+          "transfers": {
+            "type": "integer",
+            "title": "Transfers"
+          },
+          "splits": {
+            "type": "integer",
+            "title": "Splits"
+          },
+          "first_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Date"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "invalid": {
+            "items": {
+              "$ref": "#/components/schemas/InvalidHistoryRowAnswer"
+            },
+            "type": "array",
+            "title": "Invalid"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryAccountAnswer"
+            },
+            "type": "array",
+            "title": "Accounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "name",
+          "layout_name",
+          "entries",
+          "transfers",
+          "splits",
+          "first_date",
+          "last_date",
+          "invalid",
+          "accounts"
+        ],
+        "title": "HistoryAnswer",
+        "description": "What the program read in the export.\n\nEntries are counted once for each account, so a transfer counts twice. An entry with several\ncategories has several rows."
+      },
+      "HistoryProblem": {
+        "type": "string",
+        "enum": [
+          "no_account",
+          "incomplete_entry"
+        ],
+        "title": "HistoryProblem",
+        "description": "Why a row of an export cannot be used, besides the reasons that bank files have too."
+      },
       "ImportProfile": {
         "properties": {
           "schema_version": {
@@ -4019,6 +4283,47 @@
         ],
         "title": "ImportProfile",
         "description": "The layout of one kind of bank file."
+      },
+      "InvalidHistoryRowAnswer": {
+        "properties": {
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowProblem"
+              },
+              {
+                "$ref": "#/components/schemas/ValueProblem"
+              },
+              {
+                "$ref": "#/components/schemas/HistoryProblem"
+              }
+            ],
+            "title": "Problem"
+          },
+          "column": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Column"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line",
+          "problem",
+          "column"
+        ],
+        "title": "InvalidHistoryRowAnswer",
+        "description": "A row that cannot be used, with the reason. Its content is not repeated."
       },
       "InvalidRowAnswer": {
         "properties": {
@@ -6927,6 +7232,7 @@
           "LAYOUT_ALREADY_CHOSEN",
           "LAYOUT_DOES_NOT_FIT",
           "FILES_ARE_OPEN",
+          "HISTORY_ALREADY_OPEN",
           "OLD_REVISION",
           "FILE_TOO_LARGE",
           "TOO_MANY_ROWS",

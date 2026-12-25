@@ -400,19 +400,19 @@ def session_routes(session: Session) -> APIRouter:
 
     @routes.get("/session")
     def get_session(response: Response) -> SessionAnswer:
-        return _answer(session.state(), response)
+        return session_answer(session.state(), response)
 
     @routes.delete("/session")
     def finish_session(if_match: Annotated[str, Header()], response: Response) -> SessionAnswer:
-        return _answer(session.finish(revision_in(if_match)), response)
+        return session_answer(session.finish(revision_in(if_match)), response)
 
     @routes.post("/session/files", status_code=201, openapi_extra=CSV_BODY)
     async def open_file(
         request: Request, x_file_name: FileName, response: Response
     ) -> SessionAnswer:
-        content = await _read_body(request)
+        content = await read_body(request)
         # In another thread, so that other requests are answered in the meantime.
-        return _answer(await run_in_threadpool(session.open, x_file_name, content), response)
+        return session_answer(await run_in_threadpool(session.open, x_file_name, content), response)
 
     @routes.get("/session/files/{file_id}")
     def get_file_rows(file_id: str) -> FileRows:
@@ -445,7 +445,7 @@ def session_routes(session: Session) -> APIRouter:
             profile_key=change.profile_key,
             account_id=change.account_id,
         )
-        return _answer(state, response)
+        return session_answer(state, response)
 
     @routes.post("/session/files/{file_id}/preview")
     def preview_layout(file_id: str, draft: LayoutDraft) -> PreviewAnswer:
@@ -463,7 +463,7 @@ def session_routes(session: Session) -> APIRouter:
     def close_file(
         file_id: str, if_match: Annotated[str, Header()], response: Response
     ) -> SessionAnswer:
-        return _answer(session.close(file_id, revision_in(if_match)), response)
+        return session_answer(session.close(file_id, revision_in(if_match)), response)
 
     @routes.get("/session/names-without-payee")
     def get_names_without_payee() -> NamesAnswer:
@@ -518,7 +518,7 @@ def session_routes(session: Session) -> APIRouter:
     return routes
 
 
-async def _read_body(request: Request) -> bytes:
+async def read_body(request: Request) -> bytes:
     """Return the file. Never keeps more than the limit, whatever is sent."""
     content = bytearray()
     too_large = False
@@ -535,7 +535,8 @@ async def _read_body(request: Request) -> bytes:
     return bytes(content)
 
 
-def _answer(state: SessionState, response: Response) -> SessionAnswer:
+def session_answer(state: SessionState, response: Response) -> SessionAnswer:
+    """Return everything that is open, with its revision."""
     response.headers["ETag"] = revision_out(state.revision)
     return SessionAnswer(
         revision=state.revision,

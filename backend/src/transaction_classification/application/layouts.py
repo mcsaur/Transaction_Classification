@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
+from transaction_classification.application.history import HistoryLayout
 from transaction_classification.application.profiles import ImportProfile, comparable
 from transaction_classification.application.settings import (
     LayoutKeyTakenError,
@@ -40,8 +41,17 @@ class Layout:
 class Layouts:
     """Reads and saves layouts for one user. The shipped ones come first."""
 
-    def __init__(self, settings: Settings, shipped: tuple[ImportProfile, ...]) -> None:
-        """Know the shipped layouts. Those of the user are read anew every time."""
+    def __init__(
+        self,
+        settings: Settings,
+        shipped: tuple[ImportProfile, ...],
+        for_history: tuple[HistoryLayout, ...] = (),
+    ) -> None:
+        """Know the shipped layouts. Those of the user are read anew every time.
+
+        for_history are those for the exports of budget programs. No bank file is read with them.
+        """
+        self.for_history = for_history
         self._settings = settings
         self._shipped = shipped
         # Names are compared here, without case. Two saves at once must not both pass.

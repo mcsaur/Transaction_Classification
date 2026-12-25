@@ -195,6 +195,23 @@ def use_everything(browser: Browser) -> None:
     assert browser.send("PATCH", path, choice, **as_json, **match)[0] == 200
     assert AMOUNT in browser.send("GET", path)[1]
 
+    # The export of a budget program, also one that is refused.
+    export = "ID,Date,Status,Type,Account,Payee,Category,Amount,Currency,Number,Notes\n"
+    export += f"1,2026-12-01,,Withdrawal,One,{PAYEE},{TEXT},-{AMOUNT},USD,,{TEXT}\n"
+    export += f"2,{TEXT},,Withdrawal,One,{PAYEE},{TEXT},-{AMOUNT},USD,,\n"
+    export += f"3,2026-12-01,,Withdrawal,{NAME},{PAYEE},{TEXT},-{AMOUNT},USD,,\n"
+    for content, expected in (
+        (f"{TEXT},{AMOUNT}\n".encode(), 422),
+        (export.encode(), 201),
+        (export.encode(), 409),
+    ):
+        status, text = browser.send("POST", "/session/history", content, X_File_Name=f"{NAME}.csv")
+        assert status == expected
+        assert TEXT not in text
+    status, text = browser.send("GET", "/session/history")
+    assert status == 200
+    assert (json.loads(text)["entries"], NAME in text) == (1, True)
+
     # Files without a layout stay open, and drafts are tried on them.
     for content in (f"{TEXT},Other\n{ROW}".encode(), (HEADER + ROW).encode() + b"\xc9"):
         status, text = open_file(content)

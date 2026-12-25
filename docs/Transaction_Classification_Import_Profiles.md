@@ -268,6 +268,39 @@ The header is read in each way that a known profile names. Encoding, delimiter a
 
 **Ask each time.** With an optional `"ask_each_time": true`, a pattern suggests that a new payee is asked about each time. It counts for the rows that the pattern decides, and one such row is enough. "Ask each time" is then selected in the form when the payee is first saved, and the user can turn it off. Payees that are saved already never change. The mapping screen does not offer it yet.
 
+### 7.1 Layouts for exports of budget programs
+
+To learn from an existing budget (Export Design §6), the program reads an export of the budget program. Such a file has an account column and no text from the bank, so it has a layout of its own kind. The shipped ones live in `packs/history-layouts/`. A bank file is never read with one, and an export never with a bank layout.
+
+```json
+{
+  "schema_version": 1,
+  "key": "mmex-csv-export",
+  "name": "Money Manager Ex",
+  "format_key": "csv",
+  "header": ["ID", "Date", "Status", "Type", "Account", "Payee", "Category", "Amount", "Currency", "Number", "Notes"],
+  "columns": {
+    "transaction_date": {"name": "Date", "format": "YYYY-MM-DD"},
+    "account": {"name": "Account"},
+    "payee": {"name": "Payee"},
+    "category": {"name": "Category"},
+    "amount": {"name": "Amount", "money_out": "negative"},
+    "entry_id": {"name": "ID"},
+    "entry_type": {"name": "Type", "transfer": ["Transfer"]}
+  }
+}
+```
+
+The fields for how the file is written, the checks of the header and the rule for unknown fields are the same as for a bank layout. The columns are different:
+
+| Column | Meaning |
+|---|---|
+| `transaction_date`, `account`, `payee`, `category`, `amount` | Required. A row without an account is invalid. An empty payee or category is allowed |
+| `entry_id` | Optional. Rows with the same ID and account are one entry with several categories. Its amount is the total. If one of these rows cannot be read, none is used |
+| `entry_type` | Optional. The values in `transfer` mark entries between the user's own accounts |
+
+The number of decimals comes from the currency of the account in this program. Rows of an account that is not found are counted, but not read. Layouts of the user follow with the mapping screen (M4-04, part 7).
+
 ## 8. Mapping screen
 
 The screen that creates profiles. It offers the same choices as the CSV import window in Money Manager Ex, which the owner already knows, with the file's own columns shown instead of an ordered field list. It opens from an open file that no layout fits, at its own address, so that Back returns to the open files.
