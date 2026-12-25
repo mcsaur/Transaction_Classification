@@ -1,6 +1,6 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-25. Numbers are permanent. M4-05 needs OD-33.
+Updated 2026-12-25. Numbers are permanent. Nothing is open for M5.
 
 ## 1. Before transaction numbers were coded (M2-05, done)
 
@@ -10,7 +10,6 @@ Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner ap
 
 | ID | What is open | Needed at | Working answer |
 |---|---|---|---|
-| OD-33 | Looking up an unknown store | M4 for the button, P1 for the rest | Proposed: a button opens a web search for the store name only. Later an offline list of known brands. Nothing is looked up automatically (Engine Design §8.3) |
 | OD-09 | Order of rules and limits for conditions. Also whether an automatic rule may make a row ready for a payee that is asked about each time, and whether the purchase that a refund pays back comes before or after a rule | M6 | Account before general, then priority; a tie goes to review |
 
 ## 3. Before the first release
@@ -62,6 +61,8 @@ Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner ap
 | OD-29 | The category list is accepted as a starting point. It can change when there is more data | Owner, 2026-12-16 |
 | OD-30 | Refunds return to the original category | Owner, 2026-12-16 |
 | OD-23 | Type when no pattern fits: money out is spending for both banks. Money in is income for Simplii and stays unknown for USAA. In six months of real rows the patterns covered all USAA money in except checks deposited by phone, which are asked about anyway (OD-37) | Owner, 2026-12-21 |
+
+| OD-33 | Looking up an unknown store: a button opens a web search with only the store name, and nothing is ever looked up automatically. The user sees the search words first and can change them. No button for people, for payees that are asked about each time, or for rows whose layout suggests a person. The search opens in a new tab without a referrer, and the program itself sends nothing to the internet (Engine Design §8.3, [Security](Transaction_Classification_Security_and_Privacy_Design.md) §5.1). An offline list of known brands stays planned for P1, and a choice of the search engine for P2 | Owner, 2026-12-25 |
 
 ## 6. Final design review, 2026-12-16
 

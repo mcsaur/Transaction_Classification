@@ -113,7 +113,22 @@ These six values are written as a JSON list without extra spaces, in UTF-8. Acce
 
 ## 4. Transfers between own accounts
 
-Two rows are paired when they are in two different own accounts, have the same currency and amount, opposite directions, the same date, and both look like own transfers. Equal pairs are matched by count. Up to three days apart is proposed, not paired automatically. In a check on real files, 19 of the 20 transfers in one account matched the other account on the same day.
+Rules approved by the owner on 2026-12-25. Two rows are **paired** when they are in two different own accounts, have the same currency and amount, opposite directions, the same date, and both look like own transfers (type `transfer_candidate`). Equal pairs are matched by count. If one row is left over, it must not matter which one: with different texts, the pair is only proposed.
+
+| What was found | What happens |
+|---|---|
+| **Paired:** it fits in only one way | Both sides are filled in and confirmed together |
+| **Proposed:** one to three days apart; several ways to pair, for example one amount out and the same amount into two accounts; a person or a payee that is asked about each time; a row that the user confirmed before | The user decides. The nearest day comes first |
+| **Waiting:** it looks like an own transfer, but no open file has the other side | See below |
+| **Never paired and never waiting:** cash, rows that the user filed under Transfer:Friends or Transfer:Cash (found by their fixed keys), different currencies, rows that were left out or marked as unknown | Ordinary rows |
+
+**A pair is not ready by itself.** Only automatic rules and "always" choices make a row ready ([ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)). So a pair is confirmed with one click for both sides, also with "Confirm many". It is ready only if both rows are ready because of an "always" choice.
+
+- **The review shows a pair as one line,** with both accounts, and with both dates if they differ.
+- **A pair needs no payee.** It gets the category Transfer:Own Accounts, if the user has it, because programs that do not link transfers need a category. It is found by its fixed key (`transfer.own_accounts`), whatever its name.
+- **Decisions about transfers are not remembered.** If a row is exported as an ordinary entry and later opened again together with the other account, it can be paired. It then gets a transfer number, and the budget has it twice. The page warns about this when the user rejects a pair or writes one as ordinary rows.
+
+In two files of the owner (counts only), 20 pairs were found, all on the same day. No day had the same amount twice, and no unrelated rows would pair by chance.
 
 | The target program | What is written |
 |---|---|
@@ -125,14 +140,23 @@ Two rows are paired when they are in two different own accounts, have the same c
 | Situation | What happens |
 |---|---|
 | The money-out side is open; the other account is known | Written as a transfer |
-| Only the money-in side is open | Waits. The other account's file will bring it. The user can write it anyway; if both sides have the same date, the number is the same and the second one is recognized |
+| Only the money-in side is open | Waits. The other account's file will bring it. The user can write it anyway, after a warning: only if both sides have the same date is the number the same, and the second one recognized |
 | The other account exists only in the budget program, such as a credit card paid from here | Written from the side that is open. Same currency only |
-| The other account is unknown | The user names it once, or writes an ordinary row with a transfer category |
+| The other account is unknown | Waits until the user chooses, see below |
+
+**Cash never waits** (owner decision, 2026-12-25). This means rows with a payee of the kind cash, and rows whose pattern in the bank's layout has `payee_kind` `cash`: withdrawals, deposits and rebates of machine fees. They have no other side in a bank file. They are ordinary rows, and an "always" choice makes them ready. Payments to people do not wait either. A card payment does, also with an "always" choice, because its other side can come later.
+
+**A row that waits** (owner decision, 2026-12-25). The other account may not be in this program at all: in one account of the owner, 6 transfers have no other side in the files. The user can choose:
+
+- **The other account is in this program:** the user names it, and the row waits until its file is open. Or the user writes it anyway, after the warning.
+- **The other account is not in this program:** the row becomes an ordinary entry with a payee and a category, and no longer waits.
+
+The name of the other account counts only for the open session. **A waiting row is never left out silently:** the export check lists all of them with their number and their total for each currency.
 
 Two cases at the edges:
 
-- **Waiting in the first days of a file.** The other side was probably exported last time. The page marks such rows and suggests leaving them out.
-- **Around the changeover date.** The date of the money-out side decides. If it is before the changeover date, the transfer is already in the budget program and neither side is exported.
+- **Waiting in the first days of a file.** The other side was probably exported last time. The page marks such rows and suggests leaving them out. This is only for money in during the first three days: a transfer is written with the side that the money leaves, so leaving out money out could lose the transfer.
+- **Around the changeover date.** The date of the money-out side decides, compared with the changeover dates of both accounts. Before both, the transfer is already in the budget program and neither side is exported. From both dates on, it is exported. In between, the program asks, because it cannot know whether the budget has it already. An account that exists only in the budget program has no say. The same date for all accounts avoids the question, so the page offers it when a date is set.
 
 **Which transfers need a payee.** A paired transfer needs none: it names the other account instead. This takes both accounts in this program, also one that exists only in the budget program, and the same currency. Everything else is written as an ordinary row and needs a payee: payments to a card or account that is not in this program, transfers between currencies (until P1), cash, and payments to people. So the Payees page keeps possible transfers in its list and says when they need none.
 

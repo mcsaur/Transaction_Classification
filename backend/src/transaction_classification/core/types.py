@@ -116,6 +116,11 @@ class TypeDecision:
         return self.pattern is not None and self.pattern.asks_each_time
 
     @property
+    def is_cash(self) -> bool:
+        """Say whether the layout says that the row is about cash, such as a rebate for a fee."""
+        return self.pattern is not None and self.pattern.is_cash
+
+    @property
     def suggested_kind(self) -> SuggestedKind | None:
         """Return the kind that the layout suggests for a new payee of such a row."""
         return self.pattern.suggested_kind if self.pattern else None

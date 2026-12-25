@@ -38,8 +38,7 @@ class RowGroup:
     @classmethod
     def of(cls, account_id: str, row: BankTransaction) -> RowGroup:
         """Return the group of a transaction."""
-        pattern = row.type_decision.pattern
-        return cls(account_id, row.cleaned_text, pattern is not None and pattern.is_cash)
+        return cls(account_id, row.cleaned_text, row.type_decision.is_cash)
 
 
 @dataclass(frozen=True)

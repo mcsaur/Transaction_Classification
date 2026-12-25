@@ -269,7 +269,7 @@ If money comes in and the type is unknown, the row stays as it is, but it says w
 
 A name does not always say what a store sells: something that sounds like a restaurant can be another kind of shop. Three ways to find out, in this order:
 
-1. **Button "Look up" (P0).** Opens a web search for the store name in a new browser tab. The user reads the answer and chooses. No account, key or cost, and it finds small local stores too.
+1. **Button "Look up" (P0).** Opens a web search for the store name in a new browser tab. Before it opens, the user sees the search words in a field and can change them. They start as the cleaned name, and never contain the amount, date, account, bank or original text. There is no button for people, for payees that are asked about each time, or for rows whose layout suggests a person (OD-33; [Security](Transaction_Classification_Security_and_Privacy_Design.md) §5.1). The user reads the answer and chooses. No account, key or cost, and it finds small local stores too.
 2. **Offline list of known brands (P1).** For example the open [Name Suggestion Index](https://github.com/osmlab/name-suggestion-index) of the OpenStreetMap community, which links brand names to kinds of shops. In a check against a real history it knew 82 of 171 cleaned store names, about 70 of them usefully. It misses small and local stores, says "parcel locker" for an online marketplace, and can match a wrong name. So it only suggests a merchant type.
 3. **Local AI model (P2).** Compared with the two above before it is used.
 
@@ -287,6 +287,7 @@ Once the user has chosen "always", the answer is saved with the payee, and nobod
 | "Always" choice | Ready, unless undoing could not bring back what the user had decided about the row: then it needs review |
 | "Always" choice, but the layout gives another type (§8.1); default of a payee that is asked about each time | Needs review, filled in |
 | "Always" choice for refunds, but the purchase has another category (§8.2) | Needs review, with the category of the purchase; both are shown |
+| Both sides of a transfer between own accounts (Export Design §4) | Needs review, filled in; ready only if both rows are ready because of an "always" choice |
 | Rule with `suggest`, hint or bank category | Needs review, with a suggestion |
 | Rules disagree | Needs review, with both results |
 | Nothing found, or type unknown | Needs review |

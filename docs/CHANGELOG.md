@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+First part of M5-01: the rules for transfers between own accounts. Nothing uses them yet; decisions and the page follow.
+
+- New: the program can find the two sides of a transfer, propose a pair if it is not certain, and say which rows wait for their other side. Cash, rebates of machine fees and payments to people never wait. Equal transfers get different numbers.
+- Corrected (Export Design §4; owner decisions, 2026-12-25): a pair is filled in and confirmed with one click, not accepted by itself, as AGENTS.md says. New rules for waiting rows and for two accounts with different changeover dates.
+
+Owner decisions, 2026-12-25: looking up a store, and the order of the next steps.
+
+- Decided: OD-33. "Look up" opens a web search with only the store name, after the user has seen the search words and could change them. Security has a new section §5.1 about it.
+- Changed: M5 comes before M4-05.
+
 Seventh part of M4-04, last step: the mapping screen for exports. M4-04 is done, except for the replay with real files, which waits (Roadmap §7).
 
 - New: the page "Describe the export of your budget". The user says what the columns of an unknown export mean, which entries are transfers and which names mean no category. The page shows what the program reads, with the number of transfers, the accounts that were not found, and money in and out for each account.
