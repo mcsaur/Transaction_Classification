@@ -23,6 +23,7 @@ from transaction_classification.core.types import (
     Direction,
     PatternField,
     PatternTest,
+    SuggestedKind,
     TransactionType,
     TypeFallback,
     TypePattern,
@@ -133,14 +134,26 @@ class TypePatternEntry(_Strict):
     value: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     type: TransactionType
     direction: Direction | None = None
-    # The kind of the payee, used only if no text of the user fits. Other kinds had no use yet.
+    # Decides the payee: found by this kind if no text of the user fits. Others had no use yet.
     payee_kind: Literal["cash"] | None = None
     # Suggested when the payee of such a row is first saved. Saved payees do not change.
     ask_each_time: Annotated[bool, Field(strict=True)] | None = None
+    # Only fills in the form for a new payee. It never decides a payee, unlike payee_kind.
+    suggested_kind: SuggestedKind | None = None
 
     @model_validator(mode="after")
     def _is_no_private_text(self) -> Self:
         _no_private_text(self.value)
+        return self
+
+    @model_validator(mode="after")
+    def _has_one_kind(self) -> Self:
+        if self.payee_kind is not None and self.suggested_kind is not None:
+            message = (
+                "a pattern cannot have both payee_kind, which decides the payee, "
+                "and suggested_kind, which only fills in the form"
+            )
+            raise ValueError(message)
         return self
 
     def to_pattern(self) -> TypePattern:
@@ -153,6 +166,7 @@ class TypePatternEntry(_Strict):
             self.direction,
             is_cash=self.payee_kind is not None,
             asks_each_time=self.ask_each_time is True,
+            suggested_kind=self.suggested_kind,
         )
 
 

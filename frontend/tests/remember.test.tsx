@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { Account, Category, Payee, ReviewRow } from "@/lib/api";
 import {
   describeLayoutTypes,
+  firstKind,
   nameToRecognize,
   whatWasRemembered,
 } from "@/lib/remember";
@@ -218,10 +219,60 @@ describe("one row", () => {
         value: "INVENTED DEPOSIT",
         direction: null,
         ask_each_time: true,
+        suggested_kind: null,
       },
     };
     return row;
   };
+  /** A payment to a person, for which the layout also suggests the kind. */
+  const transfer = () => {
+    const row = deposit();
+    if (row.type_reason.pattern)
+      row.type_reason.pattern.suggested_kind = "person";
+    return row;
+  };
+  const SUGGESTED = /The bank's layout suggests: Person\./;
+
+  test("starts with the kind that the bank's layout suggests", async () => {
+    await correct(transfer());
+    await newPayee("Sam Sample");
+    await always("Use as default");
+    expect(field("Kind")).toHaveDisplayValue("Person");
+    expect(screen.getByText(SUGGESTED)).toBeVisible();
+    expect(
+      screen.getByRole("group", { name: "What was this for?" }),
+    ).toBeVisible();
+    await confirm();
+    await screen.findByText(/Your default for Sam Sample was saved/);
+    expect(lastSent()?.remember).toMatchObject({
+      kind: "person",
+      ask_each_time: true,
+    });
+  });
+
+  test("can be for a landlord: another kind, and not asked about", async () => {
+    await correct(transfer());
+    await newPayee("Example Rentals");
+    await always("Use as default");
+    await choose("Kind", "Store or other company");
+    // The layout suggests both separately, so the user turns this off too.
+    expect(field("Ask each time")).toBeChecked();
+    await userEvent.click(field("Ask each time"));
+    await confirm();
+    await screen.findByText(/Your choice for Example Rentals was saved/);
+    expect(lastSent()?.remember).toMatchObject({
+      kind: "merchant",
+      ask_each_time: false,
+    });
+  });
+
+  test("without a suggested kind starts as a store", async () => {
+    await correct(deposit());
+    await newPayee("Checks");
+    await always("Use as default");
+    expect(field("Kind")).toHaveDisplayValue("Store or other company");
+    expect(screen.queryByText(/The bank's layout suggests:/)).toBeNull();
+  });
 
   test("starts with 'ask each time' if the bank's layout suggests it", async () => {
     await correct(deposit());
@@ -836,6 +887,28 @@ describe("the text to start with", () => {
     const { found } = nameToRecognize(rows, [CHECKING, SAVINGS]);
     expect(found.institutions).toEqual(["Example Bank", null]);
   });
+});
+
+test("one row is enough for the suggested kind, wherever it is in the list", () => {
+  const plain = incompleteRow("1");
+  const person: ReviewRow = {
+    ...incompleteRow("2"),
+    type_reason: {
+      source: "profile_pattern",
+      direction: "money_out",
+      pattern: {
+        field: "original_description",
+        op: "starts_with",
+        value: "INVENTED TRANSFER",
+        direction: null,
+        ask_each_time: false,
+        suggested_kind: "person",
+      },
+    },
+  };
+  expect(firstKind([plain, person])).toBe("person");
+  expect(firstKind([person, plain])).toBe("person");
+  expect(firstKind([plain])).toBe("merchant");
 });
 
 test("the chosen type is not one that later rows need", () => {

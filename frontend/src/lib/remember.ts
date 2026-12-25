@@ -89,11 +89,20 @@ export function isRecognized(
   );
 }
 
+/** The kind that the bank's layout suggests for a new payee. One of the rows is enough. */
+export function layoutKind(rows: ReviewRow[]) {
+  return (
+    rows
+      .map((row) => row.type_reason.pattern?.suggested_kind)
+      .find((kind) => kind) ?? null
+  );
+}
+
 /** The kind to start with. Rows about cash need a payee of that kind. */
 export function firstKind(rows: ReviewRow[]): Payee["kind"] {
   return rows.every((row) => row.payee?.reason === "no_cash_payee")
     ? "cash"
-    : "merchant";
+    : (layoutKind(rows) ?? "merchant");
 }
 
 /** The banks of the rows, each once. Null stands for accounts without a bank name. */
@@ -141,6 +150,7 @@ export function nameToRecognize(
       bank_payee: null,
       possible_transfers: 0,
       ask_each_time: layoutAsks(rows),
+      suggested_kind: layoutKind(rows),
     },
     isStart: start !== null,
   };

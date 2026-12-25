@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.profile_files import (
@@ -397,6 +398,30 @@ def test_the_shipped_layouts_know_which_rows_to_ask_about() -> None:
     }
 
 
+def test_the_shipped_layouts_suggest_a_person_for_payments_between_people() -> None:
+    """The owner decided on 2026-12-24. Phone deposits suggest no kind."""
+    suggested = {
+        profile.key: {one.value: one.suggested_kind for one in profile.patterns}
+        for profile in SHIPPED
+    }
+
+    assert {
+        key: {value for value, kind in kinds.items() if kind == "person"}
+        for key, kinds in suggested.items()
+    } == {
+        "simplii-bank-csv": {"INTERAC E-TRANSFER RECEIVE", "INTERAC E-TRANSFER SEND"},
+        "usaa-bank-csv": {"Zelle"},
+    }
+
+
+def test_a_pattern_has_only_one_of_the_two_kinds() -> None:
+    """One decides the payee, the other only fills in the form. The message says so."""
+    both = {**pattern(), "payee_kind": "cash", "suggested_kind": "person"}
+    with pytest.raises(ValidationError, match="cannot have both payee_kind") as error:
+        ImportProfile.model_validate({**SIGNED, "type_patterns": [both]})
+    assert "suggested_kind, which only fills in the form" in str(error.value)
+
+
 def test_the_shipped_layouts_know_which_rows_are_about_cash() -> None:
     cash = {
         profile.key: [one.value for one in profile.patterns if one.is_cash] for profile in SHIPPED
@@ -558,6 +583,10 @@ WRONG = {
     "pattern for another payee than cash": (
         {**SIGNED, "type_patterns": [{**pattern(), "payee_kind": "person"}]},
         "payee_kind",
+    ),
+    "suggested kind that is not a person": (
+        {**SIGNED, "type_patterns": [{**pattern(), "suggested_kind": "cash"}]},
+        "suggested_kind",
     ),
     "ask each time is no yes or no": (
         {**SIGNED, "type_patterns": [{**pattern(), "ask_each_time": "yes"}]},

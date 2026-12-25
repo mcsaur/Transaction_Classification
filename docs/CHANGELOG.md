@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Fourth part of M4-03: bank layouts that suggest the kind of a new payee. M4-03 is done.
+
+- New: a pattern of a bank layout can suggest the kind of a new payee (`suggested_kind`), so far only "Person". The Simplii layout uses it for Interac e-Transfers, the USAA layout for Zelle. The user sees it in the form and can change it.
+- Owner decision: this is a field of its own. `payee_kind` decides which payee a row gets, and `suggested_kind` never does. A pattern cannot have both.
+- New in the API: `suggested_kind` in the names without a payee and in the pattern of `type_reason`.
+
 Third part of M4-03: bank layouts that say "ask each time" (OD-37).
 
 - New: a pattern of a bank layout can suggest that a new payee is asked about each time (`ask_each_time`). The USAA layout uses it for checks deposited by phone and for Zelle, the Simplii layout for money sent and received by Interac e-Transfer.

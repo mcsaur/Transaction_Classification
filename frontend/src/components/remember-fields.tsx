@@ -10,6 +10,7 @@ import {
   asksEachTime,
   KIND_NAMES,
   useSwitchOn,
+  whichKindSuggested,
   whyAskEachTime,
 } from "@/lib/payees";
 import { whyNotDone } from "@/lib/problems";
@@ -33,6 +34,8 @@ interface RememberFieldsProps {
   owner: ChoiceOwner;
   /** Whether the bank's layout suggests to ask about a new payee each time. */
   layoutAsks: boolean;
+  /** The kind that the layout suggests for a new payee, or null. */
+  layoutKind: Payee["kind"] | null;
   /** Why it is not possible, or null. */
   problem: string | null;
   /** The name to recognize, if the program does not know it yet. */
@@ -53,6 +56,7 @@ export function RememberFields({
   isDefault,
   owner,
   layoutAsks,
+  layoutKind,
   problem,
   found,
   rowIds,
@@ -114,7 +118,7 @@ export function RememberFields({
           {!owner.saved && (
             <Field
               label="Kind"
-              hint="The new payee is saved with it."
+              hint={`The new payee is saved with it. ${whichKindSuggested(layoutKind) ?? ""}`}
               error={undefined}
             >
               {(field) => (

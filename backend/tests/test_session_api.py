@@ -415,6 +415,7 @@ def test_a_row_shows_which_pattern_decided_its_type(page: TestClient) -> None:
                 "value": "INTERAC E-TRANSFER RECEIVE",
                 "direction": None,
                 "ask_each_time": True,
+                "suggested_kind": "person",
             },
         },
     )
@@ -444,6 +445,7 @@ def test_the_reason_names_the_direction_of_a_pattern(page: TestClient) -> None:
             "value": "Paycheck",
             "direction": "money_in",
             "ask_each_time": False,
+            "suggested_kind": None,
         },
     )
 

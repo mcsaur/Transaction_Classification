@@ -1433,6 +1433,7 @@ export interface components {
             possible_transfers: number;
             /** Ask Each Time */
             ask_each_time: boolean;
+            suggested_kind: components["schemas"]["SuggestedKind"] | null;
         };
         /**
          * NamesAnswer
@@ -2047,6 +2048,12 @@ export interface components {
             skip: string[];
         };
         /**
+         * SuggestedKind
+         * @description What a layout can suggest as the kind of a new payee. It never chooses a payee.
+         * @enum {string}
+         */
+        SuggestedKind: "person";
+        /**
          * TakenRows
          * @description Rows that would leave another payee.
          */
@@ -2212,6 +2219,7 @@ export interface components {
             direction: components["schemas"]["Direction"] | null;
             /** Ask Each Time */
             ask_each_time: boolean;
+            suggested_kind: components["schemas"]["SuggestedKind"] | null;
         };
         /**
          * TypePatternEntry
@@ -2228,6 +2236,7 @@ export interface components {
             payee_kind?: "cash" | null;
             /** Ask Each Time */
             ask_each_time?: boolean | null;
+            suggested_kind?: components["schemas"]["SuggestedKind"] | null;
         };
         /**
          * TypeReasonAnswer

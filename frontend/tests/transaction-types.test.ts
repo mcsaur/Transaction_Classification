@@ -12,6 +12,7 @@ const pattern = {
   value: "SHOP REFUND",
   direction: null,
   ask_each_time: false,
+  suggested_kind: null,
 };
 
 describe("why a row has its type", () => {
@@ -36,6 +37,7 @@ describe("why a row has its type", () => {
           value: "Paycheck",
           direction: "money_in",
           ask_each_time: false,
+          suggested_kind: null,
         },
       }),
     ).toBe(

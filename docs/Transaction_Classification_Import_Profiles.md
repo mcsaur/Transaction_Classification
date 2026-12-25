@@ -96,7 +96,7 @@ Type patterns, first match wins:
 | `NSF FEE` | `fee` |
 | `INTERNET BILL PAYMENT MASTERCARD`, `INTERNET BILL PAYMENT VISA` | `transfer_candidate` (card payment). Other bill payments stay spending |
 | `ABM DEPOSIT`, `ABM WITHDRAWAL` | `transfer_candidate`, payee of the kind `cash` (see §6) |
-| `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named. `INTERAC E-TRANSFER RECEIVE` and `INTERAC E-TRANSFER SEND` suggest to ask each time (owner decision, 2026-12-24); the user says what it was for ([Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3) |
+| `INTERAC E-TRANSFER` | `transfer_candidate`, payee is the person named. `INTERAC E-TRANSFER RECEIVE` and `INTERAC E-TRANSFER SEND` suggest to ask each time and the kind "Person" (owner decision, 2026-12-24); the user says what it was for ([Taxonomy Design](Transaction_Classification_Standards_and_Taxonomy_Design.md) §6.3) |
 | `INTEREST` | `income` |
 
 Fallback, set by the owner: **money out is `expense`, money in is `income`**. Both are shown as assumed. E-transfers have their own pattern, because money between friends is usually neither income nor spending. Type alone does not choose a category, so these rows still go to review.
@@ -152,7 +152,7 @@ Type patterns, first match wins:
 |---|---|---|
 | Original description | starts with `USAA FUNDS TRANSFER` | `transfer_candidate`. No payee from the layout: M5-01 handles these rows by pairing the two sides ([Export Design](Transaction_Classification_Export_Design.md) §4) |
 | Original description | starts with `ATM REBATE` | `transfer_candidate`, payee of the kind `cash` (see §6) |
-| Original description | starts with `Zelle` | `transfer_candidate`, ask each time. The other side can be a friend or the user's own account |
+| Original description | starts with `Zelle` | `transfer_candidate`, ask each time, suggested kind `person`. The other side can be a friend or the user's own account |
 | Original description | starts with `DEPOSIT@MOBILE` | `unknown`, ask each time: the bank says `Income`, but a deposited check can be anything, often a repaid expense (OD-37) |
 | Bank category | is `Cash` | `transfer_candidate`, payee of the kind `cash` (see §6) |
 | Bank category | is `Credit Card Payment` | `transfer_candidate` |
@@ -236,6 +236,8 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 - A status cannot be imported and skipped at once.
 - **Type patterns** (Engine Design §4.1): at most 100, and the first that fits decides. `field` is `original_description` or `bank_category`, the latter only with a category column. `op` is `starts_with` or `eq`; there are no regular expressions or other code. `type` is one of the six types, and the optional `direction` (`money_out`, `money_in`) limits a pattern to one direction. `value` has 1 to 100 characters. A value that looks like a date or an amount, or that has five or more digits in a row, is refused, because it could carry part of a transaction or an account number into a shared layout.
 - An optional `payee_kind` in a type pattern says the kind of the payee of the rows that it decides. Only `cash` is allowed so far. It is used only when no text of the user fits, and the payee is found by its kind, not by its name (Engine Design §5.1). The mapping screen does not offer it yet.
+- An optional `suggested_kind` only fills in the kind in the form for a new payee. Only `person` is allowed so far. The user can change it, for example for a landlord. One row that the pattern decides is enough. The mapping screen does not offer it yet (M6-03).
+- **The difference:** `payee_kind` decides which payee a row gets, and `suggested_kind` never does. A pattern with both is refused.
 - `type_fallback` gives the type when no pattern fits, for each direction. Without it, money out is `expense` and money in is `unknown`.
 - **Text cleanup** (Engine Design §4): `text_cleanup` is optional, and so is each of its fields. It changes only the text that payees are recognized by, never the original text or a transaction number. All words follow the same limits as the `value` of a type pattern.
 

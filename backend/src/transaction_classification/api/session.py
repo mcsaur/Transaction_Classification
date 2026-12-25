@@ -31,6 +31,7 @@ from transaction_classification.core.types import (
     Direction,
     PatternField,
     PatternTest,
+    SuggestedKind,
     TransactionType,
     TypeSource,
 )
@@ -131,6 +132,8 @@ class TypePatternAnswer(BaseModel):
     direction: Direction | None
     # Whether the layout suggests to ask about a new payee of such a row each time.
     ask_each_time: bool
+    # The kind that the layout suggests for a new payee. It never decides a payee.
+    suggested_kind: SuggestedKind | None
 
 
 class TypeReasonAnswer(BaseModel):
@@ -323,6 +326,8 @@ class NameWithoutPayeeAnswer(NameAnswer):
     possible_transfers: int
     # Whether the bank's layout suggests to ask about this payee each time.
     ask_each_time: bool
+    # The kind that the bank's layout suggests for a new payee.
+    suggested_kind: SuggestedKind | None
 
 
 class ReasonCount(BaseModel):
@@ -472,6 +477,7 @@ def session_routes(session: Session) -> APIRouter:
                     bank_payee=one.bank_payee,
                     possible_transfers=one.possible_transfers,
                     ask_each_time=one.asks_each_time,
+                    suggested_kind=one.suggested_kind,
                 )
                 for one in found.names
             ],
@@ -644,6 +650,7 @@ def transaction_answer(
                 value=pattern.value,
                 direction=pattern.direction,
                 ask_each_time=pattern.asks_each_time,
+                suggested_kind=pattern.suggested_kind,
             ),
         ),
         payee=payee,

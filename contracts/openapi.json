@@ -4531,6 +4531,16 @@
           "ask_each_time": {
             "type": "boolean",
             "title": "Ask Each Time"
+          },
+          "suggested_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestedKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4540,7 +4550,8 @@
           "institutions",
           "bank_payee",
           "possible_transfers",
-          "ask_each_time"
+          "ask_each_time",
+          "suggested_kind"
         ],
         "title": "NameWithoutPayeeAnswer",
         "description": "A name that the user could add as a payee, or to one."
@@ -6239,6 +6250,14 @@
         "title": "StatusColumn",
         "description": "Separates posted from pending rows. Any other value is an error that the user sees."
       },
+      "SuggestedKind": {
+        "type": "string",
+        "enum": [
+          "person"
+        ],
+        "title": "SuggestedKind",
+        "description": "What a layout can suggest as the kind of a new payee. It never chooses a payee."
+      },
       "TakenRows": {
         "properties": {
           "payee_id": {
@@ -6624,6 +6643,16 @@
           "ask_each_time": {
             "type": "boolean",
             "title": "Ask Each Time"
+          },
+          "suggested_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestedKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6632,7 +6661,8 @@
           "op",
           "value",
           "direction",
-          "ask_each_time"
+          "ask_each_time",
+          "suggested_kind"
         ],
         "title": "TypePatternAnswer",
         "description": "The pattern of the layout that decided the type. It contains no text of the row."
@@ -6686,6 +6716,16 @@
               }
             ],
             "title": "Ask Each Time"
+          },
+          "suggested_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SuggestedKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,

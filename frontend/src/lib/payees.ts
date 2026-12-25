@@ -44,6 +44,11 @@ export const KIND_NAMES: Record<Payee["kind"], string> = {
   other: "Other, for example a bank or an employer",
 };
 
+/** Says which kind the bank's layout suggests for a new payee, or null. */
+export function whichKindSuggested(kind: Payee["kind"] | null): string | null {
+  return kind && `The bank's layout suggests: ${KIND_NAMES[kind]}.`;
+}
+
 /** Says why "ask each time" is selected already, or what it is for. */
 export function whyAskEachTime(layoutAsks: boolean): string {
   return layoutAsks

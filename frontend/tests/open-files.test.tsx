@@ -233,6 +233,7 @@ describe("an open file", () => {
               value: "<b>EXAMPLE</b>",
               direction: null,
               ask_each_time: false,
+              suggested_kind: null,
             },
           },
           payee: {
