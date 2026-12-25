@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Fifth part of M4-04, first third: the page "Learn from a budget".
+
+- New: the Start page leads to a page that opens the export of a budget program and shows for each account what matches the bank files, what does not, and what is not clear. It names accounts that were not found, and invalid lines.
+- "Finish" and Quit name an open export in their question. Before, Quit asked about "0 open files", and the Start page offered no "Finish".
+- Owner decisions for the next two steps, category names and payees, are in Export Design §6. A new payee can get another name; joining two payees comes later (Roadmap §10).
+- New in the API: `history_name` in the answer of `/session`.
+
 Fourth part of M4-04: proposals from the budget and their approval (CE-26). There is no page for it yet.
 
 - For each payee of the budget, the program proposes texts that identify it and, if the past entries agree, an "always" choice. Mixed payees and people get no choice. The user decides about vague categories payee by payee.

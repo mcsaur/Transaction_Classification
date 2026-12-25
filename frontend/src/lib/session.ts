@@ -11,10 +11,12 @@ import {
   chooseAccount,
   chooseLayout,
   closeFile,
+  closeHistory,
   finishSession,
   getFileRows,
   getSession,
   openFile,
+  openHistory,
   type OpenFile,
   type RowProblem,
   type Session,
@@ -61,12 +63,7 @@ export function useOpenFiles() {
       const refused: string[] = [];
       for (const file of files) {
         try {
-          await file.slice(0, 1).arrayBuffer();
-        } catch {
-          refused.push(`${file.name}: The browser cannot read this file.`);
-          continue;
-        }
-        try {
+          await checkReadable(file);
           keep(client, await openFile(file));
         } catch (error) {
           refused.push(`${file.name}: ${whyNotOpened(error)}`);
@@ -76,6 +73,24 @@ export function useOpenFiles() {
     },
     onSettled: () => client.invalidateQueries(session),
   });
+}
+
+/** Opens the export of a budget program. `whyNotOpened` explains the error. */
+export function useOpenHistory() {
+  const client = useQueryClient();
+  return useMutation({
+    ...ONE_AT_A_TIME,
+    mutationFn: async (file: File) => {
+      await checkReadable(file);
+      await openHistory(file);
+    },
+    onSettled: () => client.invalidateQueries(session),
+  });
+}
+
+/** Closes the export of a budget program. The bank files stay open. */
+export function useCloseHistory() {
+  return useSessionChange((_: undefined, revision) => closeHistory(revision));
 }
 
 export function useChooseAccount(id: string) {
@@ -126,7 +141,36 @@ function keep(client: QueryClient, state: Session) {
   );
 }
 
+class NotReadableError extends Error {}
+
+/** Without this, a file that was moved or locked looks as if the program did not answer. */
+async function checkReadable(file: File) {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+  } catch {
+    throw new NotReadableError();
+  }
+}
+
+/** Says why an export was not opened. Its columns and encoding have other reasons and advice. */
+export function whyNoHistory(error: unknown): string {
+  switch (error instanceof ApiError && error.code) {
+    case "UNKNOWN_LAYOUT":
+      return "The program does not know the columns of this file. So far, it knows the CSV export of Money Manager Ex.";
+    case "HISTORY_ALREADY_OPEN":
+      return "An export was opened in another tab. The page now shows it.";
+    case "NOT_UTF8":
+      return "The file is not written in UTF-8. Export it again as CSV in UTF-8.";
+    case "NOT_A_TEXT_FILE":
+      return "This is not a CSV file. Export it again as CSV.";
+    default:
+      return whyNotOpened(error);
+  }
+}
+
 function whyNotOpened(error: unknown): string {
+  if (error instanceof NotReadableError)
+    return "The browser cannot read this file.";
   switch (error instanceof ApiError && error.code) {
     case "FILE_TOO_LARGE":
       return "The file is larger than 20 MiB.";
@@ -150,6 +194,19 @@ function whyNotOpened(error: unknown): string {
       return whyNothingChanged(error);
   }
 }
+
+/** Names everything that would be discarded, for example "2 open files plus the budget export". */
+export function whatIsOpen({ files, history_name }: Session): string {
+  const parts: string[] = [];
+  if (files.length > 0 || history_name === null)
+    parts.push(count(files.length, "open file"));
+  if (history_name !== null) parts.push("the budget export");
+  return parts.join(" plus ");
+}
+
+/** The same for each of them, because all are only in memory. */
+export const WHAT_IS_LOST =
+  "The program has this only in memory, so your work on it is lost. The files on your computer are not touched.";
 
 /** Says why a change of the open files did not happen. */
 export function whyNothingChanged(error: unknown): string {

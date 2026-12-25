@@ -7454,13 +7454,25 @@
             },
             "type": "array",
             "title": "Accounts"
+          },
+          "history_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Name"
           }
         },
         "type": "object",
         "required": [
           "revision",
           "files",
-          "accounts"
+          "accounts",
+          "history_name"
         ],
         "title": "SessionAnswer",
         "description": "Everything that is open. Every change answers with the new state."

@@ -50,7 +50,12 @@ def opened_for_account(page: TestClient) -> dict[str, Any]:
 
 
 def test_a_file_from_opening_to_closing(page: TestClient) -> None:
-    assert page.get(PATH).json() == {"revision": 1, "files": [], "accounts": []}
+    assert page.get(PATH).json() == {
+        "revision": 1,
+        "files": [],
+        "accounts": [],
+        "history_name": None,
+    }
 
     answer = open_file(page, name="Relev%C3%A9%20%231.csv")
     assert (answer.status_code, answer.headers["etag"]) == (201, '"2"')
@@ -89,6 +94,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "revision": 3,
         "files": [{**file, "account_id": account_id, "reading": reading}],
         "accounts": [{"account_id": account_id, "totals": totals}],
+        "history_name": None,
     }
     assert page.get(PATH).json() == answer.json()
     assert page.get(path).json() == {
@@ -124,7 +130,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
     }
 
     closed = page.delete(path, headers=at(3))
-    assert closed.json() == {"revision": 4, "files": [], "accounts": []}
+    assert closed.json() == {"revision": 4, "files": [], "accounts": [], "history_name": None}
     assert page.get(path).status_code == 404
 
 
@@ -148,7 +154,12 @@ def test_finish_discards_everything(page: TestClient) -> None:
 
     answer = page.delete(PATH, headers=at(state["revision"]))
 
-    assert answer.json() == {"revision": state["revision"] + 1, "files": [], "accounts": []}
+    assert answer.json() == {
+        "revision": state["revision"] + 1,
+        "files": [],
+        "accounts": [],
+        "history_name": None,
+    }
 
 
 @pytest.mark.parametrize(

@@ -158,6 +158,8 @@ class SessionState:
     files: tuple[FileState, ...]
     # By account, with each transaction once.
     accounts: dict[str, Totals]
+    # The name of the open export of a budget program, if there is one.
+    history_name: str | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -287,7 +289,8 @@ class Session:
                 account_id: add_up(tuple(rows.values()), currency)
                 for (account_id, currency), rows in once.items()
             }
-            return SessionState(self._current(), tuple(files), accounts)
+            history_name = self._history.name if self._history else None
+            return SessionState(self._current(), tuple(files), accounts, history_name)
 
     def numbered_rows(self) -> tuple[NumberedRow, ...]:
         """Return each transaction once, with its number, in the order of the files.

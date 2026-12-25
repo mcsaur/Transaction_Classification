@@ -121,6 +121,8 @@ class SessionAnswer(BaseModel):
     revision: int
     files: list[FileAnswer]
     accounts: list[AccountAnswerTotals]
+    # The file name of the open export of a budget program. null: none is open.
+    history_name: str | None
 
 
 class TypePatternAnswer(BaseModel):
@@ -545,6 +547,7 @@ def session_answer(state: SessionState, response: Response) -> SessionAnswer:
             AccountAnswerTotals(account_id=account_id, totals=_totals(totals))
             for account_id, totals in state.accounts.items()
         ],
+        history_name=state.history_name,
     )
 
 

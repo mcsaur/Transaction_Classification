@@ -2447,6 +2447,8 @@ export interface components {
             files: components["schemas"]["FileAnswer"][];
             /** Accounts */
             accounts: components["schemas"]["AccountAnswerTotals"][];
+            /** History Name */
+            history_name: string | null;
         };
         /**
          * SharedStartAnswer

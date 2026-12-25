@@ -39,6 +39,7 @@ beforeEach(() => {
       { ...fileWithoutLayout("file-1", "unknown.csv"), account_id: "id-1" },
     ],
     accounts: [],
+    history_name: null,
   };
 });
 
