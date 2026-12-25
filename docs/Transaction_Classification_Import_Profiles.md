@@ -270,7 +270,7 @@ The header is read in each way that a known profile names. Encoding, delimiter a
 
 ### 7.1 Layouts for exports of budget programs
 
-To learn from an existing budget (Export Design §6), the program reads an export of the budget program. Such a file has an account column and no text from the bank, so it has a layout of its own kind. The shipped ones live in `packs/history-layouts/`. A bank file is never read with one, and an export never with a bank layout.
+To learn from an existing budget (Export Design §6), the program reads an export of the budget program. Such a file has an account column and no text from the bank, so it has a layout of its own kind. The shipped ones live in `packs/history-layouts/`. A bank file is never read with one, and an export never with a bank layout. `placeholders` of the category column names what the program writes if an entry has no real category, such as `Unknown`; such a name starts as ignored.
 
 ```json
 {

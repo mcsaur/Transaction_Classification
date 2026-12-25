@@ -1,7 +1,7 @@
 """What the program remembers for a user."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
@@ -17,6 +17,7 @@ from transaction_classification.application.categories import (
     CategoryChange,
     Merged,
     NewCategory,
+    NewPath,
     StarterCategory,
 )
 from transaction_classification.application.payee_defaults import (
@@ -294,6 +295,13 @@ class Settings(Protocol):
         """Save a new category.
 
         Raise CategoryNameTakenError, WrongParentError or ArchivedParentError.
+        """
+
+    def add_category_paths(self, new: Sequence[NewPath], used: Collection[str]) -> list[Category]:
+        """Save new categories, all or nothing, and return them in the same order.
+
+        used are IDs of categories that have to be there and in use at the same moment. Raise
+        UnknownCategoryError, ArchivedCategoryError, or the same errors as add_category.
         """
 
     def add_starter_categories(self, starter: Sequence[StarterCategory]) -> list[Category]:

@@ -24,12 +24,16 @@ from transaction_classification.application.profiles import (
 )
 from transaction_classification.application.reading import RowProblem, SourceFile, SourceRow
 from transaction_classification.application.settings import Account, Currency
+from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.values import (
     ValueProblem,
     WrongValueError,
     parse_amount,
     parse_date,
 )
+
+# A category name as it is compared: its levels, without differences in case and spaces.
+type NameKey = tuple[str, ...]
 
 
 class HistoryAlreadyOpenError(Exception):
@@ -42,13 +46,20 @@ class EntryTypeColumn(Column):
     transfer: Annotated[Words, Field(min_length=1)]
 
 
+class CategoryNameColumn(Column):
+    """The category of an entry, with a colon between its levels."""
+
+    # What the budget program writes if it has no real category.
+    placeholders: Words = ()
+
+
 class HistoryColumns(Strict):
     """What each column of an export means. All other columns are ignored."""
 
     transaction_date: DateColumn
     account: Column
     payee: Column
-    category: Column
+    category: CategoryNameColumn
     amount: SignedColumn
     # An entry with several categories has one row for each, all with the same ID.
     entry_id: Column | None = None
@@ -115,6 +126,19 @@ class HistoryEntry:
 
 
 @dataclass(frozen=True)
+class CategoryUse:
+    """A category name of the export, and in which rows it is."""
+
+    key: NameKey = field(repr=False)
+    # In its first spelling.
+    name: str = field(repr=False)
+    rows: int
+    # Parts of the rows. They say what kind of category it probably is.
+    transfers: int
+    money_in: int
+
+
+@dataclass(frozen=True)
 class AccountInHistory:
     """An account that the export names."""
 
@@ -136,6 +160,13 @@ class History:
     entries: tuple[HistoryEntry, ...]
     invalid: tuple[InvalidHistoryRow, ...]
     accounts: tuple[AccountInHistory, ...]
+    # Of all rows of the entries, also of transfers and of each part of a split entry.
+    categories: tuple[CategoryUse, ...]
+
+
+def name_key(name: str) -> NameKey:
+    """Return the name as it is compared."""
+    return tuple(simple_text(level) for level in name.split(":"))
 
 
 def read_history(file: SourceFile, layout: HistoryLayout, accounts: Sequence[Account]) -> History:
@@ -169,10 +200,12 @@ def read_history(file: SourceFile, layout: HistoryLayout, accounts: Sequence[Acc
             invalid.append(InvalidHistoryRow(source.line, error.problem, error.column))
             entry.append(source)
     entries: list[HistoryEntry] = []
+    used: list[_Part] = []
     for (account_id, _), rows in parts.items():
         read = [one for one in rows if isinstance(one, _Part)]
         if len(read) == len(rows):
             entries.append(_entry(account_id, read))
+            used += read
         else:
             problem = HistoryProblem.INCOMPLETE_ENTRY
             invalid += [InvalidHistoryRow(one.line, problem) for one in read]
@@ -183,6 +216,7 @@ def read_history(file: SourceFile, layout: HistoryLayout, accounts: Sequence[Acc
             AccountInHistory(name, account.id if (account := known.find(name)) else None, rows)
             for name, rows in counted.items()
         ),
+        _categories(used),
     )
 
 
@@ -256,6 +290,23 @@ class _RowReader:
 
     def _value(self, source: SourceRow, column: Column) -> str:
         return source.values[self._places[column.name]].strip()
+
+
+def _categories(parts: Sequence[_Part]) -> tuple[CategoryUse, ...]:
+    by_key: dict[NameKey, list[_Part]] = {}
+    for one in sorted(parts, key=lambda one: one.line):
+        if one.category is not None:
+            by_key.setdefault(name_key(one.category), []).append(one)
+    return tuple(
+        CategoryUse(
+            key,
+            rows[0].category or "",
+            len(rows),
+            transfers=sum(one.is_transfer for one in rows),
+            money_in=sum(one.amount > 0 for one in rows),
+        )
+        for key, rows in by_key.items()
+    )
 
 
 def _entry(account_id: str, parts: Sequence[_Part]) -> HistoryEntry:

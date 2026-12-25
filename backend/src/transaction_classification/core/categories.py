@@ -5,6 +5,7 @@ from enum import StrEnum
 # A colon separates the two levels. In a QIF file, a category in square brackets is a transfer to
 # the account with that name, and an import can create that account (Export Design, section 7.1).
 FORBIDDEN_IN_NAMES = ":[]"
+LONGEST_NAME = 80
 
 
 def has_forbidden_character(name: str) -> bool:

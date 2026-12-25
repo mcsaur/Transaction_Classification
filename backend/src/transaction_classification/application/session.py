@@ -31,7 +31,17 @@ from transaction_classification.application.history import (
     History,
     HistoryAlreadyOpenError,
     HistoryLayout,
+    NameKey,
+    name_key,
     read_history,
+)
+from transaction_classification.application.history_categories import (
+    NameAction,
+    NameChoice,
+    NameInBudget,
+    WantedChoice,
+    check_choices,
+    names_in_budget,
 )
 from transaction_classification.application.history_matches import AccountMatches, match_history
 from transaction_classification.application.layouts import Layouts
@@ -191,6 +201,14 @@ class HistoryState:
     files_not_counted: int
 
 
+@dataclass(frozen=True)
+class CategoryNamesState:
+    """The category names of the open export, with the choices so far."""
+
+    revision: int
+    names: tuple[NameInBudget, ...]
+
+
 class Session:
     """The working session of one running program. Several requests can use it at once."""
 
@@ -201,6 +219,8 @@ class Session:
         self.layouts = layouts
         self._files: dict[str, OpenFile] = {}
         self._history: OpenHistory | None = None
+        # What the user decided about its category names.
+        self._name_choices: dict[NameKey, NameChoice] = {}
         # Grows with every change and never starts again, also not after finish().
         # The changes of the settings are added, see _current().
         self._revision = 1
@@ -393,6 +413,10 @@ class Session:
         with self._lock:
             changed = self._settings.merge_category(category_id, revision, into_id)
             self._decisions.merge(category_id, into_id)
+            self._name_choices = {
+                key: replace(one, category_id=into_id) if one.category_id == category_id else one
+                for key, one in self._name_choices.items()
+            }
             self._deleted_choices = {
                 one.id: replace(one, category_id=into_id) if one.category_id == category_id else one
                 for one in self._deleted_choices.values()
@@ -410,6 +434,11 @@ class Session:
                 raise ConfirmedRowsUseItError
             self._settings.delete_category(category_id, revision)
             self._decisions.forget_category(category_id)
+            self._name_choices = {
+                key: one
+                for key, one in self._name_choices.items()
+                if one.category_id != category_id
+            }
             self._review = None
 
     def delete_payee(self, payee_id: str, revision: int) -> None:
@@ -527,6 +556,10 @@ class Session:
             not_counted = sum(file.content is None for file in self._files.values())
         accounts = self._settings.accounts()
         return try_text(groups, payees, accounts, new, payee_id, alias_id, not_counted, chosen)
+
+    def _forget_history(self) -> None:
+        self._history = None
+        self._name_choices = {}
 
     def _open_rows(self) -> list[OpenRow]:
         return [
@@ -647,7 +680,7 @@ class Session:
         with self._lock:
             self._check(revision)
             self._files.clear()
-            self._history = None
+            self._forget_history()
             return self._changed()
 
     def open_history(self, name: str, content: bytes) -> HistoryState:
@@ -694,8 +727,47 @@ class Session:
             if self._history is None:
                 raise FileNotOpenError
             self._check(revision)
-            self._history = None
+            self._forget_history()
             return self._changed()
+
+    def category_names(self) -> CategoryNamesState:
+        """Return the category names of the export and what the user decided about them.
+
+        Raise FileNotOpenError.
+        """
+        with self._lock:
+            state = self.history()
+            names = names_in_budget(
+                state.content.categories,
+                self._settings.categories(),
+                self._name_choices,
+                state.file.layout.columns.category.placeholders,
+            )
+            return CategoryNamesState(state.revision, names)
+
+    def choose_category_names(
+        self, wanted: Sequence[WantedChoice], revision: int
+    ) -> CategoryNamesState:
+        """Remember these choices instead of all others, and add the new categories.
+
+        All or nothing. A name that is left out has no choice any more. Raise FileNotOpenError,
+        OldRevisionError, WrongCategoryNameError, NameCannotBeAddedError, or the errors of
+        Settings.add_category_paths.
+        """
+        with self._lock:
+            before = self.category_names()
+            self._check(revision)
+            new = check_choices(wanted, before.names)
+            used = {one.category_id for one in wanted if one.category_id is not None}
+            added = self._settings.add_category_paths(list(new.values()), used)
+            choices = {
+                name_key(one.name): NameChoice(one.action, one.category_id) for one in wanted
+            }
+            for key, category in zip(new, added, strict=True):
+                choices[key] = NameChoice(NameAction.USE, category.id)
+            self._name_choices = choices
+            self._revision += 1
+            return self.category_names()
 
     def check_stop(self, agreed_revision: int | None) -> None:
         """Say whether the program may stop now, which discards everything.

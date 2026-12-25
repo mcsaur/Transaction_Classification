@@ -41,6 +41,10 @@ from transaction_classification.application.decisions import (
     RowNotFoundError,
 )
 from transaction_classification.application.history import HistoryAlreadyOpenError
+from transaction_classification.application.history_categories import (
+    NameCannotBeAddedError,
+    WrongCategoryNameError,
+)
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
 from transaction_classification.application.payee_defaults import (
     PayeeDefaultExistsError,
@@ -123,6 +127,8 @@ class Code(StrEnum):
     LAYOUT_DOES_NOT_FIT = "LAYOUT_DOES_NOT_FIT"
     FILES_ARE_OPEN = "FILES_ARE_OPEN"
     HISTORY_ALREADY_OPEN = "HISTORY_ALREADY_OPEN"
+    WRONG_CATEGORY_NAME = "WRONG_CATEGORY_NAME"
+    NAME_CANNOT_BE_ADDED = "NAME_CANNOT_BE_ADDED"
     OLD_REVISION = "OLD_REVISION"
     FILE_TOO_LARGE = "FILE_TOO_LARGE"
     TOO_MANY_ROWS = "TOO_MANY_ROWS"
@@ -315,6 +321,16 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         409,
         Code.HISTORY_ALREADY_OPEN,
         "An export of a budget program is open already. Close it first.",
+    ),
+    WrongCategoryNameError: (
+        422,
+        Code.WRONG_CATEGORY_NAME,
+        "Each name has to be in the export and only once, with what its choice needs.",
+    ),
+    NameCannotBeAddedError: (
+        409,
+        Code.NAME_CANNOT_BE_ADDED,
+        "A name cannot become a category as it is. Nothing was saved.",
     ),
 }
 

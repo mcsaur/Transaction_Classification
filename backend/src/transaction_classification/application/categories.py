@@ -18,6 +18,15 @@ class NewCategory:
 
 
 @dataclass(frozen=True)
+class NewPath:
+    """A category to add by its whole name. The one above it is added too if it is missing."""
+
+    # One or two.
+    levels: tuple[str, ...]
+    kind: CategoryKind
+
+
+@dataclass(frozen=True)
 class Category:
     """A saved category."""
 

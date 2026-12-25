@@ -181,6 +181,10 @@ Months that someone has already categorized by hand are the best starting point.
   - Add it as a new one, with a kind that the user confirms, because the export does not contain it.
   - Ignore it. Its rows teach no category, but still the payee. A placeholder such as `Unknown` starts like this.
 - A name with a colon in the wrong place, with more than two levels or with square brackets cannot be added as it is (§7.1). The page says why and offers the other choices.
+- **The rows of a name** are all rows of the export with it, also those of transfers and each part of a split entry, whether or not a bank file matches them.
+- **The kind of a new category is suggested:** transfer if most of its rows are transfers, income if most bring money in, otherwise spending. A main category and those below it are counted together, because they always have the same kind. If the main category exists already, its kind is the only possible one.
+- **A missing main category is added too,** with the same kind, if one below it is added. The page says so first.
+- **The choices are kept only in memory** and end with the export. A new category stays, also if the choice changes later.
 - **Categories are saved in a step of their own,** before the payees, because the proposals need them.
 - **Payees** are saved all together or not at all. A new one starts as a store, or as a person if the bank's layout suggests it, and the user can change that. Payees that are asked about each time get no "always" choice.
 - **A bank name for which the budget has several payees** gets no proposal, only a note.

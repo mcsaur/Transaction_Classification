@@ -6,7 +6,7 @@ something in between, and an error takes everything back.
 
 import contextlib
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 
 import sqlalchemy as sa
 
@@ -26,6 +26,7 @@ from transaction_classification.application.categories import (
     CategoryNotFoundError,
     Merged,
     NewCategory,
+    NewPath,
     StarterCategory,
     UnknownCategoryError,
     WrongParentError,
@@ -67,6 +68,29 @@ class CategoryTable:
             raise WrongParentError
         category_id = self._insert(new.name, new.description, kind, new.parent_id)
         return self._checked(category_id)
+
+    def add_paths(self, new: Sequence[NewPath]) -> list[Category]:
+        """Save new categories by their whole names, and return them in the same order."""
+        added: dict[tuple[str, ...], Category] = {}
+        # The main ones first, so that one that is in the list too is not added by those below it.
+        for one in sorted(new, key=lambda one: len(one.levels)):
+            parent_id = None
+            if len(one.levels) > 1:
+                parent = self._main(one.levels[0])
+                parent_id = parent.id if parent else self._insert(one.levels[0], "", one.kind, None)
+            # With the kind that was asked for. If the parent has another one, it is refused.
+            category_id = self._insert(one.levels[-1], "", one.kind, parent_id)
+            added[one.levels] = self._checked(category_id)
+        return [added[one.levels] for one in new]
+
+    def check_in_use(self, category_ids: Collection[str]) -> None:
+        """Raise UnknownCategoryError or ArchivedCategoryError if one cannot be chosen."""
+        found = {one.id: one for one in self.all()}
+        for category_id in category_ids:
+            if category_id not in found:
+                raise UnknownCategoryError
+            if not found[category_id].is_active:
+                raise ArchivedCategoryError
 
     def add_starter(self, starter: Sequence[StarterCategory]) -> None:
         """Save the starter list. Only if there are no categories."""
@@ -191,6 +215,16 @@ class CategoryTable:
                 links.category_id.in_(old - wanted),
             )
         )
+
+    def _main(self, name: str) -> Category | None:
+        row = self._connection.execute(
+            sa.select(categories).where(
+                categories.c.user_id == self._user_id,
+                categories.c.parent_id.is_(None),
+                categories.c.name_key == simple_text(name),
+            )
+        ).first()
+        return None if row is None else _category(row)
 
     def _insert(
         self,

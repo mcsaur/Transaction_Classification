@@ -522,6 +522,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/history/category-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Category Names */
+        get: operations["get_category_names"];
+        /**
+         * Choose Category Names
+         * @description Remember these choices instead of all others, and save the new categories.
+         */
+        put: operations["choose_category_names"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/rows": {
         parameters: {
             query?: never;
@@ -818,6 +839,12 @@ export interface components {
             institution: string;
         };
         /**
+         * CannotAdd
+         * @description Why a name cannot become a new category. A code never changes its meaning.
+         * @enum {string}
+         */
+        CannotAdd: "exists" | "archived" | "misplaced_colon" | "too_many_levels" | "forbidden_character" | "too_long";
+        /**
          * CategoryAnswer
          * @description A saved category.
          */
@@ -869,6 +896,36 @@ export interface components {
          * @enum {string}
          */
         CategoryKind: "expense" | "income" | "transfer" | "neutral";
+        /**
+         * CategoryNameAnswer
+         * @description A category name of the budget with everything that helps to decide about it.
+         */
+        CategoryNameAnswer: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
+            choice: components["schemas"]["NameChoiceAnswer"] | null;
+            suggested: components["schemas"]["NameChoiceAnswer"] | null;
+            cannot_add: components["schemas"]["CannotAdd"] | null;
+            kind: components["schemas"]["CategoryKind"];
+            /** Kind Is Fixed */
+            kind_is_fixed: boolean;
+            /** Also Adds */
+            also_adds: string | null;
+        };
+        /**
+         * CategoryNamesAnswer
+         * @description The category names of the budget, the most frequent first.
+         */
+        CategoryNamesAnswer: {
+            /** Revision */
+            revision: number;
+            /** Names */
+            names: components["schemas"]["CategoryNameAnswer"][];
+            /** Names Not Shown */
+            names_not_shown: number;
+        };
         /**
          * CategoryReason
          * @description Why a row has a suggested category, or why it has none. A code never changes its meaning.
@@ -1559,6 +1616,21 @@ export interface components {
             into_id: string;
         };
         /**
+         * NameAction
+         * @description What a category name of the budget becomes. A code never changes its meaning.
+         * @enum {string}
+         */
+        NameAction: "use" | "add" | "ignore" | "per_payee";
+        /**
+         * NameChoiceAnswer
+         * @description What a category name becomes. It is never "add", because a new category is saved at once.
+         */
+        NameChoiceAnswer: {
+            action: components["schemas"]["NameAction"];
+            /** Category Id */
+            category_id: string | null;
+        };
+        /**
          * NameThatFitsAnswer
          * @description A name that a tried text fits.
          */
@@ -1569,6 +1641,18 @@ export interface components {
             rows: number;
             /** Payees */
             payees: string[];
+        };
+        /**
+         * NameToChoose
+         * @description A choice for one name: "use" needs category_id, and "add" needs kind.
+         */
+        NameToChoose: {
+            /** Name */
+            name: string;
+            action: components["schemas"]["NameAction"];
+            /** Category Id */
+            category_id?: string | null;
+            kind?: components["schemas"]["CategoryKind"] | null;
         };
         /**
          * NameWithoutPayeeAnswer
@@ -1602,6 +1686,14 @@ export interface components {
             reasons: components["schemas"]["ReasonCount"][];
             /** Files Not Counted */
             files_not_counted: number;
+        };
+        /**
+         * NamesToChoose
+         * @description All choices that there should be. A name that is left out has none any more.
+         */
+        NamesToChoose: {
+            /** Choices */
+            choices: components["schemas"]["NameToChoose"][];
         };
         /**
          * NotClearAnswer
@@ -2461,7 +2553,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -4354,6 +4446,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_category_names: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryNamesAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    choose_category_names: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamesToChoose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryNamesAnswer"];
                 };
             };
             /** @description The program refused the request */

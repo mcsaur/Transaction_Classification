@@ -212,6 +212,18 @@ def use_everything(browser: Browser) -> None:
     assert status == 200
     assert (json.loads(text)["entries"], NAME in text) == (1, True)
 
+    # Choices about its category names are kept only in memory.
+    status, text = browser.send("GET", "/session/history/category-map")
+    assert (status, TEXT in text) == (200, True)
+    revision = json.loads(text)["revision"]
+    # One that the export does not have is refused, and the refusal does not repeat it.
+    for name, expected in ((f"{TEXT} not there", 422), (TEXT, 200)):
+        names = json.dumps({"choices": [{"name": name, "action": "ignore"}]}).encode()
+        path = "/session/history/category-map"
+        match = {"If_Match": f'"{revision}"'}
+        status, text = browser.send("PUT", path, names, **as_json, **match)
+        assert (status, TEXT in text) == (expected, expected == 200)
+
     # Files without a layout stay open, and drafts are tried on them.
     for content in (f"{TEXT},Other\n{ROW}".encode(), (HEADER + ROW).encode() + b"\xc9"):
         status, text = open_file(content)
