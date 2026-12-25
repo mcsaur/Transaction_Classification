@@ -17,9 +17,9 @@ from transaction_classification.application.profiles import (
     Column,
     DateColumn,
     FileLayout,
+    FixedWords,
     SignedColumn,
     Strict,
-    Words,
     check_amount_columns,
     comparable,
 )
@@ -41,17 +41,21 @@ class HistoryAlreadyOpenError(Exception):
     """An export is open. It is closed first, so that nothing chosen for it is lost."""
 
 
+class HistoryWithoutLayoutError(Exception):
+    """The export is open, but nobody has said yet what its columns mean."""
+
+
 class EntryTypeColumn(Column):
     """Says which entries move money between the user's own accounts."""
 
-    transfer: Annotated[Words, Field(min_length=1)]
+    transfer: Annotated[FixedWords, Field(min_length=1)]
 
 
 class PayeeColumn(Column):
     """The payee of an entry."""
 
     # Fixed words before the name of the other account. Only for exports without an entry type.
-    transfer_starts: Words = ()
+    transfer_starts: FixedWords = ()
 
 
 class CategoryNameColumn(Column):
@@ -59,7 +63,7 @@ class CategoryNameColumn(Column):
 
     # What the budget program writes if it has no real category. With a column for the main
     # category, the whole name.
-    placeholders: Words = ()
+    placeholders: FixedWords = ()
 
 
 class HistoryColumns(Strict):
@@ -189,6 +193,11 @@ class History:
 def name_key(name: str) -> NameKey:
     """Return the name as it is compared."""
     return tuple(simple_text(level) for level in name.split(":"))
+
+
+def whole_name(main_category: str, category: str) -> str:
+    """Join the names of two columns. If one is empty, the other one is the whole name."""
+    return ":".join(one for one in (main_category, category) if one)
 
 
 def read_history(file: SourceFile, layout: HistoryLayout, accounts: Sequence[Account]) -> History:
@@ -351,11 +360,9 @@ class _RowReader:
         return any(starts_with_words(name, one) for one in self._transfer_starts)
 
     def _category(self, source: SourceRow) -> str:
-        """Return the whole name. If one of its two columns is empty, the other one is it."""
         main = self._columns.main_category
-        names = [self._value(source, main)] if main else []
-        names.append(self._value(source, self._columns.category))
-        return ":".join(one for one in names if one)
+        category = self._value(source, self._columns.category)
+        return whole_name(self._value(source, main), category) if main else category
 
     def _value(self, source: SourceRow, column: Column) -> str:
         return source.values[self._places[column.name]].strip()

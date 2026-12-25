@@ -6,6 +6,7 @@ import { LinkButton } from "@/components/ui/button";
 import { UnsavedChanges } from "@/components/unsaved-changes";
 import { ApiError, type Category, type Proposals } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
+import { whyNothingToLearn } from "@/lib/history";
 import { BUDGET_PAGES } from "@/lib/navigation";
 import {
   describeSave,
@@ -30,13 +31,13 @@ import { count } from "@/lib/session";
 export function BudgetPayeesPage() {
   const { data: proposals, error } = useProposals();
   const { data: categories, isError: noCategories } = useCategories();
-  const isClosed = error instanceof ApiError && error.code === "NOT_FOUND";
+  const nothing = whyNothingToLearn(error);
   // Here, because it has to be known before the proposals arrive.
   const wanted = useWantedPayee();
   return (
     <>
-      {isClosed ? (
-        <p>No export of a budget is open.</p>
+      {nothing !== null ? (
+        <p>{nothing}</p>
       ) : proposals && categories ? (
         <>
           <Renamed proposals={proposals} />

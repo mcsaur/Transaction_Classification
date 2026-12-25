@@ -190,6 +190,19 @@ BankWords = Annotated[
     AfterValidator(_no_private_text),
 ]
 
+# Few and short ones, as Words, and none that looks like a part of a row.
+FixedWords = Annotated[
+    tuple[
+        Annotated[
+            str,
+            StringConstraints(strip_whitespace=True, min_length=1, max_length=40),
+            AfterValidator(_no_private_text),
+        ],
+        ...,
+    ],
+    Field(max_length=10),
+]
+
 
 class MarkerEntry(Strict):
     """A text that always stands at the same place, counted from 1."""

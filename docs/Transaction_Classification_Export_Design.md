@@ -162,7 +162,7 @@ This also settles rows that were imported while still pending, and expected paym
 
 Months that someone has already categorized by hand are the best starting point. They are read once from an export of the budget program:
 
-1. Export the old transactions as CSV. The columns are mapped on the same screen as a bank file: date, account, payee, category, amount. A ready-made layout for Money Manager Ex is included ([Import Profiles](Transaction_Classification_Import_Profiles.md) §7.1).
+1. Export the old transactions as CSV. The columns are mapped on the same screen as a bank file: date, account, payee, category, amount. A ready-made layout for Money Manager Ex is included ([Import Profiles](Transaction_Classification_Import_Profiles.md) §7.1). An export that no layout fits stays open until it has one.
 2. Open this file together with the bank files of the same period. Rows are matched by account, date and amount; equal rows by count. Unmatched rows are listed, not guessed.
 3. Every category name is listed with its number of rows, the most frequent first. For each one, the user chooses (see below). A vague one, such as Miscellaneous, is decided payee by payee.
 4. For each bank text, the program proposes a payee, an identifying text and, where past choices agree, an "always" choice. Payees with mixed categories and people get none.

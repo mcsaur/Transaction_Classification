@@ -97,7 +97,6 @@ describe("opening", () => {
   });
 
   test.each([
-    ["UNKNOWN_LAYOUT", /does not know the columns/],
     ["HISTORY_ALREADY_OPEN", /opened in another tab/],
     ["NOT_UTF8", /Export it again as CSV in UTF-8/],
     ["NOT_A_TEXT_FILE", /not a CSV file/],
@@ -130,6 +129,78 @@ describe("opening", () => {
     expect(await screen.findByText(/browser cannot read/)).toBeVisible();
     expect(program.uploads).toEqual([]);
   });
+});
+
+describe("without a layout", () => {
+  const TWO = [
+    { key: "first", name: "First Budget" },
+    { key: "second", name: "Second Budget" },
+  ];
+
+  beforeEach(() => {
+    program.session.history_name = "other.csv";
+    program.history = {
+      ...exampleHistory(),
+      layout_key: null,
+      layout_name: null,
+      entries: 0,
+      accounts: [],
+      matches: [],
+    };
+  });
+
+  test("the export stays open, and the page says why it shows nothing", async () => {
+    openPage(program, "#/budget");
+
+    await screen.findByText(/does not know the columns of this file/);
+    expect(screen.queryByText("Period")).toBeNull();
+    expect(screen.queryByRole("link", { name: /payees|past/ })).toBeNull();
+    expect((await axe.run(document.body)).violations).toEqual([]);
+
+    await userEvent.click(button("Close other.csv"));
+    expect(
+      await screen.findByRole("button", { name: "Open the export" }),
+    ).toBeVisible();
+  });
+
+  test("the user chooses if several fit", async () => {
+    program.history.layout_choices = TWO;
+    openPage(program, "#/budget");
+
+    const choice = await screen.findByRole("combobox", { name: "Layout" });
+    expect(choice).toHaveAccessibleDescription(/Several layouts fit/);
+    await userEvent.selectOptions(choice, "Second Budget");
+
+    expect(await screen.findByText("Period")).toBeVisible();
+    expect(screen.getByText("Second Budget")).toBeVisible();
+  });
+
+  test("a choice in an old state is refused with the reason", async () => {
+    program.history.layout_choices = TWO;
+    openPage(program, "#/budget");
+    const choice = await screen.findByRole("combobox", { name: "Layout" });
+    program.session = { ...program.session, revision: 9 };
+
+    await userEvent.selectOptions(choice, "First Budget");
+    expect(await screen.findByText(/changed in another tab/)).toBeVisible();
+
+    // The page has the new state now.
+    await userEvent.selectOptions(
+      await screen.findByRole("combobox", { name: "Layout" }),
+      "First Budget",
+    );
+    expect(await screen.findByText("First Budget")).toBeVisible();
+  });
+
+  test.each(["categories", "payees", "replay"])(
+    "the page %s says so too",
+    async (name) => {
+      openPage(program, `#/budget/${name}`);
+
+      expect(await screen.findByText(/because it has no layout/)).toBeVisible();
+      expect(screen.queryByText(/The program may have stopped/)).toBeNull();
+    },
+  );
 });
 
 describe("what matches", () => {

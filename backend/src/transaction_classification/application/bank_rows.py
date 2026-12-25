@@ -165,7 +165,11 @@ class _Row:
 
 def add_up(transactions: Sequence[BankTransaction], currency: Currency) -> Totals:
     """Return what the transactions add up to, money in and out apart."""
-    amounts = [one.amount for one in transactions]
+    return add_amounts([one.amount for one in transactions], currency)
+
+
+def add_amounts(amounts: Sequence[Decimal], currency: Currency) -> Totals:
+    """Return what amounts in one currency add up to, money in and out apart."""
     zero = Decimal(0).scaleb(-currency.decimals)  # so that "nothing" is written as 0.00
     return Totals(
         currency.value,

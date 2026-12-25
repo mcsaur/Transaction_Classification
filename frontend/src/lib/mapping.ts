@@ -245,7 +245,6 @@ export const NOT_READABLE: Record<NonNullable<Preview["problem"]>, string> = {
     "Nothing is left of the file. There may be fewer lines before the header.",
   broken_header:
     "The line with the names of the columns cannot be read. The delimiter may be wrong.",
-  unknown_layout: "The program does not know this layout.",
 };
 
 /** The share of rows that cannot be read, or 0 without an account. */

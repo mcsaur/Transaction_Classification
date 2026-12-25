@@ -40,7 +40,10 @@ from transaction_classification.application.decisions import (
     RowNotCompleteError,
     RowNotFoundError,
 )
-from transaction_classification.application.history import HistoryAlreadyOpenError
+from transaction_classification.application.history import (
+    HistoryAlreadyOpenError,
+    HistoryWithoutLayoutError,
+)
 from transaction_classification.application.history_categories import (
     NameCannotBeAddedError,
     WrongCategoryNameError,
@@ -131,6 +134,7 @@ class Code(StrEnum):
     LAYOUT_DOES_NOT_FIT = "LAYOUT_DOES_NOT_FIT"
     FILES_ARE_OPEN = "FILES_ARE_OPEN"
     HISTORY_ALREADY_OPEN = "HISTORY_ALREADY_OPEN"
+    HISTORY_WITHOUT_LAYOUT = "HISTORY_WITHOUT_LAYOUT"
     WRONG_CATEGORY_NAME = "WRONG_CATEGORY_NAME"
     NAME_CANNOT_BE_ADDED = "NAME_CANNOT_BE_ADDED"
     WRONG_PROPOSAL = "WRONG_PROPOSAL"
@@ -142,7 +146,6 @@ class Code(StrEnum):
     NOT_A_TEXT_FILE = "NOT_A_TEXT_FILE"
     EMPTY_FILE = "EMPTY_FILE"
     BROKEN_HEADER = "BROKEN_HEADER"
-    UNKNOWN_LAYOUT = "UNKNOWN_LAYOUT"
     INVALID_INPUT = "INVALID_INPUT"
     MISSING_REVISION = "MISSING_REVISION"
     UNEXPECTED_ERROR = "UNEXPECTED_ERROR"
@@ -327,6 +330,11 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         Code.HISTORY_ALREADY_OPEN,
         "An export of a budget program is open already. Close it first.",
     ),
+    HistoryWithoutLayoutError: (
+        409,
+        Code.HISTORY_WITHOUT_LAYOUT,
+        "The export has no layout yet. Choose one first.",
+    ),
     WrongCategoryNameError: (
         422,
         Code.WRONG_CATEGORY_NAME,
@@ -353,7 +361,6 @@ _OF_A_FILE = {
     FileProblem.NOT_A_TEXT_FILE: (422, "The file is not a text file."),
     FileProblem.EMPTY_FILE: (422, "The file is empty."),
     FileProblem.BROKEN_HEADER: (422, "The first line of the file cannot be read."),
-    FileProblem.UNKNOWN_LAYOUT: (422, "The program does not know the layout of this file."),
 }
 
 

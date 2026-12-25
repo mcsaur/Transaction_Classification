@@ -221,6 +221,41 @@ export interface paths {
         patch: operations["change_layout"];
         trace?: never;
     };
+    "/history-layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get History Layouts */
+        get: operations["get_history_layouts"];
+        put?: never;
+        /** Add History Layout */
+        post: operations["add_history_layout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/history-layouts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change History Layout */
+        patch: operations["change_history_layout"];
+        trace?: never;
+    };
     "/payees": {
         parameters: {
             query?: never;
@@ -517,6 +552,27 @@ export interface paths {
         post: operations["open_history"];
         /** Close History */
         delete: operations["close_history"];
+        options?: never;
+        head?: never;
+        /** Choose History Layout */
+        patch: operations["choose_history_layout"];
+        trace?: never;
+    };
+    "/session/history/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview History Layout
+         * @description Try a layout on an export that has none. Saves and changes nothing.
+         */
+        post: operations["preview_history_layout"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -988,6 +1044,19 @@ export interface components {
             also_adds: string | null;
         };
         /**
+         * CategoryNameColumn
+         * @description The category of an entry, with a colon between its levels.
+         */
+        CategoryNameColumn: {
+            /** Name */
+            name: string;
+            /**
+             * Placeholders
+             * @default []
+             */
+            placeholders: string[];
+        };
+        /**
          * CategoryNamesAnswer
          * @description The category names of the budget, the most frequent first.
          */
@@ -1301,6 +1370,16 @@ export interface components {
          */
         EntryKind: "ordinary" | "transfer" | "split";
         /**
+         * EntryTypeColumn
+         * @description Says which entries move money between the user's own accounts.
+         */
+        EntryTypeColumn: {
+            /** Name */
+            name: string;
+            /** Transfer */
+            transfer: string[];
+        };
+        /**
          * FileAnswer
          * @description An open file. It has no reading until it has a layout and an account.
          */
@@ -1334,11 +1413,44 @@ export interface components {
             account_id?: string | null;
         };
         /**
+         * FileDraft
+         * @description What the layouts of all files have in common, as far as the user has described it.
+         */
+        FileDraft: {
+            /**
+             * Encoding
+             * @default utf-8
+             * @enum {string}
+             */
+            encoding: "utf-8" | "windows-1252";
+            /**
+             * Delimiter
+             * @default ,
+             * @enum {string}
+             */
+            delimiter: "," | ";" | "\t" | "|";
+            /**
+             * Decimal Character
+             * @default .
+             * @enum {string}
+             */
+            decimal_character: "." | ",";
+            /**
+             * Lines Before Header
+             * @default 0
+             */
+            lines_before_header: number;
+            /** Columns */
+            columns?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
          * FileProblem
          * @description Why a whole file cannot be read. A code never changes its meaning.
          * @enum {string}
          */
-        FileProblem: "file_too_large" | "too_many_rows" | "not_utf8" | "not_a_text_file" | "wrong_encoding" | "empty_file" | "broken_header" | "unknown_layout";
+        FileProblem: "file_too_large" | "too_many_rows" | "not_utf8" | "not_a_text_file" | "wrong_encoding" | "empty_file" | "broken_header";
         /**
          * FileReading
          * @description What the program made of a file. Every row is in one of the three counts.
@@ -1398,15 +1510,19 @@ export interface components {
          * @description What the program read in the export.
          *
          *     Entries are counted once for each account, so a transfer counts twice. An entry with several
-         *     categories has several rows.
+         *     categories has several rows. Without a layout, nothing is read yet, and all counts are zero.
          */
         HistoryAnswer: {
             /** Revision */
             revision: number;
             /** Name */
             name: string;
+            /** Layout Key */
+            layout_key: string | null;
             /** Layout Name */
-            layout_name: string;
+            layout_name: string | null;
+            /** Layout Choices */
+            layout_choices: components["schemas"]["LayoutChoice"][];
             /** Entries */
             entries: number;
             /** Transfers */
@@ -1429,6 +1545,163 @@ export interface components {
             category_names: number;
             /** Category Names Decided */
             category_names_decided: number;
+        };
+        /**
+         * HistoryChange
+         * @description The layout for an export that has none yet. It must fit the file.
+         */
+        HistoryChange: {
+            /** Layout Key */
+            layout_key: string;
+        };
+        /**
+         * HistoryColumns
+         * @description What each column of an export means. All other columns are ignored.
+         */
+        HistoryColumns: {
+            transaction_date: components["schemas"]["DateColumn"];
+            account: components["schemas"]["Column"];
+            payee: components["schemas"]["PayeeColumn"];
+            category: components["schemas"]["CategoryNameColumn"];
+            main_category?: components["schemas"]["Column"] | null;
+            amount?: components["schemas"]["SignedColumn"] | null;
+            money_out?: components["schemas"]["Column"] | null;
+            money_in?: components["schemas"]["Column"] | null;
+            entry_id?: components["schemas"]["Column"] | null;
+            entry_type?: components["schemas"]["EntryTypeColumn"] | null;
+        };
+        /**
+         * HistoryLayout
+         * @description How a budget program lays out its export. It has all accounts in one file.
+         */
+        HistoryLayout: {
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Format Key
+             * @constant
+             */
+            format_key: "csv";
+            /**
+             * Encoding
+             * @default utf-8
+             * @enum {string}
+             */
+            encoding: "utf-8" | "windows-1252";
+            /**
+             * Delimiter
+             * @default ,
+             * @enum {string}
+             */
+            delimiter: "," | ";" | "\t" | "|";
+            /**
+             * Decimal Character
+             * @default .
+             * @enum {string}
+             */
+            decimal_character: "." | ",";
+            /**
+             * Lines Before Header
+             * @default 0
+             */
+            lines_before_header: number;
+            /** Header */
+            header: string[];
+            columns: components["schemas"]["HistoryColumns"];
+        };
+        /**
+         * HistoryLayoutAnswer
+         * @description The same for the exports of budget programs.
+         */
+        HistoryLayoutAnswer: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Revision */
+            revision: number | null;
+            definition: components["schemas"]["HistoryLayout"] | null;
+        };
+        /**
+         * HistoryLayoutChange
+         * @description A new version, or the switch. Whatever is left out stays as it is.
+         */
+        HistoryLayoutChange: {
+            definition?: components["schemas"]["HistoryLayout"] | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
+        /**
+         * HistoryLayoutToAdd
+         * @description A new layout of the user for the exports of a budget program.
+         */
+        HistoryLayoutToAdd: {
+            definition: components["schemas"]["HistoryLayout"];
+        };
+        /**
+         * HistoryPreviewAnswer
+         * @description What a draft makes of the export. Nothing was saved or changed.
+         */
+        HistoryPreviewAnswer: {
+            problem: components["schemas"]["FileProblem"] | null;
+            /** Header */
+            header: string[];
+            /** First Rows */
+            first_rows: components["schemas"]["SourceRowAnswer"][];
+            /** Rows */
+            rows: number;
+            /** Unreadable */
+            unreadable: number;
+            /** Empty Lines */
+            empty_lines: number;
+            /** Suggested */
+            suggested: {
+                [key: string]: string;
+            };
+            /** Date Formats */
+            date_formats: components["schemas"]["DateFormat"][];
+            /** No Header */
+            no_header: boolean;
+            /** Values */
+            values: {
+                [key: string]: string[];
+            };
+            /** Layout Problems */
+            layout_problems: components["schemas"]["LayoutProblemAnswer"][];
+            reading: components["schemas"]["HistoryPreviewReading"] | null;
+        };
+        /**
+         * HistoryPreviewReading
+         * @description What the draft makes of the entries. Only for a usable layout.
+         */
+        HistoryPreviewReading: {
+            /** Entries */
+            entries: number;
+            /** Transfers */
+            transfers: number;
+            /** Splits */
+            splits: number;
+            /** First Entries */
+            first_entries: components["schemas"]["TriedEntryAnswer"][];
+            /** Invalid */
+            invalid: components["schemas"]["InvalidHistoryRowAnswer"][];
+            /** Accounts */
+            accounts: components["schemas"]["HistoryAccountAnswer"][];
+            /** Totals */
+            totals: components["schemas"]["AccountAnswerTotals"][];
         };
         /**
          * HistoryProblem
@@ -1529,7 +1802,7 @@ export interface components {
         };
         /**
          * LayoutAnswer
-         * @description A layout that comes with the program, or one of the user.
+         * @description A layout for bank files that comes with the program, or one of the user.
          */
         LayoutAnswer: {
             /** Key */
@@ -2001,6 +2274,19 @@ export interface components {
             id?: string | null;
             /** Name */
             name?: string | null;
+        };
+        /**
+         * PayeeColumn
+         * @description The payee of an entry.
+         */
+        PayeeColumn: {
+            /** Name */
+            name: string;
+            /**
+             * Transfer Starts
+             * @default []
+             */
+            transfer_starts: string[];
         };
         /**
          * PayeeDefaultAnswer
@@ -2819,6 +3105,30 @@ export interface components {
             files_not_counted: number;
         };
         /**
+         * TriedEntryAnswer
+         * @description An entry as a draft reads it.
+         */
+        TriedEntryAnswer: {
+            /** Line */
+            line: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            kind: components["schemas"]["EntryKind"];
+            /** Payee */
+            payee: string | null;
+            /** Category */
+            category: string | null;
+            /** Account Id */
+            account_id: string;
+            /** Currency Code */
+            currency_code: string;
+        };
+        /**
          * TypeCount
          * @description How many transactions have a type.
          */
@@ -2940,7 +3250,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "UNKNOWN_LAYOUT" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -3667,6 +3977,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LayoutAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_history_layouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryLayoutAnswer"][];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_history_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoryLayoutToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryLayoutAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_history_layout: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoryLayoutChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryLayoutAnswer"];
                 };
             };
             /** @description The program refused the request */
@@ -4833,6 +5269,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    choose_history_layout: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoryChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_history_layout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileDraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPreviewAnswer"];
                 };
             };
             /** @description The program refused the request */

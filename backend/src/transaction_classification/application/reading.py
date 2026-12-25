@@ -25,7 +25,6 @@ class FileProblem(StrEnum):
     WRONG_ENCODING = "wrong_encoding"
     EMPTY_FILE = "empty_file"
     BROKEN_HEADER = "broken_header"
-    UNKNOWN_LAYOUT = "unknown_layout"
 
 
 class RowProblem(StrEnum):

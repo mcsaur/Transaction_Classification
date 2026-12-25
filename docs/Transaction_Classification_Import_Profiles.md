@@ -307,7 +307,11 @@ The fields for how the file is written, the checks of the header and the rule fo
 
 Currency signs and thousands separators make an amount invalid, as in a bank file (Roadmap §10, M8).
 
-The number of decimals comes from the currency of the account in this program. Rows of an account that is not found are counted, but not read. Layouts of the user follow with the mapping screen (M4-04, part 7).
+The number of decimals comes from the currency of the account in this program. Rows of an account that is not found are counted, but not read.
+
+**Own layouts.** An export that no layout fits stays open, and a layout can be tried on it and then saved (API Specification §3.3 and §4). If several layouts fit, the user chooses one. A key or a name is used only once, for bank layouts and for these together. The preview says how many entries count as transfers and which accounts were found, so that a wrong setting is easy to notice.
+
+`transfer_starts`, `placeholders` and the values in `transfer` are copied from the export. They are limited to 10 of 40 characters each. As in a type pattern (§7), one that looks like a date or an amount, or that has five or more digits in a row, is refused. The screen for this follows with the third step of M4-04, part 7.
 
 ## 8. Mapping screen
 

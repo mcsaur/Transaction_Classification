@@ -129,7 +129,6 @@ describe("opening", () => {
     [422, "NOT_A_TEXT_FILE", "not a CSV file"],
     [422, "EMPTY_FILE", "is empty"],
     [422, "BROKEN_HEADER", "The first line"],
-    [422, "UNKNOWN_LAYOUT", "does not know this bank layout"],
     [422, "INVALID_INPUT", "Rename the file"],
     [401, "START_AGAIN", "Start the program again"],
     [500, "UNEXPECTED_ERROR", "The window of the program"],

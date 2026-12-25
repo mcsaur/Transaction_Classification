@@ -26,6 +26,7 @@ import {
   withChanges,
   type ChosenName,
 } from "@/lib/category-names";
+import { whyNothingToLearn } from "@/lib/history";
 import { BUDGET_PAGES } from "@/lib/navigation";
 import { count } from "@/lib/session";
 
@@ -33,11 +34,11 @@ import { count } from "@/lib/session";
 export function BudgetCategoriesPage() {
   const { data: names, error } = useCategoryNames();
   const { data: categories, isError: noCategories } = useCategories();
-  const isClosed = error instanceof ApiError && error.code === "NOT_FOUND";
+  const nothing = whyNothingToLearn(error);
   return (
     <>
-      {isClosed ? (
-        <p>No export of a budget is open.</p>
+      {nothing !== null ? (
+        <p>{nothing}</p>
       ) : names && categories ? (
         <NamesForm answer={names} categories={categories} />
       ) : (

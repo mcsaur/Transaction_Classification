@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { getHistory, type History, type HistoryMatches } from "@/lib/api";
+import {
+  ApiError,
+  getHistory,
+  type History,
+  type HistoryMatches,
+} from "@/lib/api";
 import { ROW_PROBLEMS } from "@/lib/session";
 
 type InvalidRow = History["invalid"][number];
@@ -16,6 +21,18 @@ export function useHistory(revision: number, isOpen = true) {
     queryFn: getHistory,
     gcTime: 0, // it comes from the export
   });
+}
+
+/** Says why there is nothing to learn from yet, or returns null for any other error. */
+export function whyNothingToLearn(error: unknown): string | null {
+  switch (error instanceof ApiError && error.code) {
+    case "NOT_FOUND":
+      return "No export of a budget is open.";
+    case "HISTORY_WITHOUT_LAYOUT":
+      return "The program cannot read the open export yet, because it has no layout.";
+    default:
+      return null;
+  }
 }
 
 /** What is wrong with an invalid row. A new reason without a text does not compile. */
