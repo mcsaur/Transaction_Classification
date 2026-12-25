@@ -22,6 +22,7 @@ import {
   type RowProblem,
   type Session,
 } from "@/lib/api";
+import { forgetDescriptions } from "@/lib/kept-description";
 
 const session = queryOptions({ queryKey: ["session"], queryFn: getSession });
 
@@ -157,6 +158,7 @@ function keep(client: QueryClient, state: Session) {
   client.setQueryData(session.queryKey, (old) =>
     old && old.revision > state.revision ? old : state,
   );
+  if (state.history_name === null) forgetDescriptions(client);
 }
 
 class NotReadableError extends Error {}

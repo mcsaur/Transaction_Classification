@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Seventh part of M4-04, last step: the mapping screen for exports. M4-04 is done, except for the replay with real files, which waits (Roadmap §7).
+
+- New: the page "Describe the export of your budget". The user says what the columns of an unknown export mean, which entries are transfers and which names mean no category. The page shows what the program reads, with the number of transfers, the accounts that were not found, and money in and out for each account.
+- New: what was chosen there stays in the memory of the page until the layout is saved or the export is closed, so that an account can be renamed in between.
+
 Seventh part of M4-04, second step: saving layouts for the exports of budget programs. The mapping screen follows.
 
 - New: an export that no layout fits stays open instead of being refused. If several fit, the user chooses one on the page "Learn from a budget".

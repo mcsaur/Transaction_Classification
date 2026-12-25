@@ -19,6 +19,7 @@ import { BudgetPage } from "@/pages/budget-page";
 import { BudgetPayeesPage } from "@/pages/budget-payees-page";
 import { BudgetReplayPage } from "@/pages/budget-replay-page";
 import { CategoriesPage } from "@/pages/categories-page";
+import { HistoryMappingPage } from "@/pages/history-mapping-page";
 import { MappingPage } from "@/pages/mapping-page";
 import { PayeesPage } from "@/pages/payees-page";
 import { ReviewPage } from "@/pages/review-page";
@@ -39,6 +40,7 @@ const BUDGET_CONTENT: Record<BudgetPageName, () => React.ReactNode> = {
   "Category names of your budget": BudgetCategoriesPage,
   "Payees of your budget": BudgetPayeesPage,
   "Test with your past": BudgetReplayPage,
+  "Describe the export of your budget": HistoryMappingPage,
 };
 
 export function App() {

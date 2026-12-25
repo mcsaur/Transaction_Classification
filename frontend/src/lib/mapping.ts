@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { simplify } from "@/lib/accounts";
 import {
-  addLayout,
   ApiError,
+  type History,
   previewLayout,
   type DateFormat,
   type Layout,
@@ -42,16 +42,21 @@ export const MOST_VALUES = 10;
 /** Save asks first when more rows than this share are invalid. */
 const MOST_INVALID = 0.1;
 
-/** What the user has chosen on the mapping screen. */
-export interface MappingValues {
+/** What the user has chosen for any kind of file. */
+export interface FileValues<AnyRole extends string> {
   encoding: Layout["encoding"];
   delimiter: Layout["delimiter"];
   decimal_character: Layout["decimal_character"];
   lines_before_header: number;
   /** The column of each role, by its name in the header. */
-  columns: Partial<Record<Role, string>>;
+  columns: Partial<Record<AnyRole, string>>;
   date_format: DateFormat | "";
   money_out: "" | "negative" | "positive";
+  name: string;
+}
+
+/** What the user has chosen on the mapping screen for a bank file. */
+export interface MappingValues extends FileValues<Role> {
   /** For each status value: are its rows imported or skipped? */
   statuses: Record<string, "import" | "skip">;
   /** What the bank writes if it has no category. */
@@ -59,10 +64,9 @@ export interface MappingValues {
   /** The first one that fits a row decides its type. */
   patterns: PatternValues[];
   fallback: Fallback;
-  name: string;
 }
 
-export const FIRST_VALUES: MappingValues = {
+export const FIRST_FILE_VALUES: FileValues<never> = {
   encoding: "utf-8",
   delimiter: ",",
   decimal_character: ".",
@@ -70,11 +74,15 @@ export const FIRST_VALUES: MappingValues = {
   columns: {},
   date_format: "",
   money_out: "",
+  name: "",
+};
+
+export const FIRST_VALUES: MappingValues = {
+  ...FIRST_FILE_VALUES,
   statuses: {},
   empty_categories: [],
   patterns: [],
   fallback: FIRST_FALLBACK,
-  name: "",
 };
 
 /**
@@ -188,18 +196,7 @@ export function whatIsMissing(
   else if (!values.date_format) missing.push("Choose the date format.");
   if (columns.original_description === undefined)
     missing.push("Choose the column with the text from the bank.");
-  const two = columns.money_out !== undefined || columns.money_in !== undefined;
-  if (columns.amount !== undefined && two)
-    missing.push("Choose either one amount column or two, not both.");
-  else if (
-    columns.amount === undefined &&
-    !(columns.money_out && columns.money_in)
-  )
-    missing.push(
-      "Choose one amount column, or one column each for money out and money in.",
-    );
-  else if (columns.amount !== undefined && !values.money_out)
-    missing.push("Say whether money out is negative or positive.");
+  missing.push(...missingAmount(values));
   if (columns.status !== undefined) {
     if (statusValues && statusValues.length > MOST_VALUES)
       missing.push(
@@ -221,6 +218,26 @@ export function whatIsMissing(
       missing.push(`Pattern ${String(position + 1)}: ${needed}`);
   });
   return missing;
+}
+
+/** What is missing for the amounts, if anything. */
+export function missingAmount({
+  columns,
+  money_out,
+}: FileValues<"amount" | "money_out" | "money_in">): string[] {
+  const two = columns.money_out !== undefined || columns.money_in !== undefined;
+  if (columns.amount !== undefined && two)
+    return ["Choose either one amount column or two, not both."];
+  if (
+    columns.amount === undefined &&
+    !(columns.money_out !== undefined && columns.money_in !== undefined)
+  )
+    return [
+      "Choose one amount column, or one column each for money out and money in.",
+    ];
+  if (columns.amount !== undefined && !money_out)
+    return ["Say whether money out is negative or positive."];
+  return [];
 }
 
 /**
@@ -254,11 +271,13 @@ export function invalidShare(reading: Preview["reading"]): number {
   return all === 0 ? 0 : reading.invalid / all;
 }
 
-export function asksBeforeSaving(reading: Preview["reading"]): boolean {
-  return invalidShare(reading) > MOST_INVALID;
+export function asksBeforeSaving(share: number): boolean {
+  return share > MOST_INVALID;
 }
 
-const CAUSES: Record<RowProblem, string> = {
+type AnyProblem = RowProblem | History["invalid"][number]["problem"];
+
+const CAUSES: Record<AnyProblem, string> = {
   not_a_date: "The date format may be wrong.",
   not_an_amount: "The decimal character or an amount column may be wrong.",
   too_many_decimals: "The decimal character may be wrong.",
@@ -272,25 +291,27 @@ const CAUSES: Record<RowProblem, string> = {
   no_text: "The column with the text from the bank may be wrong.",
   value_too_long: "Some rows have unusually long texts.",
   amount_too_large: "Some rows have unusually large amounts.",
+  no_account: "The column with the account may be wrong.",
+  incomplete_entry: "The column with the ID may be wrong.",
 };
 
 /** The most likely cause of the invalid rows: that of the most frequent problem. */
-export function likelyCause(invalid: { problem: RowProblem }[]): string {
-  const counted = new Map<RowProblem, number>();
+export function likelyCause(invalid: { problem: AnyProblem }[]): string {
+  const counted = new Map<AnyProblem, number>();
   for (const { problem } of invalid)
     counted.set(problem, (counted.get(problem) ?? 0) + 1);
-  let most: RowProblem | null = null;
+  let most: AnyProblem | null = null;
   for (const [problem, times] of counted)
     if (most === null || times > (counted.get(most) ?? 0)) most = problem;
   return most === null ? "" : CAUSES[most];
 }
 
 /** What a draft made of the file, together with the draft that was sent. */
-export interface Tried {
-  draft: LayoutDraft;
-  /** Amounts are only read for a file with an account. */
-  accountId: string | null;
-  answer: Preview;
+export interface Tried<Draft, Answer> {
+  /** What the answer depends on besides the draft. */
+  about: readonly (string | null)[];
+  draft: Draft;
+  answer: Answer;
 }
 
 /** Waits this long after the last change before the program is asked. */
@@ -301,24 +322,105 @@ export const QUIET_TIME = 300;
  * so the screen can leave out what belongs to older settings. An answer to an older request
  * never becomes the answer to a newer one.
  */
-export function usePreview(
-  fileId: string,
-  accountId: string | null,
-  draft: LayoutDraft,
+export function useTriedDraft<Draft, Answer>(
+  about: readonly (string | null)[],
+  draft: Draft,
+  ask: (draft: Draft, signal: AbortSignal) => Promise<Answer>,
 ) {
   const sent = useQuiet(draft);
   return useQuery({
-    queryKey: ["preview", fileId, accountId, sent],
-    queryFn: async ({ signal }): Promise<Tried> => ({
+    queryKey: ["preview", about, sent],
+    queryFn: async ({ signal }): Promise<Tried<Draft, Answer>> => ({
+      about,
       draft: sent,
-      accountId,
-      answer: await previewLayout(fileId, sent, signal),
+      answer: await ask(sent, signal),
     }),
     placeholderData: keepPreviousData,
     staleTime: "static",
     gcTime: 0, // the rows of the file are forgotten as soon as they are not shown
     retry: false,
   });
+}
+
+/** Tries a layout on a bank file. Amounts are only read for a file with an account. */
+export function usePreview(
+  fileId: string,
+  accountId: string | null,
+  draft: LayoutDraft,
+) {
+  return useTriedDraft([fileId, accountId], draft, (sent, signal) =>
+    previewLayout(fileId, sent, signal),
+  );
+}
+
+type AnyDraft = Pick<
+  LayoutDraft,
+  | "encoding"
+  | "delimiter"
+  | "decimal_character"
+  | "lines_before_header"
+  | "columns"
+>;
+
+const READ_PARTS = ["encoding", "delimiter", "lines_before_header"] as const;
+
+/** Whether two drafts split the file into the same columns. */
+export function readsTheSame(one: AnyDraft, other: AnyDraft): boolean {
+  return READ_PARTS.every((part) => one[part] === other[part]);
+}
+
+/** Whether two drafts give a role to the same column, or both to none. */
+export function sameColumn(
+  one: AnyDraft,
+  other: AnyDraft,
+  role: string,
+): boolean {
+  const name = ({ columns }: AnyDraft) =>
+    (columns?.[role] as { name?: string } | undefined)?.name;
+  return name(one) === name(other);
+}
+
+/**
+ * Takes the roles that the names of the columns suggest, until the user chooses one. Returns the
+ * function for that. The setters must not change between two renderings.
+ */
+export function useRoles<AnyRole extends string>(
+  columns: Partial<Record<AnyRole, string>>,
+  suggested: Record<string, string> | undefined,
+  setColumns: (columns: Partial<Record<AnyRole, string>>) => void,
+  startsChosen = false,
+) {
+  const chosenByUser = useRef(startsChosen);
+  useEffect(() => {
+    if (chosenByUser.current || !suggested) return;
+    if (!same(suggested, columns))
+      setColumns(suggested as Partial<Record<AnyRole, string>>);
+  }, [suggested, columns, setColumns]);
+  return (name: string, role: AnyRole | "") => {
+    chosenByUser.current = true;
+    const others = Object.entries(columns).filter(
+      ([one, column]) => column !== name && one !== role,
+    );
+    const next = Object.fromEntries(
+      role ? [...others, [role, name]] : others,
+    ) as Partial<Record<AnyRole, string>>;
+    setColumns(next);
+    return next;
+  };
+}
+
+/** Chooses the date format if only one fits, and drops one that does not fit. */
+export function useDateFormat(
+  chosen: DateFormat | "",
+  formats: DateFormat[] | null,
+  setFormat: (format: DateFormat | "") => void,
+) {
+  useEffect(() => {
+    if (!formats) return;
+    if (chosen && !formats.includes(chosen)) setFormat("");
+    else if (!chosen && formats.length === 1 && formats[0])
+      setFormat(formats[0]);
+  }, [formats, chosen, setFormat]);
 }
 
 /** Returns the value once it has not changed for a moment. The first one at once. */
@@ -343,19 +445,24 @@ export function same(one: unknown, other: unknown): boolean {
 
 /**
  * Saves the layout and gives it to the file. If the file does not get it, a second try does not
- * save the same layout again.
+ * save the same layout again. onSaved also runs if the screen is gone by then.
  */
-export function useSaveLayout(choose: (key: string) => Promise<unknown>) {
+export function useSaveLayout<AnyLayout extends { key: string }>(
+  add: (layout: AnyLayout) => Promise<void>,
+  choose: (key: string) => Promise<unknown>,
+  onSaved: () => void,
+) {
   const saved = useRef<string | null>(null);
   const mutation = useMutation({
-    mutationFn: async (layout: Layout) => {
+    mutationFn: async (layout: AnyLayout) => {
       const text = JSON.stringify(layout);
       if (saved.current !== text) {
-        await addLayout(layout);
+        await add(layout);
         saved.current = text;
       }
       await choose(layout.key);
     },
+    onSuccess: onSaved,
   });
   return { ...mutation, savedAlready: () => saved.current !== null };
 }

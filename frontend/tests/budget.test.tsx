@@ -155,6 +155,9 @@ describe("without a layout", () => {
     await screen.findByText(/does not know the columns of this file/);
     expect(screen.queryByText("Period")).toBeNull();
     expect(screen.queryByRole("link", { name: /payees|past/ })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Describe this export" }),
+    ).toHaveAttribute("href", "#/budget/layout");
     expect((await axe.run(document.body)).violations).toEqual([]);
 
     await userEvent.click(button("Close other.csv"));

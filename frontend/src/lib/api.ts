@@ -28,6 +28,11 @@ export type RowPayee = components["schemas"]["RowPayeeAnswer"];
 export type RowProblem = FileRows["invalid"][number]["problem"];
 export type LayoutDraft = components["schemas"]["LayoutDraft"];
 export type Preview = components["schemas"]["PreviewAnswer"];
+export type HistoryDraft = components["schemas"]["FileDraft"];
+export type HistoryPreview = components["schemas"]["HistoryPreviewAnswer"];
+/** What both kinds of files show before their layout is complete. */
+export type FirstLook = Omit<HistoryPreview, "reading">;
+export type HistoryLayout = components["schemas"]["HistoryLayout"];
 export type Layout = components["schemas"]["ImportProfile"];
 export type DateFormat = components["schemas"]["DateFormat"];
 export type Payee = components["schemas"]["PayeeAnswer"];
@@ -507,6 +512,25 @@ export async function addLayout(definition: Layout): Promise<void> {
     headers: { ...CHANGE, ...JSON_BODY },
     body: JSON.stringify({ definition }),
   });
+}
+
+/** Tries a layout that is not saved on an export without one. Changes nothing. */
+export async function previewHistory(
+  draft: HistoryDraft,
+  signal: AbortSignal,
+): Promise<HistoryPreview> {
+  const answer = await ask("/session/history/preview", {
+    ...asPost(draft),
+    signal,
+  });
+  return (await answer.json()) as HistoryPreview;
+}
+
+/** Saves a new layout of the user for the exports of a budget program. */
+export async function addHistoryLayout(
+  definition: HistoryLayout,
+): Promise<void> {
+  await ask("/history-layouts", asPost({ definition }));
 }
 
 export async function closeFile(
