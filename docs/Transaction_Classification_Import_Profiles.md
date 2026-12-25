@@ -311,7 +311,7 @@ The number of decimals comes from the currency of the account in this program. R
 
 **Own layouts.** An export that no layout fits stays open, and a layout can be tried on it and then saved (API Specification §3.3 and §4). If several layouts fit, the user chooses one. A key or a name is used only once, for bank layouts and for these together. The preview says how many entries count as transfers and which accounts were found, so that a wrong setting is easy to notice.
 
-`transfer_starts`, `placeholders` and the values in `transfer` are copied from the export. They are limited to 10 of 40 characters each. As in a type pattern (§7), one that looks like a date or an amount, or that has five or more digits in a row, is refused. The screen for this follows with the third step of M4-04, part 7.
+`transfer_starts`, `placeholders` and the values in `transfer` are copied from the export. They are limited to 10 of 40 characters each. As in a type pattern (§7), one that looks like a date or an amount, or that has five or more digits in a row, is refused. They are chosen on the mapping screen (§8.1).
 
 ## 8. Mapping screen
 
@@ -339,7 +339,25 @@ Rules:
 - If the layout was saved but the file did not get it, for example because another tab changed the open files, a second try does not save it again.
 - The result is the profile file of §7. It contains no transactions.
 
-Not on the screen yet:
+### 8.1 For the export of a budget program
+
+The page "Learn from a budget" leads to this screen if no layout fits the open export. It uses the same parts for how the file is written, the columns, dates and amounts, and saving. The differences:
+
+| Area | What the user does |
+|---|---|
+| Account | Nothing to choose. The export names its accounts, and one of its columns says which |
+| Columns | The roles of §7.1. There are no types, patterns or statuses |
+| Transfers | With a column for the type, marks each type that means a transfer. Without one, can add fixed words before the name of the other account. The screen never suggests such words, because payees can be names of people |
+| Names that mean no category | Typed, with the names found in the export as suggestions |
+| Result | The number of entries, how many of them are transfers or have several categories, money in and out for each account, the accounts that were not found, the invalid lines, and the first 20 entries |
+
+- At least one entry must be readable before the layout can be saved, so at least one account of the export must have the same name here. The screen names those that were not found.
+- Without a column for the ID, the screen says that entries with several categories are not recognized.
+- The user may have to rename an account on another page first. So what was chosen on this screen stays in the memory of the page until the layout is saved or the export is closed. It is not stored.
+- Rows of accounts that were not found do not count when the share of invalid rows is worked out.
+- After saving, the export is read with the layout, and the page "Learn from a budget" shows what matches.
+
+### 8.2 What is not on the screen yet
 
 | What | When |
 |---|---|

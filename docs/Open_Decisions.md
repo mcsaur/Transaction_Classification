@@ -1,6 +1,6 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-24. Numbers are permanent. Nothing blocks M4-04.
+Updated 2026-12-25. Numbers are permanent. M4-05 needs OD-33.
 
 ## 1. Before transaction numbers were coded (M2-05, done)
 

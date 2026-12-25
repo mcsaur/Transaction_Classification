@@ -30,6 +30,7 @@ export const BUDGET_PAGES = [
   { name: "Category names of your budget", address: "#/budget/categories" },
   { name: "Payees of your budget", address: "#/budget/payees" },
   { name: "Test with your past", address: "#/budget/replay" },
+  { name: "Describe the export of your budget", address: "#/budget/layout" },
 ] as const;
 
 export type BudgetPageName = (typeof BUDGET_PAGES)[number]["name"];

@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 
 import { AccountMatches } from "@/components/account-matches";
 import { Field } from "@/components/field";
+import { AccountsNotFound, InvalidLines } from "@/components/history-notes";
 import { Fact } from "@/components/open-file-card";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAccounts } from "@/lib/accounts";
 import type { History, Session } from "@/lib/api";
-import { HISTORY_PROBLEMS, useHistory } from "@/lib/history";
+import { useHistory } from "@/lib/history";
 import { BUDGET_PAGES } from "@/lib/navigation";
 import {
   count,
@@ -18,9 +19,6 @@ import {
   whyNoHistory,
   whyNothingChanged,
 } from "@/lib/session";
-
-/** A damaged file can have thousands of invalid lines. The count is always complete. */
-const LINES_SHOWN = 100;
 
 /** Opens the export of a budget program and shows what matches the bank files. */
 export function BudgetPage() {
@@ -195,8 +193,8 @@ function OpenExport({ session }: { session: Session }) {
           </p>
         </div>
       )}
-      <Invalid history={history} />
-      <NotFound history={history} />
+      <InvalidLines invalid={history.invalid} />
+      <AccountsNotFound accounts={history.accounts} />
       {session.files.length === 0 ? (
         <p className="rounded-md bg-review-background p-3 text-sm text-review">
           No bank files are open, so there is nothing to compare. Open the files
@@ -241,10 +239,16 @@ function WithoutLayout({
 }) {
   if (history.layout_choices.length === 0)
     return (
-      <p className="rounded-md bg-review-background p-3 text-sm text-review">
-        The program does not know the columns of this file, so it cannot read
-        the entries. So far, it knows the CSV export of Money Manager Ex.
-      </p>
+      <div className="flex flex-col items-start gap-3 rounded-md bg-review-background p-3 text-sm text-review">
+        <p>
+          The program does not know the columns of this file yet, so it cannot
+          read the entries. Describe them once, and the next export of this
+          budget program is recognized.
+        </p>
+        <LinkButton variant="outline" size="sm" href={BUDGET_PAGES[4].address}>
+          Describe this export
+        </LinkButton>
+      </div>
     );
   return (
     <>
@@ -314,53 +318,6 @@ function Names({ history }: { history: History }) {
         {decided === 0
           ? `The export has ${count(all, "category name")}.`
           : `${decided.toLocaleString("en")} of ${count(all, "category name")} decided.`}
-      </p>
-    </div>
-  );
-}
-
-function Invalid({ history: { invalid } }: { history: History }) {
-  if (invalid.length === 0) return null;
-  return (
-    <div className="rounded-md bg-error-background p-3 text-sm text-error">
-      <h3 className="font-medium">Invalid lines. They are not used.</h3>
-      <ul className="list-disc pl-5">
-        {invalid.slice(0, LINES_SHOWN).map(({ line, problem, column }) => (
-          <li key={line}>
-            Line {line}: {HISTORY_PROBLEMS[problem]}
-            {column !== null && ` Column: ${column}.`}
-          </li>
-        ))}
-      </ul>
-      {invalid.length > LINES_SHOWN && (
-        <p>and {count(invalid.length - LINES_SHOWN, "more line")}</p>
-      )}
-    </div>
-  );
-}
-
-/** The accounts of the budget that have no partner here. Their entries are not used. */
-function NotFound({ history }: { history: History }) {
-  const missing = history.accounts.filter((one) => one.account_id === null);
-  if (missing.length === 0) return null;
-  return (
-    <div className="rounded-md bg-review-background p-3 text-sm text-review">
-      <h3 className="font-medium">Accounts that were not found</h3>
-      <ul className="list-disc pl-5">
-        {missing.map(({ name, rows }) => (
-          <li key={name} className="break-words">
-            {name} ({count(rows, "line")})
-          </li>
-        ))}
-      </ul>
-      <p className="pt-2">
-        No account here has this name, so these lines are not used. If you want
-        them, give your account the same name as in the budget on the page{" "}
-        <a href="#/accounts" className="font-medium underline">
-          Accounts
-        </a>
-        . If two accounts differ only in capital letters, the name has to be
-        exactly the same.
       </p>
     </div>
   );

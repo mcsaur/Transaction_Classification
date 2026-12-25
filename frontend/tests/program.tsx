@@ -22,6 +22,9 @@ import type {
   Decision,
   FileRows,
   History,
+  HistoryDraft,
+  HistoryLayout,
+  HistoryPreview,
   Names,
   Layout,
   LayoutDraft,
@@ -228,6 +231,13 @@ export class FakeProgram {
     examplePreview(draft, this.fileAccount());
   /** Replaces the normal answer to a preview, for example to answer late. */
   onPreview: ((draft: LayoutDraft) => Promise<Response>) | null = null;
+  /** The same for the export of a budget program. */
+  historyPreviews: HistoryDraft[] = [];
+  historyPreviewOf: (draft: HistoryDraft) => HistoryPreview =
+    exampleHistoryPreview;
+  onHistoryPreview: (() => Promise<Response>) | null = null;
+  historyLayouts: HistoryLayout[] = [];
+  onSaveHistoryLayout: (() => Response | null) | null = null;
   /** The layouts that the page saved. */
   layouts: Layout[] = [];
   onSaveLayout: (() => Response | null) | null = null;
@@ -333,6 +343,17 @@ export class FakeProgram {
         return this.noHistory() ?? Response.json(this.replay);
       case "POST /api/v1/session/history/approval":
         return this.approve(init);
+      case "POST /api/v1/session/history/preview": {
+        const draft = JSON.parse(init?.body as string) as HistoryDraft;
+        this.historyPreviews.push(draft);
+        return (
+          this.refused(new Headers(init?.headers)) ??
+          this.onHistoryPreview?.() ??
+          Response.json(this.historyPreviewOf(draft))
+        );
+      }
+      case "POST /api/v1/history-layouts":
+        return this.saveHistoryLayout(init);
       case "PATCH /api/v1/session/history":
         return this.chooseHistoryLayout(init);
       case "DELETE /api/v1/session/history":
@@ -386,6 +407,21 @@ export class FakeProgram {
       definition: Layout;
     };
     this.layouts.push(definition);
+    return Response.json({}, { status: 201 });
+  }
+
+  private saveHistoryLayout(init?: RequestInit): Response {
+    const refused =
+      this.refused(new Headers(init?.headers)) ?? this.onSaveHistoryLayout?.();
+    if (refused) return refused;
+    const { definition } = JSON.parse(init?.body as string) as {
+      definition: HistoryLayout;
+    };
+    this.historyLayouts.push(definition);
+    // It fits the open export, so the page can choose it now.
+    this.history.layout_choices = [
+      { key: definition.key, name: definition.name },
+    ];
     return Response.json({}, { status: 201 });
   }
 
@@ -1252,6 +1288,103 @@ export function fileWithoutLayout(
  * What the program makes of an invented file with the columns Date, Details, Amount, Status and
  * Category. Its dates fit two formats. It cannot be split with another delimiter than a comma.
  */
+/** An invented export with an account that is known here and one that is not. */
+export function exampleHistoryPreview(draft: HistoryDraft): HistoryPreview {
+  const nothing: HistoryPreview = {
+    ...examplePreview({ ...draft, delimiter: "|", type_patterns: [] }, null),
+    problem: null,
+    reading: null,
+  };
+  if (draft.delimiter !== ",") return { ...nothing, problem: "broken_header" };
+  const columns = (draft.columns ?? {}) as Record<
+    string,
+    Record<string, unknown> | undefined
+  >;
+  const complete =
+    columns.transaction_date?.format !== undefined &&
+    columns.account !== undefined &&
+    columns.payee !== undefined &&
+    columns.category !== undefined &&
+    columns.amount?.money_out !== undefined;
+  return {
+    ...nothing,
+    header: ["Day", "Account", "Payee", "Group", "Category", "Sum", "Kind"],
+    first_rows: [
+      {
+        line: 2,
+        values: [
+          "10/05/2026",
+          "Checking",
+          "Corner Shop",
+          "Home",
+          "Food",
+          "-3.50",
+          "Payment",
+        ],
+      },
+    ],
+    rows: 3,
+    suggested: { account: "Account", payee: "Payee", category: "Category" },
+    date_formats: ["MM/DD/YYYY", "DD/MM/YYYY"],
+    values: {
+      ...(columns.entry_type && { entry_type: ["Payment", "Move"] }),
+      ...(columns.category && {
+        category: columns.main_category
+          ? ["Home:Food", "Unknown"]
+          : ["Food", "Unknown"],
+      }),
+    },
+    layout_problems: complete
+      ? []
+      : [{ field: "columns", code: "value_error", message: "Value error" }],
+    reading: complete
+      ? {
+          entries: 2,
+          transfers: 1,
+          splits: 0,
+          first_entries: [
+            {
+              line: 2,
+              date: "2026-10-05",
+              amount: "-3.50",
+              kind: "ordinary",
+              payee: "Corner Shop",
+              category: "Food",
+              account_id: "id-1",
+              currency_code: "CAD",
+            },
+            {
+              line: 3,
+              date: "2026-10-06",
+              amount: "-100.00",
+              kind: "transfer",
+              payee: "Vacation",
+              category: null,
+              account_id: "id-1",
+              currency_code: "CAD",
+            },
+          ],
+          invalid: [],
+          accounts: [
+            { name: "Checking", account_id: "id-1", rows: 2 },
+            { name: "Vacation", account_id: null, rows: 1 },
+          ],
+          totals: [
+            {
+              account_id: "id-1",
+              totals: {
+                currency_code: "CAD",
+                transactions: 2,
+                money_in: "0.00",
+                money_out: "-103.50",
+              },
+            },
+          ],
+        }
+      : null,
+  };
+}
+
 export function examplePreview(
   draft: LayoutDraft,
   accountId: string | null,
