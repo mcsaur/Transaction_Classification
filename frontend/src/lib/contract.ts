@@ -1398,6 +1398,10 @@ export interface components {
             matches: components["schemas"]["AccountMatchesAnswer"][];
             /** Files Not Counted */
             files_not_counted: number;
+            /** Category Names */
+            category_names: number;
+            /** Category Names Decided */
+            category_names_decided: number;
         };
         /**
          * HistoryProblem

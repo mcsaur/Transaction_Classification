@@ -209,6 +209,8 @@ def test_an_export_from_opening_to_closing(page: TestClient) -> None:
             }
         ],
         "files_not_counted": 0,
+        "category_names": 6,
+        "category_names_decided": 0,
     }
     assert found["invalid"][0] == {"line": 9, "problem": "not_a_date", "column": "Date"}
     assert page.get(HISTORY).json() == found

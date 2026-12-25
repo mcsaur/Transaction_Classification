@@ -11,6 +11,8 @@ import type {
   RowChanges,
   BankRename,
   Category,
+  CategoryName,
+  NameToChoose,
   Decision,
   FileRows,
   History,
@@ -123,6 +125,13 @@ export class FakeProgram {
   };
   /** What the program finds in every export of a budget that the page opens. */
   history: History = exampleHistory();
+  /** The category names of the open export. */
+  categoryNames: CategoryName[] = [];
+  namesNotShown = 0;
+  /** Every list of choices for them that the page sent, in this order. */
+  nameChoices: { choices: NameToChoose[]; revision: string | null }[] = [];
+  /** Answers the choices instead of the program. */
+  onChooseNames: (() => Response) | null = null;
   /** Replaces the normal answer to opening an export. */
   onOpenHistory: (() => Response) | null = null;
   /** What the program reads in every file, once it has an account. */
@@ -269,6 +278,12 @@ export class FakeProgram {
               name: this.session.history_name,
               revision: this.session.revision,
             });
+      case "GET /api/v1/session/history/category-map":
+        return this.session.history_name === null
+          ? refuse(404, "NOT_FOUND")
+          : this.namesAnswer();
+      case "PUT /api/v1/session/history/category-map":
+        return this.chooseNames(init);
       case "DELETE /api/v1/session/history":
         return this.changeSession(init, (files) => files, true);
       case "POST /api/v1/import-profiles":
@@ -502,6 +517,61 @@ export class FakeProgram {
       return refuse(412, "OLD_REVISION");
     if (closesHistory) this.session = { ...this.session, history_name: null };
     return this.newSession(change(this.session.files));
+  }
+
+  private namesAnswer(): Response {
+    return Response.json({
+      revision: this.session.revision,
+      names: this.categoryNames,
+      names_not_shown: this.namesNotShown,
+    });
+  }
+
+  /** Replaces all choices. A new category exists afterwards, so its choice is to use it. */
+  private chooseNames(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    const { choices } = JSON.parse(init?.body as string) as {
+      choices: NameToChoose[];
+    };
+    const revision = headers.get("If-Match");
+    this.nameChoices.push({ choices, revision });
+    if (this.onChooseNames) return this.onChooseNames();
+    if (revision !== this.revision()) return refuse(412, "OLD_REVISION");
+    for (const { name, action, kind } of choices)
+      if (action === "add")
+        this.categories = [
+          ...this.categories,
+          {
+            id: `new-${name}`,
+            name,
+            description: "",
+            kind: kind ?? "expense",
+            parent_id: null,
+            template_key: null,
+            is_active: true,
+            revision: 1,
+          },
+        ];
+    this.categoryNames = this.categoryNames.map((one) => {
+      const found = choices.find(({ name }) => name === one.name);
+      const added = found?.action === "add";
+      return {
+        ...one,
+        cannot_add: added ? "exists" : one.cannot_add,
+        choice: !found
+          ? null
+          : {
+              action: added ? "use" : found.action,
+              category_id: added
+                ? `new-${one.name}`
+                : (found.category_id ?? null),
+            },
+      };
+    });
+    this.somethingChanged();
+    return this.namesAnswer();
   }
 
   private openHistory(init?: RequestInit): Response {
@@ -933,6 +1003,26 @@ export function exampleHistory(): History {
       },
     ],
     files_not_counted: 0,
+    category_names: 0,
+    category_names_decided: 0,
+  };
+}
+
+/** A name of the budget that nobody has decided about, and that can be added. */
+export function categoryName(
+  name: string,
+  changes: Partial<CategoryName> = {},
+): CategoryName {
+  return {
+    name,
+    rows: 12,
+    choice: null,
+    suggested: null,
+    cannot_add: null,
+    kind: "expense",
+    kind_is_fixed: false,
+    also_adds: null,
+    ...changes,
   };
 }
 

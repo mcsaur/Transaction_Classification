@@ -208,6 +208,8 @@ class HistoryState:
     matches: tuple[AccountMatches, ...]
     # Bank files that are not compared, because they have no account or layout yet.
     files_not_counted: int
+    # Category names for which the user has made a choice. Closing the export forgets them.
+    names_decided: int
 
 
 @dataclass(frozen=True)
@@ -748,9 +750,10 @@ class Session:
             file, revision = self._history, self._current()
             rows = self._open_rows()
             not_counted = sum(one.content is None for one in self._files.values())
+            decided = len(self._name_choices)
         content = read_history(file.source, file.layout, self._settings.accounts())
         matches = match_history(rows, content.entries)
-        return HistoryState(revision, file, content, matches, not_counted)
+        return HistoryState(revision, file, content, matches, not_counted, decided)
 
     def close_history(self, revision: int) -> SessionState:
         """Forget the export. The bank files stay open.

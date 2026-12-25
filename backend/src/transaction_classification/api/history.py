@@ -146,6 +146,10 @@ class HistoryAnswer(BaseModel):
     matches: list[AccountMatchesAnswer]
     # Bank files that are not compared, because they have no account or layout yet.
     files_not_counted: int
+    # Different category names, and for how many the user has made a choice. Closing the export
+    # forgets these choices.
+    category_names: int
+    category_names_decided: int
 
 
 class NameChoiceAnswer(BaseModel):
@@ -424,6 +428,8 @@ def _answer(state: HistoryState, response: Response) -> HistoryAnswer:
         ],
         matches=[_matches(one) for one in state.matches],
         files_not_counted=state.files_not_counted,
+        category_names=len(content.categories),
+        category_names_decided=state.names_decided,
     )
 
 

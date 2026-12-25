@@ -5,7 +5,7 @@ import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { canHaveFiles, useAccounts } from "@/lib/accounts";
 import type { Account, Session } from "@/lib/api";
-import { BUDGET_ADDRESS } from "@/lib/navigation";
+import { BUDGET_PAGES } from "@/lib/navigation";
 import {
   count,
   showAmount,
@@ -163,7 +163,10 @@ function Budget({ name }: { name: string | null }) {
           : `The export ${name} is open.`}
       </p>
       <p>
-        <a href={BUDGET_ADDRESS} className="font-medium text-primary underline">
+        <a
+          href={BUDGET_PAGES[0].address}
+          className="font-medium text-primary underline"
+        >
           {name === null ? "Learn from a budget" : "Go to the export"}
         </a>
       </p>

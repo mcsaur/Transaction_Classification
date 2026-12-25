@@ -13,6 +13,9 @@ export type Session = components["schemas"]["SessionAnswer"];
 export type OpenFile = components["schemas"]["FileAnswer"];
 export type Totals = components["schemas"]["TotalsAnswer"];
 export type History = components["schemas"]["HistoryAnswer"];
+export type CategoryNames = components["schemas"]["CategoryNamesAnswer"];
+export type CategoryName = CategoryNames["names"][number];
+export type NameToChoose = components["schemas"]["NameToChoose"];
 export type HistoryMatches = History["matches"][number];
 export type FileRows = components["schemas"]["FileRows"];
 export type RowPayee = components["schemas"]["RowPayeeAnswer"];
@@ -381,6 +384,24 @@ export async function openHistory(file: File): Promise<void> {
 /** Returns the open export and what matches the bank files. */
 export async function getHistory(): Promise<History> {
   return (await (await ask("/session/history")).json()) as History;
+}
+
+/** Returns the category names of the export, the most frequent first. */
+export async function getCategoryNames(): Promise<CategoryNames> {
+  const answer = await ask("/session/history/category-map");
+  return (await answer.json()) as CategoryNames;
+}
+
+/** Replaces all choices for category names, and saves the new categories. */
+export async function chooseCategoryNames(
+  choices: NameToChoose[],
+  revision: number,
+): Promise<CategoryNames> {
+  const answer = await ask("/session/history/category-map", {
+    ...asPost({ choices }, revision),
+    method: "PUT",
+  });
+  return (await answer.json()) as CategoryNames;
 }
 
 /** Closes the export. The bank files stay open. */

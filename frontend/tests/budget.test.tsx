@@ -355,6 +355,45 @@ describe("closing", () => {
     expect(program.session.history_name).toBeNull();
   });
 
+  test("asks first if choices for category names would be lost", async () => {
+    program.history.category_names = 55;
+    program.history.category_names_decided = 1;
+    await openPageWith();
+    expect(screen.getByText("1 of 55 category names decided.")).toBeVisible();
+
+    await userEvent.click(button("Close budget.csv"));
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Close the export?",
+    });
+    expect(dialog).toHaveTextContent("choices for 1 category name are lost");
+    await userEvent.click(button("Cancel"));
+    expect(program.session.history_name).toBe("budget.csv");
+
+    await userEvent.click(button("Close budget.csv"));
+    await screen.findByRole("alertdialog");
+    // Another tab decides more in the meantime. The user did not agree to lose that.
+    program.somethingChanged();
+    const asks = () =>
+      program.fetch.mock.calls.filter(([path]) => path === "/api/v1/session")
+        .length;
+    const before = asks();
+    window.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => {
+      expect(asks()).toBeGreaterThan(before);
+    });
+    await userEvent.click(button("Discard and close"));
+    await screen.findByText(/were changed in another tab/);
+    expect(program.session.history_name).toBe("budget.csv");
+
+    await userEvent.click(button("Close budget.csv"));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Discard and close" }),
+    );
+    await waitFor(() => {
+      expect(program.session.history_name).toBeNull();
+    });
+  });
+
   test("an old state is not closed, and the page says why", async () => {
     await openPageWith();
     program.somethingChanged();

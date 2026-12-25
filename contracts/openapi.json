@@ -4691,6 +4691,14 @@
           "files_not_counted": {
             "type": "integer",
             "title": "Files Not Counted"
+          },
+          "category_names": {
+            "type": "integer",
+            "title": "Category Names"
+          },
+          "category_names_decided": {
+            "type": "integer",
+            "title": "Category Names Decided"
           }
         },
         "type": "object",
@@ -4706,7 +4714,9 @@
           "invalid",
           "accounts",
           "matches",
-          "files_not_counted"
+          "files_not_counted",
+          "category_names",
+          "category_names_decided"
         ],
         "title": "HistoryAnswer",
         "description": "What the program read in the export.\n\nEntries are counted once for each account, so a transfer counts twice. An entry with several\ncategories has several rows."
