@@ -1,5 +1,6 @@
 import type { Account, Category, Payee, RowsToFind } from "@/lib/api";
 import type { RowState } from "@/lib/review";
+import type { TransferState } from "@/lib/transfers";
 import type { TransactionType } from "@/lib/transaction-types";
 
 /** What the inputs contain. An empty text means that it does not matter. */
@@ -13,6 +14,7 @@ export interface FilterValues {
   first_date: string;
   last_date: string;
   bank_category: string;
+  transfer: TransferState | "";
 }
 
 export const NO_FILTER: FilterValues = {
@@ -25,6 +27,7 @@ export const NO_FILTER: FilterValues = {
   first_date: "",
   last_date: "",
   bank_category: "",
+  transfer: "",
 };
 
 /** A group of rows that the user can look at. Rows that are not exported are one of their own. */
@@ -40,6 +43,7 @@ export function inWords(
       .map(([name, value]) => [name, value.trim()])
       .filter(([, value]) => value !== ""),
   ) as RowsToFind;
+  wanted.pairs_as_one = true;
   if (missing === "payee") wanted.has_payee = false;
   if (missing === "category") wanted.has_category = false;
   if (group === "not_exported" || group === "confirmed") {

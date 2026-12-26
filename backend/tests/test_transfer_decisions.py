@@ -137,7 +137,12 @@ def test_a_pair_is_filled_in_and_confirmed_together(
     assert money_out["transfer"] == {
         "state": "paired",
         "others": [
-            {"row_id": money_in["id"], "account_id": accounts["savings"], "date": "2026-12-08"}
+            {
+                "row_id": money_in["id"],
+                "account_id": accounts["savings"],
+                "date": "2026-12-08",
+                "original_text": MOVE_IN,
+            }
         ],
         "has_more": False,
         "reason": None,
@@ -159,6 +164,46 @@ def test_a_pair_is_filled_in_and_confirmed_together(
 
     assert undo(page)["rows"] == 2
     assert both(page) == [("needs_review", "paired")] * 2
+
+
+def test_only_a_transfer_needs_no_payee(page: TestClient, accounts: dict[str, str]) -> None:
+    open_pair(page, accounts)
+    food = add_category(page, "Meals")
+    assert refused(page, [row(page, MOVE_OUT)], "correct", category_id=food) == "ROW_NOT_COMPLETE"
+    assert refused(page, find(page)["rows"], "correct", category_id=food) == "ROW_NOT_COMPLETE"
+    assert both(page) == [("needs_review", "paired")] * 2
+
+
+def test_a_pair_can_be_sent_as_one_entry(page: TestClient, accounts: dict[str, str]) -> None:
+    open_file(page, accounts["chequing"], (7, "SHOP 1", "-1.00"), (9, MOVE_OUT, "-200.00"))
+    open_file(page, accounts["savings"], (8, "SHOP 2", "-1.00"), (9, MOVE_IN, "200.00"))
+    open_file(page, accounts["savings"], (10, "SHOP 3", "-1.00"))
+    money_in = row(page, MOVE_IN)
+
+    def sent(**wanted: Any) -> tuple[list[str], list[str], int, int, int]:  # noqa: ANN401
+        answer = find(page, pairs_as_one=True, **wanted)
+        texts = [[one["original_text"] for one in answer[name]] for name in ("rows", "other_sides")]
+        return texts[0], texts[1], answer["found"], answer["rows_found"], answer["offset"]
+
+    shops = ["SHOP 1", "SHOP 2"]
+    assert sent() == ([*shops, MOVE_OUT, "SHOP 3"], [MOVE_IN], 4, 5, 0)
+    # The parts of the list have the same length as what is shown.
+    assert sent(offset=2, limit=1) == ([MOVE_OUT], [MOVE_IN], 4, 5, 2)
+    assert sent(offset=3, limit=1) == (["SHOP 3"], [], 4, 5, 3)
+    # The hidden side is found where its pair is.
+    assert sent(from_row_id=money_in["id"], limit=1) == ([MOVE_OUT], [MOVE_IN], 4, 5, 2)
+    # A filter that finds only one side shows the whole pair.
+    account = accounts["savings"]
+    assert sent(account_id=account) == (["SHOP 2", MOVE_IN, "SHOP 3"], [MOVE_OUT], 3, 3, 0)
+    assert sent(account_id=accounts["chequing"]) == (["SHOP 1", MOVE_OUT], [MOVE_IN], 2, 2, 0)
+
+    # Without the wish, every row is one of its own.
+    answer = find(page)
+    assert (answer["found"], answer["rows_found"], answer["other_sides"]) == (5, 5, [])
+    # The list continues behind a pair that has left it.
+    decide(page, [money_in], "confirm")
+    wanted = {"state": "needs_review", "from_row_id": money_in["id"]}
+    assert sent(**wanted)[0] == ["SHOP 3"]
 
 
 def test_a_pair_needs_no_category_that_the_user_does_not_have(

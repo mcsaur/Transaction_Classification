@@ -2260,6 +2260,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Original Text */
+            original_text: string;
         };
         /**
          * PatternField
@@ -2865,8 +2867,12 @@ export interface components {
             revision: number;
             /** Rows */
             rows: components["schemas"]["RowAnswer"][];
+            /** Other Sides */
+            other_sides: components["schemas"]["RowAnswer"][];
             /** Found */
             found: number;
+            /** Rows Found */
+            rows_found: number;
             /** Offset */
             offset: number;
             /** States */
@@ -2934,6 +2940,11 @@ export interface components {
              * @default 100
              */
             limit: number;
+            /**
+             * Pairs As One
+             * @default false
+             */
+            pairs_as_one: boolean;
         };
         /**
          * SavedMapping

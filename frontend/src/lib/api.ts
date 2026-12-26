@@ -63,6 +63,8 @@ export type RowsToFind = Partial<components["schemas"]["RowsToFind"]>;
 export type FoundRows = components["schemas"]["RowsAnswer"];
 export type ReviewRow = components["schemas"]["RowAnswer"];
 export type Decision = components["schemas"]["RowsToDecide"];
+export type TransferToSettle = components["schemas"]["TransfersToSettle"];
+export type Settled = components["schemas"]["ChangedRows"];
 export type Decided = components["schemas"]["DecidedRows"];
 export type Undone = components["schemas"]["UndoneRows"];
 export type UndoneChoice = components["schemas"]["UndoneChoice"];
@@ -367,6 +369,15 @@ export async function decideRows(
 ): Promise<Decided> {
   const answer = await ask("/session/decisions", asPost(decision, revision));
   return (await answer.json()) as Decided;
+}
+
+/** Says what the other side of transfers is, for all of these rows or for none. */
+export async function settleTransfers(
+  settling: TransferToSettle,
+  revision: number,
+): Promise<Settled> {
+  const answer = await ask("/session/transfers", asPost(settling, revision));
+  return (await answer.json()) as Settled;
 }
 
 /** Takes back the latest decision. */

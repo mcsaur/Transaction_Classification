@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CorrectForm } from "@/components/correct-form";
 import { ReviewFilter } from "@/components/review-filter";
+import { ReviewPairItem } from "@/components/review-pair";
 import { ReviewRowItem } from "@/components/review-row";
 import { Button } from "@/components/ui/button";
 import { UndoneChoiceQuestion } from "@/components/undone-choice";
@@ -10,6 +11,7 @@ import {
   ApiError,
   type FoundRows,
   type ReviewRow,
+  type TransferToSettle,
   type UndoneChoice,
 } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
@@ -20,14 +22,17 @@ import {
   canBeDecided,
   canDo,
   findFrom,
+  isOnePair,
   isOtherPurchase,
   isOtherType,
+  isPaired,
   needsOwnLook,
   PAGE_SIZE,
   placeOf,
   STATE_NAMES,
   useDecide,
   useRows,
+  useSettle,
   useTyped,
   useUndo,
   useUndoChoice,
@@ -39,12 +44,19 @@ import {
   type RowAction,
   type RowState,
 } from "@/lib/review";
-import { inWords, onlyKnown, waitingIn, type Group } from "@/lib/review-filter";
+import {
+  inWords,
+  NO_FILTER,
+  onlyKnown,
+  waitingIn,
+  type Group,
+} from "@/lib/review-filter";
 import { usePlaceKeeper } from "@/lib/review-place";
 import { count } from "@/lib/session";
+import { describeWaiting, whatWasSettled } from "@/lib/transfers";
 import { cn } from "@/lib/utils";
 
-/** The rows in the form. */
+/** The rows in the form. Both sides of a transfer are there together. */
 interface Correcting {
   rows: ReviewRow[];
   revision: number;
@@ -87,6 +99,7 @@ export function ReviewPage() {
   const { data: payees } = usePayees();
   const { data: categories } = useCategories();
   const decide = useDecide();
+  const settle = useSettle();
   const undo = useUndo();
   // Saved with the step that was just undone. It stays until the user takes it back too.
   const [undone, setUndone] = useState<UndoneChoice | null>(null);
@@ -162,17 +175,33 @@ export function ReviewPage() {
   const revision = Math.max(
     data.revision,
     decide.data?.revision ?? 0,
+    settle.data?.revision ?? 0,
     undo.data?.revision ?? 0,
   );
   const isBusy =
     decide.isPending ||
+    settle.isPending ||
     undo.isPending ||
     undoChoice.isPending ||
     isPlaceholderData;
-  const error = decide.error ?? undo.error ?? undoChoice.error;
+  const error = decide.error ?? settle.error ?? undo.error ?? undoChoice.error;
   const selected = data.rows.filter((row) => selection.has(row.id));
 
   const waiting = waitingIn(group, filter);
+
+  const nameOf = (accountId: string) =>
+    accounts?.find((one) => one.id === accountId)?.name ?? "Unknown account";
+  const otherSides = new Map(data.other_sides.map((one) => [one.id, one]));
+  const otherSideOf = (row: ReviewRow) =>
+    isPaired(row)
+      ? otherSides.get(row.transfer?.others[0]?.row_id ?? "")
+      : undefined;
+  /** The number of bank rows. A transfer has two. */
+  const size = (rows: ReviewRow[]) =>
+    rows.reduce((sum, row) => sum + (otherSideOf(row) ? 2 : 1), 0);
+  const hasPairs = data.rows_found > data.found || otherSides.size > 0;
+  const waitingSides =
+    data.transfers.find((one) => one.state === "waiting")?.rows ?? 0;
 
   function show(change: () => void) {
     change();
@@ -191,6 +220,7 @@ export function ReviewPage() {
   function clearMessages() {
     setMessage("");
     decide.reset();
+    settle.reset();
     undo.reset();
     undoChoice.reset();
     setUndone(null);
@@ -229,13 +259,32 @@ export function ReviewPage() {
     );
   }
 
-  async function correct(rows: ReviewRow[]) {
+  function settleTransfer(settling: TransferToSettle) {
     clearMessages();
-    const [row] = rows;
+    settle.mutate(
+      { settling, revision },
+      {
+        onSuccess: (done) => {
+          setSelection((before) => without(before, settling.row_ids));
+          setMessage(
+            whatWasSettled(settling, nameOf) + whatWentBack(done.refunds_back),
+          );
+        },
+        onSettled: () => {
+          setFinished((before) => before + 1);
+        },
+      },
+    );
+  }
+
+  async function correct(lines: ReviewRow[]) {
+    clearMessages();
+    const rows = lines.flatMap((one) => [one, otherSideOf(one) ?? []].flat());
+    const [row] = lines;
     if (!row) return;
     setLastRow(row.id);
     setCorrecting({ rows, revision, position: null, done: 0 });
-    if (rows.length > 1 || !waiting) return;
+    if (lines.length > 1 || !waiting) return;
     const place = await findFrom(waiting, row.id);
     if (place?.row?.id !== row.id) return;
     const { number, all } = place;
@@ -263,7 +312,7 @@ export function ReviewPage() {
     const done = before + (saved.state === "needs_review" ? 1 : 0);
     setLastRow(place.row.id);
     setCorrecting({
-      rows: [place.row],
+      rows: place.rows,
       revision: place.revision,
       position: { number: place.number + done, all: place.all + done },
       done,
@@ -309,7 +358,10 @@ export function ReviewPage() {
         rows={correcting.rows}
         revision={correcting.revision}
         position={correcting.position}
-        hasNext={correcting.rows.length === 1 && waiting !== null}
+        hasNext={
+          waiting !== null &&
+          (correcting.rows.length === 1 || isOnePair(correcting.rows))
+        }
         onSaved={async (what, isNext) => {
           select(correcting.rows, false);
           if (isNext) {
@@ -373,6 +425,7 @@ export function ReviewPage() {
       <Selection
         rows={data.rows}
         selected={selected}
+        size={size}
         isBusy={isBusy}
         onSelect={select}
         onDecide={(action) => {
@@ -418,6 +471,24 @@ export function ReviewPage() {
           The list may be old, because the program does not answer.
         </p>
       )}
+      {waitingSides > 0 && filter.transfer !== "waiting" && (
+        <div className="flex flex-col items-start gap-2 rounded-lg border bg-card p-4 text-sm">
+          <p>{describeWaiting(waitingSides)}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              show(() => {
+                setGroup("all");
+                setFilter({ ...NO_FILTER, transfer: "waiting" });
+              });
+              heading.current?.focus(); // this button disappears
+            }}
+          >
+            Show the rows that wait
+          </Button>
+        </div>
+      )}
       <section aria-labelledby="rows" className="flex flex-col gap-3">
         <h2
           id="rows"
@@ -426,35 +497,55 @@ export function ReviewPage() {
           className="text-xl font-semibold outline-none"
         >
           {data.found > data.rows.length && data.rows.length > 0
-            ? `Rows ${(offset + 1).toLocaleString("en")} to ${(offset + data.rows.length).toLocaleString("en")} of ${data.found.toLocaleString("en")}`
-            : count(data.found, "row")}
+            ? `${hasPairs ? "Lines" : "Rows"} ${(offset + 1).toLocaleString("en")} to ${(offset + data.rows.length).toLocaleString("en")} of ${data.found.toLocaleString("en")}`
+            : count(data.found, hasPairs ? "line" : "row")}
         </h2>
+        {data.rows_found > data.found && (
+          <p className="text-sm">
+            {count(data.rows_found, "row")}. Both sides of a transfer are one
+            line.
+          </p>
+        )}
         {data.found === 0 && <p>No row fits.</p>}
         <ul ref={list} aria-labelledby="rows" className="flex flex-col gap-3">
-          {data.rows.map((row, index) => (
-            <ReviewRowItem
-              key={row.id}
-              row={row}
-              accountName={
-                accounts?.find((one) => one.id === row.account_id)?.name ??
-                "Unknown account"
-              }
-              isSelected={selection.has(row.id)}
-              onSelect={(isSelected) => {
+          {data.rows.map((row, index) => {
+            const other = otherSideOf(row);
+            /** Continue here if the row leaves the list. */
+            function keepPlace() {
+              place.current = index;
+              setLastRow(row.id);
+            }
+            const entry = {
+              row,
+              nameOf,
+              isSelected: selection.has(row.id),
+              onSelect: (isSelected: boolean) => {
                 setLastRow(row.id);
                 select([row], isSelected);
-              }}
-              isBusy={isBusy}
-              onDecide={(action) => {
-                place.current = index;
-                setLastRow(row.id);
+              },
+              isBusy,
+              onDecide: (action: RowAction) => {
+                keepPlace();
                 decideAbout([row], action);
-              }}
-              onCorrect={() => {
+              },
+              onCorrect: () => {
                 void correct([row]);
-              }}
-            />
-          ))}
+              },
+              onSettle: (settling: TransferToSettle) => {
+                keepPlace();
+                settleTransfer(settling);
+              },
+            };
+            return other ? (
+              <ReviewPairItem key={row.id} {...entry} other={other} />
+            ) : (
+              <ReviewRowItem
+                key={row.id}
+                {...entry}
+                accounts={accounts ?? []}
+              />
+            );
+          })}
         </ul>
         {data.found > PAGE_SIZE && (
           <nav aria-label="Parts of the list" className="flex gap-2">
@@ -484,6 +575,10 @@ export function ReviewPage() {
       </section>
     </>
   );
+}
+
+function without(ids: ReadonlySet<string>, gone: string[]) {
+  return new Set([...ids].filter((one) => !gone.includes(one)));
 }
 
 interface GroupsProps {
@@ -548,6 +643,8 @@ function Groups({ ref, found, current, onChoose }: GroupsProps) {
 interface SelectionProps {
   rows: ReviewRow[];
   selected: ReviewRow[];
+  /** How many rows of the bank these are. A transfer has two. */
+  size: (rows: ReviewRow[]) => number;
   isBusy: boolean;
   onSelect: (rows: ReviewRow[], isSelected: boolean) => void;
   onDecide: (action: RowAction) => void;
@@ -559,6 +656,7 @@ interface SelectionProps {
 function Selection({
   rows,
   selected,
+  size,
   isBusy,
   onSelect,
   onDecide,
@@ -570,8 +668,8 @@ function Selection({
   const others = possible.filter(isOtherType).length;
   const differ = possible.filter(isOtherPurchase).length;
   const asked = possible.length - toSelect.length - others - differ;
-  const correctable = selected.filter(canBeCorrected).length;
-  const incomplete = selected.filter((row) => !canDo(row, "confirm")).length;
+  const correctable = size(selected.filter(canBeCorrected));
+  const incomplete = size(selected.filter((row) => !canDo(row, "confirm")));
   const actions = (Object.keys(ACTION_NAMES) as RowAction[]).filter(
     (action) =>
       action !== "put_back" || selected.some((row) => canDo(row, action)),
@@ -599,11 +697,11 @@ function Selection({
           />
           Select all on this page
         </label>
-        <p>{count(selected.length, "row")} selected</p>
+        <p>{count(size(selected), "row")} selected</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {actions.map((action) => {
-          const concerned = selected.filter((row) => canDo(row, action)).length;
+          const concerned = size(selected.filter((row) => canDo(row, action)));
           return (
             <Button
               key={action}
@@ -635,7 +733,8 @@ function Selection({
       {incomplete > 0 && (
         <p className="text-sm">
           {count(incomplete, "selected row")} cannot be confirmed: something is
-          missing, or it is ready or decided already.
+          missing, it waits for the other side of a transfer, or it is ready or
+          decided already.
         </p>
       )}
       {others > 0 && (

@@ -6890,13 +6890,18 @@
             "type": "string",
             "format": "date",
             "title": "Date"
+          },
+          "original_text": {
+            "type": "string",
+            "title": "Original Text"
           }
         },
         "type": "object",
         "required": [
           "row_id",
           "account_id",
-          "date"
+          "date",
+          "original_text"
         ],
         "title": "OtherSide",
         "description": "A row that is or could be the other side of a transfer. It has the same amount."
@@ -8531,9 +8536,20 @@
             "type": "array",
             "title": "Rows"
           },
+          "other_sides": {
+            "items": {
+              "$ref": "#/components/schemas/RowAnswer"
+            },
+            "type": "array",
+            "title": "Other Sides"
+          },
           "found": {
             "type": "integer",
             "title": "Found"
+          },
+          "rows_found": {
+            "type": "integer",
+            "title": "Rows Found"
           },
           "offset": {
             "type": "integer",
@@ -8566,7 +8582,9 @@
         "required": [
           "revision",
           "rows",
+          "other_sides",
           "found",
+          "rows_found",
           "offset",
           "states",
           "transfers",
@@ -8843,6 +8861,11 @@
             "minimum": 1.0,
             "title": "Limit",
             "default": 100
+          },
+          "pairs_as_one": {
+            "type": "boolean",
+            "title": "Pairs As One",
+            "default": false
           }
         },
         "additionalProperties": false,
