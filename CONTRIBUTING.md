@@ -32,6 +32,7 @@ The last line should end with "All checks passed".
 | Correct the format, renew the contract and the page's types, then run all checks | `uv run scripts/check.py --fix` | Main folder |
 | Build the page, after each change to it | `npm run build` | `frontend` |
 | Start the program; Ctrl+C stops it | `uv run --project backend transaction-classification` | Main folder |
+| Try the program with invented files and settings of its own; `--new` begins again | `uv run --project backend scripts/try_program.py` | Main folder |
 | See the page while working on it | `npm run dev` | `frontend` |
 | Run only the Python tests | `uv run pytest` | `backend` |
 | Run only the page tests | `npm run test` | `frontend` |

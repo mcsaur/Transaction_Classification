@@ -24,12 +24,12 @@
       "Leave Account unticked. It can be ticked already when the window opens, and then all entries go into that one account, whatever the file says.",
       "Leave \"Use account number instead of account name\" unticked too, because the file contains names.",
       "Tick Duplicates, then choose By transaction number and Skip. Do this at every import, because Money Manager Ex does not remember it.",
-      "Import, and compare Total Imported with the number of entries in the file. Entries that you have imported before are skipped, so then it is lower.",
+      "Choose OK, and answer the question with Yes, because No is selected. Compare Total Imported with the number of entries in the file. Entries that you have imported before are skipped, so then it is lower.",
       "Compare each balance with your bank. This works only if the opening balance in your budget is right."
     ],
     "import_notes": [
       "Duplicates Detected stays at 0, and the log says \"Error: Transaction skipped as duplicate\" for each skipped entry. Both are normal.",
-      "Do not choose By amount and date. It can take a different purchase of the same amount for a duplicate.",
+      "Do not choose By amount and exact date or By amount and nearby date. They can take a different purchase of the same amount for a duplicate.",
       "Entries in an account that is locked for their date are left out without a message.",
       "An entry that you delete in Money Manager Ex comes back if you import its days again. An entry whose category you change there stays as it is."
     ]

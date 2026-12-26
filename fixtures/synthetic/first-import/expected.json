@@ -1,0 +1,136 @@
+{
+  "accounts": {
+    "chequing": {
+      "name": "Example Chequing",
+      "reference_key": "example-chequing",
+      "currency_code": "CAD",
+      "opening_balance": "1000.00"
+    },
+    "savings": {
+      "name": "Example Savings",
+      "reference_key": "example-savings",
+      "currency_code": "CAD",
+      "opening_balance": "500.00"
+    },
+    "us-checking": {
+      "name": "Example US Checking",
+      "reference_key": "example-us-checking",
+      "currency_code": "USD",
+      "opening_balance": "800.00"
+    }
+  },
+  "ready_in_december": 8,
+  "new_category": "Snacks/Drinks",
+  "choices": [
+    {
+      "text": "EFT CREDIT EXAMPLE EMPLOYER",
+      "payee": "Example Employer",
+      "category": "Income:Salary",
+      "always": true
+    },
+    {
+      "text": "POS MERCHANDISE CAFÉ EXAMPLE",
+      "payee": "Café Example",
+      "category": "Snacks/Drinks",
+      "always": true
+    },
+    {
+      "text": "POS MERCHANDISE EXAMPLE FISH & CHIPS",
+      "payee": "Example Fish & Chips",
+      "category": "Food:Restaurants",
+      "always": true
+    },
+    {
+      "text": "POS MERCHANDISE EXAMPLE \"CORNER\" SHOP",
+      "payee": "Example \"Corner\" Shop",
+      "category": "Food:Groceries",
+      "always": true
+    },
+    {
+      "text": "INTERAC E-TRANSFER SEND Sample Person",
+      "payee": "Sample Person",
+      "category": "Gifts:Gifts",
+      "always": false
+    },
+    {
+      "text": "POS MERCHANDISE EXAMPLE HARDWARE",
+      "payee": "Example Hardware",
+      "category": "Home:Improvement",
+      "always": true
+    },
+    {
+      "text": "RETAIL PURCHASE RETURN EXAMPLE HARDWARE",
+      "payee": "Example Hardware",
+      "category": "Home:Improvement",
+      "always": false
+    },
+    {
+      "text": "POS MERCHANDISE EXAMPLE GROCER",
+      "payee": "Example Grocer",
+      "category": "Food:Groceries",
+      "always": true
+    },
+    {
+      "text": "INTEREST EXAMPLE BANK",
+      "payee": "Example Bank",
+      "category": "Income:Interest",
+      "always": true
+    },
+    {
+      "text": "EXAMPLE BOOKS            SAMPLEVILLE  ON",
+      "payee": "Example Books",
+      "category": "Hobbies",
+      "always": true
+    },
+    {
+      "text": "EXAMPLE BAKERY           SAMPLEVILLE  ON",
+      "payee": "Example Bakery",
+      "category": "Food:Snacks",
+      "always": true
+    },
+    {
+      "text": "EXAMPLE PETS             SAMPLEVILLE  ON",
+      "payee": "Example Pets",
+      "category": "Pets",
+      "always": true
+    }
+  ],
+  "imports": [
+    {
+      "month": "november",
+      "entries": 15,
+      "transfers": 2,
+      "imported": 15,
+      "skipped": 0,
+      "balances": {
+        "chequing": "1971.85",
+        "savings": "851.25",
+        "us-checking": "739.24"
+      }
+    },
+    {
+      "month": "december",
+      "entries": 10,
+      "transfers": 2,
+      "imported": 6,
+      "skipped": 4,
+      "balances": {
+        "chequing": "3345.95",
+        "savings": "951.25",
+        "us-checking": "715.91"
+      }
+    },
+    {
+      "month": "december",
+      "entries": 10,
+      "transfers": 2,
+      "imported": 0,
+      "skipped": 10,
+      "balances": {
+        "chequing": "3345.95",
+        "savings": "951.25",
+        "us-checking": "715.91"
+      }
+    }
+  ]
+}

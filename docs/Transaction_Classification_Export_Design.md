@@ -229,9 +229,9 @@ Everything entered in the budget program before this program was used has no suc
 
 1. Pick a date, for example the first of a month.
 2. Everything before it stays as it is. The program shows these rows but does not export them.
-3. Delete entries in the budget program that are dated on or after it and were imported or typed by hand. The program writes them again, categorized and with numbers.
+3. No old entry may be dated on or after it, or it would be there twice. The simplest and safest way is the day after the last entry that was typed or imported by hand: then nothing has to be deleted. The owner's real database begins this way (2026-12-26). With an earlier date, delete the old entries from that day on. The program writes them again, categorized and with numbers.
 
-This also settles rows that were imported while still pending, and expected payments typed in advance: choose a date before them.
+An earlier date also settles rows that were imported while still pending, and expected payments typed in advance: choose a date before them. If nothing is deleted, leave such a row out in the review instead. The same applies to a purchase that was typed before the changeover date and posted by the bank after it, and to entries that the budget program makes by itself ([checklist B7](First_Import_Checklists.md)).
 
 **The same date for the other accounts.** When the user sets a new date for an account, the page offers it for the others. It lists those that have bank files and another date or none, and says what the new date changes for each. If the new date is later, or the first one, that includes how many open rows it takes out of the export. Only accounts without a date are selected at first, because another date in an account that is used already changes what is exported. Nothing changes without the user, and the selected accounts are saved together or not at all.
 
