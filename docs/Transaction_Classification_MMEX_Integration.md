@@ -1,6 +1,6 @@
 # Transaction Classification — Money Manager Ex Integration
 
-**Draft v0.9.4 | 2026-12-17 | Importer behavior read from the source code of release 1.9.5; duplicate skipping confirmed by a first import test**
+**Draft v0.9.4 | 2026-12-26 | Importer behavior read from the source code of release 1.9.5; QIF files of the program imported into 1.9.5 with invented data (§7)**
 
 Money Manager Ex (MMEX) is the first supported budget program. This document covers only what is special about it. Transaction numbers, transfers, the changeover date and learning from an existing budget work the same for every program and are in [Export Design](Transaction_Classification_Export_Design.md).
 
@@ -132,16 +132,30 @@ This run let the history decide payments between friends, which are now asked ab
 
 Limits: one household and a few months, and the cleanup rules were written with these files in view. Repeat it with the real program (CE-27).
 
-## 7. Still to check with real imports
+## 7. Recorded imports, and what is still to check
+
+**Invented import of 2026-12-26: passed.** The owner did [checklist A](First_Import_Checklists.md) with MMEX 1.9.5 on Windows, with QIF files that the program wrote.
+
+| Import | Total Imported | Chequing | Savings | US Checking |
+|---|---|---|---|---|
+| 1. November | Not noted (15 expected) | Not noted | Not noted | Not noted |
+| 2. December, overlaps November | Not noted (6 expected) | 3345.95 CAD | 951.25 CAD | 715.91 USD |
+| 3. December again | 0 | 3345.95 CAD | 951.25 CAD | 715.91 USD |
+
+All noted numbers are the expected ones. The checklist was changed in two points: the accounts had names without "Example", and Savings was renamed to `savings` in MMEX only before import 3.
+
+- **Seen in MMEX:** both purchases at the café on the same day, with the accent in the payee; the refund as a deposit in the category of the purchase; both transfers once each, also the one whose other side came a month later.
+- **An account name with other capitals is found.** Import 3 used `savings`, and no account was added.
+- **Not noted:** quotes in payees and notes, and the new category `Snacks-Drinks`.
+- **Without a network (SEC-09, step A4):** the imported files were made with the network on. On the same day, the owner repeated the December session with the network switched off, up to saving the file, and it worked.
 
 | Check | How |
 |---|---|
 | **Passed 2026-12-16:** the second import adds only what is new, skips identical purchases it already has, and skips the other side of a transfer when it comes later. Category names with `&` are read | Two small invented QIF files: 2 imported, 6 skipped, as expected |
-| Balances after both imports | -276.02 and 201.05 expected; not yet recorded. Replaced by checklist A |
-| Balances after two overlapping exports of the program, payees with accents, notes with quotes, a refund, an account name with other capitals | [Checklist A](First_Import_Checklists.md) |
+| **Passed 2026-12-26:** balances after two overlapping exports of the program, payees with accents, a refund, an account name with other capitals | Checklist A, see above |
+| Quotes in payees and notes | Look at a few entries in checklist B |
 | Real files | [Checklist B](First_Import_Checklists.md), into a copy |
 | Renamed categories in MMEX are found, not created again | Later |
 | **Passed 2026-12-17:** two real downloads of the same period have identical texts | Both banks (OD-31) |
-| The installed MMEX version | The design assumes 1.9.5 |
 
 Always use a copy of the MMEX database.

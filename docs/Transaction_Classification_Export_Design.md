@@ -30,7 +30,7 @@ A target profile is checked data, like a bank layout. The shipped ones live in `
   "schema_version": 1,
   "key": "mmex-qif",
   "program": "Money Manager Ex",
-  "tested_versions": [],
+  "tested_versions": ["1.9.5"],
   "format": "qif",
   "options": {
     "date_format": "YYYY-MM-DD",
@@ -57,7 +57,7 @@ A target profile is checked data, like a bank layout. The shipped ones live in `
 
 Users can copy a profile and change it (M5-05) on a screen like the mapping screen for bank files: choose the fields, their order, names, date format and amount style, with a preview. That covers most programs that read CSV.
 
-`tested_versions` stays empty until a real import has been recorded. The page shows untested profiles as "not tested yet".
+`tested_versions` stays empty until an import into the real program has been recorded. Invented data is enough for it (§9). The page shows untested profiles as "not tested yet".
 
 ### 2.1 What a profile can say
 
