@@ -143,6 +143,8 @@ Off unless the user installs a local model. The program sends only the cleaned p
 | SEC-13 | Look up a store with a name, city and amount in the row; try it on a payment to a person | The search words start as the cleaned store name only and can be changed; nothing is sent before the user starts the search; no referrer; no button for people, for payees that are asked about each time, or for rows whose layout suggests a person |
 | SEC-14 | Read the file with the port and secret as another user; use an old secret after a restart | Refused |
 
+**How SEC-01 and SEC-09 are tested.** The real program runs through two months with invented files. A watch inside its Python process writes down every opened port, every search for a computer and every started program, and refuses everything but `127.0.0.1`. It does not see network traffic of code outside Python. That, and the browser, are what the session with the network switched off is for ([checklist A4](First_Import_Checklists.md)). It shows that nothing needs a network, not that nothing tries to use one.
+
 SEC-01 to SEC-07 and SEC-09 must pass before the owner uses real bank files (Roadmap, end of M5).
 
 ## 11. Not covered

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M5-04: ready for real files. The recorded import follows in part 3.
+
+- New: two [checklists](First_Import_Checklists.md) for the first import into Money Manager Ex, one with invented files and one for a copy of the real database.
+- New: invented bank files for two overlapping months, with the counts and balances that each import must have.
+- New: SEC-09 and the rest of SEC-01 are tested with the running program. Nothing but `127.0.0.1` is used in two whole sessions.
+- New: `scripts/try_program.py` starts the program with settings of its own, so invented accounts never get into the real ones.
+- Corrected in the steps for Money Manager Ex and in MMEX Integration §4.2: the two methods that must not be chosen are called "By amount and exact date" and "By amount and nearby date", and the question before the import has "No" selected.
+
 First part of M5-04: the import steps. The security tests for real files and the checklists follow.
 
 - New: after saving, the page shows what to do in the budget program, step by step, and what can surprise the user there. The sentences are `import_steps` and `import_notes` in the target profile, not a separate text file as planned before.

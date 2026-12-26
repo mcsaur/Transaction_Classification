@@ -20,6 +20,7 @@ New here? Start with the [project README](../README.md), which explains what the
 | [Security and Privacy](Transaction_Classification_Security_and_Privacy_Design.md) | What could go wrong, and what prevents it? |
 | [Technology and Standards](Transaction_Classification_Technology_and_Standards.md) | Which tools and rules? |
 | [Testing Strategy](Transaction_Classification_Testing_Strategy.md) | How do we know that it works? |
+| [Checklists for the first import](First_Import_Checklists.md) | How do I try the export in Money Manager Ex, step by step? |
 | [Roadmap](Transaction_Classification_Development_Roadmap.md) | What is built, in which order? |
 
 Also: [Open Decisions](Open_Decisions.md), [decision records](adr/README.md), [Contributing](../CONTRIBUTING.md), [Changelog](CHANGELOG.md) and [AGENTS.md](../AGENTS.md) for coding agents.

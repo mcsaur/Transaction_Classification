@@ -98,12 +98,12 @@ The page shows these steps after every export. The texts are in the target profi
 3. Leave **Account** unticked. If it is ticked, all rows go into that one account, whatever the file says (`accountCheckBox_` in `qif_import_gui.cpp`). MMEX ticks it by itself if the window is opened for an account.
 4. Leave **Use account number instead of account name** unticked too, because the file contains names.
 5. Tick **Duplicates**, choose **By transaction number** and **Skip**. MMEX has this off at every start and does not remember it.
-6. Import, and compare "Total Imported" with the number of new transactions you expect.
+6. Choose **OK**. MMEX asks "Do you want to import all transactions?" with **No** selected, so choose **Yes**. Compare "Total Imported" with the number of new transactions you expect.
 7. Compare each balance with the bank. This works only if the opening balance in MMEX is right.
 
 Things to know:
 
-- Do not choose "By amount and date". In 1.9.5 it ignores the account and the direction, so a purchase can be mistaken for a different one of the same amount. In the checked files, 68 of 621 rows share their day and amount with another row.
+- Do not choose "By amount and exact date" or "By amount and nearby date". In 1.9.5 they ignore the account and the direction, so a purchase can be mistaken for a different one of the same amount. In the checked files, 68 of 621 rows share their day and amount with another row.
 - "Duplicates Detected" stays at 0 with this method, even when entries are skipped. The import log lists them as "Error: Transaction skipped as duplicate". Both look alarming and are normal.
 - An entry deleted in MMEX comes back if its period is imported again.
 - Changing a category in MMEX is safe: the entry is still recognized and not overwritten.
@@ -137,9 +137,10 @@ Limits: one household and a few months, and the cleanup rules were written with 
 | Check | How |
 |---|---|
 | **Passed 2026-12-16:** the second import adds only what is new, skips identical purchases it already has, and skips the other side of a transfer when it comes later. Category names with `&` are read | Two small invented QIF files: 2 imported, 6 skipped, as expected |
-| Balances after both imports | -276.02 and 201.05 expected; not yet recorded |
-| Payees with accents, notes with quotes | Next test file |
-| Renamed categories in MMEX are found, not created again | Next test file |
+| Balances after both imports | -276.02 and 201.05 expected; not yet recorded. Replaced by checklist A |
+| Balances after two overlapping exports of the program, payees with accents, notes with quotes, a refund, an account name with other capitals | [Checklist A](First_Import_Checklists.md) |
+| Real files | [Checklist B](First_Import_Checklists.md), into a copy |
+| Renamed categories in MMEX are found, not created again | Later |
 | **Passed 2026-12-17:** two real downloads of the same period have identical texts | Both banks (OD-31) |
 | The installed MMEX version | The design assumes 1.9.5 |
 
