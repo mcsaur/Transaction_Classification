@@ -28,6 +28,14 @@ class CsvWriter:
             writer.writerow(cells[one.content] for one in options.columns)
         return file.getvalue().encode("utf-8")
 
+    def as_written(self, text: str) -> str:
+        """Return the text as every text column has it."""
+        return without_formula(text)
+
+    def can_link_to(self, account: str) -> bool:
+        """Say no: a CSV file has no linked transfers."""
+        return False
+
 
 def _cells(entry: FileEntry, options: TargetOptions) -> dict[Content, str]:
     def amount(value: Decimal) -> str:

@@ -11,6 +11,8 @@ from decimal import Decimal
 from enum import StrEnum
 
 from transaction_classification.application.bank_rows import Totals, add_amounts
+from transaction_classification.application.export_file import Entry, FileWriter
+from transaction_classification.application.export_names import NameCheck, check_names
 from transaction_classification.application.review import Review, ReviewRow
 from transaction_classification.application.settings import (
     Account,
@@ -38,6 +40,18 @@ class StopReason(StrEnum):
     # The program reads only one account from each file.
     SEVERAL_ACCOUNTS = "several_accounts"
     NOTHING_TO_EXPORT = "nothing_to_export"
+    # Two categories would become one in the budget program.
+    SAME_CATEGORY = "same_category"
+    # The file cannot say which account gets the money.
+    ACCOUNT_NAME = "account_name"
+
+
+class ExportStoppedError(Exception):
+    """Something stops the export, so there is no file."""
+
+    def __init__(self, row_ids: tuple[str, ...]) -> None:
+        super().__init__()
+        self.row_ids = row_ids
 
 
 class UndecidedReason(StrEnum):
@@ -93,24 +107,6 @@ class FileInExport:
 
 
 @dataclass(frozen=True)
-class Entry:
-    """What becomes one entry in the budget program. repr() shows nothing of its content."""
-
-    row_ids: tuple[str, ...]
-    account_id: str
-    date: date = field(repr=False)
-    amount: Decimal = field(repr=False)
-    currency_code: str
-    number: str = field(repr=False)
-    # For a transfer without a payee, the name of the other account.
-    payee: str = field(repr=False)
-    category_id: str | None
-    original_text: str = field(repr=False)
-    # Only for a linked transfer: the account that gets the money.
-    to_account_id: str | None = None
-
-
-@dataclass(frozen=True)
 class AccountExport:
     """What happens to the rows of one account. The totals never mix two currencies."""
 
@@ -149,6 +145,22 @@ class ExportCheck:
     without_category: tuple[str, ...]
     # Entries that a program which compares the content could take for one.
     entries_alike: int
+    names: NameCheck
+
+    def stopping_rows(self) -> tuple[str, ...]:
+        """Return the rows that are the reason, if it is about certain rows."""
+        rows_of = {
+            StopReason.UNDECIDED: [one for ids in self.undecided.values() for one in ids],
+            StopReason.SAME_NUMBER: [
+                row_id for group in self.same_numbers for one in group for row_id in one.row_ids
+            ],
+            StopReason.SAME_CATEGORY: [
+                row_id for one in self.names.same_categories for row_id in one.row_ids
+            ],
+            StopReason.ACCOUNT_NAME: self.names.rows_to_them,
+        }
+        found = (row_id for reason in self.stopped_by for row_id in rows_of.get(reason, ()))
+        return tuple(dict.fromkeys(found))
 
 
 def check_export(
@@ -158,12 +170,14 @@ def check_export(
     accounts: Sequence[Account],
     files: Sequence[FileInExport],
     wanted: ExportChoice,
+    writer: FileWriter,
 ) -> ExportCheck:
     """Return what the export would write. numbers has the number of each open row, by its ID.
 
+    The writer is the one for the format of the target. It only says what it makes of the names.
     Raise AccountNotFoundError if a chosen account does not exist.
     """
-    return _Check(review, numbers, transfers, accounts, files, wanted).result()
+    return _Check(review, numbers, transfers, accounts, files, wanted, writer).result()
 
 
 class _Check:
@@ -175,12 +189,14 @@ class _Check:
         accounts: Sequence[Account],
         files: Sequence[FileInExport],
         wanted: ExportChoice,
+        writer: FileWriter,
     ) -> None:
         self._review = review
         self._numbers = numbers
         self._accounts = {one.id: one for one in accounts}
         self._files = files
         self._wanted = wanted
+        self._writer = writer
         can = wanted.target.capabilities
         self._links = can.linked_transfers is LinkedTransfers.SAME_CURRENCY
         self._transfers = {row_id: one for one in transfers for row_id in one.row_ids}
@@ -194,6 +210,13 @@ class _Check:
         for row in self._review.rows:
             rows[self._part(row)].append(row)
         entries = self._entries(rows[_Part.WRITTEN])
+        names = check_names(
+            entries,
+            {one.id: one.name for one in self._accounts.values()},
+            self._review.categories,
+            self._wanted.target,
+            self._writer,
+        )
         undecided: defaultdict[UndecidedReason, list[str]] = defaultdict(list)
         for row in rows[_Part.UNDECIDED]:
             if reason := _undecided(row):
@@ -214,6 +237,7 @@ class _Check:
                 has_same_numbers=bool(same),
                 has_files_not_ready=bool(not_ready),
                 has_entries=bool(entries),
+                names=names,
             ),
             entries=entries,
             accounts=self._account_totals(entries, rows),
@@ -233,6 +257,7 @@ class _Check:
                 one.row_ids[0] for one in ordinary if can.categories and one.category_id is None
             ),
             entries_alike=_alike(entries) if can.duplicates is Duplicates.BY_CONTENT else 0,
+            names=names,
         )
 
     # --- Which part a row belongs to
@@ -286,6 +311,7 @@ class _Check:
             payee=self._payee(row, transfer),
             category_id=row.category_id,
             original_text=bank.original_text,
+            payee_is_account=not row.has_payee,
         )
 
     def _linked(self, row: ReviewRow, transfer: NumberedTransfer) -> Entry:
@@ -301,6 +327,7 @@ class _Check:
             category_id=row.category_id,
             original_text=bank.original_text,
             to_account_id=transfer.to_account_id,
+            payee_is_account=not row.has_payee,
         )
 
     def _payee(self, row: ReviewRow, transfer: NumberedTransfer | None) -> str:
@@ -323,6 +350,7 @@ class _Check:
         has_same_numbers: bool,
         has_files_not_ready: bool,
         has_entries: bool,
+        names: NameCheck,
     ) -> tuple[StopReason, ...]:
         undecided_stop = has_undecided and not self._wanted.leave_out_undecided
         one_account = self._wanted.target.options.accounts_per_file == "one"
@@ -333,6 +361,8 @@ class _Check:
             StopReason.SEVERAL_ACCOUNTS: one_account and len(self._chosen) > 1,
             # Undecided rows say more about the reason.
             StopReason.NOTHING_TO_EXPORT: not has_entries and not undecided_stop,
+            StopReason.SAME_CATEGORY: bool(names.same_categories),
+            StopReason.ACCOUNT_NAME: bool(names.accounts_not_writable),
         }
         return tuple(reason for reason, stops in applies.items() if stops)
 

@@ -15,6 +15,8 @@ Money Manager Ex (MMEX) is the first supported budget program. This document cov
 
 Use one or the other for a period, never both. Two target profiles describe them: `mmex-qif` and `mmex-csv`.
 
+**Capitals do not count in MMEX.** In the source code of 1.9.5 (`tables_en.sql`, checked by the owner on 2026-12-26), a category name is unique below its parent and a payee name is unique, both with `COLLATE NOCASE`. So `Food-Drinks` and `food-drinks` are one category there. `NOCASE` covers only the letters A to Z. The export check (Export Design §2.2) ignores capitals for every letter, so it is a little stricter for letters such as `É`.
+
 **To learn from an existing MMEX budget,** choose **Export as → MMEX CSV File** with all accounts, and open the file as in Export Design §6. The ready-made layout fits if MMEX is set to English, the date format of the export is `YYYY-MM-DD` and the CSV delimiter in the MMEX options is a comma. Read from the source code of 1.9.5: a transfer is written once for each account, with the name of the other account as payee, and an entry with several categories as one row for each, all with the same ID. If category names change, rename them in MMEX first, so that the import finds them.
 
 ## 2. What the MMEX CSV importer does

@@ -71,6 +71,7 @@ Codes so far. An existing code never changes its meaning.
 | `UNKNOWN_CATEGORY`, `ARCHIVED_CATEGORY`, `CANNOT_MERGE` | 409 |
 | `WRONG_BANK_CATEGORY` | 422 |
 | `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `TRANSFER_NOT_SETTLED`, `NOT_A_TRANSFER`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT`, `CHOICE_EXISTS`, `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING`, `PAYEE_NOT_RECOGNIZED` | 409 |
+| `EXPORT_STOPPED` | 409 |
 | `FILES_ARE_OPEN`, `HISTORY_ALREADY_OPEN`, `HISTORY_WITHOUT_LAYOUT` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
@@ -263,7 +264,7 @@ This is the body of both addresses. Without `account_ids`, all accounts with ope
 
 | Field | Meaning |
 |---|---|
-| `stopped_by` | Empty: the file can be written. Otherwise `undecided`, `same_number`, `file_not_ready`, `several_accounts` (the program takes one account from each file) or `nothing_to_export` |
+| `stopped_by` | Empty: the file can be written. Otherwise `undecided`, `same_number`, `file_not_ready`, `several_accounts` (the program takes one account from each file), `nothing_to_export`, `same_category` or `account_name` |
 | `entries`, `linked_transfers` | How many entries would be written, and how many of them are linked transfers |
 | `accounts` | For each account the totals of what is `written`, `undecided`, `left_out` and `before_changeover`, each with its `total`. A linked transfer counts in both accounts. `is_chosen` is false for an account that only gets such a transfer |
 | `undecided` | For each `reason` (`needs_review`, `marked_unknown`, `transfer`) the rows. They are listed also with `leave_out_undecided` |
@@ -275,8 +276,20 @@ This is the body of both addresses. Without `account_ids`, all accounts with ope
 | `losses` | What the program does not keep: `categories`, `linked_transfers` (only if there are some) and `duplicate_check` |
 | `without_category` | Rows that are written without a category, although the program reads categories |
 | `entries_alike` | Only for a program that compares the content: entries with the same account, date, amount and payee |
+| `changed_names` | Each name in the file that is written differently, once, with its `kind` (`account`, `payee` or `category`), `name` and `written`. Does not stop the export |
+| `changed_notes` | How many entries have a note that is not exactly the text of the bank |
+| `same_categories` | Groups of categories that would have the same name in the file, with the `names` here and the name as `written`. Capitals do not count. Stops the export |
+| `accounts_not_writable` | Accounts that get a linked transfer, although the file cannot name them, because of a square bracket in QIF. Stops the export |
 
 Lists of rows have the number of `rows` and the first 200 `row_ids`, as many as `POST /session/rows` takes at once.
+
+**The export** (M5-03) checks everything again and writes the file in one step. It changes nothing, also not the revision.
+
+| Answer | When |
+|---|---|
+| `200` | The file, as `application/octet-stream`. Its name has the key of the profile, the reference key of the account if only one is chosen, and the days: `mmex-csv_example-main_2026-10-01_2026-10-31.csv`. Without a chosen day, it is the first or last day of an entry |
+| `412` `OLD_REVISION` | Something has changed since the preview, also a name in the settings. The page loads the preview again and never exports by itself |
+| `409` `EXPORT_STOPPED` | Something stops the export. `row_ids` names the rows that are the reason, at most 200, if it is about certain rows |
 
 ### 3.3 Learning from an existing budget
 

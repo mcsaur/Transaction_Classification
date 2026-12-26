@@ -10,7 +10,6 @@ from decimal import Decimal
 from typing import Protocol
 
 from transaction_classification.application.categories import Category
-from transaction_classification.application.export import Entry
 from transaction_classification.application.settings import Account
 from transaction_classification.application.targets import (
     CategoryStyle,
@@ -18,6 +17,25 @@ from transaction_classification.application.targets import (
     TargetOptions,
     TargetProfile,
 )
+
+
+@dataclass(frozen=True)
+class Entry:
+    """What becomes one entry in the budget program. repr() shows nothing of its content."""
+
+    row_ids: tuple[str, ...]
+    account_id: str
+    date: date = field(repr=False)
+    amount: Decimal = field(repr=False)
+    currency_code: str
+    number: str = field(repr=False)
+    # For a transfer without a payee, the name of the other account.
+    payee: str = field(repr=False)
+    category_id: str | None
+    original_text: str = field(repr=False)
+    # Only for a linked transfer: the account that gets the money.
+    to_account_id: str | None = None
+    payee_is_account: bool = False
 
 
 @dataclass(frozen=True)
@@ -43,6 +61,31 @@ class FileWriter(Protocol):
     def write(self, entries: Iterable[FileEntry], options: TargetOptions) -> bytes:
         """Return the content of the file."""
         ...
+
+    def as_written(self, text: str) -> str:
+        """Return what write() makes of a name or a note."""
+        ...
+
+    def can_link_to(self, account: str) -> bool:
+        """Say whether a linked transfer can name this account."""
+        ...
+
+
+@dataclass(frozen=True)
+class ExportedFile:
+    """The finished file. It is never kept. repr() shows nothing of its content."""
+
+    name: str
+    content: bytes = field(repr=False)
+    # To compare after the import.
+    entries: int
+    linked_transfers: int
+
+
+def file_name(target: TargetProfile, account_key: str | None, first: date, last: date) -> str:
+    """Return for example example-qif_2026-10-01_2026-10-31.qif. The account is the only one."""
+    parts = [target.key, account_key, first.isoformat(), last.isoformat()]
+    return f"{'_'.join(one for one in parts if one)}.{target.format}"
 
 
 def write_file(

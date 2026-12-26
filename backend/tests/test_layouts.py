@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from transaction_classification.adapters.csv_reader import CsvReader
+from transaction_classification.adapters.file_writers import WRITERS
 from transaction_classification.adapters.profile_files import load_import_profiles
 from transaction_classification.adapters.settings_file import FILE_NAME, UserSettings, open_settings
 from transaction_classification.application.layouts import (
@@ -237,7 +238,7 @@ def open_card_file(session: Session) -> str | None:
 def test_a_file_is_recognized_with_a_layout_saved_a_moment_ago(
     local_settings: UserSettings, layouts: Layouts
 ) -> None:
-    session = Session(local_settings, CsvReader(), layouts)
+    session = Session(local_settings, CsvReader(), layouts, WRITERS)
     assert open_card_file(session) is None
 
     layouts.add(card())
@@ -246,7 +247,7 @@ def test_a_file_is_recognized_with_a_layout_saved_a_moment_ago(
 
 
 def test_a_switched_off_layout_is_not_used(local_settings: UserSettings, layouts: Layouts) -> None:
-    session = Session(local_settings, CsvReader(), layouts)
+    session = Session(local_settings, CsvReader(), layouts, WRITERS)
     layouts.add(card())
     layouts.add(card(key="twin", name="Twin"))
     assert open_card_file(session) is None  # two layouts fit, so the program does not choose
@@ -260,7 +261,7 @@ def test_a_switched_off_layout_is_not_used(local_settings: UserSettings, layouts
 def test_a_layout_switched_off_meanwhile_cannot_be_chosen(
     local_settings: UserSettings, layouts: Layouts
 ) -> None:
-    session = Session(local_settings, CsvReader(), layouts)
+    session = Session(local_settings, CsvReader(), layouts, WRITERS)
     layouts.add(card())
     layouts.add(card(key="twin", name="Twin"))
     open_card_file(session)
@@ -276,7 +277,7 @@ def test_a_layout_switched_off_meanwhile_cannot_be_chosen(
 
 
 def test_an_open_file_keeps_its_version(local_settings: UserSettings, layouts: Layouts) -> None:
-    session = Session(local_settings, CsvReader(), layouts)
+    session = Session(local_settings, CsvReader(), layouts, WRITERS)
     layouts.add(card())
     open_card_file(session)
 

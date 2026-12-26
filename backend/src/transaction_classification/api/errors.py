@@ -19,6 +19,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from transaction_classification.api.review import MOST_ROWS
 from transaction_classification.application.bank_categories import WrongBankCategoryError
 from transaction_classification.application.categories import (
     ArchivedCategoryError,
@@ -40,6 +41,7 @@ from transaction_classification.application.decisions import (
     RowNotCompleteError,
     RowNotFoundError,
 )
+from transaction_classification.application.export import ExportStoppedError
 from transaction_classification.application.history import (
     HistoryAlreadyOpenError,
     HistoryWithoutLayoutError,
@@ -153,6 +155,7 @@ class Code(StrEnum):
     NOT_A_TEXT_FILE = "NOT_A_TEXT_FILE"
     EMPTY_FILE = "EMPTY_FILE"
     BROKEN_HEADER = "BROKEN_HEADER"
+    EXPORT_STOPPED = "EXPORT_STOPPED"
     INVALID_INPUT = "INVALID_INPUT"
     MISSING_REVISION = "MISSING_REVISION"
     UNEXPECTED_ERROR = "UNEXPECTED_ERROR"
@@ -269,6 +272,11 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         "Each one needs a bank and one of its categories, and no category can be there twice.",
     ),
     CategoriesExistError: (409, Code.CATEGORIES_EXIST, "There are categories already."),
+    ExportStoppedError: (
+        409,
+        Code.EXPORT_STOPPED,
+        "Something stops the export. No file was written.",
+    ),
     TargetNotFoundError: (404, Code.NOT_FOUND, "This budget program is not known here."),
     RowNotFoundError: (404, Code.NOT_FOUND, "This row is not open."),
     RowNotCompleteError: (
@@ -469,7 +477,9 @@ async def _invalid(_: Request, error: RequestValidationError) -> Response:
 
 
 async def _not_done(_: Request, error: Exception) -> Response:
-    row_ids = error.row_ids if isinstance(error, PayeeNotRecognizedError) else ()
+    row_ids: tuple[str, ...] = ()
+    if isinstance(error, (PayeeNotRecognizedError, ExportStoppedError)):
+        row_ids = error.row_ids[:MOST_ROWS]  # as many as the page can ask for at once
     return problem(*_OF_THE_PROGRAM[type(error)], row_ids=row_ids)
 
 

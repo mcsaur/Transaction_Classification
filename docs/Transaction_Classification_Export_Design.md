@@ -83,6 +83,8 @@ Before a file is written, the user chooses the program, the accounts and the dat
 | Two different rows with the same number | Rows that were left out by hand |
 | An open file without an account or a layout | Rows that cannot be read, and rows that are pending at the bank |
 | Nothing to export | Rows without a category, see below |
+| Two categories of this export that would have the same name in the file. Capitals do not count | Names that are written differently, each with its old and new name |
+| An account that gets a linked transfer and has a square bracket in its name, for QIF | How many notes are not exactly the text of the bank |
 
 - Only rows of the chosen accounts and dates stop the export. Waiting transfers are always all listed (§4).
 - **Undecided rows are never written** (OD-40). The user can export without them. The page then says how many they are and their total for each account, because accounts can have different currencies. It also says that the balance in the budget differs from the bank by these totals until the rows are exported. To export them later, the user opens the same bank file again.
@@ -95,7 +97,7 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **A transfer without a payee** gets the name of the other account.
 - **The page Export** comes after Review in the menu. It starts with all accounts and days, and asks for the budget program. Each reason that needs a decision has a link to its rows; the review then shows only these, at most 200 at once. The choices are kept in memory until the page is closed.
 - **"Export without these rows" counts only for the rows that the user saw.** If other rows are undecided later, the user is asked again.
-- **A name that is changed so that it cannot run as a formula** (M5-03) is named by the export check, because the budget program would create a second payee.
+- **Every account, payee and category that is written differently** (M5-03) is named by the export check, because the budget program could create a second one. This is about characters that the profile replaces, and about names that could run as a formula. Only names in this file count. It does not stop the export.
 - **A profile without a tested version** is shown as "not tested yet".
 - **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again.
 
