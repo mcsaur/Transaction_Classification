@@ -81,7 +81,7 @@ The files are in `fixtures/synthetic/first-import`, in the folders `november` an
 - [ ] You should see **Needs review: 0**.
 - [ ] On the page **Export**, choose Money Manager Ex (QIF). You should see **15 entries, among them 2 transfers**. `Snacks/Drinks` becomes `Snacks-Drinks`, because a slash starts a tag in MMEX.
 - [ ] Save the file, and import it as described above.
-- [ ] Compare with import 1 in the table below.
+- [ ] Compare with import 1 in the table below. Example Savings has 851.25, although the bank would show 701.25. **This is right for now. December evens it out.**
 - [ ] Look into MMEX:
   - Café Example is there twice on 2026-11-03, with its accent.
   - The refund is a deposit in Home:Improvement, not income.
@@ -111,14 +111,28 @@ The files overlap: four entries are already in MMEX, among them the 150.00. Now 
 | 2 | December | 10 | 6 | 4 | 3345.95 CAD | 951.25 CAD | 715.91 USD |
 | 3 | December again | 10 | 0 | 10 | 3345.95 CAD | 951.25 CAD | 715.91 USD |
 
-After import 1, the bank would show 701.25 for Example Savings, not 851.25. The 150.00 already counts in MMEX, but arrives in the bank's file only in December. After import 2, all three balances are those of the bank.
+**851.25 after import 1 is right for now. December evens it out.** The bank would show 701.25 for Example Savings: the 150.00 already counts in MMEX, but arrives in the bank's file only in December. After import 2, all three balances are those of the bank.
 
-### A6. Report and clean up
+### A6. Optional, with the network on: does anything try to use it?
 
-- [ ] Report the MMEX version, Total Imported and the three balances after each import, whether A4 worked without a network, and everything that looked different.
-- [ ] Delete the two saved files and `trial.mmb`.
+A4 shows that nothing needs a network. This shows that the page does not try to use one either.
+
+- [ ] Start the trial again with `--new`. On its page, open the developer tools of the browser (F12) and choose **Network**.
+- [ ] Tick **Preserve log**, then load the page again (F5), so that the list begins with the page itself.
+- [ ] Go through A2 (from the accounts on) and A3 again, up to saving the file. You do not need to import it. Leave the developer tools open the whole time.
+- [ ] Every address in the list starts with `http://127.0.0.1`. The list shows only the end of an address: point at it to see all of it, or add the column **Domain** with a right click on the header.
+- [ ] Shorter: type `-domain:127.0.0.1` into the filter. It hides everything from this computer, so the list must be empty.
+
+An address that starts with `blob:http://127.0.0.1` is the file that you save, and one with `chrome-extension://` belongs to an extension of your browser, not to this program. A private window usually has no extensions.
+
+### A7. Report and clean up
+
+- [ ] Report the MMEX version, Total Imported and the three balances after each import, whether A4 worked without a network, the result of A6 if you did it, and everything that looked different.
+- [ ] Delete the saved files and `trial.mmb`.
 
 ## B. Real import, into a copy
+
+**Nothing is ever deleted in the real database.** Entries are deleted only in the copy, and only for this test. How the real database begins is in B7.
 
 Only after A had the right results and they are recorded.
 
@@ -127,13 +141,14 @@ Only after A had the right results and they are recorded.
 - [ ] Close MMEX, so that the file is complete.
 - [ ] In the file explorer, copy your database file (`.mmb` or `.emb`) and give the copy a clear name, for example `copy-for-test.mmb`. Leave the original where it is.
 - [ ] Start MMEX. It may open the original by itself, so choose **File → Open Database…** and open the copy.
-- [ ] Check in the title of the window that the copy is open. Check it again before each import.
+- [ ] The title of the window shows the name of the copy.
 
 ### B2. Get the copy ready
 
+- [ ] **Before anything else: is the copy open, and not the real database?** Look for the name of the copy, for example `copy-for-test`, in the title of the MMEX window. If it is not there, stop and open the copy.
 - [ ] Choose a changeover date, for example the first of a month. The program writes only rows from this day on.
 - [ ] Compare the balance of each account in MMEX at the end of the day before with your bank statement. If it is wrong already, the balance after the import is wrong by the same amount. Correct the opening balance or the missing entry first, or note the difference.
-- [ ] In the copy, delete the entries of these accounts that are dated on or after the changeover date and that the bank files contain. The program writes them again, and MMEX does not recognize the old ones, because they have no number from this program.
+- [ ] Look at the title once more. Then, **only in the copy**, delete the entries of these accounts that are dated on or after the changeover date and that the bank files contain. The program writes them again, and MMEX does not recognize the old ones, because they have no number from this program.
 - [ ] If MMEX has an account locked up to a date, that date must be before the changeover date. MMEX leaves out entries in a locked period without a message.
 
 ### B3. Prepare the program
@@ -149,7 +164,7 @@ Only after A had the right results and they are recorded.
 
 ### B4. Import
 
-- [ ] The copy is open, not the original.
+- [ ] The title of the MMEX window shows the name of the copy.
 - [ ] Import the file as described at the top. **Account** and **Use account number instead of account name** are not ticked.
 - [ ] Total Imported is the number of entries in the file.
 - [ ] Import the same file again. Total Imported is 0.
@@ -171,3 +186,18 @@ Only after A had the right results and they are recorded.
 - [ ] Report only these: the number of entries in the file, Total Imported of both imports, and for each account "matches" or "differs". No names and no amounts.
 - [ ] Delete the exported file and empty the recycle bin. It contains your transactions.
 - [ ] Delete the copy, or keep it until you trust the result. Your original has not changed.
+
+### B7. Later, in the real database
+
+Only after B5 matched and the result is recorded.
+
+- [ ] Make a copy of the database, now and before every later import.
+- [ ] Delete nothing. For each account, the changeover date is **the day after your last entry** that you typed or imported by hand. Entries typed ahead, for example next month's rent, do not count. Set the date on the page **Accounts**, because the one of the test is still there.
+
+Then these three, in this order:
+
+1. [ ] **Before the export: is anything missing?** Rows from before the changeover date are never exported. Compare the balance on the day before it with the bank, and type missing entries by hand.
+2. [ ] **In the review of the first export: is a purchase already there?** You may have typed it before the changeover date, and the bank posted it after. Compare the rows of the first five days with your last entries in MMEX, and choose **Leave out** for those that are already there.
+3. [ ] **In every review: did MMEX enter it already?** This applies to entries typed ahead and to scheduled transactions. Switch scheduled transactions off for bank accounts, or leave out the bank row each time.
+
+The program does not remember what you left out. If a later bank file has the same row again, leave it out again.
