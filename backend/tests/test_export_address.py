@@ -555,6 +555,66 @@ def test_the_account_that_the_money_leaves_can_have_a_bracket(
     assert "NMain [old]\r\n" in export(page).content.decode("utf-8")
 
 
+def test_two_accounts_that_become_one_stop_the_export(
+    page: TestClient, session: Session, accounts: Ids
+) -> None:
+    """The second one is only the other side of a transfer."""
+    open_file(page, accounts["chequing"], (8, MOVE_OUT, "-200.00"))
+    names = {one["id"]: one["name"] for one in page.get("/api/v1/accounts").json()}
+    other = new_account(page, names[accounts["chequing"]].upper())
+    settled(page, "write", MOVE_OUT, other_account_id=other)
+
+    found = preview(page)
+    assert found["stopped_by"] == ["same_account"]
+    assert set(found["same_accounts"][0]) == {accounts["chequing"], other}
+    assert len(found["same_accounts"]) == 1
+    # Both accounts have to be renamed, not certain rows changed.
+    assert stopped(export(page)) == []
+    # This program counts capitals.
+    exact = check(session, with_names(LINKS, AccountNames.EXACT))
+    assert (exact.stopped_by, exact.names.same_accounts) == ((), ())
+
+
+def with_names(target: TargetProfile, names: AccountNames) -> TargetProfile:
+    capabilities = target.capabilities.model_copy(update={"account_names": names})
+    return target.model_copy(update={"capabilities": capabilities})
+
+
+@pytest.mark.parametrize("target", ["mmex-qif", "general-csv", "mmex-csv"])
+def test_two_accounts_with_entries_that_become_one(
+    page: TestClient, accounts: Ids, target: str
+) -> None:
+    names = {one["id"]: one["name"] for one in page.get("/api/v1/accounts").json()}
+    other = new_account(page, names[accounts["chequing"]].upper())
+    category = add_category(page, "Food")
+    for account_id, shop in ((accounts["chequing"], "SHOP"), (other, "MARKET")):
+        open_file(page, account_id, (9, shop, "-1.00"))
+        confirm(page, shop, category)
+    stops = {"mmex-qif": ["same_account"], "general-csv": [], "mmex-csv": ["several_accounts"]}
+    assert preview(page, target)["stopped_by"] == stops[target]
+    # With only one of them in the file, there is nothing to mix.
+    assert preview(page, target, account_ids=[other])["stopped_by"] == []
+
+
+def test_only_a_to_z_makes_two_accounts_one() -> None:
+    def same(*names: str) -> tuple[tuple[str, ...], ...]:
+        accounts = dict(zip("ab", names, strict=True))
+        qif = SHIPPED["mmex-qif"]
+        return check_names([TRANSFER], accounts, {}, qif, WRITERS[qif.format]).same_accounts
+
+    assert same("Épargne", "ÉPARGNE") == (("b", "a"),)
+    assert same("Épargne", "épargne") == ()
+    # What the file has counts, not what is saved here.
+    assert same("Main\tone", "Main one") == (("a", "b"),)
+
+
+def test_a_file_without_accounts_can_have_any_names() -> None:
+    accounts = {"a": "Savings", "b": "SAVINGS"}
+    one_account = with_names(SHIPPED["mmex-csv"], AccountNames.ANY_CASE_A_TO_Z)
+    writer = WRITERS[one_account.format]
+    assert check_names([TRANSFER], accounts, {}, one_account, writer).same_accounts == ()
+
+
 # --- Every included program
 
 
@@ -671,19 +731,10 @@ def not_in_budget(
 def test_the_profile_says_whether_capitals_count(
     there: str, any_case: list[tuple[str, str]], exact: list[tuple[str, str]]
 ) -> None:
-    capabilities = LINKS.capabilities.model_copy(update={"account_names": AccountNames.EXACT})
-    strict = LINKS.model_copy(update={"capabilities": capabilities})
+    strict = with_names(LINKS, AccountNames.EXACT)
     here, budget = ("Épargne A", "Other"), (there, "Other")
     assert not_in_budget(SHIPPED["mmex-qif"], here, budget) == any_case
     assert not_in_budget(strict, here, budget) == exact
-
-
-def test_two_accounts_that_would_become_one_are_still_named() -> None:
-    qif = SHIPPED["mmex-qif"]
-    here = ("Savings", "SAVINGS")
-    assert not_in_budget(qif, here, ("Savings",)) == [("SAVINGS", "Savings")]
-    assert len(not_in_budget(qif, here, ("savings",))) == 2
-    assert not_in_budget(qif, here, here) == []
 
 
 def test_an_export_without_a_layout_is_not_compared(page: TestClient, accounts: Ids) -> None:

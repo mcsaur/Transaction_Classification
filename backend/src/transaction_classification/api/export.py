@@ -185,6 +185,8 @@ class ExportAnswer(BaseModel):
     # Entries whose note is not exactly the text of the bank.
     changed_notes: int
     same_categories: list[SameCategoryAnswer]
+    # Accounts that the budget program would take for one, as groups of IDs.
+    same_accounts: list[list[str]]
     # Accounts that get a linked transfer, although the file cannot name them.
     accounts_not_writable: list[str]
     # Does not stop the export: an account without entries can be missing there. None: nothing
@@ -315,6 +317,7 @@ def _answer(found: ExportCheck) -> ExportAnswer:
             SameCategoryAnswer(written=one.written, names=list(one.names))
             for one in found.names.same_categories
         ],
+        same_accounts=[list(ids) for ids in found.names.same_accounts],
         accounts_not_writable=list(found.names.accounts_not_writable),
         accounts_not_in_budget=(
             None

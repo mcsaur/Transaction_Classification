@@ -1467,6 +1467,7 @@ export function exportCheck(changes: Partial<ExportCheck> = {}): ExportCheck {
     changed_names: [],
     changed_notes: 0,
     same_categories: [],
+    same_accounts: [],
     accounts_not_writable: [],
     accounts_not_in_budget: null,
     ...changes,

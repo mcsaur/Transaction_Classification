@@ -417,6 +417,24 @@ describe("what stops the export", () => {
     ]);
   });
 
+  test("accounts that would become one, by their names", async () => {
+    await open({
+      stopped_by: ["same_account"],
+      same_accounts: [["id-1", "id-2"]],
+    });
+    const problem = screen.getByText(/would take them for one and mix/);
+    expect(problem).toHaveTextContent(
+      "Rename one of them, here and in your budget program:",
+    );
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .filter((one) => problem.parentElement?.contains(one)),
+    ).toHaveLength(2);
+    expect(problem.parentElement).toHaveTextContent("Example main");
+    expect(screen.queryByRole("button", { name: "Save the file" })).toBe(null);
+  });
+
   test("accounts that a transfer cannot name", async () => {
     await open({
       stopped_by: ["account_name"],

@@ -46,6 +46,8 @@ class StopReason(StrEnum):
     NOTHING_TO_EXPORT = "nothing_to_export"
     # Two categories would become one in the budget program.
     SAME_CATEGORY = "same_category"
+    # Two accounts would become one in the budget program.
+    SAME_ACCOUNT = "same_account"
     # The file cannot say which account gets the money.
     ACCOUNT_NAME = "account_name"
 
@@ -371,6 +373,7 @@ class _Check:
             # Undecided rows say more about the reason.
             StopReason.NOTHING_TO_EXPORT: not has_entries and not undecided_stop,
             StopReason.SAME_CATEGORY: bool(names.same_categories),
+            StopReason.SAME_ACCOUNT: bool(names.same_accounts),
             StopReason.ACCOUNT_NAME: bool(names.accounts_not_writable),
         }
         return tuple(reason for reason, stops in applies.items() if stops)

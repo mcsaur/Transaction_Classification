@@ -1618,6 +1618,8 @@ export interface components {
             changed_notes: number;
             /** Same Categories */
             same_categories: components["schemas"]["SameCategoryAnswer"][];
+            /** Same Accounts */
+            same_accounts: string[][];
             /** Accounts Not Writable */
             accounts_not_writable: string[];
             accounts_not_in_budget: components["schemas"]["MissingAccountsAnswer"] | null;
@@ -3375,7 +3377,7 @@ export interface components {
          * @description Why nothing can be written. A code never changes its meaning.
          * @enum {string}
          */
-        StopReason: "undecided" | "same_number" | "file_not_ready" | "several_accounts" | "nothing_to_export" | "same_category" | "account_name";
+        StopReason: "undecided" | "same_number" | "file_not_ready" | "several_accounts" | "nothing_to_export" | "same_category" | "same_account" | "account_name";
         /**
          * SuggestedKind
          * @description What a layout can suggest as the kind of a new payee. It never chooses a payee.

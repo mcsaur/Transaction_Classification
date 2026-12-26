@@ -89,6 +89,8 @@ class NameCheck:
     # Entries whose note is not exactly the text of the bank.
     changed_notes: int
     same_categories: tuple[SameCategory, ...]
+    # Accounts that the program would take for one, as groups of IDs.
+    same_accounts: tuple[tuple[str, ...], ...]
     # Accounts that get a linked transfer, although the file cannot name them.
     accounts_not_writable: tuple[str, ...]
     rows_to_them: tuple[str, ...]
@@ -132,13 +134,14 @@ def check_names(
             for one in entries
         ),
         same_categories=in_file.same(),
+        same_accounts=_same_accounts(entries, accounts, target, writer),
         accounts_not_writable=tuple(dict.fromkeys(str(one.to_account_id) for one in to_them)),
         rows_to_them=tuple(row_id for one in to_them for row_id in one.row_ids),
         accounts_not_in_budget=(
             MissingAccounts(
                 budget.layout_name,
                 _not_in_budget(
-                    {writer.as_written(name) for name in _account_names(entries, accounts)},
+                    {writer.as_written(accounts[one_id]) for one_id in _account_ids(entries)},
                     budget.accounts,
                     target.capabilities.account_names,
                 ),
@@ -152,21 +155,30 @@ def check_names(
 def _not_in_budget(
     written: Collection[str], budget_accounts: Collection[str], names: AccountNames
 ) -> tuple[MissingAccount, ...]:
-    there = set(budget_accounts)
-    if names is AccountNames.ANY_CASE_A_TO_Z:
-        keys = {_lower_a_to_z(name) for name in budget_accounts}
-        in_file = Counter(_lower_a_to_z(name) for name in written)
-        # Two accounts here would become one there, so then only the exact name is right.
-        there |= {
-            name for name in written if (key := _lower_a_to_z(name)) in keys and in_file[key] == 1
-        }
+    there = {_as_program_sees(name, names) for name in budget_accounts}
     similar = {account_key(name): name for name in budget_accounts}
-    missing = sorted(set(written) - there, key=simple_text)
+    missing = sorted(
+        (name for name in written if _as_program_sees(name, names) not in there), key=simple_text
+    )
     return tuple(MissingAccount(name, similar.get(account_key(name))) for name in missing)
 
 
-def _lower_a_to_z(name: str) -> str:
-    return name.translate(_LOWER_A_TO_Z)
+def _same_accounts(
+    entries: Iterable[Entry], accounts: Mapping[str, str], target: TargetProfile, writer: FileWriter
+) -> tuple[tuple[str, ...], ...]:
+    """Return the groups of accounts that would become one in the budget program."""
+    if not _names_accounts(target):
+        return ()
+    groups: defaultdict[str, list[str]] = defaultdict(list)
+    for one_id in sorted(set(_account_ids(entries)), key=lambda one_id: accounts[one_id]):
+        written = writer.as_written(accounts[one_id])
+        groups[_as_program_sees(written, target.capabilities.account_names)].append(one_id)
+    return tuple(tuple(ids) for ids in groups.values() if len(ids) > 1)
+
+
+def _as_program_sees(name: str, names: AccountNames) -> str:
+    """Return the same text for all names that are one account for the program."""
+    return name.translate(_LOWER_A_TO_Z) if names is AccountNames.ANY_CASE_A_TO_Z else name
 
 
 def _names_accounts(target: TargetProfile) -> bool:
@@ -175,11 +187,12 @@ def _names_accounts(target: TargetProfile) -> bool:
     return target.format is FileFormat.QIF or any(one.content is Content.ACCOUNT for one in columns)
 
 
-def _account_names(entries: Iterable[Entry], accounts: Mapping[str, str]) -> Iterable[str]:
+def _account_ids(entries: Iterable[Entry]) -> Iterable[str]:
+    """Return every account that such a file names, also the other side of a transfer."""
     for one in entries:
-        yield accounts[one.account_id]
+        yield one.account_id
         if one.to_account_id is not None:
-            yield accounts[one.to_account_id]
+            yield one.to_account_id
 
 
 def _names(
@@ -188,8 +201,8 @@ def _names(
     for one in entries:
         yield NameKind.ACCOUNT if one.payee_is_account else NameKind.PAYEE, one.payee
     if _names_accounts(target):
-        for name in _account_names(entries, accounts):
-            yield NameKind.ACCOUNT, name
+        for one_id in _account_ids(entries):
+            yield NameKind.ACCOUNT, accounts[one_id]
 
 
 class _Categories:

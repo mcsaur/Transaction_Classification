@@ -5294,6 +5294,16 @@
             "type": "array",
             "title": "Same Categories"
           },
+          "same_accounts": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Same Accounts"
+          },
           "accounts_not_writable": {
             "items": {
               "type": "string"
@@ -5331,6 +5341,7 @@
           "changed_names",
           "changed_notes",
           "same_categories",
+          "same_accounts",
           "accounts_not_writable",
           "accounts_not_in_budget"
         ],
@@ -9941,6 +9952,7 @@
           "several_accounts",
           "nothing_to_export",
           "same_category",
+          "same_account",
           "account_name"
         ],
         "title": "StopReason",

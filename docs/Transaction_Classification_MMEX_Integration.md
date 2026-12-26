@@ -81,7 +81,7 @@ MEXAMPLE PETS #100
 ### 4.1 Rules that follow from how MMEX reads QIF
 
 - **Account names must be the same as in MMEX, but capitals from A to Z do not count.** The import looks up every account by its name (`get_name_data_n`), also the other account of a transfer. `É` and `é` are different, and so are other spaces. An unknown name creates a new account. The page Export compares the names with an MMEX export when one is open, and reminds the user otherwise.
-- **Two accounts here whose names differ only in capitals would become one in MMEX.** If an export is open, the page still names the one that is not written exactly as in the budget.
+- **Two accounts here whose names differ only in capitals would become one in MMEX.** So the export stops if the file names both, also if one is only the other side of a transfer, and the page asks to rename one.
 - Unknown payees and categories are created too.
 - **A transfer within one currency is written once,** in the section of the account the money leaves. MMEX fills in the other side.
 - A linked transfer between currencies would have to be written twice with the same date, number, payee and note (P1).

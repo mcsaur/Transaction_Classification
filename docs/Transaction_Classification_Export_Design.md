@@ -88,12 +88,14 @@ Before a file is written, the user chooses the program, the accounts and the dat
 | An open file without an account or a layout | Rows that cannot be read, and rows that are pending at the bank |
 | Nothing to export | Rows without a category, see below |
 | Two categories of this export, also those that are only above another one, that would have the same name in the file. Capitals do not count | Names that are written differently, each with its old and new name |
+| Two accounts that the file names, also as the other side of a transfer, that are one for the program by its `account_names` (owner, 2026-12-26) | |
 | An account that gets a linked transfer and has a square bracket in its name, for QIF | How many notes are not exactly the text of the bank |
 
 - Only rows of the chosen accounts and dates stop the export. Waiting transfers are always all listed (§4).
 - **Undecided rows are never written** (OD-40). The user can export without them. The page then says how many they are and their total for each account, because accounts can have different currencies. It also says that the balance in the budget differs from the bank by these totals until the rows are exported. To export them later, the user opens the same bank file again.
 - **Two rows with the same number** always stop the export. The message names both, with date, amount and payee, and the user can leave one of them out. The same bank row in two open files is no conflict: it is written once.
 - **The date of a transfer** is the day on which the money left, also for its other side. So both sides are in the export or neither is.
+- **Two accounts that would become one** are both named, and the user renames one of them, here and in the budget program. A program that counts capitals allows such names, and a file that does not name its accounts cannot mix them.
 - **A linked transfer is written if one of its accounts is chosen.** The page says so. If the other account is exported later, the number is the same, and a program that compares numbers skips it.
 - **A possible other side stops the export,** also for a row that the user confirmed or wrote alone before the other file was open. The user says whether they are one transfer. Otherwise the pair could be found later, get another number, and be in the budget twice.
 - **Every open row is counted exactly once:** written, undecided, left out, before the changeover date, or not chosen.
@@ -105,7 +107,7 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **A profile without a tested version** is shown as "not tested yet".
 - **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again. It never saves by itself.
 - **After saving,** the page names the file and the number of entries and linked transfers to compare after the import, and asks the user to delete the file afterwards. For QIF it says before saving that the accounts have to exist in the budget program, because new ones would be added as bank accounts. Below the message, it shows the `import_steps` and `import_notes` of the profile (M5-04).
-- **Accounts are compared with the open export** of the budget program (§6), if there is one and the file names its accounts. Whether capitals count is said by `account_names` in the profile. If two accounts in the file differ only in capitals, only the exact name counts, because the program would make one account of them. The page names each account that is not there, and the similar name if only case or spaces are different. It also says what was compared, with the name of that export's layout, because it can come from another program. It only warns, because an account without entries can be missing in that export (owner, 2026-12-26).
+- **Accounts are compared with the open export** of the budget program (§6), if there is one and the file names its accounts. Whether capitals count is said by `account_names` in the profile. The page names each account that is not there, and the similar name if only case or spaces are different. It also says what was compared, with the name of that export's layout, because it can come from another program. It only warns, because an account without entries can be missing in that export (owner, 2026-12-26).
 
 ## 3. Transaction numbers
 
