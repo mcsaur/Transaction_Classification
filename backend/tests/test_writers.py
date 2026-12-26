@@ -17,14 +17,14 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from transaction_classification.adapters.csv_writer import CsvWriter
+from transaction_classification.adapters.file_writers import WRITERS
 from transaction_classification.adapters.profile_files import load_target_profiles
 from transaction_classification.adapters.qif_writer import QifWriter
 from transaction_classification.adapters.settings_file import UserSettings
 from transaction_classification.application.export import ExportChoice
-from transaction_classification.application.export_file import FileEntry, FileWriter, write_file
+from transaction_classification.application.export_file import FileEntry, write_file
 from transaction_classification.application.session import Session
 from transaction_classification.application.targets import (
-    FileFormat,
     TargetOptions,
     TargetProfile,
 )
@@ -42,7 +42,6 @@ SHIPPED = {one.key: one for one in load_target_profiles(PACKS_FOLDER)}
 LINKS, ONE_ACCOUNT, GENERAL = (
     SHIPPED[key].options for key in ("mmex-qif", "mmex-csv", "general-csv")
 )
-WRITERS: dict[FileFormat, FileWriter] = {FileFormat.QIF: QifWriter(), FileFormat.CSV: CsvWriter()}
 
 
 def entry(amount: str = "-41.23", **changes: Any) -> FileEntry:  # noqa: ANN401

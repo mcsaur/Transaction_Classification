@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from transaction_classification.adapters.csv_reader import CsvReader
+from transaction_classification.adapters.file_writers import WRITERS
 from transaction_classification.adapters.profile_files import (
     load_history_layouts,
     load_import_profiles,
@@ -24,7 +25,7 @@ from transaction_classification.main import PACKS_FOLDER
 def new_session(settings: UserSettings) -> Session:
     """Return a session without files, as the program creates it."""
     shipped, for_history = load_import_profiles(PACKS_FOLDER), load_history_layouts(PACKS_FOLDER)
-    return Session(settings, CsvReader(), Layouts(settings, shipped, for_history))
+    return Session(settings, CsvReader(), Layouts(settings, shipped, for_history), WRITERS)
 
 
 @pytest.fixture

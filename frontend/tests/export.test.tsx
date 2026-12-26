@@ -406,6 +406,33 @@ describe("what stops the export", () => {
     expect(screen.getByText(/Leave out all but one/)).toBeVisible();
   });
 
+  test("categories that would become one, by their names", async () => {
+    await open({
+      stopped_by: ["same_category"],
+      same_categories: [
+        { written: "Example-A", names: ["Example-A", "Example/A"] },
+      ],
+    });
+    const problem = screen.getByText(/would have the same name in the file/);
+    expect(problem).toHaveTextContent("in the file, Example-A.");
+    const names = screen
+      .getAllByRole("listitem")
+      .filter((one) => problem.parentElement?.contains(one));
+    expect(names.map((one) => one.textContent)).toEqual([
+      "Example-A",
+      "Example/A",
+    ]);
+  });
+
+  test("accounts that a transfer cannot name", async () => {
+    await open({
+      stopped_by: ["account_name"],
+      accounts_not_writable: ["id-1"],
+    });
+    const problem = screen.getByText(/have a square bracket in their name/);
+    expect(problem.parentElement).toHaveTextContent("Example main");
+  });
+
   test("files without an account or a layout, by their names", async () => {
     await open({
       stopped_by: ["file_not_ready"],

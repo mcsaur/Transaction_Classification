@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Second part of M5-03: the export in the program and the API. The button that saves the file follows.
+
+- New: `POST /session/export` checks again and answers with the file. It is refused if something has changed since the check, or if something stops it. The program keeps no copy.
+- New: the export check names every account, payee and category that is written differently, and counts the changed notes.
+- New: two categories that would have the same name in the file stop the export, and so does an account with a square bracket in its name that gets a linked transfer in a QIF file. The page Export names them.
+- New: the name of the file has the profile, the account if only one is chosen, and the days.
+- New in MMEX Integration §1: capitals do not count for the names of categories and payees in MMEX.
+- Decided for part 3: the page shows one line for each category to rename, with the number of categories below it.
+
 First part of M5-03: the writers for QIF and CSV. Nothing uses them yet; the export in the API and the button on the page follow.
 
 - New: a writer for QIF and one for CSV. They take everything that is special about a budget program from its target profile.

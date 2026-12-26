@@ -3256,6 +3256,87 @@
         }
       }
     },
+    "/session/export": {
+      "post": {
+        "summary": "Export",
+        "description": "Return the file, exactly as the preview with this revision described it.",
+        "operationId": "export",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportToCheck"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The file. The program keeps no copy",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Disposition": {
+                "description": "The name of the file",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-TC-Transactions": {
+                "description": "How many entries are in the file",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-TC-Transfers": {
+                "description": "How many of them are linked transfers",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quit": {
       "post": {
         "summary": "Quit Program",
@@ -4441,6 +4522,29 @@
         "title": "ChangedChoiceAnswer",
         "description": "A changed choice, and what the change did to the open rows."
       },
+      "ChangedNameAnswer": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/NameKind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "written": {
+            "type": "string",
+            "title": "Written"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "written"
+        ],
+        "title": "ChangedNameAnswer",
+        "description": "A name that is written differently. The budget program could add it as a new one."
+      },
       "ChangedRows": {
         "properties": {
           "revision": {
@@ -5153,6 +5257,31 @@
           "entries_alike": {
             "type": "integer",
             "title": "Entries Alike"
+          },
+          "changed_names": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedNameAnswer"
+            },
+            "type": "array",
+            "title": "Changed Names"
+          },
+          "changed_notes": {
+            "type": "integer",
+            "title": "Changed Notes"
+          },
+          "same_categories": {
+            "items": {
+              "$ref": "#/components/schemas/SameCategoryAnswer"
+            },
+            "type": "array",
+            "title": "Same Categories"
+          },
+          "accounts_not_writable": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Accounts Not Writable"
           }
         },
         "type": "object",
@@ -5170,7 +5299,11 @@
           "not_chosen",
           "losses",
           "without_category",
-          "entries_alike"
+          "entries_alike",
+          "changed_names",
+          "changed_notes",
+          "same_categories",
+          "accounts_not_writable"
         ],
         "title": "ExportAnswer",
         "description": "What the export would write, and what stops it."
@@ -7022,6 +7155,16 @@
         ],
         "title": "NameChoiceAnswer",
         "description": "What a category name becomes. It is never \"add\", because a new category is saved at once."
+      },
+      "NameKind": {
+        "type": "string",
+        "enum": [
+          "account",
+          "payee",
+          "category"
+        ],
+        "title": "NameKind",
+        "description": "What has the name, in the order of the page. A code never changes its meaning."
       },
       "NameNotUsedAnswer": {
         "properties": {
@@ -9390,6 +9533,28 @@
         "title": "RowsToFind",
         "description": "Which rows to send. Everything that is left out does not matter."
       },
+      "SameCategoryAnswer": {
+        "properties": {
+          "written": {
+            "type": "string",
+            "title": "Written"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Names"
+          }
+        },
+        "type": "object",
+        "required": [
+          "written",
+          "names"
+        ],
+        "title": "SameCategoryAnswer",
+        "description": "Different categories that would become one in the budget program."
+      },
       "SavedMapping": {
         "properties": {
           "institution": {
@@ -9641,7 +9806,9 @@
           "same_number",
           "file_not_ready",
           "several_accounts",
-          "nothing_to_export"
+          "nothing_to_export",
+          "same_category",
+          "account_name"
         ],
         "title": "StopReason",
         "description": "Why nothing can be written. A code never changes its meaning."
@@ -10678,6 +10845,7 @@
           "NOT_A_TEXT_FILE",
           "EMPTY_FILE",
           "BROKEN_HEADER",
+          "EXPORT_STOPPED",
           "INVALID_INPUT",
           "MISSING_REVISION",
           "UNEXPECTED_ERROR"

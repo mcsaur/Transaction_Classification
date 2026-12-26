@@ -11,6 +11,7 @@ import platformdirs
 import uvicorn
 
 from transaction_classification.adapters.csv_reader import CsvReader
+from transaction_classification.adapters.file_writers import WRITERS
 from transaction_classification.adapters.private_folder import create_private_folder
 from transaction_classification.adapters.profile_files import (
     ProfileFileError,
@@ -89,7 +90,7 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                         )
                     user_settings = settings.for_user(settings.local_user_id)
                     layouts = Layouts(user_settings, profiles, history_layouts)
-                    session = Session(user_settings, CsvReader(), layouts)
+                    session = Session(user_settings, CsvReader(), layouts, WRITERS)
                     return _serve(
                         page_folder,
                         own_folder,

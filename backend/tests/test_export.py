@@ -14,12 +14,12 @@ from fastapi.testclient import TestClient
 from transaction_classification.adapters.profile_files import load_target_profiles
 from transaction_classification.application import session as session_module
 from transaction_classification.application.export import (
-    Entry,
     ExportCheck,
     ExportChoice,
     Loss,
     StopReason,
 )
+from transaction_classification.application.export_file import Entry
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import AccountNotFoundError
 from transaction_classification.application.targets import TargetProfile

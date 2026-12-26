@@ -30,8 +30,15 @@ from transaction_classification.application.decisions import (
 from transaction_classification.application.export import (
     ExportCheck,
     ExportChoice,
+    ExportStoppedError,
     FileInExport,
     check_export,
+)
+from transaction_classification.application.export_file import (
+    ExportedFile,
+    FileWriter,
+    file_name,
+    write_file,
 )
 from transaction_classification.application.history import (
     History,
@@ -100,6 +107,7 @@ from transaction_classification.application.row_payees import (
     try_text,
 )
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
+from transaction_classification.application.targets import FileFormat
 from transaction_classification.application.transfers import (
     NumberedTransfer,
     TransferAction,
@@ -298,10 +306,17 @@ class Learned:
 class Session:
     """The working session of one running program. Several requests can use it at once."""
 
-    def __init__(self, settings: Settings, reader: FileReader, layouts: Layouts) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        reader: FileReader,
+        layouts: Layouts,
+        writers: Mapping[FileFormat, FileWriter],
+    ) -> None:
         """Start without files."""
         self._settings = settings
         self._reader = reader
+        self._writers = writers
         self.layouts = layouts
         self._files: dict[str, OpenFile] = {}
         self._history: OpenHistory | None = None
@@ -422,6 +437,42 @@ class Session:
                 self._settings.accounts(),
                 files,
                 wanted,
+                self._writers[wanted.target.format],
+            )
+
+    def export(self, wanted: ExportChoice, revision: int) -> ExportedFile:
+        """Check again and return the file. Nothing is kept or changed.
+
+        Raise OldRevisionError, AccountNotFoundError or ExportStoppedError.
+        """
+        with self._lock:
+            self._check(revision)
+            check = self.check_export(wanted)
+            if check.stopped_by:
+                raise ExportStoppedError(check.stopping_rows())
+            accounts = self._settings.accounts()
+            content = write_file(
+                check.entries,
+                accounts,
+                self.review().categories.values(),
+                wanted.target,
+                self._writers,
+            )
+            # The settings have no lock. Another request could have changed a name in between.
+            self._check(revision)
+            keys = {one.id: one.reference_key for one in accounts}
+            chosen = [one.account_id for one in check.accounts if one.is_chosen]
+            days = [one.date for one in check.entries]
+            return ExportedFile(
+                file_name(
+                    wanted.target,
+                    keys[chosen[0]] if len(chosen) == 1 else None,
+                    wanted.first_date or min(days),
+                    wanted.last_date or max(days),
+                ),
+                content,
+                len(check.entries),
+                sum(one.to_account_id is not None for one in check.entries),
             )
 
     @property

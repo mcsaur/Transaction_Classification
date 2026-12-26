@@ -819,6 +819,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export
+         * @description Return the file, exactly as the preview with this revision described it.
+         */
+        post: operations["export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quit": {
         parameters: {
             query?: never;
@@ -1282,6 +1302,17 @@ export interface components {
             };
         };
         /**
+         * ChangedNameAnswer
+         * @description A name that is written differently. The budget program could add it as a new one.
+         */
+        ChangedNameAnswer: {
+            kind: components["schemas"]["NameKind"];
+            /** Name */
+            name: string;
+            /** Written */
+            written: string;
+        };
+        /**
          * ChangedRows
          * @description How many rows changed.
          */
@@ -1571,6 +1602,14 @@ export interface components {
             without_category: components["schemas"]["SomeRows"];
             /** Entries Alike */
             entries_alike: number;
+            /** Changed Names */
+            changed_names: components["schemas"]["ChangedNameAnswer"][];
+            /** Changed Notes */
+            changed_notes: number;
+            /** Same Categories */
+            same_categories: components["schemas"]["SameCategoryAnswer"][];
+            /** Accounts Not Writable */
+            accounts_not_writable: string[];
         };
         /**
          * ExportToCheck
@@ -2315,6 +2354,12 @@ export interface components {
             /** Category Id */
             category_id: string | null;
         };
+        /**
+         * NameKind
+         * @description What has the name, in the order of the page. A code never changes its meaning.
+         * @enum {string}
+         */
+        NameKind: "account" | "payee" | "category";
         /**
          * NameNotUsedAnswer
          * @description A name of the bank for which nothing is proposed.
@@ -3159,6 +3204,16 @@ export interface components {
             pairs_as_one: boolean;
         };
         /**
+         * SameCategoryAnswer
+         * @description Different categories that would become one in the budget program.
+         */
+        SameCategoryAnswer: {
+            /** Written */
+            written: string;
+            /** Names */
+            names: string[];
+        };
+        /**
          * SavedMapping
          * @description A saved mapping, with the texts as they are compared.
          */
@@ -3269,7 +3324,7 @@ export interface components {
          * @description Why nothing can be written. A code never changes its meaning.
          * @enum {string}
          */
-        StopReason: "undecided" | "same_number" | "file_not_ready" | "several_accounts" | "nothing_to_export";
+        StopReason: "undecided" | "same_number" | "file_not_ready" | "several_accounts" | "nothing_to_export" | "same_category" | "account_name";
         /**
          * SuggestedKind
          * @description What a layout can suggest as the kind of a new payee. It never chooses a payee.
@@ -3660,7 +3715,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "TRANSFER_NOT_SETTLED" | "NOT_A_TRANSFER" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "TRANSFER_NOT_SETTLED" | "NOT_A_TRANSFER" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "EXPORT_STOPPED" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -6299,6 +6354,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExportAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportToCheck"];
+            };
+        };
+        responses: {
+            /** @description The file. The program keeps no copy */
+            200: {
+                headers: {
+                    /** @description The name of the file */
+                    "Content-Disposition"?: string;
+                    /** @description How many entries are in the file */
+                    "X-TC-Transactions"?: number;
+                    /** @description How many of them are linked transfers */
+                    "X-TC-Transfers"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             /** @description The program refused the request */

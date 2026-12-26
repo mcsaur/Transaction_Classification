@@ -28,6 +28,14 @@ class QifWriter:
                 lines += [*_fields(entry, options), _END]
         return "".join(f"{in_one_line(line)}\r\n" for line in lines).encode("utf-8")
 
+    def as_written(self, text: str) -> str:
+        """Return the text as it is in a line."""
+        return in_one_line(text)
+
+    def can_link_to(self, account: str) -> bool:
+        """Say no if the name has the character that means a transfer."""
+        return not _has_bracket(account)
+
 
 def _fields(entry: FileEntry, options: TargetOptions) -> Iterator[str]:
     yield f"D{write_date(entry.date, options.date_format)}"
@@ -42,8 +50,12 @@ def _fields(entry: FileEntry, options: TargetOptions) -> Iterator[str]:
         yield f"M{entry.note}"
 
 
+def _has_bracket(name: str) -> bool:
+    return "[" in name or "]" in name
+
+
 def _without_brackets(name: str) -> str:
     # The program would book the money to another account, or create one. So better no file at all.
-    if "[" in name or "]" in name:
+    if _has_bracket(name):
         raise ValueError("a name with a square bracket cannot be written in a QIF file")
     return name

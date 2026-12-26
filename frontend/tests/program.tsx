@@ -1428,6 +1428,10 @@ export function exportCheck(changes: Partial<ExportCheck> = {}): ExportCheck {
     losses: [],
     without_category: { rows: 0, row_ids: [] },
     entries_alike: 0,
+    changed_names: [],
+    changed_notes: 0,
+    same_categories: [],
+    accounts_not_writable: [],
     ...changes,
   };
 }

@@ -306,6 +306,34 @@ function Stops({
           </p>
         </Problem>
       )}
+      {check.same_categories.map(({ written, names }) => (
+        <Problem key={written}>
+          <p>
+            These categories are different here, but would have the same name in
+            the file, {written}. Your budget program would take them for one.
+            Rename one of them, here and there.
+          </p>
+          <ul className="list-disc pl-5 break-words">
+            {names.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </Problem>
+      ))}
+      {check.accounts_not_writable.length > 0 && (
+        <Problem>
+          <p>
+            These accounts have a square bracket in their name. The file cannot
+            name them as the other side of a transfer. Rename them, here and in
+            your budget program:
+          </p>
+          <ul className="list-disc pl-5 break-words">
+            {check.accounts_not_writable.map((id) => (
+              <li key={id}>{nameOf(id)}</li>
+            ))}
+          </ul>
+        </Problem>
+      )}
       {check.same_numbers.map((group) => (
         <Problem key={group[0]?.row_ids[0]}>
           <p>

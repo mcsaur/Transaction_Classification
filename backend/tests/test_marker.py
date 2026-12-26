@@ -160,6 +160,13 @@ def use_everything(browser: Browser) -> None:
                 status, shown = browser.send("POST", "/session/export-preview", body, **as_json)
                 assert (status, AMOUNT in shown) == (code, code == 200)
                 assert TEXT not in shown
+            # The file has everything, and only the page gets it. A refusal has nothing.
+            body = json.dumps({"target_profile": "mmex-qif"}).encode()
+            for number, code in ((found["revision"], 200), (found["revision"] + 1, 412)):
+                match = {"If_Match": f'"{number}"'}
+                status, shown = browser.send("POST", "/session/export", body, **as_json, **match)
+                assert status == code
+                assert all((one in shown) == (code == 200) for one in (TEXT, PAYEE, AMOUNT))
             # What is refused about the other side of a transfer names nothing either.
             side = {"row_ids": decision["row_ids"], "action": "write", "other_account_id": TEXT}
             match = {"If_Match": f'"{found["revision"]}"'}

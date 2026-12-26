@@ -2,24 +2,25 @@
 
 from collections.abc import Sequence
 from datetime import date
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from transaction_classification.api.payees import YesOrNo
 from transaction_classification.api.review import MOST_ROWS, Id
-from transaction_classification.api.revisions import revision_out
+from transaction_classification.api.revisions import revision_in, revision_out
 from transaction_classification.api.session import TotalsAnswer
 from transaction_classification.application.bank_rows import Totals
 from transaction_classification.application.export import (
-    Entry,
     ExportCheck,
     ExportChoice,
     Loss,
     StopReason,
     UndecidedReason,
 )
+from transaction_classification.application.export_file import Entry
+from transaction_classification.application.export_names import NameKind
 from transaction_classification.application.session import Session
 from transaction_classification.application.targets import (
     Capabilities,
@@ -121,6 +122,21 @@ class UnreadRows(BaseModel):
     invalid: int
 
 
+class ChangedNameAnswer(BaseModel):
+    """A name that is written differently. The budget program could add it as a new one."""
+
+    kind: NameKind
+    name: str
+    written: str
+
+
+class SameCategoryAnswer(BaseModel):
+    """Different categories that would become one in the budget program."""
+
+    written: str
+    names: list[str]
+
+
 class ExportAnswer(BaseModel):
     """What the export would write, and what stops it."""
 
@@ -144,12 +160,53 @@ class ExportAnswer(BaseModel):
     without_category: SomeRows
     # Entries that a program which compares the content could take for one.
     entries_alike: int
+    # Each name once: accounts, then payees, then categories.
+    changed_names: list[ChangedNameAnswer]
+    # Entries whose note is not exactly the text of the bank.
+    changed_notes: int
+    same_categories: list[SameCategoryAnswer]
+    # Accounts that get a linked transfer, although the file cannot name them.
+    accounts_not_writable: list[str]
+
+
+# For the contract. The file is not JSON, so FastAPI cannot describe it.
+_FILE: dict[int | str, dict[str, Any]] = {
+    200: {
+        "description": "The file. The program keeps no copy",
+        "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+        "headers": {
+            "Content-Disposition": {
+                "description": "The name of the file",
+                "schema": {"type": "string"},
+            },
+            "X-TC-Transactions": {
+                "description": "How many entries are in the file",
+                "schema": {"type": "integer"},
+            },
+            "X-TC-Transfers": {
+                "description": "How many of them are linked transfers",
+                "schema": {"type": "integer"},
+            },
+        },
+    }
+}
 
 
 def export_routes(session: Session, targets: Sequence[TargetProfile]) -> APIRouter:
     """Return the addresses for the export."""
     routes = APIRouter()
     by_key = {one.key: one for one in targets}
+
+    def choice(wanted: ExportToCheck) -> ExportChoice:
+        if (target := by_key.get(wanted.target_profile)) is None:
+            raise TargetNotFoundError
+        return ExportChoice(
+            target,
+            wanted.account_ids,
+            wanted.from_date,
+            wanted.to_date,
+            wanted.leave_out_undecided,
+        )
 
     @routes.get("/target-profiles")
     def list_target_profiles() -> list[TargetAnswer]:
@@ -169,19 +226,23 @@ def export_routes(session: Session, targets: Sequence[TargetProfile]) -> APIRout
     @routes.post("/session/export-preview")
     def preview_export(wanted: ExportToCheck, response: Response) -> ExportAnswer:
         """Say what would be written, and what stops it. Changes and writes nothing."""
-        if (target := by_key.get(wanted.target_profile)) is None:
-            raise TargetNotFoundError
-        found = session.check_export(
-            ExportChoice(
-                target,
-                wanted.account_ids,
-                wanted.from_date,
-                wanted.to_date,
-                wanted.leave_out_undecided,
-            )
-        )
+        found = session.check_export(choice(wanted))
         response.headers["ETag"] = revision_out(found.revision)
         return _answer(found)
+
+    @routes.post("/session/export", response_class=Response, responses=_FILE)
+    def export(wanted: ExportToCheck, if_match: Annotated[str, Header()]) -> Response:
+        """Return the file, exactly as the preview with this revision described it."""
+        file = session.export(choice(wanted), revision_in(if_match))
+        return Response(
+            file.content,
+            media_type="application/octet-stream",
+            headers={
+                "Content-Disposition": f'attachment; filename="{file.name}"',
+                "X-TC-Transactions": str(file.entries),
+                "X-TC-Transfers": str(file.linked_transfers),
+            },
+        )
 
     return routes
 
@@ -221,6 +282,16 @@ def _answer(found: ExportCheck) -> ExportAnswer:
         losses=list(found.losses),
         without_category=_some(found.without_category),
         entries_alike=found.entries_alike,
+        changed_names=[
+            ChangedNameAnswer(kind=one.kind, name=one.name, written=one.written)
+            for one in found.names.changed
+        ],
+        changed_notes=found.names.changed_notes,
+        same_categories=[
+            SameCategoryAnswer(written=one.written, names=list(one.names))
+            for one in found.names.same_categories
+        ],
+        accounts_not_writable=list(found.names.accounts_not_writable),
     )
 
 
