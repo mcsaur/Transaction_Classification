@@ -161,9 +161,35 @@ def test_a_hint_can_be_written_in_any_language(tmp_path: Path) -> None:
     assert load(tmp_path, changed(SECOND, hints={"saved_file": text})).hints.saved_file == text
 
 
+def test_every_shipped_profile_has_import_steps() -> None:
+    for one in SHIPPED.values():
+        assert "copy" in one.hints.import_steps[0]
+        assert len(one.hints.import_steps) >= 3
+    # Without these two, the program would add everything again.
+    assert any("Duplicates" in one for one in SHIPPED["mmex-qif"].hints.import_steps)
+    for key in ("mmex-csv", "general-csv"):
+        assert any("same days twice" in one for one in SHIPPED[key].hints.import_notes)
+
+
+LONGEST = ["x" * 300] * 10
+
+
+@pytest.mark.parametrize("hint", ["import_steps", "import_notes"])
+def test_import_steps_can_be_long(tmp_path: Path, hint: str) -> None:
+    hints = load(tmp_path, changed(SECOND, hints={hint: LONGEST})).hints
+    assert getattr(hints, hint) == tuple(LONGEST)
+
+
+@pytest.mark.parametrize("wrong", [[*LONGEST, "x"], ["x" * 301], [""], ["A\nB"], ["A\u202eB"], "A"])
+@pytest.mark.parametrize("hint", ["import_steps", "import_notes"])
+def test_import_steps_have_the_limits_of_a_hint(tmp_path: Path, hint: str, wrong: object) -> None:
+    with pytest.raises(ProfileFileError, match=f"hints.{hint}"):
+        load(tmp_path, changed(SECOND, hints={hint: wrong}))
+
+
 def test_the_page_gets_the_hints(page: TestClient) -> None:
     found = {one["key"]: one["hints"] for one in page.get("/api/v1/target-profiles").json()}
-    assert found == {key: one.hints.model_dump() for key, one in SHIPPED.items()}
+    assert found == {key: one.hints.model_dump(mode="json") for key, one in SHIPPED.items()}
 
 
 def test_no_version_is_called_tested_without_a_recorded_import() -> None:

@@ -1,14 +1,16 @@
 import { Button } from "@/components/ui/button";
-import type { Target } from "@/lib/api";
-import { isOutdated, type useSaveExport } from "@/lib/export";
+import type { ExportCheck, Target } from "@/lib/api";
+import { isOutdated, targetName, type useSaveExport } from "@/lib/export";
 import { count } from "@/lib/session";
 
 /** The button that saves the file, with what to do before the import. */
 export function SaveFile({
+  check,
   target,
   isBusy,
   onSave,
 }: {
+  check: ExportCheck;
   target: Target;
   isBusy: boolean;
   onSave: () => void;
@@ -18,18 +20,59 @@ export function SaveFile({
       <h2 id="save" className="text-xl font-semibold">
         Save the file
       </h2>
-      {target.format === "qif" && (
-        <p>
-          Create your accounts in your budget program first. New ones would be
-          added as bank accounts.
-        </p>
-      )}
+      <AccountsThere check={check} target={target} />
       <div>
         <Button aria-disabled={isBusy} onClick={onSave}>
           Save the file
         </Button>
       </div>
     </section>
+  );
+}
+
+/** Says which accounts have to be created or renamed in the budget program first. */
+function AccountsThere({
+  check: { accounts_not_in_budget: missing },
+  target,
+}: {
+  check: ExportCheck;
+  target: Target;
+}) {
+  // Other files do not say what kind of account a new one is.
+  const adds =
+    target.format === "qif" ? " New ones would be added as bank accounts." : "";
+  if (missing === null)
+    return adds ? (
+      <p>Create your accounts in your budget program first.{adds}</p>
+    ) : null;
+  if (missing.length === 0)
+    return (
+      <p>
+        Every account in this file is also in the export of your budget that is
+        open.
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-review-background p-3 text-review">
+      <p>
+        The export of your budget that is open does not have{" "}
+        {missing.length === 1 ? "this account" : "these accounts"} with exactly
+        this name:
+      </p>
+      <ul className="list-disc pl-5 break-words">
+        {missing.map(({ written, similar }) => (
+          <li key={written}>
+            {written}
+            {similar !== null &&
+              ` is called ${similar} there. Give it the same name here and there.`}
+          </li>
+        ))}
+      </ul>
+      <p>
+        An account without entries can be missing in that export. Look in your
+        budget program, and create what is not there first.{adds}
+      </p>
+    </div>
   );
 }
 
@@ -45,35 +88,68 @@ export function SavedFile({
     (one) => one.key === variables?.wanted.target_profile,
   );
   return (
-    <div role="status" className="flex flex-col gap-3 text-sm">
-      {isPending && <p>Writing the file …</p>}
-      {error && (
-        <p className="rounded-md bg-review-background p-3 text-review">
-          {isOutdated(error)
-            ? "Something has changed since the check, so no file was saved. The check above is new. Look at it again, then save the file."
-            : "No file was saved. The program may have stopped."}
-        </p>
+    <>
+      <div role="status" className="flex flex-col gap-3 text-sm">
+        {isPending && <p>Writing the file …</p>}
+        {error && (
+          <p className="rounded-md bg-review-background p-3 text-review">
+            {isOutdated(error)
+              ? "Something has changed since the check, so no file was saved. The check above is new. Look at it again, then save the file."
+              : "No file was saved. The program may have stopped."}
+          </p>
+        )}
+        {file && (
+          <div className="flex flex-col gap-2 rounded-md bg-ready-background p-3 text-ready">
+            <p className="break-words">
+              Your browser saves the file as{" "}
+              <strong className="font-medium">{file.name}</strong>.
+            </p>
+            {target?.hints.saved_file && <p>{target.hints.saved_file}</p>}
+            <p>
+              Compare after the import: the file has{" "}
+              {count(file.entries, "entry", "entries")}
+              {file.transfers > 0 &&
+                `, and ${count(file.transfers, "of them is a transfer", "of them are transfers")} between your accounts`}
+              .
+            </p>
+            <p>
+              Delete the file after the import. It contains your transactions,
+              and this program keeps no copy.
+            </p>
+          </div>
+        )}
+      </div>
+      {file && target && <ImportSteps target={target} />}
+    </>
+  );
+}
+
+/** What to do in the budget program. Not read out with the message, because it is long. */
+function ImportSteps({ target }: { target: Target }) {
+  const { import_steps: steps, import_notes: notes } = target.hints;
+  if (steps.length + notes.length === 0) return null;
+  return (
+    <section aria-labelledby="import" className="flex flex-col gap-3 text-sm">
+      <h2 id="import" className="text-xl font-semibold">
+        Import into {targetName(target)}
+      </h2>
+      {steps.length > 0 && (
+        <ol className="flex list-decimal flex-col gap-2 pl-5 break-words">
+          {steps.map((one) => (
+            <li key={one}>{one}</li>
+          ))}
+        </ol>
       )}
-      {file && (
-        <div className="flex flex-col gap-2 rounded-md bg-ready-background p-3 text-ready">
-          <p className="break-words">
-            Your browser saves the file as{" "}
-            <strong className="font-medium">{file.name}</strong>.
-          </p>
-          {target?.hints.saved_file && <p>{target.hints.saved_file}</p>}
-          <p>
-            Compare after the import: the file has{" "}
-            {count(file.entries, "entry", "entries")}
-            {file.transfers > 0 &&
-              `, and ${count(file.transfers, "of them is a transfer", "of them are transfers")} between your accounts`}
-            .
-          </p>
-          <p>
-            Delete the file after the import. It contains your transactions, and
-            this program keeps no copy.
-          </p>
-        </div>
+      {notes.length > 0 && (
+        <>
+          <h3 className="text-base font-semibold">Good to know</h3>
+          <ul className="flex list-disc flex-col gap-2 pl-5 break-words">
+            {notes.map((one) => (
+              <li key={one}>{one}</li>
+            ))}
+          </ul>
+        </>
       )}
-    </div>
+    </section>
   );
 }

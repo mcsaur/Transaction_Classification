@@ -215,6 +215,7 @@ function Choices({
         >
           {check.stopped_by.length === 0 && (
             <SaveFile
+              check={check}
               target={target}
               isBusy={save.isPending || isPlaceholderData}
               onSave={() => {

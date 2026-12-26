@@ -25,6 +25,17 @@
     "duplicates": "none"
   },
   "hints": {
-    "without_category": "Money Manager Ex uses the default category of the payee, or Unknown if there is none."
+    "without_category": "Money Manager Ex uses the default category of the payee, or Unknown if there is none.",
+    "import_steps": [
+      "Make a copy of your database file.",
+      "In Money Manager Ex, open the CSV import, choose the file, and choose the account that it is for.",
+      "Choose these fields in this order: Date, Payee, Amount, Category, Number, Notes.",
+      "Choose the date format YYYY-MM-DD, a comma as delimiter, UTF-8, positive values as deposits, and ignore 1 row from the start. Save all this as a preset for the next time.",
+      "Import, and compare the number of imported entries with the file. Then compare the balance of the account with your bank."
+    ],
+    "import_notes": [
+      "Money Manager Ex does not notice what it already has. Never import the same days twice.",
+      "Entries from before the opening date of the account are rejected."
+    ]
   }
 }

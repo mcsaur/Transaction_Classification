@@ -5287,6 +5287,20 @@
             },
             "type": "array",
             "title": "Accounts Not Writable"
+          },
+          "accounts_not_in_budget": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MissingAccountAnswer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accounts Not In Budget"
           }
         },
         "type": "object",
@@ -5308,7 +5322,8 @@
           "changed_names",
           "changed_notes",
           "same_categories",
-          "accounts_not_writable"
+          "accounts_not_writable",
+          "accounts_not_in_budget"
         ],
         "title": "ExportAnswer",
         "description": "What the export would write, and what stops it."
@@ -5779,6 +5794,28 @@
               }
             ],
             "title": "Saved File"
+          },
+          "import_steps": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Import Steps",
+            "default": []
+          },
+          "import_notes": {
+            "items": {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Import Notes",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -7118,6 +7155,32 @@
         ],
         "title": "MergeInto",
         "description": "The category that stays."
+      },
+      "MissingAccountAnswer": {
+        "properties": {
+          "written": {
+            "type": "string",
+            "title": "Written"
+          },
+          "similar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "written",
+          "similar"
+        ],
+        "title": "MissingAccountAnswer",
+        "description": "An account in the file that is not in the open export of the budget program."
       },
       "MonthAnswer": {
         "properties": {

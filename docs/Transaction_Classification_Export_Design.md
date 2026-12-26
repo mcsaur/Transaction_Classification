@@ -71,9 +71,9 @@ Users can copy a profile and change it (M5-05) on a screen like the mapping scre
 | `account_currency` | Only for QIF. `in_description` writes the currency into the description of the account, for example `D[USD]`. Left out: the file does not say it |
 | `delimiter`, `columns` | Only for CSV. Each column has a `name` for the first row and a `content`: `date`, `account`, `payee`, `amount` or `money_out` and `money_in`, `currency`, `category`, `number`, `note`. Each is used at most once, and a name that could run as a formula is refused |
 
-A profile can also have `hints`, sentences that the page shows as they are. `without_category` says what the program does with an entry that has no category. `saved_file` says what helps with the file after it is saved. So the program itself names no budget program. A hint has at most 300 characters and is shown as plain text: no HTML and no links that can be clicked. A profile with a line break, an invisible character or another space than the normal one in a hint is refused (owner, 2026-12-26). For a profile that did not come with the program, the page will say where the hint comes from, for example "Note from this profile: …" (M5-05).
+A profile can also have `hints`, sentences that the page shows as they are. `without_category` says what the program does with an entry that has no category. `saved_file` says what helps with the file after it is saved. `import_steps` says what to do in the budget program, in this order, and `import_notes` what can surprise the user there; each has at most 10 sentences. They are in the profile and not in a separate text file, so that everything about a program is in one place (owner, 2026-12-26). So the program itself names no budget program. A hint has at most 300 characters and is shown as plain text: no HTML and no links that can be clicked. A profile with a line break, an invisible character or another space than the normal one in a hint is refused (owner, 2026-12-26). For a profile that did not come with the program, the page will say where the hint comes from, for example "Note from this profile: …" (M5-05).
 
-What would contradict itself is refused, so that nothing gets lost without a word: for example a program that compares numbers without a column for them, or a category column for a program that does not read categories. A CSV file cannot contain linked transfers. The text file with the import steps for the user follows in M5-04.
+What would contradict itself is refused, so that nothing gets lost without a word: for example a program that compares numbers without a column for them, or a category column for a program that does not read categories. A CSV file cannot contain linked transfers.
 
 ### 2.2 The export check
 
@@ -102,7 +102,8 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **Every account, payee and category that is written differently** (M5-03) is named by the export check, because the budget program could create a second one. This is about characters that the profile replaces, and about names that could run as a formula. Only names in this file count. It does not stop the export. For categories, the page shows one line for each one to rename, with the number of categories below it.
 - **A profile without a tested version** is shown as "not tested yet".
 - **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again. It never saves by itself.
-- **After saving,** the page names the file and the number of entries and linked transfers to compare after the import, and asks the user to delete the file afterwards. For QIF it says before saving that the accounts have to exist in the budget program, because new ones would be added as bank accounts.
+- **After saving,** the page names the file and the number of entries and linked transfers to compare after the import, and asks the user to delete the file afterwards. For QIF it says before saving that the accounts have to exist in the budget program, because new ones would be added as bank accounts. Below the message, it shows the `import_steps` and `import_notes` of the profile (M5-04).
+- **Accounts are compared with the open export** of the budget program (§6), if there is one and the file names its accounts. The names have to be exactly the same. The page names each account that is not there, and the similar name if only case or spaces are different. It only warns, because an account without entries can be missing in that export (owner, 2026-12-26).
 
 ## 3. Transaction numbers
 
@@ -367,7 +368,7 @@ Sources, read on 2026-12-16: [Actual Budget](https://actualbudget.org/docs/trans
 
 1. Find out what it reads, and how it treats categories, transfers and duplicates.
 2. Copy the closest target profile and adjust it.
-3. Write the import steps for the user.
+3. Write the import steps for the user, as `import_steps` in the profile.
 4. Import an invented test file into a fresh copy of the program, then an overlapping one.
 5. Record version, counts, balances and anything unusual. Only then is the version listed in `tested_versions`.
 

@@ -4,7 +4,7 @@ It writes nothing. What the budget program can do comes only from its target pro
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -171,13 +171,17 @@ def check_export(
     files: Sequence[FileInExport],
     wanted: ExportChoice,
     writer: FileWriter,
+    budget_accounts: Collection[str] | None = None,
 ) -> ExportCheck:
     """Return what the export would write. numbers has the number of each open row, by its ID.
 
     The writer is the one for the format of the target. It only says what it makes of the names.
+    budget_accounts are the names in the open export of the budget program, if there is one.
     Raise AccountNotFoundError if a chosen account does not exist.
     """
-    return _Check(review, numbers, transfers, accounts, files, wanted, writer).result()
+    return _Check(
+        review, numbers, transfers, accounts, files, wanted, writer, budget_accounts
+    ).result()
 
 
 class _Check:
@@ -190,6 +194,7 @@ class _Check:
         files: Sequence[FileInExport],
         wanted: ExportChoice,
         writer: FileWriter,
+        budget_accounts: Collection[str] | None,
     ) -> None:
         self._review = review
         self._numbers = numbers
@@ -197,6 +202,7 @@ class _Check:
         self._files = files
         self._wanted = wanted
         self._writer = writer
+        self._budget_accounts = budget_accounts
         can = wanted.target.capabilities
         self._links = can.linked_transfers is LinkedTransfers.SAME_CURRENCY
         self._transfers = {row_id: one for one in transfers for row_id in one.row_ids}
@@ -216,6 +222,7 @@ class _Check:
             self._review.categories,
             self._wanted.target,
             self._writer,
+            self._budget_accounts,
         )
         undecided: defaultdict[UndecidedReason, list[str]] = defaultdict(list)
         for row in rows[_Part.UNDECIDED]:

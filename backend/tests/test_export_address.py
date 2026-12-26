@@ -3,6 +3,7 @@
 All rows, names and budget programs are invented.
 """
 
+import csv
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -32,6 +33,7 @@ from transaction_classification.application.targets import TargetProfile
 
 from .test_decisions import decide, row
 from .test_export import LINKS, NO_LINKS, ONE_ACCOUNT, SESSION, SHIPPED, preview
+from .test_history import EXPORTS, open_history
 from .test_review import add_category, find, revision
 from .test_targets import SECOND, changed, load
 from .test_transfer_decisions import MOVE_IN, MOVE_OUT, open_file, open_pair, settled
@@ -571,3 +573,70 @@ def test_nothing_of_the_file_is_in_its_text_for_errors(
     )
     assert "SHOP" not in shown
     assert "Food" not in shown
+
+
+# --- Accounts that the open export of the budget does not have
+
+
+def missing(page: TestClient, target: str = "mmex-qif", **wanted: object) -> object:
+    return preview(page, target, **wanted)["accounts_not_in_budget"]
+
+
+def open_budget(page: TestClient, *names: str) -> None:
+    """Open an invented export with one entry for each of these accounts."""
+    lines = (EXPORTS / "mmex-csv-export.csv").read_text(encoding="utf-8").splitlines()
+    column = lines[0].split(",").index("Account")
+    rows = []
+    for number, name in enumerate(names):
+        cells = next(csv.reader([lines[1]]))
+        cells[0], cells[column] = str(number + 1), name
+        rows.append(",".join(f'"{one}"' for one in cells))
+    answer = open_history(page, "\n".join([lines[0], *rows]).encode())
+    assert (answer.status_code, answer.json()["layout_key"]) == (201, "mmex-csv-export")
+
+
+def test_accounts_that_the_budget_does_not_have(page: TestClient, accounts: Ids) -> None:
+    open_file(page, accounts["chequing"], (9, "SHOP", "-1.00"))
+    open_pair(page, accounts)
+    settled(page, "pair", MOVE_OUT, MOVE_IN)
+    confirm(page, "SHOP", add_category(page, "Food/Out"))
+    names = {one["id"]: one["name"] for one in page.get("/api/v1/accounts").json()}
+    chequing, savings = names[accounts["chequing"]], names[accounts["savings"]]
+    # Without an export there is nothing to compare.
+    assert missing(page) is None
+
+    open_budget(page, chequing.upper(), "Another account")
+    # Also the one that is only the other side of a transfer.
+    assert missing(page, account_ids=[accounts["chequing"]]) == [
+        {"written": chequing, "similar": chequing.upper()},
+        {"written": savings, "similar": None},
+    ]
+    assert missing(page, "general-csv") == missing(page)
+    # This file does not name the account of an entry.
+    assert missing(page, "mmex-csv", account_ids=[accounts["chequing"]]) is None
+    # It only warns.
+    assert preview(page)["stopped_by"] == []
+    assert export(page).status_code == 200
+
+
+def test_every_account_is_in_the_budget(page: TestClient, accounts: Ids) -> None:
+    confirm_one = add_category(page, "Food/Out")
+    open_file(page, accounts["chequing"], (9, "SHOP", "-1.00"))
+    confirm(page, "SHOP", confirm_one)
+    old = revision(page)
+    name = next(
+        one["name"]
+        for one in page.get("/api/v1/accounts").json()
+        if one["id"] == accounts["chequing"]
+    )
+    open_budget(page, name)
+    assert missing(page) == []
+    # What the page showed before was another answer.
+    assert export(page, revision=old).status_code == 412
+
+
+def test_an_export_without_a_layout_is_not_compared(page: TestClient, accounts: Ids) -> None:
+    open_file(page, accounts["chequing"], (9, "SHOP", "-1.00"))
+    answer = open_history(page, b"What,Is,This\n1,2,3\n")
+    assert answer.json()["layout_key"] is None
+    assert missing(page) is None

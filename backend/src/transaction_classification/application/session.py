@@ -46,6 +46,7 @@ from transaction_classification.application.history import (
     HistoryLayout,
     HistoryWithoutLayoutError,
     NameKey,
+    account_names,
     name_key,
     read_history,
 )
@@ -438,7 +439,15 @@ class Session:
                 files,
                 wanted,
                 self._writers[wanted.target.format],
+                self._budget_accounts(),
             )
+
+    def _budget_accounts(self) -> tuple[str, ...] | None:
+        """Return the accounts in the open export of the budget program, if it can be read."""
+        file = self._history
+        if file is None or file.layout is None or file.source is None:
+            return None
+        return account_names(file.source, file.layout)
 
     def export(self, wanted: ExportChoice, revision: int) -> ExportedFile:
         """Check again and return the file. Nothing is kept or changed.

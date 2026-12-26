@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+First part of M5-04: the import steps. The security tests for real files and the checklists follow.
+
+- New: after saving, the page shows what to do in the budget program, step by step, and what can surprise the user there. The sentences are `import_steps` and `import_notes` in the target profile, not a separate text file as planned before.
+- New: if an export of the budget is open, the page Export names the accounts in the file that it does not have, and similar names. This only warns.
+- Corrected in MMEX Integration §4: a transfer without a payee is written with the name of the other account.
+- Decided: the whole month in the browser (Testing Strategy §7) belongs to M7-02.
+
 Last part of M5-03: saving the file on the page Export. M5-03 is done; next is M5-04, the import steps and the first recorded import.
 
 - New: the button "Save the file". Afterwards the page says how many entries and transfers to compare after the import, and asks to delete the file. If something has changed since the check, it checks again and does not save by itself.

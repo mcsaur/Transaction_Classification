@@ -141,6 +141,14 @@ class SameCategoryAnswer(BaseModel):
     names: list[str]
 
 
+class MissingAccountAnswer(BaseModel):
+    """An account in the file that is not in the open export of the budget program."""
+
+    written: str
+    # The name there, if only case or spaces are different.
+    similar: str | None
+
+
 class ExportAnswer(BaseModel):
     """What the export would write, and what stops it."""
 
@@ -171,6 +179,9 @@ class ExportAnswer(BaseModel):
     same_categories: list[SameCategoryAnswer]
     # Accounts that get a linked transfer, although the file cannot name them.
     accounts_not_writable: list[str]
+    # Does not stop the export: an account without entries can be missing there. None: nothing
+    # to compare, because no such export is open or the file names no accounts.
+    accounts_not_in_budget: list[MissingAccountAnswer] | None
 
 
 # For the contract. The file is not JSON, so FastAPI cannot describe it.
@@ -297,6 +308,11 @@ def _answer(found: ExportCheck) -> ExportAnswer:
             for one in found.names.same_categories
         ],
         accounts_not_writable=list(found.names.accounts_not_writable),
+        accounts_not_in_budget=(
+            None
+            if (missing := found.names.accounts_not_in_budget) is None
+            else [MissingAccountAnswer(written=one.written, similar=one.similar) for one in missing]
+        ),
     )
 
 

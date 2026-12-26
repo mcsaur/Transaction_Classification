@@ -612,6 +612,8 @@ describe("saving the file", () => {
     program.onSave = () => new Response("EXAMPLE");
     await userEvent.click(button());
     expect(await screen.findByText(/^No file was saved/)).toBeVisible();
+    // Without a file there is nothing to import.
+    expect(screen.queryByRole("region", { name: /^Import into/ })).toBe(null);
     expect(saved).toEqual([]);
   });
 
@@ -667,6 +669,71 @@ describe("saving the file", () => {
     expect(await screen.findByText("An example hint.")).toBeVisible();
   });
 
+  test("shows the import steps in their order, only after saving", async () => {
+    await open();
+    const name = "Import into Full Budget (QIF)";
+    expect(screen.queryByRole("region", { name })).toBe(null);
+    await userEvent.click(button());
+    const steps = await screen.findByRole("region", { name });
+    const [first, second] = within(steps).getAllByRole("list");
+    expect(first?.tagName).toBe("OL");
+    expect(first).toHaveTextContent(/^Copy the example.Import the example.$/);
+    expect(second).toHaveTextContent("An example surprise.");
+    // Long, so it is not read out with the message.
+    expect(steps.closest("[role=status]")).toBe(null);
+
+    // They belong to the saved file, not to what is chosen later.
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Budget program" }),
+      "simple-csv",
+    );
+    expect(screen.getByRole("region", { name })).toBeVisible();
+  });
+
+  test("shows no steps if the profile has none", async () => {
+    await open();
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Budget program" }),
+      "simple-csv",
+    );
+    await waitFor(() => {
+      expect(button()).toHaveAttribute("aria-disabled", "false");
+    });
+    await userEvent.click(button());
+    await screen.findByText("An example hint.");
+    expect(screen.queryByRole("region", { name: /^Import into/ })).toBe(null);
+  });
+
+  test("names the accounts that the open budget does not have", async () => {
+    await open({
+      accounts_not_in_budget: [
+        { written: "Example Savings", similar: null },
+        { written: "Example Card", similar: "example card" },
+      ],
+    });
+    const save = region("Save the file");
+    expect(save).toHaveTextContent("does not have these accounts");
+    expect(
+      within(save)
+        .getAllByRole("listitem")
+        .map((one) => one.textContent),
+    ).toEqual([
+      "Example Savings",
+      "Example Card is called example card there. Give it the same name here and there.",
+    ]);
+    expect(save).toHaveTextContent("New ones would be added as bank accounts.");
+    // It only warns.
+    expect(button()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  test("says that every account is there", async () => {
+    await open({ accounts_not_in_budget: [] });
+    expect(region("Save the file")).toHaveTextContent(
+      "Every account in this file is also in the export of your budget that is open.",
+    );
+    expect(screen.queryByText(/^Create your accounts/)).toBe(null);
+  });
+
   test("says what the program does without a category", async () => {
     await open({ without_category: { rows: 2, row_ids: ["1", "2"] } });
     expect(screen.getByText(/written without a category/).textContent).toBe(
@@ -677,13 +744,18 @@ describe("saving the file", () => {
   test("shows a hint only as plain text, never as HTML or a link", async () => {
     const hint =
       'See <a href="https://example.com">this</a> https://example.com';
-    const hints = { without_category: hint, saved_file: hint };
+    const hints = {
+      without_category: hint,
+      saved_file: hint,
+      import_steps: [hint],
+      import_notes: [hint],
+    };
     program.targets = program.targets.map((one) => ({ ...one, hints }));
     await open({ without_category: { rows: 2, row_ids: ["1", "2"] } });
     await userEvent.click(button());
     await screen.findByText("example.qif");
 
-    expect(screen.getByText(hint)).toBeVisible();
+    expect(screen.getAllByText(hint)).toHaveLength(3);
     expect(screen.getByText(/written without a category/)).toHaveTextContent(
       hint,
     );

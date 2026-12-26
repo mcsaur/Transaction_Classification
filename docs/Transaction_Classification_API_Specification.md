@@ -280,6 +280,7 @@ This is the body of both addresses. Without `account_ids`, all accounts with ope
 | `changed_notes` | How many entries have a note that is not exactly the text of the bank |
 | `same_categories` | Groups of categories that would have the same name in the file, with the `names` here and the name as `written`. Capitals do not count. If the categories above them would become one, only those are named. Stops the export |
 | `accounts_not_writable` | Accounts that get a linked transfer, although the file cannot name them, because of a square bracket in QIF. Stops the export |
+| `accounts_not_in_budget` | Accounts in the file that are not in the open export of the budget program (`/session/history`), each with the name as `written` and the `similar` name there, if only case or spaces are different. `null` if no such export with a layout is open, or if the file names no accounts. Does not stop the export |
 
 Lists of rows have the number of `rows` and the first 200 `row_ids`, as many as `POST /session/rows` takes at once.
 

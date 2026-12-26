@@ -149,6 +149,10 @@ class Hints(Strict):
     without_category: Hint | None = None
     # What helps with the file after it is saved.
     saved_file: Hint | None = None
+    # What to do in the budget program, in this order.
+    import_steps: Annotated[tuple[Hint, ...], Field(max_length=10)] = ()
+    # What can surprise the user during the import or later.
+    import_notes: Annotated[tuple[Hint, ...], Field(max_length=10)] = ()
 
 
 class Capabilities(Strict):

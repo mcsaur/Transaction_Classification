@@ -55,7 +55,7 @@ D[USD]
 !Type:Bank
 D2026-12-08
 T-200.00
-PTransfer to Example US Savings
+PExample US Savings
 NTC1-276J6QRVUMLUHB3N
 L[Example US Savings]
 MEXAMPLE FUNDS TRANSFER DB
@@ -80,7 +80,7 @@ MEXAMPLE PETS #100
 
 ### 4.1 Rules that follow from how MMEX reads QIF
 
-- **Account names must match MMEX exactly.** An unknown name creates a new account. The program compares names with an MMEX export when one is open, and reminds the user otherwise.
+- **Account names must match MMEX exactly.** An unknown name creates a new account. The page Export compares the names with an MMEX export when one is open, and reminds the user otherwise.
 - Unknown payees and categories are created too.
 - **A transfer within one currency is written once,** in the section of the account the money leaves. MMEX fills in the other side.
 - A linked transfer between currencies would have to be written twice with the same date, number, payee and note (P1).
@@ -90,7 +90,7 @@ MEXAMPLE PETS #100
 
 ### 4.2 Importing in MMEX
 
-The page shows these steps after every export:
+The page shows these steps after every export. The texts are in the target profile `mmex-qif` (`import_steps` and `import_notes`):
 
 1. Make a copy of the database.
 2. Open the QIF import and choose the file. Leave **Account** unticked, so that the names in the file are used.

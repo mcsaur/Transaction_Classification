@@ -1612,6 +1612,8 @@ export interface components {
             same_categories: components["schemas"]["SameCategoryAnswer"][];
             /** Accounts Not Writable */
             accounts_not_writable: string[];
+            /** Accounts Not In Budget */
+            accounts_not_in_budget: components["schemas"]["MissingAccountAnswer"][] | null;
         };
         /**
          * ExportToCheck
@@ -1777,6 +1779,16 @@ export interface components {
             without_category?: string | null;
             /** Saved File */
             saved_file?: string | null;
+            /**
+             * Import Steps
+             * @default []
+             */
+            import_steps: string[];
+            /**
+             * Import Notes
+             * @default []
+             */
+            import_notes: string[];
         };
         /**
          * HistoryAccountAnswer
@@ -2332,6 +2344,16 @@ export interface components {
         MergeInto: {
             /** Into Id */
             into_id: string;
+        };
+        /**
+         * MissingAccountAnswer
+         * @description An account in the file that is not in the open export of the budget program.
+         */
+        MissingAccountAnswer: {
+            /** Written */
+            written: string;
+            /** Similar */
+            similar: string | null;
         };
         /**
          * MonthAnswer
