@@ -3,6 +3,7 @@
 All rows, names and budget programs are invented.
 """
 
+import csv
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -21,6 +22,7 @@ from transaction_classification.application.export import (
 )
 from transaction_classification.application.export_file import Entry, write_file
 from transaction_classification.application.export_names import (
+    BudgetExport,
     ChangedName,
     NameKind,
     SameCategory,
@@ -28,10 +30,11 @@ from transaction_classification.application.export_names import (
 )
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import OldRevisionError
-from transaction_classification.application.targets import TargetProfile
+from transaction_classification.application.targets import AccountNames, TargetProfile
 
 from .test_decisions import decide, row
 from .test_export import LINKS, NO_LINKS, ONE_ACCOUNT, SESSION, SHIPPED, preview
+from .test_history import EXPORTS, open_history
 from .test_review import add_category, find, revision
 from .test_targets import SECOND, changed, load
 from .test_transfer_decisions import MOVE_IN, MOVE_OUT, open_file, open_pair, settled
@@ -376,22 +379,24 @@ def test_the_names_of_a_transfer(page: TestClient, session: Session, accounts: I
     )
 
 
+TRANSFER = Entry(
+    row_ids=("1",),
+    account_id="a",
+    date=date(2026, 12, 8),
+    amount=Decimal("-1.00"),
+    currency_code="CAD",
+    number="TC1-EXAMPLE",
+    payee="Shop",
+    category_id=None,
+    original_text="SHOP",
+    to_account_id="b",
+)
+
+
 def test_every_account_name_in_a_qif_file_is_compared() -> None:
     """No page can save such a name, but the check does not rely on it."""
-    entry = Entry(
-        row_ids=("1",),
-        account_id="a",
-        date=date(2026, 12, 8),
-        amount=Decimal("-1.00"),
-        currency_code="CAD",
-        number="TC1-EXAMPLE",
-        payee="Shop",
-        category_id=None,
-        original_text="SHOP",
-        to_account_id="b",
-    )
     accounts = {"a": "Main\tone", "b": "Other\tone"}
-    found = check_names([entry], accounts, {}, LINKS, WRITERS[LINKS.format])
+    found = check_names([TRANSFER], accounts, {}, LINKS, WRITERS[LINKS.format])
     assert [(one.kind, one.written) for one in found.changed] == [
         (NameKind.ACCOUNT, "Main one"),
         (NameKind.ACCOUNT, "Other one"),
@@ -550,6 +555,66 @@ def test_the_account_that_the_money_leaves_can_have_a_bracket(
     assert "NMain [old]\r\n" in export(page).content.decode("utf-8")
 
 
+def test_two_accounts_that_become_one_stop_the_export(
+    page: TestClient, session: Session, accounts: Ids
+) -> None:
+    """The second one is only the other side of a transfer."""
+    open_file(page, accounts["chequing"], (8, MOVE_OUT, "-200.00"))
+    names = {one["id"]: one["name"] for one in page.get("/api/v1/accounts").json()}
+    other = new_account(page, names[accounts["chequing"]].upper())
+    settled(page, "write", MOVE_OUT, other_account_id=other)
+
+    found = preview(page)
+    assert found["stopped_by"] == ["same_account"]
+    assert set(found["same_accounts"][0]) == {accounts["chequing"], other}
+    assert len(found["same_accounts"]) == 1
+    # Both accounts have to be renamed, not certain rows changed.
+    assert stopped(export(page)) == []
+    # This program counts capitals.
+    exact = check(session, with_names(LINKS, AccountNames.EXACT))
+    assert (exact.stopped_by, exact.names.same_accounts) == ((), ())
+
+
+def with_names(target: TargetProfile, names: AccountNames) -> TargetProfile:
+    capabilities = target.capabilities.model_copy(update={"account_names": names})
+    return target.model_copy(update={"capabilities": capabilities})
+
+
+@pytest.mark.parametrize("target", ["mmex-qif", "general-csv", "mmex-csv"])
+def test_two_accounts_with_entries_that_become_one(
+    page: TestClient, accounts: Ids, target: str
+) -> None:
+    names = {one["id"]: one["name"] for one in page.get("/api/v1/accounts").json()}
+    other = new_account(page, names[accounts["chequing"]].upper())
+    category = add_category(page, "Food")
+    for account_id, shop in ((accounts["chequing"], "SHOP"), (other, "MARKET")):
+        open_file(page, account_id, (9, shop, "-1.00"))
+        confirm(page, shop, category)
+    stops = {"mmex-qif": ["same_account"], "general-csv": [], "mmex-csv": ["several_accounts"]}
+    assert preview(page, target)["stopped_by"] == stops[target]
+    # With only one of them in the file, there is nothing to mix.
+    assert preview(page, target, account_ids=[other])["stopped_by"] == []
+
+
+def test_only_a_to_z_makes_two_accounts_one() -> None:
+    def same(*names: str) -> tuple[tuple[str, ...], ...]:
+        accounts = dict(zip("ab", names, strict=True))
+        qif = SHIPPED["mmex-qif"]
+        return check_names([TRANSFER], accounts, {}, qif, WRITERS[qif.format]).same_accounts
+
+    assert same("Épargne", "ÉPARGNE") == (("b", "a"),)
+    assert same("Épargne", "épargne") == ()
+    # What the file has counts, not what is saved here.
+    assert same("Main\tone", "Main one") == (("a", "b"),)
+
+
+def test_a_file_without_accounts_can_have_any_names() -> None:
+    accounts = {"a": "Savings", "b": "SAVINGS"}
+    one_account = with_names(SHIPPED["mmex-csv"], AccountNames.ANY_CASE_A_TO_Z)
+    writer = WRITERS[one_account.format]
+    assert check_names([TRANSFER], accounts, {}, one_account, writer).same_accounts == ()
+
+
 # --- Every included program
 
 
@@ -571,3 +636,109 @@ def test_nothing_of_the_file_is_in_its_text_for_errors(
     )
     assert "SHOP" not in shown
     assert "Food" not in shown
+
+
+# --- Accounts that the open export of the budget does not have
+
+
+def missing(page: TestClient, target: str = "mmex-qif", **wanted: object) -> object:
+    """Return the accounts that the open export does not have, or None without a comparison."""
+    found = preview(page, target, **wanted)["accounts_not_in_budget"]
+    if found is None:
+        return None
+    assert found["layout_name"] == "Money Manager Ex"
+    return found["accounts"]
+
+
+def open_budget(page: TestClient, *names: str) -> None:
+    """Open an invented export with one entry for each of these accounts."""
+    lines = (EXPORTS / "mmex-csv-export.csv").read_text(encoding="utf-8").splitlines()
+    column = lines[0].split(",").index("Account")
+    rows = []
+    for number, name in enumerate(names):
+        cells = next(csv.reader([lines[1]]))
+        cells[0], cells[column] = str(number + 1), name
+        rows.append(",".join(f'"{one}"' for one in cells))
+    answer = open_history(page, "\n".join([lines[0], *rows]).encode())
+    assert (answer.status_code, answer.json()["layout_key"]) == (201, "mmex-csv-export")
+
+
+def test_accounts_that_the_budget_does_not_have(page: TestClient, accounts: Ids) -> None:
+    open_file(page, accounts["chequing"], (9, "SHOP", "-1.00"))
+    open_pair(page, accounts)
+    settled(page, "pair", MOVE_OUT, MOVE_IN)
+    confirm(page, "SHOP", add_category(page, "Food/Out"))
+    names = {one["id"]: one["name"] for one in page.get("/api/v1/accounts").json()}
+    chequing, savings = names[accounts["chequing"]], names[accounts["savings"]]
+    # Without an export there is nothing to compare.
+    assert missing(page) is None
+
+    open_budget(page, chequing.upper(), "Another account")
+    # Also the one that is only the other side of a transfer. Capitals do not count there.
+    assert missing(page, account_ids=[accounts["chequing"]]) == [
+        {"written": savings, "similar": None}
+    ]
+    # Other programs may count them.
+    assert missing(page, "general-csv") == [
+        {"written": chequing, "similar": chequing.upper()},
+        {"written": savings, "similar": None},
+    ]
+    # This file does not name the account of an entry.
+    assert missing(page, "mmex-csv", account_ids=[accounts["chequing"]]) is None
+    # It only warns.
+    assert preview(page)["stopped_by"] == []
+    assert export(page).status_code == 200
+
+
+def test_every_account_is_in_the_budget(page: TestClient, accounts: Ids) -> None:
+    confirm_one = add_category(page, "Food/Out")
+    open_file(page, accounts["chequing"], (9, "SHOP", "-1.00"))
+    confirm(page, "SHOP", confirm_one)
+    old = revision(page)
+    name = next(
+        one["name"]
+        for one in page.get("/api/v1/accounts").json()
+        if one["id"] == accounts["chequing"]
+    )
+    open_budget(page, name)
+    assert missing(page) == []
+    # What the page showed before was another answer.
+    assert export(page, revision=old).status_code == 412
+
+
+def not_in_budget(
+    target: TargetProfile, here: tuple[str, str], there: tuple[str, ...]
+) -> list[tuple[str, str | None]]:
+    """Compare a transfer between these two accounts with these names in the budget."""
+    budget = BudgetExport("Example", there)
+    accounts = dict(zip("ab", here, strict=True))
+    found = check_names([TRANSFER], accounts, {}, target, WRITERS[target.format], budget)
+    assert found.accounts_not_in_budget is not None
+    return [(one.written, one.similar) for one in found.accounts_not_in_budget.accounts]
+
+
+@pytest.mark.parametrize(
+    ("there", "any_case", "exact"),
+    [
+        ("Épargne A", [], []),
+        ("ÉPARGNE a", [], [("Épargne A", "ÉPARGNE a")]),
+        # Only A to Z, so this is another account there too.
+        ("épargne A", [("Épargne A", "épargne A")], [("Épargne A", "épargne A")]),
+        ("Épargne  A", [("Épargne A", "Épargne  A")], [("Épargne A", "Épargne  A")]),
+        ("Épargne", [("Épargne A", None)], [("Épargne A", None)]),
+    ],
+)
+def test_the_profile_says_whether_capitals_count(
+    there: str, any_case: list[tuple[str, str]], exact: list[tuple[str, str]]
+) -> None:
+    strict = with_names(LINKS, AccountNames.EXACT)
+    here, budget = ("Épargne A", "Other"), (there, "Other")
+    assert not_in_budget(SHIPPED["mmex-qif"], here, budget) == any_case
+    assert not_in_budget(strict, here, budget) == exact
+
+
+def test_an_export_without_a_layout_is_not_compared(page: TestClient, accounts: Ids) -> None:
+    open_file(page, accounts["chequing"], (9, "SHOP", "-1.00"))
+    answer = open_history(page, b"What,Is,This\n1,2,3\n")
+    assert answer.json()["layout_key"] is None
+    assert missing(page) is None

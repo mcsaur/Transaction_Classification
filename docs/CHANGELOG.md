@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+First part of M5-04: the import steps. The security tests for real files and the checklists follow.
+
+- New: after saving, the page shows what to do in the budget program, step by step, and what can surprise the user there. The sentences are `import_steps` and `import_notes` in the target profile, not a separate text file as planned before.
+- New: if an export of the budget is open, the page Export names the accounts in the file that it does not have, and similar names. This only warns.
+- New in target profiles: `account_names` says whether capitals count in the names of accounts. For Money Manager Ex they do not, for the letters A to Z. Corrected in MMEX Integration §4.1, which said that the names must match exactly.
+- New: two accounts that would become one in the budget program stop the export, for example `Savings` and `SAVINGS` for Money Manager Ex. The page names both.
+- The page says which export the accounts were compared with.
+- The steps for Money Manager Ex say which two checkboxes stay unticked, and every profile says that comparing balances needs a right opening balance.
+- Corrected in MMEX Integration §4: a transfer without a payee is written with the name of the other account.
+- Decided: the whole month in the browser (Testing Strategy §7) belongs to M7-02.
+
 Last part of M5-03: saving the file on the page Export. M5-03 is done; next is M5-04, the import steps and the first recorded import.
 
 - New: the button "Save the file". Afterwards the page says how many entries and transfers to compare after the import, and asks to delete the file. If something has changed since the check, it checks again and does not save by itself.

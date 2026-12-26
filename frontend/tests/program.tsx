@@ -1374,8 +1374,14 @@ export function exampleTargets(): Target[] {
         categories: false,
         linked_transfers: "none",
         duplicates: "none",
+        account_names: "exact",
       },
-      hints: { without_category: null, saved_file: "An example hint." },
+      hints: {
+        without_category: null,
+        saved_file: "An example hint.",
+        import_steps: [],
+        import_notes: [],
+      },
     },
     {
       key: "full-qif",
@@ -1387,8 +1393,14 @@ export function exampleTargets(): Target[] {
         categories: true,
         linked_transfers: "same_currency",
         duplicates: "by_number",
+        account_names: "any_case_a_to_z",
       },
-      hints: { without_category: "It uses Unknown.", saved_file: null },
+      hints: {
+        without_category: "It uses Unknown.",
+        saved_file: null,
+        import_steps: ["Copy the example.", "Import the example."],
+        import_notes: ["An example surprise."],
+      },
     },
   ];
 }
@@ -1455,7 +1467,9 @@ export function exportCheck(changes: Partial<ExportCheck> = {}): ExportCheck {
     changed_names: [],
     changed_notes: 0,
     same_categories: [],
+    same_accounts: [],
     accounts_not_writable: [],
+    accounts_not_in_budget: null,
     ...changes,
   };
 }

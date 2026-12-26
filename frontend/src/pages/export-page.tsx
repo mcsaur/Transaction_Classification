@@ -215,6 +215,7 @@ function Choices({
         >
           {check.stopped_by.length === 0 && (
             <SaveFile
+              check={check}
               target={target}
               isBusy={save.isPending || isPlaceholderData}
               onSave={() => {
@@ -338,6 +339,20 @@ function Stops({
           <ul className="list-disc pl-5 break-words">
             {names.map((name) => (
               <li key={name}>{name}</li>
+            ))}
+          </ul>
+        </Problem>
+      ))}
+      {check.same_accounts.map((ids) => (
+        <Problem key={ids.join()}>
+          <p>
+            These accounts are different here, but your budget program would
+            take them for one and mix their entries. Rename one of them, here
+            and in your budget program:
+          </p>
+          <ul className="list-disc pl-5 break-words">
+            {ids.map((id) => (
+              <li key={id}>{nameOf(id)}</li>
             ))}
           </ul>
         </Problem>

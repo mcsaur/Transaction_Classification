@@ -608,8 +608,9 @@ def test_the_budget_programs_are_listed(page: TestClient) -> None:
             "categories": True,
             "linked_transfers": "same_currency",
             "duplicates": "by_number",
+            "account_names": "any_case_a_to_z",
         },
-        "hints": {"without_category": None, "saved_file": None},
+        "hints": SHIPPED["mmex-qif"].hints.model_dump(mode="json"),
     }
 
 

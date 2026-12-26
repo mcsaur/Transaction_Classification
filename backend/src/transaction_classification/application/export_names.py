@@ -1,9 +1,10 @@
 """Finds the names that a budget program would get in another way (Export Design, section 2.2)."""
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from string import ascii_lowercase, ascii_uppercase
 
 from transaction_classification.application.categories import Category
 from transaction_classification.application.export_file import (
@@ -11,13 +12,17 @@ from transaction_classification.application.export_file import (
     FileWriter,
     category_text,
 )
+from transaction_classification.application.history import account_key
 from transaction_classification.application.targets import (
+    AccountNames,
     CategoryStyle,
     Content,
     FileFormat,
     TargetProfile,
 )
 from transaction_classification.core.cleanup import simple_text
+
+_LOWER_A_TO_Z = str.maketrans(ascii_uppercase, ascii_lowercase)
 
 
 class NameKind(StrEnum):
@@ -49,6 +54,33 @@ class SameCategory:
 
 
 @dataclass(frozen=True)
+class BudgetExport:
+    """The open export of a budget program, as far as the names need it."""
+
+    layout_name: str = field(repr=False)
+    accounts: tuple[str, ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
+class MissingAccount:
+    """An account in the file that is not in the open export of the budget program."""
+
+    # As the file has it.
+    written: str = field(repr=False)
+    # The name there, if only case or spaces are different.
+    similar: str | None = field(repr=False)
+
+
+@dataclass(frozen=True)
+class MissingAccounts:
+    """The accounts that are not in the open export. Empty: every account is there."""
+
+    # The layout of that export, to say what was compared.
+    layout_name: str = field(repr=False)
+    accounts: tuple[MissingAccount, ...]
+
+
+@dataclass(frozen=True)
 class NameCheck:
     """What the file does to the names in it."""
 
@@ -57,9 +89,14 @@ class NameCheck:
     # Entries whose note is not exactly the text of the bank.
     changed_notes: int
     same_categories: tuple[SameCategory, ...]
+    # Accounts that the program would take for one, as groups of IDs.
+    same_accounts: tuple[tuple[str, ...], ...]
     # Accounts that get a linked transfer, although the file cannot name them.
     accounts_not_writable: tuple[str, ...]
     rows_to_them: tuple[str, ...]
+    # Does not stop the export: an account without entries can be missing there. None: nothing
+    # to compare, because no such export is open or the file names no accounts.
+    accounts_not_in_budget: MissingAccounts | None
 
 
 def check_names(
@@ -68,8 +105,12 @@ def check_names(
     categories: Mapping[str, Category],
     target: TargetProfile,
     writer: FileWriter,
+    budget: BudgetExport | None = None,
 ) -> NameCheck:
-    """Compare every name with what the writer makes of it. accounts has the names by ID."""
+    """Compare every name with what the writer makes of it. accounts has the names by ID.
+
+    budget is the open export of the budget program, if there is one.
+    """
     in_file = _Categories(entries, categories, target.options.category_style, writer)
     names = {
         (kind, name): writer.as_written(name) for kind, name in _names(entries, accounts, target)
@@ -93,24 +134,75 @@ def check_names(
             for one in entries
         ),
         same_categories=in_file.same(),
+        same_accounts=_same_accounts(entries, accounts, target, writer),
         accounts_not_writable=tuple(dict.fromkeys(str(one.to_account_id) for one in to_them)),
         rows_to_them=tuple(row_id for one in to_them for row_id in one.row_ids),
+        accounts_not_in_budget=(
+            MissingAccounts(
+                budget.layout_name,
+                _not_in_budget(
+                    {writer.as_written(accounts[one_id]) for one_id in _account_ids(entries)},
+                    budget.accounts,
+                    target.capabilities.account_names,
+                ),
+            )
+            if budget is not None and _names_accounts(target)
+            else None
+        ),
     )
+
+
+def _not_in_budget(
+    written: Collection[str], budget_accounts: Collection[str], names: AccountNames
+) -> tuple[MissingAccount, ...]:
+    there = {_as_program_sees(name, names) for name in budget_accounts}
+    similar = {account_key(name): name for name in budget_accounts}
+    missing = sorted(
+        (name for name in written if _as_program_sees(name, names) not in there), key=simple_text
+    )
+    return tuple(MissingAccount(name, similar.get(account_key(name))) for name in missing)
+
+
+def _same_accounts(
+    entries: Iterable[Entry], accounts: Mapping[str, str], target: TargetProfile, writer: FileWriter
+) -> tuple[tuple[str, ...], ...]:
+    """Return the groups of accounts that would become one in the budget program."""
+    if not _names_accounts(target):
+        return ()
+    groups: defaultdict[str, list[str]] = defaultdict(list)
+    for one_id in sorted(set(_account_ids(entries)), key=lambda one_id: accounts[one_id]):
+        written = writer.as_written(accounts[one_id])
+        groups[_as_program_sees(written, target.capabilities.account_names)].append(one_id)
+    return tuple(tuple(ids) for ids in groups.values() if len(ids) > 1)
+
+
+def _as_program_sees(name: str, names: AccountNames) -> str:
+    """Return the same text for all names that are one account for the program."""
+    return name.translate(_LOWER_A_TO_Z) if names is AccountNames.ANY_CASE_A_TO_Z else name
+
+
+def _names_accounts(target: TargetProfile) -> bool:
+    """Say whether the file says which account an entry is in."""
+    columns = target.options.columns or ()
+    return target.format is FileFormat.QIF or any(one.content is Content.ACCOUNT for one in columns)
+
+
+def _account_ids(entries: Iterable[Entry]) -> Iterable[str]:
+    """Return every account that such a file names, also the other side of a transfer."""
+    for one in entries:
+        yield one.account_id
+        if one.to_account_id is not None:
+            yield one.to_account_id
 
 
 def _names(
     entries: Iterable[Entry], accounts: Mapping[str, str], target: TargetProfile
 ) -> Iterable[tuple[NameKind, str]]:
-    columns = target.options.columns or ()
-    has_accounts = target.format is FileFormat.QIF or any(
-        one.content is Content.ACCOUNT for one in columns
-    )
     for one in entries:
         yield NameKind.ACCOUNT if one.payee_is_account else NameKind.PAYEE, one.payee
-        if has_accounts:
-            yield NameKind.ACCOUNT, accounts[one.account_id]
-            if one.to_account_id is not None:
-                yield NameKind.ACCOUNT, accounts[one.to_account_id]
+    if _names_accounts(target):
+        for one_id in _account_ids(entries):
+            yield NameKind.ACCOUNT, accounts[one_id]
 
 
 class _Categories:

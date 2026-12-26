@@ -264,7 +264,7 @@ This is the body of both addresses. Without `account_ids`, all accounts with ope
 
 | Field | Meaning |
 |---|---|
-| `stopped_by` | Empty: the file can be written. Otherwise `undecided`, `same_number`, `file_not_ready`, `several_accounts` (the program takes one account from each file), `nothing_to_export`, `same_category` or `account_name` |
+| `stopped_by` | Empty: the file can be written. Otherwise `undecided`, `same_number`, `file_not_ready`, `several_accounts` (the program takes one account from each file), `nothing_to_export`, `same_category`, `same_account` or `account_name` |
 | `entries`, `linked_transfers` | How many entries would be written, and how many of them are linked transfers |
 | `accounts` | For each account the totals of what is `written`, `undecided`, `left_out` and `before_changeover`, each with its `total`. A linked transfer counts in both accounts. `is_chosen` is false for an account that only gets such a transfer |
 | `undecided` | For each `reason` (`needs_review`, `marked_unknown`, `transfer`) the rows. They are listed also with `leave_out_undecided` |
@@ -279,7 +279,9 @@ This is the body of both addresses. Without `account_ids`, all accounts with ope
 | `changed_names` | Each name in the file that is written differently, once, with its `kind` (`account`, `payee` or `category`), `name` and `written`. Of the categories only those to rename: one that changes just because of the category above it is not listed, but counted in `below` of that one. Does not stop the export |
 | `changed_notes` | How many entries have a note that is not exactly the text of the bank |
 | `same_categories` | Groups of categories that would have the same name in the file, with the `names` here and the name as `written`. Capitals do not count. If the categories above them would become one, only those are named. Stops the export |
+| `same_accounts` | Groups of accounts, as IDs, that the budget program would take for one by the `account_names` of its profile. Also those that are only the other side of a linked transfer. Always empty if the file names no accounts. Stops the export |
 | `accounts_not_writable` | Accounts that get a linked transfer, although the file cannot name them, because of a square bracket in QIF. Stops the export |
+| `accounts_not_in_budget` | Accounts in the file that are not in the open export of the budget program (`/session/history`): the `layout_name` of that export, and `accounts`, each with the name as `written` and the `similar` name there, if only case or spaces are different. `accounts` is empty if every account is there. The profile says whether capitals count (`account_names`). `null` if no such export with a layout is open, or if the file names no accounts. Does not stop the export |
 
 Lists of rows have the number of `rows` and the first 200 `row_ids`, as many as `POST /session/rows` takes at once.
 

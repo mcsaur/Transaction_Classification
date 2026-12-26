@@ -27,6 +27,15 @@
     "duplicates": "none"
   },
   "hints": {
-    "saved_file": "To open the file in Excel with correct accents, use Data > From Text/CSV."
+    "saved_file": "To open the file in Excel with correct accents, use Data > From Text/CSV.",
+    "import_steps": [
+      "Make a copy of your budget, if your program can do that.",
+      "Open the CSV import of your budget program, and say which column is which. The first line has their names.",
+      "Choose the date format YYYY-MM-DD. Negative amounts are money out.",
+      "Import, and compare the number of entries with the file. Then compare each balance with your bank. This works only if the opening balance in your budget is right."
+    ],
+    "import_notes": [
+      "Many programs do not notice what they already have. Never import the same days twice."
+    ]
   }
 }

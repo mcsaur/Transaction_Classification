@@ -251,7 +251,14 @@ def read_history(file: SourceFile, layout: HistoryLayout, accounts: Sequence[Acc
     )
 
 
-def _account_key(name: str) -> str:
+def account_names(file: SourceFile, layout: HistoryLayout) -> tuple[str, ...]:
+    """Return the name of every account with a row, also of those that are not known here."""
+    reader = _RowReader(layout, file.rows)
+    return tuple(dict.fromkeys(name for one in file.rows if (name := reader.account(one))))
+
+
+def account_key(name: str) -> str:
+    """Return the name without differences in case and spaces."""
     return " ".join(comparable(name).split())
 
 
@@ -261,10 +268,10 @@ class _Accounts:
         self._exact = {one.name: one for one in usable}
         self._similar: dict[str, list[Account]] = {}
         for one in usable:
-            self._similar.setdefault(_account_key(one.name), []).append(one)
+            self._similar.setdefault(account_key(one.name), []).append(one)
 
     def find(self, name: str) -> Account | None:
-        similar = self._similar.get(_account_key(name), [])
+        similar = self._similar.get(account_key(name), [])
         return self._exact.get(name) or (similar[0] if len(similar) == 1 else None)
 
 
@@ -293,7 +300,7 @@ class _RowReader:
         self._decimal_character = layout.decimal_character
         self._places = {name: layout.position(Column(name=name)) for name in columns.names()}
         # Also accounts that are not known here: the other side of a transfer can be one.
-        self._account_keys = {_account_key(name) for one in rows if (name := self.account(one))}
+        self._account_keys = {account_key(name) for one in rows if (name := self.account(one))}
         self._transfer_starts = [simple_text(one) for one in columns.payee.transfer_starts]
 
     def account(self, source: SourceRow) -> str:
@@ -354,7 +361,7 @@ class _RowReader:
         kind = self._columns.entry_type
         if kind is not None:
             return self._value(source, kind) in kind.transfer
-        if _account_key(payee) in self._account_keys:
+        if account_key(payee) in self._account_keys:
             return True
         name = simple_text(payee)
         return any(starts_with_words(name, one) for one in self._transfer_starts)

@@ -155,7 +155,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M5-01 | Transfers between own accounts, in four parts: 1. the rules and the numbers (**done**), 2. decisions in the session and the API, with undo (**done**), 3. the review shows a pair as one line and asks about the others (**done**), 4. the same changeover date for all accounts (**done**). A row that the user filed under Transfer:Friends is never paired as one, with a test (owner, 2026-12-24). See the notes below | FIN-21, FIN-24, FIN-34 |
 | M5-02 | **Done.** Target profiles, export check and choice of dates, in three parts: 1. the target profiles, with `mmex-qif`, `mmex-csv` and `general-csv` (**done**), 2. the export check in the program and the API (**done**), 3. the page Export (**done**). See the notes below | TGT-01, 03, 05; TGT-02 and TGT-04 for the entries; FIN-12, 32, 33 (stopping the export); API-07 for the check |
 | M5-03 | **Done.** QIF and CSV writers, and saving the file, in three parts: 1. the writers (**done**), 2. the export in the program and the API, with the names that change (**done**), 3. saving on the page (**done**). See the notes below | FIN-23, 25; SEC-07; TGT-02, TGT-04 and API-07 for the written files. The export check notices if two categories get the same name in the file, for example `A/B` and `A-B` when a slash becomes a hyphen, names both and stops the export |
-| M5-04 | Import steps in the page, and a recorded MMEX test of the real output. Afterwards, "It has not been tested with real imports yet" is removed from the README | Testing Strategy §8 |
+| M5-04 | Import steps in the page, and a recorded MMEX test of the real output, in three parts: 1. the import steps, and the accounts that the open budget does not have (**done**), 2. SEC-01 and SEC-09 for the running program, invented files for two overlapping months and two checklists, 3. the recorded import. See the notes below. Afterwards, "It has not been tested with real imports yet" is removed from the README | Testing Strategy §8 |
 | M5-05 | Copy a target profile and change it, with a preview, and choose the preferred one (owner, 2026-12-25). After M5-04, so that the first real import does not wait for it, but needed for version 1.0 | FR-043; the general CSV of FR-015; DB-03 for the new table. A profile with another separator than a comma is safe from formulas too, also if a spreadsheet splits its lines at commas, with a test. Until then, no such profile comes with the program. For a profile that did not come with the program, the page says where a hint comes from, for example "Note from this profile: …", with a test (owner, 2026-12-26) |
 
 **Notes for M5-02** (owner, 2026-12-25). The rules are in Export Design §2.2.
@@ -191,6 +191,14 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - Tests: each of these beginnings in each text column, read back as a spreadsheet would, and next to them a negative amount that is still a number. Also that the export check names a changed name.
 - **The status in the README** is updated in the pull request for M5-03 (part 3, **done**). It says what works then, and nothing more, for example: "Status: in development, not released yet. It opens bank files, recognizes payees, suggests categories, lets you review every row and writes a file for your budget program. It has not been tested with real imports yet, and there is no installer." The rest of the README is checked for other sentences that are out of date.
 
+**Notes for M5-04** (owner, 2026-12-26).
+
+- **The import steps are sentences in the target profile** (Export Design §2.1). Missing accounts only warn (part 1, **done**). Two accounts that would become one in the budget program stop the export (Export Design §2.2, **done**).
+- **Two checklists in docs,** as steps to tick (part 2). *A, invented import,* into a new, empty MMEX database: accounts in CAD and USD, a linked transfer, a refund, a payment to a person, a category that MMEX does not know yet, and a second export that overlaps the first. Each step says how many entries are imported and skipped, and the balance of each account. *B, real import,* into a copy of the database: how to make the copy, the settings in the import window, and what to compare with the bank afterwards. Both say that "Account" and "Use account number instead of account name" stay unticked, and that comparing balances needs a right opening balance (MMEX Integration §4.2). The accounts are created before the import, because MMEX gives a new one the opening balance 0 and the current day as its opening date.
+- **SEC-09** gets a test of the running program, and one invented session that the owner does with the network switched off (part 2).
+- **`tested_versions`** gets the version after the invented import. The sentence in the README is removed only after the real one. Only QIF is tested; `mmex-csv` stays "not tested yet".
+- The owner reports only counts, balances of invented accounts and the MMEX version, never real rows.
+
 **Before real bank files are used:** SEC-01 to 07 and SEC-09 pass, and the first import goes into a copy of the database.
 
 ## 8. M6 — Rules
@@ -206,7 +214,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M7-01 | Installation for Windows, with notes for macOS and Linux | Someone else installs it from the instructions and runs the demo |
-| M7-02 | Full test run, accessibility, speed and offline check | Testing Strategy §11; results published |
+| M7-02 | Full test run with a whole month in the browser (Testing Strategy §7), accessibility, speed and offline check | Testing Strategy §11; results published |
 | M7-03 | User guide, demo files, screenshots, release notes. The guide says to start each download at least one full day before the last one ended (Export Design §3) | Uses invented data only |
 
 ## 10. Later

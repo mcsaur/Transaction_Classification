@@ -12,7 +12,11 @@ from enum import StrEnum
 
 from transaction_classification.application.bank_rows import Totals, add_amounts
 from transaction_classification.application.export_file import Entry, FileWriter
-from transaction_classification.application.export_names import NameCheck, check_names
+from transaction_classification.application.export_names import (
+    BudgetExport,
+    NameCheck,
+    check_names,
+)
 from transaction_classification.application.review import Review, ReviewRow
 from transaction_classification.application.settings import (
     Account,
@@ -42,6 +46,8 @@ class StopReason(StrEnum):
     NOTHING_TO_EXPORT = "nothing_to_export"
     # Two categories would become one in the budget program.
     SAME_CATEGORY = "same_category"
+    # Two accounts would become one in the budget program.
+    SAME_ACCOUNT = "same_account"
     # The file cannot say which account gets the money.
     ACCOUNT_NAME = "account_name"
 
@@ -171,13 +177,15 @@ def check_export(
     files: Sequence[FileInExport],
     wanted: ExportChoice,
     writer: FileWriter,
+    budget: BudgetExport | None = None,
 ) -> ExportCheck:
     """Return what the export would write. numbers has the number of each open row, by its ID.
 
     The writer is the one for the format of the target. It only says what it makes of the names.
+    budget is the open export of the budget program, if there is one.
     Raise AccountNotFoundError if a chosen account does not exist.
     """
-    return _Check(review, numbers, transfers, accounts, files, wanted, writer).result()
+    return _Check(review, numbers, transfers, accounts, files, wanted, writer, budget).result()
 
 
 class _Check:
@@ -190,6 +198,7 @@ class _Check:
         files: Sequence[FileInExport],
         wanted: ExportChoice,
         writer: FileWriter,
+        budget: BudgetExport | None,
     ) -> None:
         self._review = review
         self._numbers = numbers
@@ -197,6 +206,7 @@ class _Check:
         self._files = files
         self._wanted = wanted
         self._writer = writer
+        self._budget = budget
         can = wanted.target.capabilities
         self._links = can.linked_transfers is LinkedTransfers.SAME_CURRENCY
         self._transfers = {row_id: one for one in transfers for row_id in one.row_ids}
@@ -216,6 +226,7 @@ class _Check:
             self._review.categories,
             self._wanted.target,
             self._writer,
+            self._budget,
         )
         undecided: defaultdict[UndecidedReason, list[str]] = defaultdict(list)
         for row in rows[_Part.UNDECIDED]:
@@ -362,6 +373,7 @@ class _Check:
             # Undecided rows say more about the reason.
             StopReason.NOTHING_TO_EXPORT: not has_entries and not undecided_stop,
             StopReason.SAME_CATEGORY: bool(names.same_categories),
+            StopReason.SAME_ACCOUNT: bool(names.same_accounts),
             StopReason.ACCOUNT_NAME: bool(names.accounts_not_writable),
         }
         return tuple(reason for reason, stops in applies.items() if stops)

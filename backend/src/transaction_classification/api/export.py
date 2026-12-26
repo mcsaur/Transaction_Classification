@@ -141,6 +141,22 @@ class SameCategoryAnswer(BaseModel):
     names: list[str]
 
 
+class MissingAccountAnswer(BaseModel):
+    """An account in the file that is not in the open export of the budget program."""
+
+    written: str
+    # The name there, if only case or spaces are different.
+    similar: str | None
+
+
+class MissingAccountsAnswer(BaseModel):
+    """The accounts that are not in the open export. Empty: every account is there."""
+
+    # The layout of that export, to say what was compared.
+    layout_name: str
+    accounts: list[MissingAccountAnswer]
+
+
 class ExportAnswer(BaseModel):
     """What the export would write, and what stops it."""
 
@@ -169,8 +185,13 @@ class ExportAnswer(BaseModel):
     # Entries whose note is not exactly the text of the bank.
     changed_notes: int
     same_categories: list[SameCategoryAnswer]
+    # Accounts that the budget program would take for one, as groups of IDs.
+    same_accounts: list[list[str]]
     # Accounts that get a linked transfer, although the file cannot name them.
     accounts_not_writable: list[str]
+    # Does not stop the export: an account without entries can be missing there. None: nothing
+    # to compare, because no such export is open or the file names no accounts.
+    accounts_not_in_budget: MissingAccountsAnswer | None
 
 
 # For the contract. The file is not JSON, so FastAPI cannot describe it.
@@ -296,7 +317,19 @@ def _answer(found: ExportCheck) -> ExportAnswer:
             SameCategoryAnswer(written=one.written, names=list(one.names))
             for one in found.names.same_categories
         ],
+        same_accounts=[list(ids) for ids in found.names.same_accounts],
         accounts_not_writable=list(found.names.accounts_not_writable),
+        accounts_not_in_budget=(
+            None
+            if (missing := found.names.accounts_not_in_budget) is None
+            else MissingAccountsAnswer(
+                layout_name=missing.layout_name,
+                accounts=[
+                    MissingAccountAnswer(written=one.written, similar=one.similar)
+                    for one in missing.accounts
+                ],
+            )
+        ),
     )
 
 
