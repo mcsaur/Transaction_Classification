@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+First part of M5-02: target profiles. Nothing uses them yet; the export check and its page follow.
+
+- New: the profiles `mmex-qif`, `mmex-csv` and `general-csv` describe what a budget program expects of a file. A profile with unknown fields, with code, with a format without a writer or with a contradiction is refused. No version is called tested.
+- Changed (Export Design §2): `category_style` has no `levels`, because categories always have two here. `import_steps` follows in M5-04, and `linked_transfers` cannot be `all` yet.
+- Decided (OD-40; FR-015 changed): undecided rows are never written. The user can export without them. New section Export Design §2.2 with the rules of the export check.
+- New: notes for M5-03 about texts that a spreadsheet could run as a formula.
+- Changed: M5-05 is new, for copying and changing a target profile. The profiles moved from M5-03 to M5-02. The number of issues in the roadmap is right again.
+
 Last part of M5-01: the same changeover date for all accounts. M5-01 is done; next is M5-02.
 
 - New: when the user sets a changeover date for an account, the page offers it for the others. It says what changes for each one, also how many open rows will not be exported. Only accounts without a date are selected at first.

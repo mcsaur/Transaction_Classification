@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "key": "general-csv",
+  "program": "Other programs",
+  "tested_versions": [],
+  "format": "csv",
+  "options": {
+    "date_format": "YYYY-MM-DD",
+    "accounts_per_file": "many",
+    "category_style": { "separator": ":" },
+    "note": "original_text",
+    "delimiter": ",",
+    "columns": [
+      { "name": "Date", "content": "date" },
+      { "name": "Account", "content": "account" },
+      { "name": "Payee", "content": "payee" },
+      { "name": "Amount", "content": "amount" },
+      { "name": "Currency", "content": "currency" },
+      { "name": "Category", "content": "category" },
+      { "name": "Number", "content": "number" },
+      { "name": "Notes", "content": "note" }
+    ]
+  },
+  "capabilities": {
+    "categories": true,
+    "linked_transfers": "none",
+    "duplicates": "none"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "key": "mmex-csv",
+  "program": "Money Manager Ex",
+  "tested_versions": [],
+  "format": "csv",
+  "options": {
+    "date_format": "YYYY-MM-DD",
+    "accounts_per_file": "one",
+    "category_style": { "separator": ":" },
+    "note": "original_text",
+    "delimiter": ",",
+    "columns": [
+      { "name": "Date", "content": "date" },
+      { "name": "Payee", "content": "payee" },
+      { "name": "Amount", "content": "amount" },
+      { "name": "Category", "content": "category" },
+      { "name": "Number", "content": "number" },
+      { "name": "Notes", "content": "note" }
+    ]
+  },
+  "capabilities": {
+    "categories": true,
+    "linked_transfers": "none",
+    "duplicates": "none"
+  }
+}

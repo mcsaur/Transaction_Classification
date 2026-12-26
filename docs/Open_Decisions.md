@@ -61,8 +61,8 @@ Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner ap
 | OD-29 | The category list is accepted as a starting point. It can change when there is more data | Owner, 2026-12-16 |
 | OD-30 | Refunds return to the original category | Owner, 2026-12-16 |
 | OD-23 | Type when no pattern fits: money out is spending for both banks. Money in is income for Simplii and stays unknown for USAA. In six months of real rows the patterns covered all USAA money in except checks deposited by phone, which are asked about anyway (OD-37) | Owner, 2026-12-21 |
-
 | OD-33 | Looking up an unknown store: a button opens a web search with only the store name, and nothing is ever looked up automatically. The user sees the search words first and can change them. No button for people, for payees that are asked about each time, or for rows whose layout suggests a person. The search opens in a new tab without a referrer, and the program itself sends nothing to the internet (Engine Design §8.3, [Security](Transaction_Classification_Security_and_Privacy_Design.md) §5.1). An offline list of known brands stays planned for P1, and a choice of the search engine for P2 | Owner, 2026-12-25 |
+| OD-40 | Undecided rows are never written. They are rows that need review, rows marked as unknown, and transfers that wait or are only proposed. The user decides them, or exports without them after seeing their number and total per account, and that the balance in the budget differs from the bank until they are exported. Otherwise a program that skips known numbers would never take the category later, and a waiting transfer could arrive twice. A row that the user wants in the budget anyway gets a category, for example one under Unallocated. FR-015 changed with it; before, the user could also have such rows written | Owner, 2026-12-25 |
 
 ## 6. Final design review, 2026-12-16
 

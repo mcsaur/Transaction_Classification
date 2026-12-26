@@ -48,7 +48,7 @@ Addresses outside `/api/v1/` are opened by a person, so their errors are a plain
 | 403 | Wrong Host, Origin or missing change header |
 | 404 | Unknown address, or unknown record, file or row, also one that is closed already |
 | 405 | The address exists, but not with this method |
-| 409 | Not possible now, for example an export with unresolved rows, or a name that another account has |
+| 409 | Not possible now, for example an export with undecided rows, or a name that another account has |
 | 412, 428 | Old or missing revision |
 | 413 | File or session too large |
 | 422 | Understood but not valid |
@@ -183,7 +183,7 @@ Filled in means that confirming the row without changes takes the type and the c
 |---|---|
 | `confirm` | Accept the shown payee, type and category |
 | `correct` | Set at least one of them and confirm. The others stay as shown. `payee` is an existing `id` or a `name` that is only for these rows and never saved |
-| `unknown` | Leave undecided on purpose; blocks the export unless unresolved rows are allowed |
+| `unknown` | Leave undecided on purpose; stops the export unless the user exports without undecided rows (§3.2) |
 | `leave_out` | Do not export |
 | `put_back` | Undo `leave_out`. The row goes back to review |
 
@@ -253,11 +253,11 @@ Each of `others` has `row_id`, `account_id`, `date` and `original_text`. While `
   "account_ids": ["…", "…"],
   "from_date": null,
   "to_date": null,
-  "include_unresolved": false
+  "leave_out_undecided": false
 }
 ```
 
-`target_profile` is the key of any installed profile; the first ones are `mmex-qif`, `mmex-csv` and `general-csv`. Dates are optional and never reach before the changeover date. A profile that allows one account per file accepts one account. The preview lists what the target cannot keep, such as categories or linked transfers. The answer is the file with `Content-Disposition: attachment` and the headers `X-TC-Transactions` and `X-TC-Transfers` with the counts to compare after the import. The program keeps no copy. The same session can be exported again; the numbers stay the same.
+`target_profile` is the key of any installed profile; the first ones are `mmex-qif`, `mmex-csv` and `general-csv`. Undecided rows are never written. With `leave_out_undecided`, the export goes on without them (Export Design §2.2, OD-40). `POST /session/export` needs `If-Match` with the revision of the preview, so the file is always what the user has checked. Dates are optional and never reach before the changeover date. A profile that allows one account per file accepts one account. The preview lists what the target cannot keep, such as categories or linked transfers. The answer is the file with `Content-Disposition: attachment` and the headers `X-TC-Transactions` and `X-TC-Transfers` with the counts to compare after the import. The program keeps no copy. The same session can be exported again; the numbers stay the same.
 
 ### 3.3 Learning from an existing budget
 
@@ -286,7 +286,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | `/accounts/{id}/try-bank` | POST | Says what another bank name means for the texts of the old bank. Saves nothing (§4.1) |
 | `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program, and those of the other kind |
 | `/history-layouts`, `/history-layouts/{key}` | GET, POST, PATCH | The same for exports of budget programs (Import Profiles §7.1) |
-| `/target-profiles` | GET, POST | A change creates a new version; built-in ones are copied first |
+| `/target-profiles` | GET, POST | `GET` lists the profiles that come with the program (M5-02). `POST` follows in M5-05: a change creates a new version; built-in ones are copied first |
 | `/categories`, `/categories/{id}` | GET, POST, PATCH, DELETE | Rules in §4.3. `POST /categories/{id}/merge` gives everything that uses the category another one, and deletes it |
 | `/starter-categories` | GET, POST | The list that comes with the program. `POST` saves it, only if there are no categories (`CATEGORIES_EXIST`) |
 | `/payees`, `/payees/{id}` | GET, POST, PATCH, DELETE | Rules in §4.2. Each payee has its texts in `aliases`; `POST` can save them together with the payee, all or nothing |
@@ -296,7 +296,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | `/payee-defaults/{id}/bring-back` | POST | Saves a deleted choice again. Rules in §4.5 |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | The user's categories for those of the banks. Rules in §4.4 |
-| `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
+| `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5-05. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
 After a change that can affect open rows, the session gets a new revision. See "State and revision" in §3.
