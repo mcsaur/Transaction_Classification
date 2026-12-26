@@ -134,7 +134,9 @@ export function ReviewRowItem({
           </li>
           <li>
             {decision
-              ? `Payee: ${decision.payee.name}${decision.payee.id === null ? " (only for this row)" : ""}.`
+              ? decision.payee
+                ? `Payee: ${decision.payee.name}${decision.payee.id === null ? " (only for this row)" : ""}.`
+                : "No payee: a transfer between your accounts needs none."
               : row.payee && describePayee(row.payee)}
             {row.asks_each_time && " You are asked about this payee each time."}
           </li>

@@ -34,7 +34,13 @@ def local_settings(tmp_path_factory: pytest.TempPathFactory) -> UserSettings:
 
 
 @pytest.fixture
-def page(tmp_path: Path, local_settings: UserSettings) -> TestClient:
+def session(local_settings: UserSettings) -> Session:
+    """The session behind the page."""
+    return new_session(local_settings)
+
+
+@pytest.fixture
+def page(tmp_path: Path, local_settings: UserSettings, session: Session) -> TestClient:
     """A page that the program opened."""
     (tmp_path / "index.html").touch()
     access = Access("127.0.0.1", 50123)
@@ -42,7 +48,7 @@ def page(tmp_path: Path, local_settings: UserSettings) -> TestClient:
         tmp_path,
         access,
         local_settings,
-        new_session(local_settings),
+        session,
         lambda: None,
         load_starter_categories(PACKS_FOLDER),
     )

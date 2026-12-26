@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M5-01: decisions about transfers between own accounts, in the session and the API. The page follows.
+
+- New: the review finds the other side of each transfer. Both sides of a pair are confirmed, left out, put back and undone together. The category Transfer:Own Accounts is filled in, also if the user renamed it.
+- New: the user can pair or separate two rows, name the other account and wait for its file, write a transfer with one side, or say that the other account is not in this program.
+- Changed: a row that looks like a transfer is not ready before its other side is known, also with an "always" choice.
+- New: each settled transfer has its number, once. Money out that is written alone keeps its number when the other side is opened later, so the page will warn only for money in. The export uses the numbers in M5-02.
+- New in the API: `POST /session/transfers`, `transfer` and `can_be_transfer` for each row, a filter and counts, the reason `own_transfer`, and the codes `TRANSFER_NOT_SETTLED` and `NOT_A_TRANSFER`. It replaces two addresses that were planned but never built. `decision.payee` and `decision.category` can be `null`.
+
 First part of M5-01: the rules for transfers between own accounts. Nothing uses them yet; decisions and the page follow.
 
 - New: the program can find the two sides of a transfer, propose a pair if it is not certain, and say which rows wait for their other side. Cash, rebates of machine fees and payments to people never wait. Equal transfers get different numbers.

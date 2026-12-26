@@ -50,6 +50,8 @@ class CategoryReason(StrEnum):
     SAME_PURCHASE = "same_purchase"
     # For a refund: what the user chose for purchases from this payee.
     PURCHASE_CHOICE = "purchase_choice"
+    # The other side of the row is in another own account.
+    OWN_TRANSFER = "own_transfer"
     # The rows with these reasons have no suggested category.
     SEVERAL_PURCHASES = "several_purchases"
     SEVERAL_POSSIBLE = "several_possible"

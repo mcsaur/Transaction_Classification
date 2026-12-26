@@ -24,8 +24,8 @@ from transaction_classification.application.decisions import (
     Decisions,
     NothingToUndoError,
     Place,
+    RowNotCompleteError,
     RowNotFoundError,
-    decide,
 )
 from transaction_classification.application.history import (
     History,
@@ -94,6 +94,11 @@ from transaction_classification.application.row_payees import (
     try_text,
 )
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
+from transaction_classification.application.transfers import (
+    NumberedTransfer,
+    TransferAction,
+    Transfers,
+)
 from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.numbers import row_number
@@ -362,16 +367,23 @@ class Session:
             # than this answer, and a decision based on it is refused.
             revision = self._current()
             if self._review is None or self._review.revision != revision:
-                self._review = review(
+                payees, accounts = self._settings.payees(), self._settings.accounts()
+                found = review(
                     revision,
                     self._open_rows(),
-                    self._settings.payees(),
-                    self._settings.accounts(),
+                    payees,
+                    accounts,
                     self._settings.categories(),
                     self._settings.bank_categories().mappings,
                     self._settings.payee_defaults(),
                 )
+                self._review = Transfers(accounts, payees).add_to(found)
             return self._review
+
+    def numbered_transfers(self) -> tuple[NumberedTransfer, ...]:
+        """Return each settled transfer once, with its number."""
+        with self._lock:
+            return self._transfers().numbered(self.review())
 
     @property
     def undo_steps(self) -> int:
@@ -387,25 +399,24 @@ class Session:
         revision: int,
         remember: Remember | None = None,
     ) -> Done:
-        """Decide about rows as one step: all of them or none.
+        """Decide about rows as one step: all of them or none. Both sides of a pair go together.
 
         With remember, also save it as an "always" choice for the payee. If that is not possible,
         nothing is decided. Raise RowNotFoundError, OldRevisionError, or the errors of
-        decisions.decide(), choice_to_save() and Settings.remember().
+        Transfers.decide_rows(), choice_to_save() and Settings.remember().
         """
         with self._lock:
-            self._check(revision)
-            review = self.review()
+            review, chosen = self._rows_to_decide(row_ids, revision)
             rows: dict[str, ReviewRow] = {one.id: one for one in review.rows}
             places = {row_id: place for place, row_id in self._row_ids.items()}
-            if not rows.keys() >= set(row_ids):
-                raise RowNotFoundError
-            new = {places[one]: decide(review, rows[one], action, correction) for one in row_ids}
+            decided = self._transfers().decide_rows(review, chosen, action, correction)
             wanted = None
             if remember is not None:
+                if any((one := decided[i]).payee_id is one.payee_name is None for i in row_ids):
+                    raise RowNotCompleteError
                 wanted = choice_to_save(
                     # In the order of the list, not in the one in which the user selected them.
-                    [(row, new[places[row.id]]) for row in review.rows if row.id in set(row_ids)],
+                    [(row, decided[row.id]) for row in review.rows if row.id in set(row_ids)],
                     remember,
                     self._settings.payees(),
                     self._settings.accounts(),
@@ -414,10 +425,9 @@ class Session:
             saved = None if wanted is None else self._settings.remember(wanted)
             if saved:
                 payee_id = saved.choice.payee_id
-                new = {
-                    place: replace(one, payee_id=payee_id, payee_name=None)
-                    for place, one in new.items()
-                }
+                for row_id in row_ids:  # not for the other side of a pair
+                    decided[row_id] = replace(decided[row_id], payee_id=payee_id, payee_name=None)
+            new = {places[row_id]: one for row_id, one in decided.items()}
             changed = self._decisions.add(new, saved)
             if changed:
                 self._decided()
@@ -434,6 +444,40 @@ class Session:
                 became_ready=became_ready,
                 refunds_back=self._refunds_back(review),
             )
+
+    def settle_transfers(
+        self,
+        row_ids: Sequence[str],
+        action: TransferAction,
+        other_account_id: str | None,
+        revision: int,
+    ) -> Done:
+        """Keep what the user says about the other side of rows, as one step.
+
+        Raise RowNotFoundError, OldRevisionError, or the errors of Transfers.settle().
+        """
+        with self._lock:
+            review, chosen = self._rows_to_decide(row_ids, revision)
+            places = {row_id: place for place, row_id in self._row_ids.items()}
+            decided = self._transfers().settle(review, chosen, action, other_account_id)
+            self._check(revision)  # the settings can have changed since then
+            changed = self._decisions.add({places[one]: new for one, new in decided.items()})
+            if changed:
+                self._decided()
+            return Done(self._current(), changed, self._decisions.steps)
+
+    def _rows_to_decide(
+        self, row_ids: Sequence[str], revision: int
+    ) -> tuple[Review, list[ReviewRow]]:
+        self._check(revision)
+        review = self.review()
+        rows: dict[str, ReviewRow] = {one.id: one for one in review.rows}
+        if not rows.keys() >= set(row_ids):
+            raise RowNotFoundError
+        return review, [rows[one] for one in dict.fromkeys(row_ids)]
+
+    def _transfers(self) -> Transfers:
+        return Transfers(self._settings.accounts(), self._settings.payees())
 
     def _refunds_back(self, before: Review) -> int:
         """Count the refunds that were ready and are not any more, because of a purchase."""
@@ -452,6 +496,8 @@ class Session:
             self._check(revision)
             before = self.review()
             places = self._decisions.undo()
+            broken = self._decisions.end_broken_pairs(self._row_ids)
+            places = tuple(dict.fromkeys((*places, *broken)))
             self._decided()
             decisions = [self._decisions.of(place) for place in places]
             returned = sum(bool(one and one.returned_because) for one in decisions)
@@ -1085,13 +1131,25 @@ class Session:
         self._review = None
 
     def _own_decisions(self) -> Counter[str]:
-        """Count for each file the decided rows that only this file contains."""
+        """Count for each file the decided rows that only this file contains.
+
+        The other side of a pair counts too, because its decision is lost with this one.
+        """
         files_with: dict[Place, set[str]] = {}
         for file in self._files.values():
             for key in file.keys if file.account_id else ():
                 if self._decisions.is_decided(place := (file.account_id or "", key)):
                     files_with.setdefault(place, set()).add(file.id)
-        return Counter(next(iter(files)) for files in files_with.values() if len(files) == 1)
+        lost: dict[str, set[Place]] = {}
+        places = {row_id: place for place, row_id in self._row_ids.items()}
+        for place, files in files_with.items():
+            if len(files) == 1:
+                rows = lost.setdefault(next(iter(files)), set())
+                rows.add(place)
+                if (decision := self._decisions.of(place)) and decision.transfer:
+                    other_id = decision.transfer.other_row_id
+                    rows.update(places[one] for one in (other_id,) if one)
+        return Counter({file_id: len(rows) for file_id, rows in lost.items()})
 
     def _current(self) -> int:
         """Return the revision. It also grows with changes of the settings that concern rows."""
@@ -1103,7 +1161,7 @@ class Session:
         # Forgets the rows that are not open any more.
         rows = self._rows_once()
         self._row_ids = {place: self._row_ids.get(place) or str(uuid.uuid4()) for place in rows}
-        self._decisions.keep_only(rows)
+        self._decisions.keep_only(self._row_ids)
         return self.state()
 
     def _currency_to_use(self, account_id: str) -> Currency:

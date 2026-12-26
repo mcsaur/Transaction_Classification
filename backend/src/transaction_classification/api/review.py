@@ -28,8 +28,10 @@ from transaction_classification.application.review import (
     Review,
     ReviewRow,
     RowFilter,
+    RowTransfer,
 )
 from transaction_classification.application.session import Session
+from transaction_classification.application.transfers import TransferAction
 from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.review import (
@@ -39,6 +41,7 @@ from transaction_classification.core.review import (
     fitting_type,
     suitable_types,
 )
+from transaction_classification.core.transfers import ProposalReason, TransferState
 from transaction_classification.core.types import TransactionType
 
 MOST_ROWS = 200
@@ -67,6 +70,7 @@ class RowsToFind(BaseModel):
     category_id: Id | None = None
     # Whether the row is older than the changeover date of its account.
     is_before_changeover: bool | None = None
+    transfer: TransferState | None = None
     bank_category: SearchText | None = None
     # Part of a text from the bank or of the name of the payee.
     text: SearchText | None = None
@@ -119,8 +123,35 @@ class DecisionAnswer(BaseModel):
     """What the user confirmed. It is shown instead of what the program found."""
 
     type: TransactionType
-    payee: DecidedPayee
-    category: CategoryCandidate
+    # null: only for a transfer between own accounts, which needs none.
+    payee: DecidedPayee | None
+    category: CategoryCandidate | None
+
+
+class OtherSide(BaseModel):
+    """A row that is or could be the other side of a transfer. It has the same amount."""
+
+    row_id: str
+    account_id: str
+    date: date
+
+
+class RowTransferAnswer(BaseModel):
+    """What is known about the other side of a row that could be a transfer."""
+
+    state: TransferState
+    # The nearest day first. A pair has exactly one.
+    others: list[OtherSide]
+    # There are more than are named.
+    has_more: bool
+    # Why it is only proposed.
+    reason: ProposalReason | None
+    # Only for a waiting row: the other side was probably in the files of the last time.
+    may_be_exported: bool
+    # The account that the user named.
+    other_account_id: str | None
+    # The row cannot be confirmed before the user has said what its other side is.
+    must_be_settled: bool
 
 
 class EarlierPurchase(BaseModel):
@@ -171,6 +202,10 @@ class RowAnswer(TransactionAnswer):
     suitable_types: dict[CategoryKind, list[TransactionType]]
     # The type to offer if a category of this kind does not suit. null: there is no single one.
     fitting_type: dict[CategoryKind, TransactionType | None]
+    # null: the row is no transfer between own accounts, or nothing is known about one.
+    transfer: RowTransferAnswer | None
+    # Whether the user can say something about the other side.
+    can_be_transfer: bool
     # Why undoing did not bring back the decision that the row had.
     returned_because: ReturnReason | None
 
@@ -179,6 +214,13 @@ class StateCount(BaseModel):
     """How many open rows are in a state."""
 
     state: RowState
+    rows: int
+
+
+class TransferCount(BaseModel):
+    """How many open rows have such a transfer. A pair is two rows."""
+
+    state: TransferState
     rows: int
 
 
@@ -194,6 +236,7 @@ class RowsAnswer(BaseModel):
     offset: int
     # All open rows, whatever the filter says.
     states: list[StateCount]
+    transfers: list[TransferCount]
     # How many of the confirmed rows are not exported, because the changeover date was set later.
     confirmed_before_changeover: int
     # How many steps can be taken back.
@@ -249,6 +292,26 @@ class RowsToDecide(BaseModel):
         has_values = any((self.payee, self.type, self.category_id, self.remember))
         if has_values is not (self.action is Action.CORRECT):
             message = "only a correction has values, and it needs at least one"
+            raise ValueError(message)
+        return self
+
+
+class TransfersToSettle(BaseModel):
+    """What the user says about the other side of rows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # "pair" and "separate" need the two sides.
+    row_ids: Annotated[list[Id], Field(min_length=1, max_length=MOST_ROWS)]
+    action: TransferAction
+    # Only for "wait" and "write".
+    other_account_id: Id | None = None
+
+    @model_validator(mode="after")
+    def _account_only_if_needed(self) -> Self:
+        needs_account = self.action in (TransferAction.WAIT, TransferAction.WRITE)
+        if needs_account is (self.other_account_id is None):
+            message = "waiting and writing need the other account, everything else has none"
             raise ValueError(message)
         return self
 
@@ -319,7 +382,7 @@ def review_routes(session: Session) -> APIRouter:
             RowFilter(**wanted.model_dump(exclude={"offset", "from_row_id", "limit"}))
         )
         offset = _offset(review, wanted, found)
-        states = review.states()
+        states, transfers = review.states(), review.transfers()
         response.headers["ETag"] = revision_out(review.revision)
         return RowsAnswer(
             revision=review.revision,
@@ -327,6 +390,11 @@ def review_routes(session: Session) -> APIRouter:
             found=len(found),
             offset=offset,
             states=[StateCount(state=one, rows=states[one]) for one in RowState if one in states],
+            transfers=[
+                TransferCount(state=one, rows=transfers[one])
+                for one in TransferState
+                if one in transfers
+            ],
             confirmed_before_changeover=review.confirmed_before_changeover(),
             undo_steps=session.undo_steps,
         )
@@ -351,6 +419,22 @@ def review_routes(session: Session) -> APIRouter:
             rows=done.rows,
             undo_steps=done.undo_steps,
             became_ready=done.became_ready,
+            refunds_back=done.refunds_back,
+        )
+
+    @routes.post("/session/transfers")
+    def settle_transfers(
+        wanted: TransfersToSettle, if_match: Annotated[str, Header()], response: Response
+    ) -> ChangedRows:
+        """Say what the other side of all of these rows is, as one step, or of none."""
+        done = session.settle_transfers(
+            wanted.row_ids, wanted.action, wanted.other_account_id, revision_in(if_match)
+        )
+        response.headers["ETag"] = revision_out(done.revision)
+        return ChangedRows(
+            revision=done.revision,
+            rows=done.rows,
+            undo_steps=done.undo_steps,
             refunds_back=done.refunds_back,
         )
 
@@ -435,7 +519,24 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         type_with_category={kind: row.type_with(kind) for kind in CategoryKind},
         suitable_types=suitable_types(direction),
         fitting_type={kind: fitting_type(kind, direction) for kind in CategoryKind},
+        transfer=row.transfer and _transfer(review, row.transfer),
+        can_be_transfer=row.can_be_transfer,
         returned_because=row.decision and row.decision.returned_because,
+    )
+
+
+def _transfer(review: Review, found: RowTransfer) -> RowTransferAnswer:
+    return RowTransferAnswer(
+        state=found.state,
+        others=[
+            OtherSide(row_id=one.id, account_id=one.account_id, date=one.transaction.date)
+            for one in map(review.row, found.other_row_ids)
+        ],
+        has_more=found.has_more,
+        reason=found.reason,
+        may_be_exported=found.may_be_exported,
+        other_account_id=found.other_account_id,
+        must_be_settled=found.must_be_settled,
     )
 
 
@@ -477,11 +578,11 @@ def _choice(review: Review, row: ReviewRow) -> RowChoiceAnswer | None:
 
 def _decision(review: Review, row: ReviewRow) -> DecisionAnswer:
     # A saved payee is shown with its name of today.
-    name = row.payee_name or review.payees.names[row.payee_id or ""]
+    name = row.payee_name or (row.payee_id and review.payees.names[row.payee_id])
     return DecisionAnswer(
         type=row.type,
-        payee=DecidedPayee(id=row.payee_id, name=name),
-        category=_category(review, row.category_id or ""),
+        payee=DecidedPayee(id=row.payee_id, name=name) if name else None,
+        category=_category(review, row.category_id) if row.category_id else None,
     )
 
 

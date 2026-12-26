@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from itertools import islice
 
 from transaction_classification.core.numbers import transfer_number
 from transaction_classification.core.review import RowState
@@ -87,6 +88,10 @@ class Side:
     transaction: BankTransaction
     # Role.TRANSFER, not only Role.OFFER.
     is_certain: bool
+    # The user said which account has the other side.
+    other_account_id: str | None = None
+    # The user said that these rows do not belong to it.
+    not_with: frozenset[str] = frozenset()
 
     @property
     def is_money_out(self) -> bool:
@@ -102,6 +107,9 @@ class TransferState(StrEnum):
     PROPOSED = "proposed"
     # No open file has the other side.
     WAITING = "waiting"
+    # The user decided, so nothing is searched any more:
+    WRITTEN = "written"  # with only this side
+    ORDINARY = "ordinary"  # not a transfer between accounts of this program
 
 
 class ProposalReason(StrEnum):
@@ -111,6 +119,8 @@ class ProposalReason(StrEnum):
     OTHER_DAY = "other_day"
     # A person, a payee that is asked about each time, or a row that the user confirmed.
     ASK = "ask"
+    # After the changeover date of one account, but before that of the other.
+    CHANGEOVER = "changeover"
 
 
 @dataclass(frozen=True)
@@ -125,6 +135,27 @@ class FoundTransfer:
     reason: ProposalReason | None = None
     # Only for a waiting row: the other side was probably exported with the files before these.
     may_be_exported: bool = False
+
+
+def belong_together(one: Side, other: Side) -> bool:
+    """Say whether two rows can be the sides of one transfer."""
+    row, other_row = one.transaction, other.transaction
+    return (
+        one.account_id != other.account_id
+        and row.amount == -other_row.amount != 0
+        and row.currency_code == other_row.currency_code
+        and abs((row.date - other_row.date).days) <= MOST_DAYS
+    )
+
+
+def _is_allowed(one: Side, other: Side) -> bool:
+    """Say whether nothing that the user said speaks against it."""
+    return (
+        one.other_account_id in (None, other.account_id)
+        and other.other_account_id in (None, one.account_id)
+        and other.row_id not in one.not_with
+        and one.row_id not in other.not_with
+    )
 
 
 def find_transfers(
@@ -169,6 +200,12 @@ def _pairs(sides: Sequence[Side]) -> Iterator[tuple[Side, Side]]:
         accounts = {one.account_id for one in group}
         if len(accounts) != 2:
             continue
+        # What the user said can leave fewer ways, so the user also says which one it is.
+        ids = {one.row_id for one in group}
+        if any(
+            one.other_account_id not in (None, *accounts) or one.not_with & ids for one in group
+        ):
+            continue
         for account_id in accounts:
             money_out = [one for one in group if one.is_money_out and one.account_id == account_id]
             money_in = [
@@ -207,7 +244,8 @@ class _Search:
             place = (row.currency_code, -row.amount, day)
             for account_id, others in self._places.get(place, {}).items():
                 if account_id != side.account_id:
-                    found += others[: MOST_CANDIDATES + 1 - len(found)]
+                    allowed = (one for one in others if _is_allowed(side, one))
+                    found += islice(allowed, MOST_CANDIDATES + 1 - len(found))
         return tuple(found)
 
 

@@ -230,7 +230,10 @@ function describeChoice(
 /** Says which category a row has or could have, and why. */
 export function describeCategory(row: ReviewRow): string {
   const { decision, category, choice } = row;
-  if (decision) return `Category: ${withParent(decision.category)}.`;
+  if (decision)
+    return decision.category
+      ? `Category: ${withParent(decision.category)}.`
+      : "No category.";
   if (choice?.effect === "archived")
     return `${describeFound(category)} You ${describeChoice(choice, row)}, but it is archived, so your choice is not used.`;
   if (choice && isOtherPurchase(row))
@@ -265,6 +268,10 @@ function describeFound(category: ReviewRow["category"]): string {
     case "same_purchase":
     case "purchase_choice":
       return `Suggested category: ${names}. ${whyOriginal(category)}`;
+    case "own_transfer":
+      return names
+        ? `Suggested category: ${names}. The other side is in another of your accounts.`
+        : "No category: the other side is in another of your accounts.";
     case "several_purchases":
       return `No category yet: you bought something for the same amount here in several categories (${names}).`;
     case "several_possible":

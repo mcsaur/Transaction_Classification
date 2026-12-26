@@ -92,7 +92,8 @@ class RowChanges:
 
     rows_back_to_review: int
     became_ready: int
-    # What a choice does now to the rows that went back. Empty: none is left for them.
+    # What a choice does now to the rows that went back. Empty: none is left for them. READY: the
+    # choice would make the row ready, but the other side of the transfer needs the user.
     back_because: tuple[ChoiceEffect, ...] = ()
 
 

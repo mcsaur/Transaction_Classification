@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from functools import cached_property
 from itertools import islice
 
 from transaction_classification.application.bank_categories import (
@@ -37,6 +38,7 @@ from transaction_classification.core.review import (
     type_with_category,
 )
 from transaction_classification.core.transactions import BankTransaction
+from transaction_classification.core.transfers import ProposalReason, TransferState
 from transaction_classification.core.types import Direction, TransactionType
 
 
@@ -48,11 +50,42 @@ class ReturnReason(StrEnum):
 
 
 @dataclass(frozen=True)
+class TransferChoice:
+    """What the user said about the other side of a row. It lasts as long as the decision."""
+
+    # PAIRED, WRITTEN, ORDINARY, or WAITING for a named account. None: only what is below.
+    state: TransferState | None = None
+    # The other side of a pair.
+    other_row_id: str | None = None
+    # The account that the user named.
+    other_account_id: str | None = None
+    # Rows that are not the other side.
+    not_with: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
+class RowTransfer:
+    """What is known about the other side of a row, from the user or the program."""
+
+    state: TransferState
+    # The rows that are or could be the other side, the nearest day first.
+    other_row_ids: tuple[str, ...] = ()
+    has_more: bool = False
+    reason: ProposalReason | None = None
+    may_be_exported: bool = False
+    # The account that the user named.
+    other_account_id: str | None = None
+    # The row cannot be confirmed before the user has said what the other side is.
+    must_be_settled: bool = False
+
+
+@dataclass(frozen=True)
 class Decision:
     """What the user decided about a row. It lasts only as long as the row is open."""
 
     state: RowState
-    # Only for a confirmed row, which has all of them. The payee has an ID or only a name.
+    # Only for a confirmed row, which has all of them. The payee has an ID or only a name. A
+    # transfer between own accounts can be without a payee and a category.
     type: TransactionType | None = None
     payee_id: str | None = None
     payee_name: str | None = field(default=None, repr=False)
@@ -61,6 +94,7 @@ class Decision:
     type_is_chosen: bool = False
     # Only for a row that went back to review.
     returned_because: ReturnReason | None = None
+    transfer: TransferChoice | None = None
 
 
 # The category for gifts to others in the starter list. The key stays, also with another name.
@@ -108,6 +142,9 @@ class ReviewRow(OpenRow):
     earlier_purchases: tuple[ReviewRow, ...] = field(default=(), repr=False)
     # Only if that would be useful but is empty: how many earlier purchases still need a review.
     purchases_in_review: int | None = None
+    transfer: RowTransfer | None = None
+    # Whether the user can say something about the other side.
+    can_be_transfer: bool = False
 
     @property
     def _filled_in(self) -> TransactionType | None:
@@ -185,6 +222,7 @@ class RowFilter:
     payee_id: str | None = None
     category_id: str | None = None
     is_before_changeover: bool | None = None
+    transfer: TransferState | None = None
     # As the bank writes it. Capitals and extra spaces do not matter.
     bank_category: str | None = field(default=None, repr=False)
     # Part of a text from the bank or of the name of the payee.
@@ -200,9 +238,21 @@ class Review:
     payees: PayeesInUse = field(repr=False)
     categories: Mapping[str, Category] = field(repr=False)
 
+    @cached_property
+    def _by_id(self) -> dict[str, ReviewRow]:
+        return {one.id: one for one in self.rows}
+
+    def row(self, row_id: str) -> ReviewRow:
+        """Return one of the rows by its ID."""
+        return self._by_id[row_id]
+
     def states(self) -> Counter[RowState]:
         """Count the rows by state."""
         return Counter(one.state for one in self.rows)
+
+    def transfers(self) -> Counter[TransferState]:
+        """Count the rows by what is known about their other side. A pair is two rows."""
+        return Counter(one.transfer.state for one in self.rows if one.transfer)
 
     def confirmed_before_changeover(self) -> int:
         """Count the confirmed rows that are not exported because of their date."""
@@ -212,10 +262,15 @@ class Review:
 
     def can_be_confirmed(self, row: ReviewRow) -> bool:
         """Say whether the row waits for the user and everything about it is known."""
+        if row.state not in (RowState.NEEDS_REVIEW, RowState.MARKED_UNKNOWN):
+            return False
+        if row.transfer is not None and row.transfer.must_be_settled:
+            return False
+        if row.transfer is not None and row.transfer.state is TransferState.PAIRED:
+            return True  # the other account takes the place of the payee
         category = self.categories.get(row.category_id or "")
         return (
-            row.state in (RowState.NEEDS_REVIEW, RowState.MARKED_UNKNOWN)
-            and row.has_payee
+            row.has_payee
             and category is not None
             and suits(row.type, category.kind, row.transaction.type_decision.direction)
         )
@@ -238,6 +293,7 @@ class Review:
             and wanted.payee_id in (None, one.payee_id)
             and wanted.category_id in (None, one.category_id)
             and wanted.is_before_changeover in (None, one.is_before_changeover)
+            and wanted.transfer in (None, one.transfer and one.transfer.state)
             and bank_category in ("", simple_text(one.transaction.bank_category or ""))
             and (not text or self._contains(one, text))
         ]

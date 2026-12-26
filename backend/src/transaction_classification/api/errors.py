@@ -85,6 +85,10 @@ from transaction_classification.application.settings import (
     OldRevisionError,
     ReferenceKeyTakenError,
 )
+from transaction_classification.application.transfers import (
+    NotATransferError,
+    TransferNotSettledError,
+)
 from transaction_classification.core.payees import SHORTEST_PREFIX, WrongIdentifyingTextError
 
 API_PATH = "/api/v1"
@@ -119,6 +123,8 @@ class Code(StrEnum):
     WRONG_BANK_CATEGORY = "WRONG_BANK_CATEGORY"
     ROW_NOT_COMPLETE = "ROW_NOT_COMPLETE"
     ROW_CANNOT_BE_DECIDED = "ROW_CANNOT_BE_DECIDED"
+    TRANSFER_NOT_SETTLED = "TRANSFER_NOT_SETTLED"
+    NOT_A_TRANSFER = "NOT_A_TRANSFER"
     CATEGORY_DOES_NOT_SUIT = "CATEGORY_DOES_NOT_SUIT"
     NOTHING_TO_UNDO = "NOTHING_TO_UNDO"
     CONFIRMED_ROWS_USE_IT = "CONFIRMED_ROWS_USE_IT"
@@ -272,6 +278,16 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         409,
         Code.ROW_CANNOT_BE_DECIDED,
         "This is not possible for a row that is left out or older than the changeover date.",
+    ),
+    TransferNotSettledError: (
+        409,
+        Code.TRANSFER_NOT_SETTLED,
+        "This looks like a transfer. First say what its other side is. Nothing was changed.",
+    ),
+    NotATransferError: (
+        409,
+        Code.NOT_A_TRANSFER,
+        "These cannot be the two sides of one transfer, or the other side is open already.",
     ),
     CategoryDoesNotSuitError: (
         409,

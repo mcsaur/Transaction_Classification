@@ -103,6 +103,9 @@ function whyBack(effects: RowChanges["back_because"], them: string): string {
       `the bank's layout gives ${them} another type than this choice`,
     effects.includes("other_purchase") &&
       "you bought something for the same amount in another category",
+    // The choice itself would make them ready.
+    effects.includes("ready") &&
+      "you still have to say what the other side of a transfer is",
   ].filter(Boolean);
   return reasons.length === 0 ? "" : `, because ${reasons.join(", or ")}`;
 }
