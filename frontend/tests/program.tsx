@@ -7,6 +7,8 @@ import type {
   Account,
   BankCategories,
   DateForAccounts,
+  ExportCheck,
+  ExportToCheck,
   PayeeDefault,
   PayeeDefaultChange,
   RowChanges,
@@ -42,6 +44,7 @@ import type {
   RowsToFind,
   Session,
   StarterCategory,
+  Target,
   TextToTry,
   TransferToSettle,
   Trial,
@@ -149,6 +152,12 @@ export class FakeProgram {
     wrong_payees: [],
     wrong_payees_not_shown: 0,
   };
+  targets: Target[] = exampleTargets();
+  /** What an export would write. It can depend on what the page asks for. */
+  onExport: (wanted: ExportToCheck) => ExportCheck | Response = () =>
+    exportCheck();
+  /** Every export that the page asked about, in this order. */
+  exports: ExportToCheck[] = [];
   /** How often the page asked for the replay. */
   replays = 0;
   proposals: Proposals = {
@@ -315,6 +324,14 @@ export class FakeProgram {
         return this.onReadSession();
       case "POST /api/v1/session/rows":
         return this.findRows(init);
+      case "GET /api/v1/target-profiles":
+        return Response.json(this.targets);
+      case "POST /api/v1/session/export-preview": {
+        const wanted = JSON.parse(init?.body as string) as ExportToCheck;
+        this.exports.push(wanted);
+        const answer = this.onExport(wanted);
+        return answer instanceof Response ? answer : Response.json(answer);
+      }
       case "POST /api/v1/session/decisions":
         return this.decide(init);
       case "POST /api/v1/session/transfers":
@@ -1329,6 +1346,88 @@ export function categoryName(
     kind: "expense",
     kind_is_fixed: false,
     also_adds: null,
+    ...changes,
+  };
+}
+
+/** A program that keeps everything, and one that keeps nothing. */
+export function exampleTargets(): Target[] {
+  return [
+    {
+      key: "simple-csv",
+      program: "Simple Budget",
+      format: "csv",
+      tested_versions: [],
+      accounts_per_file: "many",
+      capabilities: {
+        categories: false,
+        linked_transfers: "none",
+        duplicates: "none",
+      },
+    },
+    {
+      key: "full-qif",
+      program: "Full Budget",
+      format: "qif",
+      tested_versions: ["1.0"],
+      accounts_per_file: "many",
+      capabilities: {
+        categories: true,
+        linked_transfers: "same_currency",
+        duplicates: "by_number",
+      },
+    },
+  ];
+}
+
+/** Totals of an export, for example of 2 rows with -5.00 CAD together. */
+export function exportTotals(
+  transactions = 0,
+  total = "0.00",
+  currency_code = "CAD",
+) {
+  const isOut = total.startsWith("-");
+  return {
+    currency_code,
+    transactions,
+    money_in: isOut ? "0.00" : total,
+    money_out: isOut ? total : "0.00",
+    total,
+  };
+}
+
+export function accountExport(
+  account_id: string,
+  parts: Partial<ExportCheck["accounts"][number]> = {},
+): ExportCheck["accounts"][number] {
+  return {
+    account_id,
+    is_chosen: true,
+    written: exportTotals(),
+    undecided: exportTotals(),
+    left_out: exportTotals(),
+    before_changeover: exportTotals(),
+    ...parts,
+  };
+}
+
+/** An export of three entries that nothing stops. */
+export function exportCheck(changes: Partial<ExportCheck> = {}): ExportCheck {
+  return {
+    revision: 1,
+    stopped_by: [],
+    entries: 3,
+    linked_transfers: 0,
+    accounts: [accountExport("id-1", { written: exportTotals(3, "-1234.50") })],
+    undecided: [],
+    same_numbers: [],
+    files_not_ready: [],
+    unread_rows: [],
+    waiting_transfers: { rows: 0, row_ids: [], totals: [] },
+    not_chosen: 0,
+    losses: [],
+    without_category: { rows: 0, row_ids: [] },
+    entries_alike: 0,
     ...changes,
   };
 }

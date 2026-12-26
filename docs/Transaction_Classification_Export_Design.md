@@ -90,6 +90,10 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **A possible other side stops the export,** also for a row that the user confirmed or wrote alone before the other file was open. The user says whether they are one transfer. Otherwise the pair could be found later, get another number, and be in the budget twice.
 - **Every open row is counted exactly once:** written, undecided, left out, before the changeover date, or not chosen.
 - **A transfer without a payee** gets the name of the other account.
+- **The page Export** comes after Review in the menu. It starts with all accounts and days, and asks for the budget program. Each reason that needs a decision has a link to its rows; the review then shows only these, at most 200 at once. The choices are kept in memory until the page is closed.
+- **"Export without these rows" counts only for the rows that the user saw.** If other rows are undecided later, the user is asked again.
+- **A name that is changed so that it cannot run as a formula** (M5-03) is named by the export check, because the budget program would create a second payee.
+- **A profile without a tested version** is shown as "not tested yet".
 - **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again.
 
 ## 3. Transaction numbers

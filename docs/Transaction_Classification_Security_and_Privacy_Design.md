@@ -66,7 +66,7 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 |---|---|
 | Very large or broken file | 20 MiB and 50,000 rows at most; limits for columns and field length; clear errors |
 | Text that looks like HTML | Shown as plain text; never inserted as markup |
-| Text that starts a spreadsheet formula | Neutralized in the general CSV. Profiles for budget programs can keep it; the page then warns not to open the file in a spreadsheet |
+| Text that starts a spreadsheet formula | Neutralized in every CSV file, without an exception for a budget program (owner, 2026-12-25). The export check names every name that this changes |
 | Text that breaks a QIF entry | Line breaks and control characters are removed from every field |
 | Text pattern that runs forever | A pattern engine with guaranteed running time, or no pattern support |
 | SQL injection | Bound parameters only |

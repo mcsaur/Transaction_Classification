@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Last part of M5-02: the page Export. M5-02 is done; next is M5-03, which writes and saves the file.
+
+- New: the page Export, after Review in the menu. The user chooses the budget program, the accounts and the days, and sees the totals for each account, what stops the export and what is not in the file. The file cannot be saved yet, and the page says so.
+- New: links from the export to the rows that need a decision. The review then shows only these rows.
+- New: warnings if the program loses categories, transfers or the check for duplicates, and if no import into it was tested (TGT-05).
+- Decided for M5-03: no CSV file can contain a text that runs as a formula, also not one for a certain budget program. Security §5 no longer makes an exception, so it agrees with `SECURITY.md`. The export check will name every name that is changed.
+
 Second part of M5-02: the export check in the program and the API. The page follows, and the files are written in M5-03.
 
 - New in the API: `POST /session/export-preview` says what would be written for a budget program, with totals for each account, what stops the export and what the program does not keep. `GET /target-profiles` lists the programs.

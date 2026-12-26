@@ -411,6 +411,29 @@ export function ReviewPage() {
           });
         }}
       />
+      {filter.row_ids.length > 0 && (
+        <div className="flex flex-col items-start gap-2 rounded-lg border bg-card p-4 text-sm">
+          <p>
+            The list shows only rows from the page{" "}
+            <a href="#/export" className="font-medium text-primary underline">
+              Export
+            </a>
+            . Go back there when you are done.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              show(() => {
+                setFilter({ ...filter, row_ids: [] });
+              });
+              heading.current?.focus(); // this button disappears
+            }}
+          >
+            Show the other rows too
+          </Button>
+        </div>
+      )}
       <ReviewFilter
         values={filter}
         onChange={(values) => {

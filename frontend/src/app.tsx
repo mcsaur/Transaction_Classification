@@ -4,6 +4,7 @@ import { MainMenu } from "@/components/main-menu";
 import { QuitButton } from "@/components/quit-button";
 import { StoppedPage } from "@/components/stopped-page";
 import { useAppearance } from "@/lib/appearance";
+import { createExportKeeper, ExportKeeperContext } from "@/lib/export";
 import {
   useBudgetPage,
   useCurrentPage,
@@ -19,6 +20,7 @@ import { BudgetPage } from "@/pages/budget-page";
 import { BudgetPayeesPage } from "@/pages/budget-payees-page";
 import { BudgetReplayPage } from "@/pages/budget-replay-page";
 import { CategoriesPage } from "@/pages/categories-page";
+import { ExportPage } from "@/pages/export-page";
 import { HistoryMappingPage } from "@/pages/history-mapping-page";
 import { MappingPage } from "@/pages/mapping-page";
 import { PayeesPage } from "@/pages/payees-page";
@@ -29,6 +31,7 @@ import { StartPage } from "@/pages/start-page";
 const CONTENT: Record<PageName, () => React.ReactNode> = {
   Start: StartPage,
   Review: ReviewPage,
+  Export: ExportPage,
   Accounts: AccountsPage,
   Payees: PayeesPage,
   Categories: CategoriesPage,
@@ -69,6 +72,7 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(title);
   const [keeper] = useState(createPlaceKeeper);
+  const [exportKeeper] = useState(createExportKeeper);
 
   useEffect(() => {
     document.title = `${title} - Transaction Classification`;
@@ -99,7 +103,13 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
           {title}
         </h1>
         <PlaceKeeperContext value={keeper}>
-          {layoutOf === null ? <Content /> : <MappingPage fileId={layoutOf} />}
+          <ExportKeeperContext value={exportKeeper}>
+            {layoutOf === null ? (
+              <Content />
+            ) : (
+              <MappingPage fileId={layoutOf} />
+            )}
+          </ExportKeeperContext>
         </PlaceKeeperContext>
       </main>
     </div>

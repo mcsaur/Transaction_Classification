@@ -42,12 +42,20 @@ export function LinkButton({
   href,
   variant,
   size,
+  onClick,
   children,
-}: { href: string; children: React.ReactNode } & VariantProps<
-  typeof buttonVariants
->) {
+}: {
+  href: string;
+  /** Prepares the other page. */
+  onClick?: () => void;
+  children: React.ReactNode;
+} & VariantProps<typeof buttonVariants>) {
   return (
-    <a href={href} className={cn(buttonVariants({ variant, size }))}>
+    <a
+      href={href}
+      onClick={onClick}
+      className={cn(buttonVariants({ variant, size }))}
+    >
       {children}
     </a>
   );

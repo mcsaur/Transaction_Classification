@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 export const PAGES = [
   { name: "Start", address: "#/" },
   { name: "Review", address: "#/review" },
+  { name: "Export", address: "#/export" },
   { name: "Accounts", address: "#/accounts" },
   { name: "Payees", address: "#/payees" },
   { name: "Categories", address: "#/categories" },

@@ -1,6 +1,6 @@
 # AGENTS.md — Transaction Classification
 
-Instructions for human and AI contributors. **Design baseline:** v0.9. **Code status:** M0 to M3, M4-01 to M4-04 and M5-01 are done; next is M5-02, and M4-05 comes right after M5 ([Roadmap](docs/Transaction_Classification_Development_Roadmap.md) §14).
+Instructions for human and AI contributors. **Design baseline:** v0.9. **Code status:** M0 to M3, M4-01 to M4-04, M5-01 and M5-02 are done; next is M5-03, and M4-05 comes right after M5 ([Roadmap](docs/Transaction_Classification_Development_Roadmap.md) §14).
 
 Build a program for one person's own computer that reads raw bank CSV files and writes a clean file for a budget program, so that nothing needs editing after the import. Money Manager Ex (MMEX) is the first supported program, not the only one. It cleans and forgets: transactions are never stored. It is a personal tool first, then an open-source project and a portfolio piece; do not add technology for show.
 
