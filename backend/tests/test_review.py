@@ -193,7 +193,7 @@ def test_a_row_keeps_its_id_while_a_file_contains_it(page: TestClient) -> None:
     assert after["file_id"] == second.rpartition("/")[2] != before["file_id"]
 
     page.delete(second, headers={"If-Match": f'"{revision(page)}"'})
-    empty = {"rows": [], "found": 0, "offset": 0, "states": [], "undo_steps": 0}
+    empty = {"rows": [], "found": 0, "offset": 0, "states": [], "transfers": [], "undo_steps": 0}
     empty["confirmed_before_changeover"] = 0
     assert find(page) == {"revision": revision(page), **empty}
     open_rows(page, ["EXAMPLE PETS"], account)

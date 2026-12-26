@@ -248,7 +248,7 @@ def test_switching_on_can_send_rows_back(
 def test_another_type_can_send_rows_back_too(
     page: TestClient, store: dict[str, Any], food: str
 ) -> None:
-    """The page names these two reasons. There is no third one."""
+    """The page names the reasons. The third one is a transfer, see below."""
     transfer = "INTERAC E-TRANSFER SEND STORE"
     open_amounts(page, *ROWS, (transfer, "9.00", ""))
     choose(page, store, food, layout_type="transfer_candidate")
@@ -275,8 +275,9 @@ def test_saving_another_type_counts_the_rows_too(
         return answer["rows_back_to_review"], answer["became_ready"]
 
     assert states(page) == ["ready", "ready", "needs_review", "needs_review"]
-    assert save(type="transfer_candidate", category_id=move) == (0, 1)
-    assert save(type="expense", category_id=food) == (1, 0)
+    # The e-transfer is ready. The two others are transfers now, and wait for their other side.
+    assert save(type="transfer_candidate", category_id=move) == (2, 1)
+    assert save(type="expense", category_id=food) == (1, 2)
 
 
 def test_a_refused_deletion_offers_nothing(

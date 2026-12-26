@@ -154,6 +154,14 @@ def use_everything(browser: Browser) -> None:
                 )
                 assert status == 200
                 found = json.loads(shown)
+            # What is refused about the other side of a transfer names nothing either.
+            side = {"row_ids": decision["row_ids"], "action": "write", "other_account_id": TEXT}
+            match = {"If_Match": f'"{found["revision"]}"'}
+            for wrong_side, code in ((side, 409), ({**side, "action": TEXT}, 422)):
+                body = json.dumps(wrong_side).encode()
+                status, shown = browser.send("POST", "/session/transfers", body, **as_json, **match)
+                assert status == code
+                assert TEXT not in shown
             taken = json.dumps({**decision, "payee": {"name": TEXT, "id": TEXT}}).encode()
             status, shown = browser.send("POST", "/session/decisions", taken, **as_json, **match)
             assert status == 422

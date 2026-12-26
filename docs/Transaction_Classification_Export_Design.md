@@ -125,6 +125,7 @@ Rules approved by the owner on 2026-12-25. Two rows are **paired** when they are
 **A pair is not ready by itself.** Only automatic rules and "always" choices make a row ready ([ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)). So a pair is confirmed with one click for both sides, also with "Confirm many". It is ready only if both rows are ready because of an "always" choice.
 
 - **The review shows a pair as one line,** with both accounts, and with both dates if they differ.
+- **What the user says** (part 2 of M5-01): two rows are one transfer or not, the other account, or that it is not in this program. If a transfer was written with only one side and the other side turns up later, it is offered as its other side and never written a second time.
 - **A pair needs no payee.** It gets the category Transfer:Own Accounts, if the user has it, because programs that do not link transfers need a category. It is found by its fixed key (`transfer.own_accounts`), whatever its name.
 - **Decisions about transfers are not remembered.** If a row is exported as an ordinary entry and later opened again together with the other account, it can be paired. It then gets a transfer number, and the budget has it twice. The page warns about this when the user rejects a pair or writes one as ordinary rows.
 
@@ -139,16 +140,16 @@ In two files of the owner (counts only), 20 pairs were found, all on the same da
 
 | Situation | What happens |
 |---|---|
-| The money-out side is open; the other account is known | Written as a transfer |
+| The money-out side is open; the other account is known | Written as a transfer, without a warning: its number uses the day on which the money left, so it stays the same when the other side is opened later |
 | Only the money-in side is open | Waits. The other account's file will bring it. The user can write it anyway, after a warning: only if both sides have the same date is the number the same, and the second one recognized |
 | The other account exists only in the budget program, such as a credit card paid from here | Written from the side that is open. Same currency only |
 | The other account is unknown | Waits until the user chooses, see below |
 
-**Cash never waits** (owner decision, 2026-12-25). This means rows with a payee of the kind cash, and rows whose pattern in the bank's layout has `payee_kind` `cash`: withdrawals, deposits and rebates of machine fees. They have no other side in a bank file. They are ordinary rows, and an "always" choice makes them ready. Payments to people do not wait either. A card payment does, also with an "always" choice, because its other side can come later.
+**Cash never waits** (owner decision, 2026-12-25). This means rows with a payee of the kind cash, and rows whose pattern in the bank's layout has `payee_kind` `cash`: withdrawals, deposits and rebates of machine fees, whichever category the user chooses for them. They have no other side in a bank file. They are ordinary rows, and an "always" choice makes them ready. Payments to people do not wait either. A card payment does, also with an "always" choice, because its other side can come later.
 
 **A row that waits** (owner decision, 2026-12-25). The other account may not be in this program at all: in one account of the owner, 6 transfers have no other side in the files. The user can choose:
 
-- **The other account is in this program:** the user names it, and the row waits until its file is open. Or the user writes it anyway, after the warning.
+- **The other account is in this program:** the user names it, and the row waits until its file is open. Or the user writes it anyway. The page warns only for money in, because only that number can change later.
 - **The other account is not in this program:** the row becomes an ordinary entry with a payee and a category, and no longer waits.
 
 The name of the other account counts only for the open session. **A waiting row is never left out silently:** the export check lists all of them with their number and their total for each currency.
@@ -231,6 +232,7 @@ Months that someone has already categorized by hand are the best starting point.
   - *Two things come from today:* the categories, and what the user chose for each category name. They say what is right, but not which payee has which category.
   - *Each day, everything is approved that the page would tick at first.* A start that would also fit other names is left out, and a vague name gives no choice. As in real use, what was approved once stays: an "always" choice also when later rows of the payee have another category. Texts and possible categories are added as more rows come. The page says that this assumes that the user never corrects a choice, so real use can be somewhat better.
   - *What is counted:* a row is ready, has one suggested category, or is left to the user (no suggestion, or several categories to choose from). Ready and suggested rows are right if they have the category of the budget. The payee does not matter for this. "Ready and wrong" is the most important number, because the user would not have looked at those rows. A refund is suggested the category of an earlier purchase, as in the review.
+  - *Transfers are not searched for,* because only one day is tested at a time. A card payment that would wait in the review can count as ready here.
   - *Not compared,* each with its number: transfers and split entries of the budget, rows that are not clear, rows without an entry, entries without a category, names of categories that are ignored, vague, not decided yet or archived, and cash. Cash is not "left to the user": its payee is found by its kind, and the replay does not know the one that the user has. For each of these, the replay also says how many rows would have been ready, because the user would not have looked at them either.
   - An ordinary entry with a category for transfers is compared. Otherwise, a card payment that becomes spending would not show up as wrong.
   - *By month,* by the date of the bank row, so that the user sees whether it gets better. Every bank row is counted exactly once.

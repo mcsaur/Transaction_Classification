@@ -699,6 +699,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle Transfers
+         * @description Say what the other side of all of these rows is, as one step, or of none.
+         */
+        post: operations["settle_transfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/undo": {
         parameters: {
             query?: never;
@@ -1085,7 +1105,7 @@ export interface components {
          * @description Why a row has a suggested category, or why it has none. A code never changes its meaning.
          * @enum {string}
          */
-        CategoryReason: "payee_default" | "one_possible" | "bank_category" | "same_purchase" | "purchase_choice" | "several_purchases" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
+        CategoryReason: "payee_default" | "one_possible" | "bank_category" | "same_purchase" | "purchase_choice" | "own_transfer" | "several_purchases" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
         /**
          * CategoryToAdd
          * @description A new category. Either a kind, or the parent, which has a kind already.
@@ -1176,6 +1196,20 @@ export interface components {
             suitable_types: {
                 [key: string]: components["schemas"]["TransactionType"][];
             };
+        };
+        /**
+         * ChangedRows
+         * @description How many rows changed.
+         */
+        ChangedRows: {
+            /** Revision */
+            revision: number;
+            /** Rows */
+            rows: number;
+            /** Undo Steps */
+            undo_steps: number;
+            /** Refunds Back */
+            refunds_back: number;
         };
         /**
          * ChoiceEffect
@@ -1304,8 +1338,8 @@ export interface components {
          */
         DecisionAnswer: {
             type: components["schemas"]["TransactionType"];
-            payee: components["schemas"]["DecidedPayee"];
-            category: components["schemas"]["CategoryCandidate"];
+            payee: components["schemas"]["DecidedPayee"] | null;
+            category: components["schemas"]["CategoryCandidate"] | null;
         };
         /**
          * Direction
@@ -2213,6 +2247,21 @@ export interface components {
             rows: number;
         };
         /**
+         * OtherSide
+         * @description A row that is or could be the other side of a transfer. It has the same amount.
+         */
+        OtherSide: {
+            /** Row Id */
+            row_id: string;
+            /** Account Id */
+            account_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
+        /**
          * PatternField
          * @description The text of a row that a pattern looks at.
          * @enum {string}
@@ -2536,6 +2585,12 @@ export interface components {
             is_ticked_at_first: boolean;
         };
         /**
+         * ProposalReason
+         * @description Why a pair is only proposed. A code never changes its meaning.
+         * @enum {string}
+         */
+        ProposalReason: "several_ways" | "other_day" | "ask" | "changeover";
+        /**
          * ProposalsAnswer
          * @description What could be learned from the budget, the payees with the most rows first.
          */
@@ -2714,6 +2769,9 @@ export interface components {
             fitting_type: {
                 [key: string]: components["schemas"]["TransactionType"] | null;
             };
+            transfer: components["schemas"]["RowTransferAnswer"] | null;
+            /** Can Be Transfer */
+            can_be_transfer: boolean;
             returned_because: components["schemas"]["ReturnReason"] | null;
         };
         /**
@@ -2781,6 +2839,24 @@ export interface components {
          */
         RowState: "needs_review" | "ready" | "before_changeover" | "confirmed" | "marked_unknown" | "left_out";
         /**
+         * RowTransferAnswer
+         * @description What is known about the other side of a row that could be a transfer.
+         */
+        RowTransferAnswer: {
+            state: components["schemas"]["TransferState"];
+            /** Others */
+            others: components["schemas"]["OtherSide"][];
+            /** Has More */
+            has_more: boolean;
+            reason: components["schemas"]["ProposalReason"] | null;
+            /** May Be Exported */
+            may_be_exported: boolean;
+            /** Other Account Id */
+            other_account_id: string | null;
+            /** Must Be Settled */
+            must_be_settled: boolean;
+        };
+        /**
          * RowsAnswer
          * @description A part of the rows that were found, by date.
          */
@@ -2795,6 +2871,8 @@ export interface components {
             offset: number;
             /** States */
             states: components["schemas"]["StateCount"][];
+            /** Transfers */
+            transfers: components["schemas"]["TransferCount"][];
             /** Confirmed Before Changeover */
             confirmed_before_changeover: number;
             /** Undo Steps */
@@ -2839,6 +2917,7 @@ export interface components {
             category_id?: string | null;
             /** Is Before Changeover */
             is_before_changeover?: boolean | null;
+            transfer?: components["schemas"]["TransferState"] | null;
             /** Bank Category */
             bank_category?: string | null;
             /** Text */
@@ -3084,6 +3163,38 @@ export interface components {
          */
         TransactionType: "expense" | "fee" | "refund" | "income" | "transfer_candidate" | "unknown";
         /**
+         * TransferAction
+         * @description What the user says about the other side. A code never changes its meaning.
+         * @enum {string}
+         */
+        TransferAction: "pair" | "separate" | "wait" | "write" | "ordinary" | "search";
+        /**
+         * TransferCount
+         * @description How many open rows have such a transfer. A pair is two rows.
+         */
+        TransferCount: {
+            state: components["schemas"]["TransferState"];
+            /** Rows */
+            rows: number;
+        };
+        /**
+         * TransferState
+         * @description What is known about the other side. A code never changes its meaning.
+         * @enum {string}
+         */
+        TransferState: "paired" | "proposed" | "waiting" | "written" | "ordinary";
+        /**
+         * TransfersToSettle
+         * @description What the user says about the other side of rows.
+         */
+        TransfersToSettle: {
+            /** Row Ids */
+            row_ids: string[];
+            action: components["schemas"]["TransferAction"];
+            /** Other Account Id */
+            other_account_id?: string | null;
+        };
+        /**
          * TrialAnswer
          * @description What a text would do to the open rows. Nothing was saved or changed.
          */
@@ -3250,7 +3361,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "TRANSFER_NOT_SETTLED" | "NOT_A_TRANSFER" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -5643,6 +5754,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecidedRows"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    settle_transfers: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransfersToSettle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedRows"];
                 };
             };
             /** @description The program refused the request */

@@ -2951,6 +2951,66 @@
         }
       }
     },
+    "/session/transfers": {
+      "post": {
+        "summary": "Settle Transfers",
+        "description": "Say what the other side of all of these rows is, as one step, or of none.",
+        "operationId": "settle_transfers",
+        "parameters": [
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransfersToSettle"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedRows"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/session/undo": {
       "post": {
         "summary": "Undo Decision",
@@ -3917,6 +3977,7 @@
           "bank_category",
           "same_purchase",
           "purchase_choice",
+          "own_transfer",
           "several_purchases",
           "several_possible",
           "no_payee",
@@ -4176,6 +4237,35 @@
         ],
         "title": "ChangedChoiceAnswer",
         "description": "A changed choice, and what the change did to the open rows."
+      },
+      "ChangedRows": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "undo_steps": {
+            "type": "integer",
+            "title": "Undo Steps"
+          },
+          "refunds_back": {
+            "type": "integer",
+            "title": "Refunds Back"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "rows",
+          "undo_steps",
+          "refunds_back"
+        ],
+        "title": "ChangedRows",
+        "description": "How many rows changed."
       },
       "ChoiceEffect": {
         "type": "string",
@@ -4497,10 +4587,24 @@
             "$ref": "#/components/schemas/TransactionType"
           },
           "payee": {
-            "$ref": "#/components/schemas/DecidedPayee"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DecidedPayee"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "category": {
-            "$ref": "#/components/schemas/CategoryCandidate"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6772,6 +6876,31 @@
         "title": "OpenBankCategoryAnswer",
         "description": "A category that a bank sent in the open files."
       },
+      "OtherSide": {
+        "properties": {
+          "row_id": {
+            "type": "string",
+            "title": "Row Id"
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_id",
+          "account_id",
+          "date"
+        ],
+        "title": "OtherSide",
+        "description": "A row that is or could be the other side of a transfer. It has the same amount."
+      },
       "PatternField": {
         "type": "string",
         "enum": [
@@ -7595,6 +7724,17 @@
         "title": "ProposalAnswer",
         "description": "What could be saved for one payee of the budget."
       },
+      "ProposalReason": {
+        "type": "string",
+        "enum": [
+          "several_ways",
+          "other_day",
+          "ask",
+          "changeover"
+        ],
+        "title": "ProposalReason",
+        "description": "Why a pair is only proposed. A code never changes its meaning."
+      },
       "ProposalsAnswer": {
         "properties": {
           "revision": {
@@ -8090,6 +8230,20 @@
             "type": "object",
             "title": "Fitting Type"
           },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowTransferAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_be_transfer": {
+            "type": "boolean",
+            "title": "Can Be Transfer"
+          },
           "returned_because": {
             "anyOf": [
               {
@@ -8130,6 +8284,8 @@
           "type_with_category",
           "suitable_types",
           "fitting_type",
+          "transfer",
+          "can_be_transfer",
           "returned_because"
         ],
         "title": "RowAnswer",
@@ -8303,6 +8459,65 @@
         "title": "RowState",
         "description": "What happens to a row next. A code never changes its meaning."
       },
+      "RowTransferAnswer": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/TransferState"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/OtherSide"
+            },
+            "type": "array",
+            "title": "Others"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "may_be_exported": {
+            "type": "boolean",
+            "title": "May Be Exported"
+          },
+          "other_account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Account Id"
+          },
+          "must_be_settled": {
+            "type": "boolean",
+            "title": "Must Be Settled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "others",
+          "has_more",
+          "reason",
+          "may_be_exported",
+          "other_account_id",
+          "must_be_settled"
+        ],
+        "title": "RowTransferAnswer",
+        "description": "What is known about the other side of a row that could be a transfer."
+      },
       "RowsAnswer": {
         "properties": {
           "revision": {
@@ -8331,6 +8546,13 @@
             "type": "array",
             "title": "States"
           },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/TransferCount"
+            },
+            "type": "array",
+            "title": "Transfers"
+          },
           "confirmed_before_changeover": {
             "type": "integer",
             "title": "Confirmed Before Changeover"
@@ -8347,6 +8569,7 @@
           "found",
           "offset",
           "states",
+          "transfers",
           "confirmed_before_changeover",
           "undo_steps"
         ],
@@ -8558,6 +8781,16 @@
               }
             ],
             "title": "Is Before Changeover"
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransferState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "bank_category": {
             "anyOf": [
@@ -9145,6 +9378,88 @@
         "title": "TransactionType",
         "description": "What kind of money movement a row is. A code never changes its meaning."
       },
+      "TransferAction": {
+        "type": "string",
+        "enum": [
+          "pair",
+          "separate",
+          "wait",
+          "write",
+          "ordinary",
+          "search"
+        ],
+        "title": "TransferAction",
+        "description": "What the user says about the other side. A code never changes its meaning."
+      },
+      "TransferCount": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/TransferState"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "rows"
+        ],
+        "title": "TransferCount",
+        "description": "How many open rows have such a transfer. A pair is two rows."
+      },
+      "TransferState": {
+        "type": "string",
+        "enum": [
+          "paired",
+          "proposed",
+          "waiting",
+          "written",
+          "ordinary"
+        ],
+        "title": "TransferState",
+        "description": "What is known about the other side. A code never changes its meaning."
+      },
+      "TransfersToSettle": {
+        "properties": {
+          "row_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Row Ids"
+          },
+          "action": {
+            "$ref": "#/components/schemas/TransferAction"
+          },
+          "other_account_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Account Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "row_ids",
+          "action"
+        ],
+        "title": "TransfersToSettle",
+        "description": "What the user says about the other side of rows."
+      },
       "TrialAnswer": {
         "properties": {
           "fits": {
@@ -9626,6 +9941,8 @@
           "WRONG_BANK_CATEGORY",
           "ROW_NOT_COMPLETE",
           "ROW_CANNOT_BE_DECIDED",
+          "TRANSFER_NOT_SETTLED",
+          "NOT_A_TRANSFER",
           "CATEGORY_DOES_NOT_SUIT",
           "NOTHING_TO_UNDO",
           "CONFIRMED_ROWS_USE_IT",

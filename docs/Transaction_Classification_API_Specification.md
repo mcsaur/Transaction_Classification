@@ -70,7 +70,7 @@ Codes so far. An existing code never changes its meaning.
 | `CATEGORY_NAME_TAKEN`, `CATEGORY_NAME_TAKEN_BY_ARCHIVED`, `WRONG_PARENT`, `ARCHIVED_PARENT`, `CATEGORY_IN_USE`, `CATEGORIES_EXIST` | 409 |
 | `UNKNOWN_CATEGORY`, `ARCHIVED_CATEGORY`, `CANNOT_MERGE` | 409 |
 | `WRONG_BANK_CATEGORY` | 422 |
-| `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT`, `CHOICE_EXISTS`, `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING`, `PAYEE_NOT_RECOGNIZED` | 409 |
+| `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `TRANSFER_NOT_SETTLED`, `NOT_A_TRANSFER`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT`, `CHOICE_EXISTS`, `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING`, `PAYEE_NOT_RECOGNIZED` | 409 |
 | `FILES_ARE_OPEN`, `HISTORY_ALREADY_OPEN`, `HISTORY_WITHOUT_LAYOUT` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
@@ -100,8 +100,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 | `POST /session/decisions` | Decide one or more rows (§3.1) |
 | `POST /session/undo` | Take back the latest decision of this session |
 | `POST /session/undo-choice` | Then also take back the "always" choice that was saved with it (§3.1) |
-| `GET /session/transfers` | Paired, proposed and waiting transfers |
-| `POST /session/transfers/{id}/decision` | Confirm or reject a proposal, name the other account, or write it as an ordinary row |
+| `POST /session/transfers` | Say what the other side of one or more rows is (§3.1.1) |
 | `POST /session/export-preview` | Counts, totals per account, warnings and what blocks the export |
 | `POST /session/export` | The finished file as a download |
 
@@ -123,7 +122,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 | `several_texts` | Several payees have the same text |
 | `no_cash_payee`, `several_cash_payees` | Cash, but there is no payee of that kind, or more than one |
 
-**Rows of the review.** Everything in the filter is optional: `row_ids` (exactly these rows, at most 200, as far as they are still open), `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the confirmed or suggested one), `is_before_changeover`, `bank_category`, and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `from_row_id` instead of `offset` starts with this row, or with the next one that the filter finds after it; `NOT_FOUND` if the row is not open any more. The answer says in `offset` how many of the rows found come before the first one sent. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time. `is_before_changeover` says that the row is older than the changeover date of its account and never exported, even if it was confirmed before the date was set; `confirmed_before_changeover` counts those confirmed rows.
+**Rows of the review.** Everything in the filter is optional: `row_ids` (exactly these rows, at most 200, as far as they are still open), `state`, `account_id`, `first_date` and `last_date` (both included), `type`, `has_payee`, `has_category`, `payee_id`, `category_id` (the confirmed or suggested one), `is_before_changeover`, `bank_category`, `transfer` (the state in §3.1.1), and `text`, which is searched in the texts of the bank and the name of the payee. `offset` and `limit` (100, at most 200) choose a part. `from_row_id` instead of `offset` starts with this row, or with the next one that the filter finds after it; `NOT_FOUND` if the row is not open any more. The answer says in `offset` how many of the rows found come before the first one sent. `found` counts the rows of the filter, `states` all open rows. The `id` of a row is random and only for this session. `asks_each_time` says that the payee is asked about each time. `is_before_changeover` says that the row is older than the changeover date of its account and never exported, even if it was confirmed before the date was set; `confirmed_before_changeover` counts those confirmed rows.
 
 | `state` | Meaning |
 |---|---|
@@ -144,6 +143,7 @@ The category has one of these reasons:
 | `several_purchases` | Only for a refund: there are purchases for the same amount in several categories. `candidates` lists them, and the user chooses |
 | `several_possible` | Several do. `candidates` lists them, and the user chooses |
 | `no_payee`, `type_unknown` | The payee or the type is not known |
+| `own_transfer` | The other side is in another own account. The category for that is suggested, if the user has it |
 | `none_chosen` | The payee has no possible categories |
 | `none_suitable` | They are archived or do not suit the type (Engine Design §4.1) |
 
@@ -192,6 +192,7 @@ Filled in means that confirming the row without changes takes the type and the c
 | Code | When |
 |---|---|
 | `ROW_NOT_COMPLETE` | Payee, type or category is missing |
+| `TRANSFER_NOT_SETTLED` | The row looks like a transfer, and the user has not said what its other side is (§3.1.1) |
 | `CATEGORY_DOES_NOT_SUIT` | The category does not suit the type (Engine Design §4.1) |
 | `ROW_CANNOT_BE_DECIDED` | The row is before the changeover date, or is left out and was not put back, or the other way round |
 | `PAYEE_NAME_TAKEN` | A saved payee has the name. It is chosen by its `id` |
@@ -214,6 +215,35 @@ Several rows need the same payee, direction, type and category, and the same acc
 **Taking a choice back.** `POST /session/undo` restores the rows at once. If the step saved a choice that still exists, the answer describes it in `choice`, with the one that it `replaced`; `is_new_payee` and `has_new_text` say what stays in any case. `POST /session/undo-choice` then removes it. The replaced one comes back exactly as it was, also switched off, with its day and `id`; after a merge with the category that stays, and not at all if its category was deleted. The offer ends with the next decision, the next undo, or a change of the open files.
 
 `POST /session/try-text` shows before saving if the text would take rows from another payee. Only a text that another payee has already is refused, with `TEXT_TAKEN`, as on the Payees page.
+
+#### 3.1.1 The other side of a transfer
+
+The rules are in Export Design §4. In each row, `transfer` says what is known about its other side, or is `null`. `can_be_transfer` says whether the user can decide about it. The answer of `/session/rows` counts the rows for each state in `transfers`; a pair is two rows.
+
+| `state` | Meaning |
+|---|---|
+| `paired` | `others` has exactly one row. In a row that is not confirmed yet, the program found it |
+| `proposed` | `others` has the possible rows, the nearest day first, at most five; `has_more` says if there are others. `reason` is `several_ways`, `other_day`, `ask` (a person, a payee that is asked about each time, or a row that the user confirmed) or `changeover` (after the changeover date of one account, but before that of the other) |
+| `waiting` | No open file has the other side. `may_be_exported` says that it was probably exported last time. `other_account_id` is the account that the user named |
+| `written` | Confirmed with only this side. If the other side turns up, `others` has it, but nothing changes by itself |
+| `ordinary` | The user said that the other account is not in this program |
+
+Each of `others` has `row_id`, `account_id` and `date`. While `must_be_settled` is true, the row is never ready and cannot be confirmed as a transfer, only as something else, such as spending (`TRANSFER_NOT_SETTLED`).
+
+**Both sides of a pair are decided together.** Confirming, leaving out, marking as unknown or putting back one of them does the same with the other, as one step, and `rows` counts both. A correction with a payee or another category for transfers is only for its own row, and confirms the pair. With a category for something else, the pair ends, and the other side goes back to review. A confirmed pair can be without a payee and a category (`decision.payee` and `decision.category` are `null`). If the file with one side is closed, the other one goes back to review; `own_decisions` counts both.
+
+`POST /session/transfers` needs `If-Match`. It has `row_ids` (at most 200), an `action`, and for two actions `other_account_id`. It is one step for undoing, and answers like a decision, without `became_ready`.
+
+| `action` | Effect |
+|---|---|
+| `pair` | These two rows are one transfer. Both are confirmed |
+| `separate` | These two rows are not one transfer. They are not paired again while they are open |
+| `wait` | The other side is in this account; wait for its file. The account needs bank files |
+| `write` | The other side is in this account; confirm the transfer with only this side |
+| `ordinary` | The other account is not in this program. The row no longer waits and needs a payee and a category |
+| `search` | Forget what was said, and search again |
+
+`NOT_A_TRANSFER` is the answer if two rows cannot belong together (same account, other amount or currency, more than three days apart), if the account does not fit (the same one, another currency, switched off), or for `wait` and `write` if a possible other side in this account is open already. Otherwise the same transfer could be written from both sides. `ROW_CANNOT_BE_DECIDED` is the answer for a row that is no possible transfer, that is left out, or that is before the changeover date.
 
 ### 3.2 Export
 
@@ -350,7 +380,7 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 
 `POST` replaces the choice for the same payee, direction and account.
 
-`PATCH`, `DELETE` and `POST …/bring-back` answer with `rows_back_to_review` and `became_ready`: how many open rows are not ready any more, and how many are now. `back_because` lists the effects (§3) that a choice has now on the rows that went back. Except for `DELETE`, the changed choice is in the answer too.
+`PATCH`, `DELETE` and `POST …/bring-back` answer with `rows_back_to_review` and `became_ready`: how many open rows are not ready any more, and how many are now. `back_because` lists the effects (§3) that a choice has now on the rows that went back. `ready` among them means that the choice would make the row ready, but the user still has to say what the other side of the transfer is. Except for `DELETE`, the changed choice is in the answer too.
 
 `POST …/bring-back` saves the deleted choice again exactly as it was, with the same `id`. The program remembers deleted choices only in memory, until it stops or their payee is deleted. If their category was merged since then, they get the new one. No `If-Match` is needed, because nothing is ever replaced: `CHOICE_EXISTS` if there is another one for the same payee, direction and account, `UNKNOWN_CATEGORY` if the category was deleted, `NOT_FOUND` if the payee was deleted or the choice is back already.
 

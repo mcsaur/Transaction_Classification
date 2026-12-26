@@ -329,6 +329,9 @@ describe("what a change did to the open rows", () => {
     ).toBe(
       "1 open row went back to review, because the bank's layout gives it another type than this choice, or you bought something for the same amount in another category.",
     );
+    expect(whatRowsDid({ ...rows, back_because: ["ready"] })).toMatch(
+      /, because you still have to say what the other side of a transfer is\.$/,
+    );
     expect(whatRowsDid({ ...rows, back_because: [] })).toBe(
       "1 open row went back to review.",
     );

@@ -365,7 +365,10 @@ def test_the_type_follows_from_the_category(
     assert (saved["type"], saved["layout_type"]) == (expected, layout_type)
     assert saved["category_id"] == category_id
     # Rows that the layout calls something else stay in review. An assumed type says nothing.
-    assert done["became_ready"] == (3 if expected == "fee" else 2)
+    # Transfers wait for their other side, also with an "always" choice.
+    assert done["became_ready"] == {"fee": 3, "transfer_candidate": 0}.get(expected, 2)
+    waiting = page.post("/api/v1/session/rows", json={"transfer": "waiting"}).json()["found"]
+    assert waiting == (2 if kind == "transfer" else 0)
 
 
 def test_the_user_can_choose_another_category(page: TestClient) -> None:

@@ -458,6 +458,7 @@ export class FakeProgram {
           found: found.length,
           offset,
           states: [...states].map(([state, rows]) => ({ state, rows })),
+          transfers: [],
           confirmed_before_changeover: this.review.filter(
             (row) => row.is_before_changeover && row.state === "confirmed",
           ).length,
@@ -1522,6 +1523,8 @@ export function reviewRow(
     asks_each_time: false,
     is_before_changeover: false,
     decision: null,
+    transfer: null,
+    can_be_transfer: false,
     can_be_confirmed: true,
     type_with_category: {
       expense: "expense",
