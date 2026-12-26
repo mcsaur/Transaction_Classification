@@ -149,6 +149,14 @@ class MissingAccountAnswer(BaseModel):
     similar: str | None
 
 
+class MissingAccountsAnswer(BaseModel):
+    """The accounts that are not in the open export. Empty: every account is there."""
+
+    # The layout of that export, to say what was compared.
+    layout_name: str
+    accounts: list[MissingAccountAnswer]
+
+
 class ExportAnswer(BaseModel):
     """What the export would write, and what stops it."""
 
@@ -181,7 +189,7 @@ class ExportAnswer(BaseModel):
     accounts_not_writable: list[str]
     # Does not stop the export: an account without entries can be missing there. None: nothing
     # to compare, because no such export is open or the file names no accounts.
-    accounts_not_in_budget: list[MissingAccountAnswer] | None
+    accounts_not_in_budget: MissingAccountsAnswer | None
 
 
 # For the contract. The file is not JSON, so FastAPI cannot describe it.
@@ -311,7 +319,13 @@ def _answer(found: ExportCheck) -> ExportAnswer:
         accounts_not_in_budget=(
             None
             if (missing := found.names.accounts_not_in_budget) is None
-            else [MissingAccountAnswer(written=one.written, similar=one.similar) for one in missing]
+            else MissingAccountsAnswer(
+                layout_name=missing.layout_name,
+                accounts=[
+                    MissingAccountAnswer(written=one.written, similar=one.similar)
+                    for one in missing.accounts
+                ],
+            )
         ),
     )
 

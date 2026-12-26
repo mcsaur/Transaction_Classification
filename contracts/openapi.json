@@ -3578,6 +3578,15 @@
         "title": "AccountMatchesAnswer",
         "description": "What matches for one account.\n\nFor the bank rows, matched, rows_not_matched, rows_not_clear and rows_outside add up to all\nopen rows of the account. The same goes for the entries."
       },
+      "AccountNames": {
+        "type": "string",
+        "enum": [
+          "exact",
+          "any_case_a_to_z"
+        ],
+        "title": "AccountNames",
+        "description": "When the program takes two names for the same account. A code never changes its meaning."
+      },
       "AccountToAdd": {
         "properties": {
           "reference_key": {
@@ -3950,6 +3959,10 @@
           },
           "duplicates": {
             "$ref": "#/components/schemas/Duplicates"
+          },
+          "account_names": {
+            "$ref": "#/components/schemas/AccountNames",
+            "default": "exact"
           }
         },
         "additionalProperties": false,
@@ -5291,16 +5304,12 @@
           "accounts_not_in_budget": {
             "anyOf": [
               {
-                "items": {
-                  "$ref": "#/components/schemas/MissingAccountAnswer"
-                },
-                "type": "array"
+                "$ref": "#/components/schemas/MissingAccountsAnswer"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Accounts Not In Budget"
+            ]
           }
         },
         "type": "object",
@@ -7181,6 +7190,28 @@
         ],
         "title": "MissingAccountAnswer",
         "description": "An account in the file that is not in the open export of the budget program."
+      },
+      "MissingAccountsAnswer": {
+        "properties": {
+          "layout_name": {
+            "type": "string",
+            "title": "Layout Name"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/MissingAccountAnswer"
+            },
+            "type": "array",
+            "title": "Accounts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "layout_name",
+          "accounts"
+        ],
+        "title": "MissingAccountsAnswer",
+        "description": "The accounts that are not in the open export. Empty: every account is there."
       },
       "MonthAnswer": {
         "properties": {

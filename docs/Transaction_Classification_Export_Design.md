@@ -42,7 +42,8 @@ A target profile is checked data, like a bank layout. The shipped ones live in `
   "capabilities": {
     "categories": true,
     "linked_transfers": "same_currency",
-    "duplicates": "by_number"
+    "duplicates": "by_number",
+    "account_names": "any_case_a_to_z"
   }
 }
 ```
@@ -52,6 +53,7 @@ A target profile is checked data, like a bank layout. The shipped ones live in `
 | `categories` | yes, no | If no, the page says before the export that categories will not arrive |
 | `linked_transfers` | `none`, `same_currency`. `all` follows with transfers between currencies (P1) and is refused until then | Decides how transfers are written (§4) |
 | `duplicates` | `by_number`, `by_content`, `none` | Decides what the page tells the user about overlapping periods (§5) |
+| `account_names` | `exact` (default), `any_case_a_to_z` | Decides whether an account with other capitals is the same one (§2.2). The second value ignores them only for the letters A to Z |
 
 Users can copy a profile and change it (M5-05) on a screen like the mapping screen for bank files: choose the fields, their order, names, date format and amount style, with a preview. That covers most programs that read CSV.
 
@@ -103,7 +105,7 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **A profile without a tested version** is shown as "not tested yet".
 - **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again. It never saves by itself.
 - **After saving,** the page names the file and the number of entries and linked transfers to compare after the import, and asks the user to delete the file afterwards. For QIF it says before saving that the accounts have to exist in the budget program, because new ones would be added as bank accounts. Below the message, it shows the `import_steps` and `import_notes` of the profile (M5-04).
-- **Accounts are compared with the open export** of the budget program (§6), if there is one and the file names its accounts. The names have to be exactly the same. The page names each account that is not there, and the similar name if only case or spaces are different. It only warns, because an account without entries can be missing in that export (owner, 2026-12-26).
+- **Accounts are compared with the open export** of the budget program (§6), if there is one and the file names its accounts. Whether capitals count is said by `account_names` in the profile. If two accounts in the file differ only in capitals, only the exact name counts, because the program would make one account of them. The page names each account that is not there, and the similar name if only case or spaces are different. It also says what was compared, with the name of that export's layout, because it can come from another program. It only warns, because an account without entries can be missing in that export (owner, 2026-12-26).
 
 ## 3. Transaction numbers
 

@@ -11,7 +11,7 @@ from transaction_classification.adapters.profile_files import (
     ProfileFileError,
     load_target_profiles,
 )
-from transaction_classification.application.targets import TargetProfile
+from transaction_classification.application.targets import AccountNames, TargetProfile
 from transaction_classification.main import PACKS_FOLDER
 
 SHIPPED = {one.key: one for one in load_target_profiles(PACKS_FOLDER)}
@@ -114,6 +114,25 @@ def test_these_profiles_come_with_the_program() -> None:
     assert all(one.capabilities.categories for one in SHIPPED.values())
 
 
+def test_only_one_of_them_ignores_capitals_in_account_names() -> None:
+    names = {key: one.capabilities.account_names.value for key, one in SHIPPED.items()}
+    assert names == {
+        "general-csv": "exact",
+        "mmex-csv": "exact",
+        "mmex-qif": "any_case_a_to_z",
+    }
+
+
+def test_account_names_are_exact_if_the_profile_says_nothing(tmp_path: Path) -> None:
+    assert load(tmp_path, SECOND).capabilities.account_names is AccountNames.EXACT
+
+
+@pytest.mark.parametrize("wrong", ["any_case", "", None, True])
+def test_an_unknown_rule_for_account_names_is_refused(tmp_path: Path, wrong: object) -> None:
+    with pytest.raises(ProfileFileError, match="account_names"):
+        load(tmp_path, changed(SECOND, can={"account_names": wrong}))
+
+
 def test_hints_say_what_a_program_does() -> None:
     hints = {key: one.hints for key, one in SHIPPED.items()}
     assert "Unknown" in (hints["mmex-csv"].without_category or "")
@@ -165,6 +184,14 @@ def test_every_shipped_profile_has_import_steps() -> None:
     for one in SHIPPED.values():
         assert "copy" in one.hints.import_steps[0]
         assert len(one.hints.import_steps) >= 3
+    # A balance says nothing if it began wrong.
+    assert all(
+        any("opening balance" in step for step in one.hints.import_steps)
+        for one in SHIPPED.values()
+    )
+    # With one of these ticked, entries go into the wrong account.
+    unticked = [one for one in SHIPPED["mmex-qif"].hints.import_steps if "unticked" in one]
+    assert ["Account" in unticked[0], "account number" in unticked[1]] == [True, True]
     # Without these two, the program would add everything again.
     assert any("Duplicates" in one for one in SHIPPED["mmex-qif"].hints.import_steps)
     for key in ("mmex-csv", "general-csv"):

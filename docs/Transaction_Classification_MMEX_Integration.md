@@ -15,7 +15,7 @@ Money Manager Ex (MMEX) is the first supported budget program. This document cov
 
 Use one or the other for a period, never both. Two target profiles describe them: `mmex-qif` and `mmex-csv`.
 
-**Capitals do not count in MMEX.** In the source code of 1.9.5 (`tables_en.sql`, checked by the owner on 2026-12-26), a category name is unique below its parent and a payee name is unique, both with `COLLATE NOCASE`. So `Food-Drinks` and `food-drinks` are one category there. `NOCASE` covers only the letters A to Z. The export check (Export Design §2.2) ignores capitals for every letter, so it is a little stricter for letters such as `É`.
+**Capitals do not count in MMEX.** In the source code of 1.9.5 (`tables_en.sql`, checked by the owner on 2026-12-26), a category name is unique below its parent, and the names of payees and accounts are unique, all with `COLLATE NOCASE`. So `Food-Drinks` and `food-drinks` are one category there. `NOCASE` covers only the letters A to Z. The export check (Export Design §2.2) ignores capitals for every letter, so it is a little stricter for letters such as `É`.
 
 **To learn from an existing MMEX budget,** choose **Export as → MMEX CSV File** with all accounts, and open the file as in Export Design §6. The ready-made layout fits if MMEX is set to English, the date format of the export is `YYYY-MM-DD` and the CSV delimiter in the MMEX options is a comma. Read from the source code of 1.9.5: a transfer is written once for each account, with the name of the other account as payee, and an entry with several categories as one row for each, all with the same ID. If category names change, rename them in MMEX first, so that the import finds them.
 
@@ -80,7 +80,8 @@ MEXAMPLE PETS #100
 
 ### 4.1 Rules that follow from how MMEX reads QIF
 
-- **Account names must match MMEX exactly.** An unknown name creates a new account. The page Export compares the names with an MMEX export when one is open, and reminds the user otherwise.
+- **Account names must be the same as in MMEX, but capitals from A to Z do not count.** The import looks up every account by its name (`get_name_data_n`), also the other account of a transfer. `É` and `é` are different, and so are other spaces. An unknown name creates a new account. The page Export compares the names with an MMEX export when one is open, and reminds the user otherwise.
+- **Two accounts here whose names differ only in capitals would become one in MMEX.** If an export is open, the page still names the one that is not written exactly as in the budget.
 - Unknown payees and categories are created too.
 - **A transfer within one currency is written once,** in the section of the account the money leaves. MMEX fills in the other side.
 - A linked transfer between currencies would have to be written twice with the same date, number, payee and note (P1).
@@ -93,9 +94,12 @@ MEXAMPLE PETS #100
 The page shows these steps after every export. The texts are in the target profile `mmex-qif` (`import_steps` and `import_notes`):
 
 1. Make a copy of the database.
-2. Open the QIF import and choose the file. Leave **Account** unticked, so that the names in the file are used.
-3. Tick **Duplicates**, choose **By transaction number** and **Skip**. MMEX has this off at every start and does not remember it.
-4. Import, and compare "Total Imported" with the number of new transactions you expect.
+2. Open the QIF import and choose the file.
+3. Leave **Account** unticked. If it is ticked, all rows go into that one account, whatever the file says (`accountCheckBox_` in `qif_import_gui.cpp`). MMEX ticks it by itself if the window is opened for an account.
+4. Leave **Use account number instead of account name** unticked too, because the file contains names.
+5. Tick **Duplicates**, choose **By transaction number** and **Skip**. MMEX has this off at every start and does not remember it.
+6. Import, and compare "Total Imported" with the number of new transactions you expect.
+7. Compare each balance with the bank. This works only if the opening balance in MMEX is right.
 
 Things to know:
 

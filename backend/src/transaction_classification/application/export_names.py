@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from string import ascii_lowercase, ascii_uppercase
 
 from transaction_classification.application.categories import Category
 from transaction_classification.application.export_file import (
@@ -13,12 +14,15 @@ from transaction_classification.application.export_file import (
 )
 from transaction_classification.application.history import account_key
 from transaction_classification.application.targets import (
+    AccountNames,
     CategoryStyle,
     Content,
     FileFormat,
     TargetProfile,
 )
 from transaction_classification.core.cleanup import simple_text
+
+_LOWER_A_TO_Z = str.maketrans(ascii_uppercase, ascii_lowercase)
 
 
 class NameKind(StrEnum):
@@ -50,6 +54,14 @@ class SameCategory:
 
 
 @dataclass(frozen=True)
+class BudgetExport:
+    """The open export of a budget program, as far as the names need it."""
+
+    layout_name: str = field(repr=False)
+    accounts: tuple[str, ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
 class MissingAccount:
     """An account in the file that is not in the open export of the budget program."""
 
@@ -57,6 +69,15 @@ class MissingAccount:
     written: str = field(repr=False)
     # The name there, if only case or spaces are different.
     similar: str | None = field(repr=False)
+
+
+@dataclass(frozen=True)
+class MissingAccounts:
+    """The accounts that are not in the open export. Empty: every account is there."""
+
+    # The layout of that export, to say what was compared.
+    layout_name: str = field(repr=False)
+    accounts: tuple[MissingAccount, ...]
 
 
 @dataclass(frozen=True)
@@ -73,7 +94,7 @@ class NameCheck:
     rows_to_them: tuple[str, ...]
     # Does not stop the export: an account without entries can be missing there. None: nothing
     # to compare, because no such export is open or the file names no accounts.
-    accounts_not_in_budget: tuple[MissingAccount, ...] | None
+    accounts_not_in_budget: MissingAccounts | None
 
 
 def check_names(
@@ -82,11 +103,11 @@ def check_names(
     categories: Mapping[str, Category],
     target: TargetProfile,
     writer: FileWriter,
-    budget_accounts: Collection[str] | None = None,
+    budget: BudgetExport | None = None,
 ) -> NameCheck:
     """Compare every name with what the writer makes of it. accounts has the names by ID.
 
-    budget_accounts are the names in the open export of the budget program, if there is one.
+    budget is the open export of the budget program, if there is one.
     """
     in_file = _Categories(entries, categories, target.options.category_style, writer)
     names = {
@@ -114,22 +135,38 @@ def check_names(
         accounts_not_writable=tuple(dict.fromkeys(str(one.to_account_id) for one in to_them)),
         rows_to_them=tuple(row_id for one in to_them for row_id in one.row_ids),
         accounts_not_in_budget=(
-            _not_in_budget(
-                (writer.as_written(name) for name in _account_names(entries, accounts)),
-                budget_accounts,
+            MissingAccounts(
+                budget.layout_name,
+                _not_in_budget(
+                    {writer.as_written(name) for name in _account_names(entries, accounts)},
+                    budget.accounts,
+                    target.capabilities.account_names,
+                ),
             )
-            if budget_accounts is not None and _names_accounts(target)
+            if budget is not None and _names_accounts(target)
             else None
         ),
     )
 
 
 def _not_in_budget(
-    written: Iterable[str], budget_accounts: Collection[str]
+    written: Collection[str], budget_accounts: Collection[str], names: AccountNames
 ) -> tuple[MissingAccount, ...]:
+    there = set(budget_accounts)
+    if names is AccountNames.ANY_CASE_A_TO_Z:
+        keys = {_lower_a_to_z(name) for name in budget_accounts}
+        in_file = Counter(_lower_a_to_z(name) for name in written)
+        # Two accounts here would become one there, so then only the exact name is right.
+        there |= {
+            name for name in written if (key := _lower_a_to_z(name)) in keys and in_file[key] == 1
+        }
     similar = {account_key(name): name for name in budget_accounts}
-    missing = sorted(set(written) - set(budget_accounts), key=simple_text)
+    missing = sorted(set(written) - there, key=simple_text)
     return tuple(MissingAccount(name, similar.get(account_key(name))) for name in missing)
+
+
+def _lower_a_to_z(name: str) -> str:
+    return name.translate(_LOWER_A_TO_Z)
 
 
 def _names_accounts(target: TargetProfile) -> bool:

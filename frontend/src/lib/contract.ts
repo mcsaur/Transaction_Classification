@@ -942,6 +942,12 @@ export interface components {
             not_clear: components["schemas"]["NotClearAnswer"][];
         };
         /**
+         * AccountNames
+         * @description When the program takes two names for the same account. A code never changes its meaning.
+         * @enum {string}
+         */
+        AccountNames: "exact" | "any_case_a_to_z";
+        /**
          * AccountToAdd
          * @description A new account. The reference key and the currency can never be changed.
          */
@@ -1096,6 +1102,8 @@ export interface components {
             categories: boolean;
             linked_transfers: components["schemas"]["LinkedTransfers"];
             duplicates: components["schemas"]["Duplicates"];
+            /** @default exact */
+            account_names: components["schemas"]["AccountNames"];
         };
         /**
          * CategoryAnswer
@@ -1612,8 +1620,7 @@ export interface components {
             same_categories: components["schemas"]["SameCategoryAnswer"][];
             /** Accounts Not Writable */
             accounts_not_writable: string[];
-            /** Accounts Not In Budget */
-            accounts_not_in_budget: components["schemas"]["MissingAccountAnswer"][] | null;
+            accounts_not_in_budget: components["schemas"]["MissingAccountsAnswer"] | null;
         };
         /**
          * ExportToCheck
@@ -2354,6 +2361,16 @@ export interface components {
             written: string;
             /** Similar */
             similar: string | null;
+        };
+        /**
+         * MissingAccountsAnswer
+         * @description The accounts that are not in the open export. Empty: every account is there.
+         */
+        MissingAccountsAnswer: {
+            /** Layout Name */
+            layout_name: string;
+            /** Accounts */
+            accounts: components["schemas"]["MissingAccountAnswer"][];
         };
         /**
          * MonthAnswer

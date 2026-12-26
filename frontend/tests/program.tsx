@@ -1374,6 +1374,7 @@ export function exampleTargets(): Target[] {
         categories: false,
         linked_transfers: "none",
         duplicates: "none",
+        account_names: "exact",
       },
       hints: {
         without_category: null,
@@ -1392,6 +1393,7 @@ export function exampleTargets(): Target[] {
         categories: true,
         linked_transfers: "same_currency",
         duplicates: "by_number",
+        account_names: "any_case_a_to_z",
       },
       hints: {
         without_category: "It uses Unknown.",

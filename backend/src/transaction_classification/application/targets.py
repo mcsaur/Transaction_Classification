@@ -61,6 +61,14 @@ class Duplicates(StrEnum):
     NONE = "none"
 
 
+class AccountNames(StrEnum):
+    """When the program takes two names for the same account. A code never changes its meaning."""
+
+    EXACT = "exact"
+    # Capitals do not count, but only for the letters A to Z. So É and é are different.
+    ANY_CASE_A_TO_Z = "any_case_a_to_z"
+
+
 def _no_formula(name: str) -> str:
     # A spreadsheet would calculate it. A shared profile can come from anyone.
     if without_formula(name) != name:
@@ -161,6 +169,8 @@ class Capabilities(Strict):
     categories: Annotated[bool, Field(strict=True)]
     linked_transfers: LinkedTransfers
     duplicates: Duplicates
+    # Left out: the strict one, which can only warn too often.
+    account_names: AccountNames = AccountNames.EXACT
 
 
 class TargetProfile(PackFile):

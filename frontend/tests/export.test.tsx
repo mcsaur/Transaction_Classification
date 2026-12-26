@@ -704,12 +704,18 @@ describe("saving the file", () => {
     expect(screen.queryByRole("region", { name: /^Import into/ })).toBe(null);
   });
 
+  const COMPARED =
+    "Compared with the open budget export (layout “Example Budget”).";
+
   test("names the accounts that the open budget does not have", async () => {
     await open({
-      accounts_not_in_budget: [
-        { written: "Example Savings", similar: null },
-        { written: "Example Card", similar: "example card" },
-      ],
+      accounts_not_in_budget: {
+        layout_name: "Example Budget",
+        accounts: [
+          { written: "Example Savings", similar: null },
+          { written: "Example Card", similar: "example card" },
+        ],
+      },
     });
     const save = region("Save the file");
     expect(save).toHaveTextContent("does not have these accounts");
@@ -722,14 +728,17 @@ describe("saving the file", () => {
       "Example Card is called example card there. Give it the same name here and there.",
     ]);
     expect(save).toHaveTextContent("New ones would be added as bank accounts.");
+    expect(save).toHaveTextContent(COMPARED);
     // It only warns.
     expect(button()).toHaveAttribute("aria-disabled", "false");
   });
 
   test("says that every account is there", async () => {
-    await open({ accounts_not_in_budget: [] });
+    await open({
+      accounts_not_in_budget: { layout_name: "Example Budget", accounts: [] },
+    });
     expect(region("Save the file")).toHaveTextContent(
-      "Every account in this file is also in the export of your budget that is open.",
+      `Every account in this file is also in your budget. ${COMPARED}`,
     );
     expect(screen.queryByText(/^Create your accounts/)).toBe(null);
   });

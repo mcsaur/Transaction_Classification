@@ -14,15 +14,18 @@
   "capabilities": {
     "categories": true,
     "linked_transfers": "same_currency",
-    "duplicates": "by_number"
+    "duplicates": "by_number",
+    "account_names": "any_case_a_to_z"
   },
   "hints": {
     "import_steps": [
       "Make a copy of your database file.",
-      "In Money Manager Ex, open the QIF import and choose the file. Leave Account unticked, so that the names in the file are used.",
+      "In Money Manager Ex, open the QIF import and choose the file.",
+      "Leave Account unticked. It can be ticked already when the window opens, and then all entries go into that one account, whatever the file says.",
+      "Leave \"Use account number instead of account name\" unticked too, because the file contains names.",
       "Tick Duplicates, then choose By transaction number and Skip. Do this at every import, because Money Manager Ex does not remember it.",
       "Import, and compare Total Imported with the number of entries in the file. Entries that you have imported before are skipped, so then it is lower.",
-      "Compare the balance of each account with your bank."
+      "Compare each balance with your bank. This works only if the opening balance in your budget is right."
     ],
     "import_notes": [
       "Duplicates Detected stays at 0, and the log says \"Error: Transaction skipped as duplicate\" for each skipped entry. Both are normal.",

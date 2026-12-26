@@ -40,6 +40,7 @@ from transaction_classification.application.export_file import (
     file_name,
     write_file,
 )
+from transaction_classification.application.export_names import BudgetExport
 from transaction_classification.application.history import (
     History,
     HistoryAlreadyOpenError,
@@ -439,15 +440,15 @@ class Session:
                 files,
                 wanted,
                 self._writers[wanted.target.format],
-                self._budget_accounts(),
+                self._budget_export(),
             )
 
-    def _budget_accounts(self) -> tuple[str, ...] | None:
-        """Return the accounts in the open export of the budget program, if it can be read."""
+    def _budget_export(self) -> BudgetExport | None:
+        """Return the names in the open export of the budget program, if it can be read."""
         file = self._history
         if file is None or file.layout is None or file.source is None:
             return None
-        return account_names(file.source, file.layout)
+        return BudgetExport(file.layout.name, account_names(file.source, file.layout))
 
     def export(self, wanted: ExportChoice, revision: int) -> ExportedFile:
         """Check again and return the file. Nothing is kept or changed.

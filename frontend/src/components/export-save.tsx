@@ -45,22 +45,17 @@ function AccountsThere({
     return adds ? (
       <p>Create your accounts in your budget program first.{adds}</p>
     ) : null;
-  if (missing.length === 0)
-    return (
-      <p>
-        Every account in this file is also in the export of your budget that is
-        open.
-      </p>
-    );
+  const compared = `Compared with the open budget export (layout “${missing.layout_name}”).`;
+  if (missing.accounts.length === 0)
+    return <p>Every account in this file is also in your budget. {compared}</p>;
   return (
     <div className="flex flex-col gap-2 rounded-md bg-review-background p-3 text-review">
       <p>
-        The export of your budget that is open does not have{" "}
-        {missing.length === 1 ? "this account" : "these accounts"} with exactly
-        this name:
+        The open budget export does not have{" "}
+        {missing.accounts.length === 1 ? "this account" : "these accounts"}:
       </p>
       <ul className="list-disc pl-5 break-words">
-        {missing.map(({ written, similar }) => (
+        {missing.accounts.map(({ written, similar }) => (
           <li key={written}>
             {written}
             {similar !== null &&
@@ -72,6 +67,7 @@ function AccountsThere({
         An account without entries can be missing in that export. Look in your
         budget program, and create what is not there first.{adds}
       </p>
+      <p>{compared}</p>
     </div>
   );
 }
