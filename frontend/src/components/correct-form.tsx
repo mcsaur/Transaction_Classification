@@ -25,7 +25,9 @@ import {
   categoriesOfPayee,
   categoryOf,
   describeTypes,
+  endsTransfer,
   KEEP,
+  lacksPayee,
   OTHER,
   payeeNamed,
   payeeOf,
@@ -65,6 +67,8 @@ import {
 } from "@/lib/remember";
 import {
   canBeCorrected,
+  isOnePair,
+  isPaired,
   describeArchived,
   MOST_ROWS,
   showSigned,
@@ -77,6 +81,7 @@ import {
 } from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
+import { NOT_REMEMBERED } from "@/lib/transfers";
 
 /** The other rows are only counted, so that the form stays short. */
 const ROWS_LISTED = 5;
@@ -178,7 +183,9 @@ export function CorrectForm({
     setFocus("category"); // the button can disappear, and here the user sees what changed
   }
 
-  const isAlways = values.remember === "always";
+  // One choice cannot be for money out and money in, and a transfer needs none.
+  const isPair = isOnePair(rows);
+  const isAlways = values.remember === "always" && !isPair;
   const owner = ownerOf(rows, values, payees);
   const types = result && "types" in result ? result.types : [];
   const whyNotAlways =
@@ -306,7 +313,7 @@ export function CorrectForm({
 
   async function save(entered: FormValues, isNext: boolean) {
     setRefused(null);
-    const isChoice = entered.remember === "always";
+    const isChoice = entered.remember === "always" && !isPair;
     // Rows that are right as they are only need to be confirmed.
     const decision =
       (isChoice ? asChoice(entered) : null) ??
@@ -349,7 +356,9 @@ export function CorrectForm({
       title={
         before.length === 1
           ? `Correct ${before[0]?.original_text ?? ""}`
-          : `Correct ${count(before.length, "row")}`
+          : isOnePair(before)
+            ? "Correct both sides of a transfer"
+            : `Correct ${count(before.length, "row")}`
       }
       form={form}
       first="payee"
@@ -400,6 +409,9 @@ export function CorrectForm({
               validate: (payee) => {
                 if (payee === "" || (payee === KEEP && possible.payee !== KEEP))
                   return "Choose a payee.";
+                const now = { ...getValues(), payee };
+                if (lacksPayee(rows, payee, typesWith(rows, now, categories)))
+                  return "Choose a payee. Only a transfer between your accounts needs none.";
                 return (
                   [KEEP, OTHER].includes(payee) ||
                   payees.some((one) => one.id === payee) ||
@@ -416,6 +428,11 @@ export function CorrectForm({
               isPossible={possible.payee === KEEP}
               isChosen={values.payee !== ""}
               shown={only && payeeOf(only)?.name}
+              label={
+                rows.every((row) => isPaired(row) && !payeeOf(row))
+                  ? "No payee: a transfer needs none"
+                  : undefined
+              }
             />
             <Deleted id={values.payee} known={[KEEP, OTHER, ...payees]} />
             <option value={OTHER}>
@@ -616,6 +633,12 @@ export function CorrectForm({
               "types" in result &&
               describeTypes(result.types, rows, values.type !== KEEP)}
         </p>
+        {endsTransfer(rows, result) && (
+          <p className="text-sm">
+            These rows are one transfer now, and will not be one any more.{" "}
+            {NOT_REMEMBERED}
+          </p>
+        )}
         {problem?.offer && (
           <Button
             size="sm"
@@ -629,38 +652,46 @@ export function CorrectForm({
           </Button>
         )}
       </div>
-      <RememberFields
-        isAlways={isAlways}
-        isSeveral={rows.length !== 1}
-        isDefault={isDefault}
-        layoutAsks={layoutAsks(rows)}
-        layoutKind={layoutKind(rows)}
-        owner={owner}
-        problem={whyNotAlways}
-        found={
-          needsText && !whyNotAlways
-            ? nameToRecognize(withoutText(owner), accounts).found
-            : null
-        }
-        rowIds={rows.map((row) => row.id)}
-        accountName={
-          accounts.find((account) => account.id === accountId)?.name ?? null
-        }
-        notes={
-          whyNotAlways
-            ? []
-            : [
-                // A default never makes a row ready, so all types are alike.
-                !isDefault && firstType
-                  ? describeLayoutTypes(rows, firstType)
-                  : null,
-                replaced && describeReplaced(replaced, categories),
-              ]
-        }
-        onAlways={() => {
-          fillInText();
-        }}
-      />
+      {isPair ? (
+        <p className="text-sm">
+          {endsTransfer(rows, result)
+            ? "Nothing is remembered, because a choice is only for money out or only for money in."
+            : "A transfer between your accounts needs no payee, so there is nothing to remember."}
+        </p>
+      ) : (
+        <RememberFields
+          isAlways={isAlways}
+          isSeveral={rows.length !== 1}
+          isDefault={isDefault}
+          layoutAsks={layoutAsks(rows)}
+          layoutKind={layoutKind(rows)}
+          owner={owner}
+          problem={whyNotAlways}
+          found={
+            needsText && !whyNotAlways
+              ? nameToRecognize(withoutText(owner), accounts).found
+              : null
+          }
+          rowIds={rows.map((row) => row.id)}
+          accountName={
+            accounts.find((account) => account.id === accountId)?.name ?? null
+          }
+          notes={
+            whyNotAlways
+              ? []
+              : [
+                  // A default never makes a row ready, so all types are alike.
+                  !isDefault && firstType
+                    ? describeLayoutTypes(rows, firstType)
+                    : null,
+                  replaced && describeReplaced(replaced, categories),
+                ]
+          }
+          onAlways={() => {
+            fillInText();
+          }}
+        />
+      )}
       {isAlways && (refused ?? whyNotAlways) && (
         <div className="flex flex-col items-start gap-2 text-sm">
           {refused && refused.rowIds.length > 0 && (
@@ -727,19 +758,23 @@ function KeepOption({
   isPossible,
   isChosen,
   shown,
+  label,
 }: {
   isPossible: boolean;
   /** Without a choice, the list must not look as if there were one. */
   isChosen: boolean;
   /** Only for a single row. */
   shown: string | undefined;
+  /** Says it in other words. */
+  label?: string | undefined;
 }) {
   return (
     <>
       {(!isPossible || !isChosen) && <option value="">Choose</option>}
       {isPossible && (
         <option value={KEEP}>
-          {shown === undefined ? "As each row shows" : `As shown: ${shown}`}
+          {label ??
+            (shown === undefined ? "As each row shows" : `As shown: ${shown}`)}
         </option>
       )}
     </>

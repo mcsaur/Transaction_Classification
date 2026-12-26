@@ -124,7 +124,7 @@ Rules approved by the owner on 2026-12-25. Two rows are **paired** when they are
 
 **A pair is not ready by itself.** Only automatic rules and "always" choices make a row ready ([ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)). So a pair is confirmed with one click for both sides, also with "Confirm many". It is ready only if both rows are ready because of an "always" choice.
 
-- **The review shows a pair as one line,** with both accounts, and with both dates if they differ.
+- **The review shows a pair as one line,** with both accounts, and with both dates if they differ. The numbers above the list still count the rows of the bank, so a pair counts as two.
 - **What the user says** (part 2 of M5-01): two rows are one transfer or not, the other account, or that it is not in this program. If a transfer was written with only one side and the other side turns up later, it is offered as its other side and never written a second time.
 - **A pair needs no payee.** It gets the category Transfer:Own Accounts, if the user has it, because programs that do not link transfers need a category. It is found by its fixed key (`transfer.own_accounts`), whatever its name.
 - **Decisions about transfers are not remembered.** If a row is exported as an ordinary entry and later opened again together with the other account, it can be paired. It then gets a transfer number, and the budget has it twice. The page warns about this when the user rejects a pair or writes one as ordinary rows.
@@ -149,7 +149,7 @@ In two files of the owner (counts only), 20 pairs were found, all on the same da
 
 **A row that waits** (owner decision, 2026-12-25). The other account may not be in this program at all: in one account of the owner, 6 transfers have no other side in the files. The user can choose:
 
-- **The other account is in this program:** the user names it, and the row waits until its file is open. Or the user writes it anyway. The page warns only for money in, because only that number can change later.
+- **The other account is in this program:** the user names it, and the row waits until its file is open. Or the user writes it anyway. The page warns only for money in, because only that number can change later. It does not warn if the other account has no bank files, because then nothing comes later.
 - **The other account is not in this program:** the row becomes an ordinary entry with a payee and a category, and no longer waits.
 
 The name of the other account counts only for the open session. **A waiting row is never left out silently:** the export check lists all of them with their number and their total for each currency.

@@ -6,8 +6,11 @@ import {
   CircleSlash,
 } from "lucide-react";
 
+import type { ReactNode } from "react";
+
+import { TransferSide } from "@/components/transfer-side";
 import { Button } from "@/components/ui/button";
-import type { ReviewRow } from "@/lib/api";
+import type { Account, ReviewRow, TransferToSettle } from "@/lib/api";
 import {
   ACTION_NAMES,
   canBeCorrected,
@@ -46,30 +49,40 @@ const LOOKS: Record<RowState, { Icon: typeof Check; colors: string }> = {
   before_changeover: { Icon: CircleSlash, colors: "bg-accent" },
 };
 
-interface ReviewRowItemProps {
+interface EntryProps {
   row: ReviewRow;
-  accountName: string;
+  /** What the checkbox and the buttons call it. */
+  name: string;
+  amount: string;
   isSelected: boolean;
   onSelect: (isSelected: boolean) => void;
   isBusy: boolean;
   onDecide: (action: RowAction) => void;
   onCorrect: () => void;
+  /** The dates and what the bank wrote. */
+  source: ReactNode;
+  /** What the program makes of it, and why. */
+  children: ReactNode;
+  /** More buttons. */
+  buttons?: ReactNode;
 }
 
-/** One transaction: what the bank wrote, what the program makes of it and why. */
-export function ReviewRowItem({
+/** One line of the review: a row, or a transfer with both sides. */
+export function ReviewEntry({
   row,
-  accountName,
+  name,
+  amount,
   isSelected,
   onSelect,
   isBusy,
   onDecide,
   onCorrect,
-}: ReviewRowItemProps) {
-  const { decision } = row;
+  source,
+  children,
+  buttons,
+}: EntryProps) {
   const { Icon, colors } = LOOKS[row.state];
   const notExported = whyNotExported(row);
-  const isOther = !decision && isOtherType(row);
   const actions = ACTIONS.filter((action) => canDo(row, action));
   return (
     <li
@@ -82,7 +95,7 @@ export function ReviewRowItem({
       {canBeDecided(row) && (
         <input
           type="checkbox"
-          aria-label={`Select ${row.original_text}, ${row.date}, ${showSigned(row)}`}
+          aria-label={`Select ${name}, ${row.date}, ${amount}`}
           checked={isSelected}
           onChange={(event) => {
             onSelect(event.currentTarget.checked);
@@ -92,18 +105,12 @@ export function ReviewRowItem({
       )}
       <div className="flex min-w-0 grow flex-col gap-2 text-sm">
         <div className="flex items-start justify-between gap-4">
-          <p className="min-w-0 text-base font-medium break-words">
-            {row.original_text}
-          </p>
+          <p className="min-w-0 text-base font-medium break-words">{name}</p>
           <p className="text-base font-medium whitespace-nowrap tabular-nums">
-            {showSigned(row)}
+            {amount}
           </p>
         </div>
-        <p className="text-muted-foreground">
-          {row.date}, {accountName}. Cleaned up: {row.cleaned_text}
-          {row.bank_category !== null &&
-            `. The bank's category: ${row.bank_category}`}
-        </p>
+        {source}
         <p>
           <span
             className={cn(
@@ -123,33 +130,15 @@ export function ReviewRowItem({
               : "Back in review, because its category was deleted."}
           </p>
         )}
-        <ul className="flex flex-col gap-1">
-          <li>
-            <span className="font-medium">
-              {isOther
-                ? `Your choice: ${TYPE_NAMES[typeOf(row)].toLowerCase()}.`
-                : `${TYPE_NAMES[typeOf(row)]}.`}
-            </span>{" "}
-            {whyType(row, isOther)}
-          </li>
-          <li>
-            {decision
-              ? decision.payee
-                ? `Payee: ${decision.payee.name}${decision.payee.id === null ? " (only for this row)" : ""}.`
-                : "No payee: a transfer between your accounts needs none."
-              : row.payee && describePayee(row.payee)}
-            {row.asks_each_time && " You are asked about this payee each time."}
-          </li>
-          <li>{describeCategory(row)}</li>
-        </ul>
-        {actions.length > 0 && (
+        {children}
+        {(actions.length > 0 || buttons) && (
           <div className="flex flex-wrap gap-2">
             {actions.map((action) => (
               <Button
                 key={action}
                 size="sm"
                 variant={action === "confirm" ? "default" : "outline"}
-                aria-label={`${ACTION_NAMES[action]}: ${row.original_text}`}
+                aria-label={`${ACTION_NAMES[action]}: ${name}`}
                 disabled={isBusy}
                 focusableWhenDisabled
                 onClick={() => {
@@ -163,7 +152,7 @@ export function ReviewRowItem({
               <Button
                 size="sm"
                 variant="outline"
-                aria-label={`Correct: ${row.original_text}`}
+                aria-label={`Correct: ${name}`}
                 disabled={isBusy}
                 focusableWhenDisabled
                 onClick={onCorrect}
@@ -171,11 +160,83 @@ export function ReviewRowItem({
                 Correct
               </Button>
             )}
+            {buttons}
           </div>
         )}
       </div>
     </li>
   );
+}
+
+interface ReviewRowItemProps {
+  row: ReviewRow;
+  accounts: Account[];
+  nameOf: (accountId: string) => string;
+  onSettle: (settling: TransferToSettle) => void;
+  isSelected: boolean;
+  onSelect: (isSelected: boolean) => void;
+  isBusy: boolean;
+  onDecide: (action: RowAction) => void;
+  onCorrect: () => void;
+}
+
+/** One transaction: what the bank wrote, what the program makes of it and why. */
+export function ReviewRowItem({
+  row,
+  accounts,
+  nameOf,
+  onSettle,
+  ...entry
+}: ReviewRowItemProps) {
+  const isOther = !row.decision && isOtherType(row);
+  return (
+    <ReviewEntry
+      {...entry}
+      row={row}
+      name={row.original_text}
+      amount={showSigned(row)}
+      source={
+        <p className="text-muted-foreground">
+          {row.date}, {nameOf(row.account_id)}. Cleaned up: {row.cleaned_text}
+          {row.bank_category !== null &&
+            `. The bank's category: ${row.bank_category}`}
+        </p>
+      }
+    >
+      <ul className="flex flex-col gap-1">
+        <li>
+          <span className="font-medium">
+            {isOther
+              ? `Your choice: ${TYPE_NAMES[typeOf(row)].toLowerCase()}.`
+              : `${TYPE_NAMES[typeOf(row)]}.`}
+          </span>{" "}
+          {whyType(row, isOther)}
+        </li>
+        <li>{describePayeeOf(row)}</li>
+        <li>{describeCategory(row)}</li>
+      </ul>
+      <TransferSide
+        row={row}
+        accounts={accounts}
+        nameOf={nameOf}
+        isBusy={entry.isBusy}
+        onSettle={onSettle}
+      />
+    </ReviewEntry>
+  );
+}
+
+/** Says which payee a row has or could have, and why. */
+export function describePayeeOf(row: ReviewRow): string {
+  const { decision, payee } = row;
+  const asked = row.asks_each_time
+    ? " You are asked about this payee each time."
+    : "";
+  if (!decision) return `${payee ? describePayee(payee) : ""}${asked}`;
+  if (!decision.payee)
+    return "No payee: a transfer between your accounts needs none.";
+  const { id, name } = decision.payee;
+  return `Payee: ${name}${id === null ? " (only for this row)" : ""}.${asked}`;
 }
 
 function whyType(row: ReviewRow, isOther: boolean): string {

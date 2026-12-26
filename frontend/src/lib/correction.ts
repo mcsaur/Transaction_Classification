@@ -1,6 +1,6 @@
 import type { Category, Decision, Payee, ReviewRow } from "@/lib/api";
 import { simpleText } from "@/lib/payees";
-import { filledInType, whyOriginal } from "@/lib/review";
+import { filledInType, isPaired, whyOriginal } from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
 
@@ -44,11 +44,29 @@ export function typeOf(row: ReviewRow): TransactionType {
 /** What the form starts with: rows keep what they have, if all of them have it. */
 export function startValues(rows: ReviewRow[]): CorrectionValues {
   return {
-    payee: rows.every(payeeOf) ? KEEP : "",
+    payee: rows.every((row) => payeeOf(row) ?? isPaired(row)) ? KEEP : "",
     name: "",
     category: rows.every(categoryOf) ? KEEP : "",
     type: KEEP,
   };
+}
+
+/** Whether a payee is missing that only a transfer between own accounts does not need. */
+export function lacksPayee(
+  rows: ReviewRow[],
+  payee: string,
+  result: TypeResult | null,
+): boolean {
+  return payee === KEEP && !rows.every(payeeOf) && endsTransfer(rows, result);
+}
+
+/** Whether rows that are one transfer now become something else. */
+export function endsTransfer(
+  rows: ReviewRow[],
+  result: TypeResult | null,
+): boolean {
+  if (!rows.some(isPaired) || !result || !("types" in result)) return false;
+  return result.types.some((type) => type !== "transfer_candidate");
 }
 
 /** Another tab can take away what the rows had. Then the user has to choose. */

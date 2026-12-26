@@ -79,6 +79,8 @@ class RowsToFind(BaseModel):
     # Start with this row instead, or with the next one that the filter finds after it.
     from_row_id: Id | None = None
     limit: Annotated[int, Field(ge=1, le=MOST_ROWS)] = 100
+    # Send both sides of a paired transfer as one entry.
+    pairs_as_one: YesOrNo = False
 
 
 class CategoryCandidate(BaseModel):
@@ -134,6 +136,7 @@ class OtherSide(BaseModel):
     row_id: str
     account_id: str
     date: date
+    original_text: str
 
 
 class RowTransferAnswer(BaseModel):
@@ -230,8 +233,12 @@ class RowsAnswer(BaseModel):
     # The state that the rows show. A decision is based on it.
     revision: int
     rows: list[RowAnswer]
-    # How many rows the filter found.
+    # The other sides of the pairs among them, if they are not among them too.
+    other_sides: list[RowAnswer]
+    # How many rows the filter found. With pairs_as_one, each pair counts once.
     found: int
+    # The same, but both sides of a pair count if the filter found both.
+    rows_found: int
     # How many of them come before the first one that is sent.
     offset: int
     # All open rows, whatever the filter says.
@@ -379,15 +386,25 @@ def review_routes(session: Session) -> APIRouter:
         """Return the open rows that the filter describes. Changes nothing."""
         review = session.review()
         found = review.find(
-            RowFilter(**wanted.model_dump(exclude={"offset", "from_row_id", "limit"}))
+            RowFilter(
+                **wanted.model_dump(exclude={"offset", "from_row_id", "limit", "pairs_as_one"})
+            )
         )
+        rows_found = len(found)
+        if wanted.pairs_as_one:
+            found = review.pairs_as_one(found)
         offset = _offset(review, wanted, found)
+        shown = found[offset : offset + wanted.limit]
+        ids = {one.id for one in shown}
+        others = [one for one in map(review.other_side, shown) if one and one.id not in ids]
         states, transfers = review.states(), review.transfers()
         response.headers["ETag"] = revision_out(review.revision)
         return RowsAnswer(
             revision=review.revision,
-            rows=[_row(review, one) for one in found[offset : offset + wanted.limit]],
+            rows=[_row(review, one) for one in shown],
+            other_sides=[_row(review, one) for one in others],
             found=len(found),
+            rows_found=rows_found,
             offset=offset,
             states=[StateCount(state=one, rows=states[one]) for one in RowState if one in states],
             transfers=[
@@ -490,7 +507,15 @@ def _undone_choice(review: Review, saved: SavedChoice) -> UndoneChoice:
 def _offset(review: Review, wanted: RowsToFind, found: list[ReviewRow]) -> int:
     if wanted.from_row_id is None:
         return wanted.offset
-    place = review.place_of(wanted.from_row_id, found)
+    row_id = wanted.from_row_id
+    if wanted.pairs_as_one:
+        # A side that is not sent itself is shown with its other side.
+        ids = {one.id for one in found}
+        row = next((one for one in review.rows if one.id == row_id), None)
+        other = row and review.other_side(row)
+        if other and row_id not in ids and other.id in ids:
+            row_id = other.id
+    place = review.place_of(row_id, found)
     if place is None:
         raise RowNotFoundError
     return place
@@ -529,7 +554,12 @@ def _transfer(review: Review, found: RowTransfer) -> RowTransferAnswer:
     return RowTransferAnswer(
         state=found.state,
         others=[
-            OtherSide(row_id=one.id, account_id=one.account_id, date=one.transaction.date)
+            OtherSide(
+                row_id=one.id,
+                account_id=one.account_id,
+                date=one.transaction.date,
+                original_text=one.transaction.original_text,
+            )
             for one in map(review.row, found.other_row_ids)
         ],
         has_more=found.has_more,

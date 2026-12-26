@@ -3,6 +3,7 @@ import type { Account, Category, Payee } from "@/lib/api";
 import { pathOf } from "@/lib/categories";
 import type { FilterValues } from "@/lib/review-filter";
 import { TYPE_NAMES } from "@/lib/transaction-types";
+import { TRANSFER_NAMES } from "@/lib/transfers";
 
 interface ReviewFilterProps {
   values: FilterValues;
@@ -102,6 +103,7 @@ export function ReviewFilter({
             "Category",
             categories.map((one) => [one.id, pathOf(categories, one)]),
           )}
+          {choice("transfer", "Transfer", Object.entries(TRANSFER_NAMES))}
           {entry("bank_category", "The bank's category", "search")}
           {entry("first_date", "From", "date")}
           {entry("last_date", "To", "date")}

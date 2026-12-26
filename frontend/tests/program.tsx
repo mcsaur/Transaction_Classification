@@ -42,6 +42,7 @@ import type {
   Session,
   StarterCategory,
   TextToTry,
+  TransferToSettle,
   Trial,
   UndoneChoice,
 } from "@/lib/api";
@@ -93,6 +94,11 @@ export class FakeProgram {
     became_ready: 0,
     back_because: [],
   };
+  /** What the user said about transfers, and the rows afterwards. */
+  settled: { settling: TransferToSettle; revision: string | null }[] = [];
+  afterSettling: ReviewRow[] | null = null;
+  onSettle: ((settling: TransferToSettle) => Response | undefined) | null =
+    null;
   /** Answers the change of a choice instead of the program. */
   onChangeChoice: (() => Response) | null = null;
   /** The user's categories for those of the banks, and what the open files contain. */
@@ -308,6 +314,8 @@ export class FakeProgram {
         return this.findRows(init);
       case "POST /api/v1/session/decisions":
         return this.decide(init);
+      case "POST /api/v1/session/transfers":
+        return this.settle(init);
       case "POST /api/v1/session/undo":
         return this.undo(init);
       case "POST /api/v1/session/undo-choice":
@@ -429,8 +437,11 @@ export class FakeProgram {
     const wanted = JSON.parse(init?.body as string) as RowsToFind;
     this.searches.push(wanted);
     const { limit = 100 } = wanted;
-    const found = this.review.filter(
+    const matched = this.review.filter(
       (row) =>
+        [undefined, row.transfer?.state].includes(
+          wanted.transfer ?? undefined,
+        ) &&
         (wanted.row_ids?.includes(row.id) ?? true) &&
         [undefined, row.state].includes(wanted.state ?? undefined) &&
         [undefined, row.is_before_changeover].includes(
@@ -438,6 +449,18 @@ export class FakeProgram {
         ) &&
         row.original_text.includes(wanted.text ?? ""),
     );
+    const sideOf = (row: ReviewRow) =>
+      row.transfer?.state === "paired"
+        ? this.review.find((one) => one.id === row.transfer?.others[0]?.row_id)
+        : undefined;
+    const found = wanted.pairs_as_one
+      ? matched.filter((row) => {
+          const other = sideOf(row);
+          return (
+            !other || row.amount.startsWith("-") || !matched.includes(other)
+          );
+        })
+      : matched;
     let { offset = 0 } = wanted;
     if (wanted.from_row_id) {
       const from = this.review.findIndex(
@@ -446,6 +469,11 @@ export class FakeProgram {
       if (from < 0) return Promise.resolve(refuse(404, "NOT_FOUND"));
       offset = found.filter((row) => this.review.indexOf(row) < from).length;
     }
+    const shown = found.slice(offset, offset + limit);
+    const transfers = new Map<string, number>();
+    for (const { transfer } of this.review)
+      if (transfer)
+        transfers.set(transfer.state, (transfers.get(transfer.state) ?? 0) + 1);
     const states = new Map<ReviewRow["state"], number>();
     for (const { state } of this.review)
       states.set(state, (states.get(state) ?? 0) + 1);
@@ -454,11 +482,15 @@ export class FakeProgram {
       Promise.resolve(
         Response.json({
           revision: this.session.revision,
-          rows: found.slice(offset, offset + limit),
+          rows: shown,
+          other_sides: shown
+            .flatMap((row) => sideOf(row) ?? [])
+            .filter((row) => !shown.includes(row)),
           found: found.length,
+          rows_found: matched.length,
           offset,
           states: [...states].map(([state, rows]) => ({ state, rows })),
-          transfers: [],
+          transfers: [...transfers].map(([state, rows]) => ({ state, rows })),
           confirmed_before_changeover: this.review.filter(
             (row) => row.is_before_changeover && row.state === "confirmed",
           ).length,
@@ -494,6 +526,21 @@ export class FakeProgram {
     return this.decided(decision.row_ids.length, {
       became_ready: this.becameReady,
     });
+  }
+
+  private settle(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const settling = JSON.parse(init?.body as string) as TransferToSettle;
+    const revision = headers.get("If-Match");
+    this.settled.push({ settling, revision });
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    if (revision !== this.revision()) return refuse(412, "OLD_REVISION");
+    const answer = this.onSettle?.(settling);
+    if (answer) return answer;
+    this.steps.push(this.review);
+    this.review = this.afterSettling ?? this.review;
+    return this.decided(settling.row_ids.length);
   }
 
   private undo(init?: RequestInit): Response {
@@ -1576,6 +1623,77 @@ export function chosenRow(
       day: null,
     },
     ...other,
+  });
+}
+
+/** A row that could be a transfer between own accounts. Nothing else is known about it. */
+export function transferRow(
+  id: string,
+  transfer: Partial<NonNullable<ReviewRow["transfer"]>> | null,
+  other: Partial<ReviewRow> = {},
+): ReviewRow {
+  return {
+    ...incompleteRow(id),
+    amount: "-200.00",
+    original_text: `EXAMPLE TRANSFER ${id}`,
+    type: "transfer_candidate",
+    type_with_category: {
+      expense: "expense",
+      income: null,
+      transfer: "transfer_candidate",
+      neutral: "transfer_candidate",
+    },
+    can_be_transfer: true,
+    transfer: transfer && {
+      state: "waiting",
+      others: [],
+      has_more: false,
+      reason: null,
+      may_be_exported: false,
+      other_account_id: null,
+      must_be_settled: true,
+      ...transfer,
+    },
+    ...other,
+  };
+}
+
+/** Both sides of a transfer from the account id-1 to id-2, on two days. */
+export function pairedRows(other: Partial<ReviewRow> = {}): ReviewRow[] {
+  const sides = [
+    { id: "out", account_id: "id-1", date: "2026-10-02", amount: "-200.00" },
+    { id: "in", account_id: "id-2", date: "2026-10-04", amount: "200.00" },
+  ];
+  return sides.map((side, index) => {
+    const partner = sides[1 - index] ?? side;
+    return transferRow(
+      side.id,
+      {
+        state: "paired",
+        must_be_settled: false,
+        others: [
+          {
+            row_id: partner.id,
+            account_id: partner.account_id,
+            date: partner.date,
+            original_text: `EXAMPLE TRANSFER ${partner.id}`,
+          },
+        ],
+      },
+      {
+        ...side,
+        can_be_confirmed: true,
+        category: {
+          reason: "own_transfer",
+          candidates: [
+            { id: "own", name: "Own Accounts", parent_name: "Transfer" },
+          ],
+          archived_match: null,
+          day: null,
+        },
+        ...other,
+      },
+    );
   });
 }
 

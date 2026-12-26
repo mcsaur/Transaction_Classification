@@ -136,7 +136,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **Several choices for one payee in a row, in the same tab, never cause a refusal** (parts 3 to 5). The page takes over the new revision of the payee each time, as for the review. Tests in parts 2 and 3 show that the revision in each answer is enough for the next one. The form has its own test (part 4); so does the Payees page (part 5).
 - **After a refusal** (part 4; owner, 2026-12-24) the form keeps everything that was entered, names the rows that would not be recognized, and offers to confirm "just these" without the choice.
 - **Rows with different types from the layout** (part 4; owner, 2026-12-24): before saving, the form says for which type the choice will be, and that later rows of the other types stay in review. The first one in the order of the list counts, whatever the order of the selection. With a test.
-- **The Payees page** (part 5) lists the choices of each payee with their place, day and exception. It changes category and type, switches a choice off or on, and deletes it. Direction and account cannot be changed: for another place, there is another choice. A deleted choice can be brought back exactly as it was until the user leaves the page.
+- **The Payees page** (part 5) lists the choices of each payee with their place, day and exception. It changes category and type, switches a choice off or on, and deletes it. Direction and account cannot be changed: for another place, there is another choice. New choices are not made there, but with a correction in the review or from the proposals of a budget. A deleted choice can be brought back exactly as it was until the user leaves the page.
 - **Deleting a payee** also deletes its choices, and the question counts them (part 1).
 - Confirmed rows never change because of a new choice.
 
@@ -152,16 +152,16 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M5-01 | Transfers between own accounts, in four parts: 1. the rules and the numbers (**done**), 2. decisions in the session and the API, with undo (**done**), 3. the review shows a pair as one line, 4. the same changeover date for all accounts. A row that the user filed under Transfer:Friends is never paired as one, with a test (owner, 2026-12-24). See the notes below | FIN-21, FIN-24, FIN-34 |
+| M5-01 | Transfers between own accounts, in four parts: 1. the rules and the numbers (**done**), 2. decisions in the session and the API, with undo (**done**), 3. the review shows a pair as one line and asks about the others (**done**), 4. the same changeover date for all accounts. A row that the user filed under Transfer:Friends is never paired as one, with a test (owner, 2026-12-24). See the notes below | FIN-21, FIN-24, FIN-34 |
 | M5-02 | Target profiles, export check and choice of dates. A confirmed row before a changeover date that was set later is not exported either. The export check lists all waiting transfers with their number and their total for each currency | TGT-01 to 05; FIN-12, 32, 33 (stopping the export); API-07 |
 | M5-03 | QIF and CSV writers, with the profiles `mmex-qif`, `mmex-csv` and `general-csv` | FIN-23, 25; SEC-07. The export check notices if two categories get the same name in the file, for example `A/B` and `A-B` when a slash becomes a hyphen, and names both |
 | M5-04 | Import steps in the page, and a recorded MMEX test of the real output | Testing Strategy §8 |
 
 **Notes for M5-01** (owner, 2026-12-25). The rules are in Export Design §4.
 
-- **A pair is one line in the review** (part 3), with both dates if they differ, and is confirmed with one click for both sides. It is ready only if both rows are ready because of an "always" choice.
-- **A warning** when the user rejects a pair or writes it as ordinary rows (part 3), because this is not remembered and a later export could add it a second time.
-- **A row that waits** (part 2 **done**, part 3): the user names the other account, writes the row anyway, or says that the other account is not in this program. Then it becomes an ordinary entry with a payee and a category. The page warns before writing money in, not for money out (owner, 2026-12-25). No waiting row is left out silently.
+- **A pair is one line in the review** (part 3, **done**), with both dates if they differ, and is confirmed with one click for both sides. It is ready only if both rows are ready because of an "always" choice. The form for a pair offers no "always", because a transfer needs no payee (owner, 2026-12-25).
+- **A warning** when the user rejects a pair or writes it as ordinary rows (part 3, **done**), because this is not remembered and a later export could add it a second time.
+- **A row that waits** (parts 2 and 3, **done**): the user names the other account, writes the row anyway, or says that the other account is not in this program. Then it becomes an ordinary entry with a payee and a category. The page warns before writing money in, not for money out (owner, 2026-12-25). No waiting row is left out silently.
 - **The changeover date** (part 4): when the user sets it for one account, the page offers to use the same date for the others.
 - **Transfer:Own Accounts** is found by its fixed key (part 2, **done**).
 - **Cash, rebates of machine fees and payments to people never wait** (part 1, **done**; Export Design §4). Card payments do. Remembering the other account comes later (§10).

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Third part of M5-01: transfers between own accounts on the review page.
+
+- New: a pair is one line with both accounts, both texts, and both dates if they differ. Every decision is for both sides. "Not one transfer" takes it apart after a warning. The form for a pair has nothing to remember, because a transfer needs no payee.
+- New: a row that waits says so. The user can name the other account and wait for its file, confirm the transfer with only this side, or say that the other account is not in this program. The page warns before money in is confirmed alone and before a row becomes an ordinary entry.
+- New: possible other sides are listed and can be accepted or refused. The page says how many rows wait, and a filter shows them.
+- Fixed: a side of a pair that was corrected to something else, such as spending, could be confirmed without a payee.
+- New in the API: `pairs_as_one`, `other_sides` and `rows_found` for the rows, and `original_text` of a possible other side.
+
 Second part of M5-01: decisions about transfers between own accounts, in the session and the API. The page follows.
 
 - New: the review finds the other side of each transfer. Both sides of a pair are confirmed, left out, put back and undone together. The category Transfer:Own Accounts is filled in, also if the user renamed it.

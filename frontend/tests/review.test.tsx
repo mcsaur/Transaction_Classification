@@ -208,6 +208,7 @@ describe("filters", () => {
       text: "STORE 2",
       offset: 0,
       limit: 100,
+      pairs_as_one: true,
     });
     expect(screen.getByText("More filters")).toHaveTextContent(
       /^More filters$/,
@@ -238,6 +239,7 @@ describe("filters", () => {
         last_date: "2026-10-31",
         offset: 0,
         limit: 100,
+        pairs_as_one: true,
       });
     });
     expect(screen.getByText("More filters (5 in use)")).toBeVisible();
@@ -278,7 +280,11 @@ describe("filters", () => {
     await screen.findByText("EXAMPLE STORE 101");
     await userEvent.click(button("All: 101"));
     await waitFor(() => {
-      expect(program.searches.at(-1)).toEqual({ offset: 0, limit: 100 });
+      expect(program.searches.at(-1)).toEqual({
+        offset: 0,
+        limit: 100,
+        pairs_as_one: true,
+      });
     });
   });
 

@@ -231,7 +231,8 @@ class Transfers:
             if action is Action.CORRECT:
                 corrected = confirmed(review, row, correction, needs_payee=False)
                 if self._role(review, row, corrected) is Role.NONE:
-                    new[row.id] = corrected  # no transfer any more
+                    # No transfer any more, so it needs a payee like every other row.
+                    new[row.id] = confirmed(review, row, correction)
                     continue
                 decisions[row.id] = replace(corrected, transfer=_link(row, other.id))
             new[row.id] = decisions[row.id]

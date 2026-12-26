@@ -10,11 +10,13 @@ import {
   ApiError,
   decideRows,
   findRows,
+  settleTransfers,
   undoChoice,
   undoDecision,
   type Decision,
   type ReviewRow,
   type RowsToFind,
+  type TransferToSettle,
   type UndoneChoice,
 } from "@/lib/api";
 import { count, forgetSession, showAmount, showDay } from "@/lib/session";
@@ -77,6 +79,8 @@ export async function findFrom(wanted: RowsToFind, rowId: string) {
     return {
       /** Null: no other row follows. */
       row: answer.rows[0] ?? null,
+      /** The row, and the other side if it is a transfer. */
+      rows: [...answer.rows, ...answer.other_sides],
       number: answer.offset + 1,
       all: answer.found,
       revision: answer.revision,
@@ -112,6 +116,18 @@ export function useDecide() {
       decision.remember
         ? ["payees", "payee-defaults", "names-without-payee"]
         : [],
+  );
+}
+
+export function useSettle() {
+  return useRowChange(
+    ({
+      settling,
+      revision,
+    }: {
+      settling: TransferToSettle;
+      revision: number;
+    }) => settleTransfers(settling, revision),
   );
 }
 
@@ -173,6 +189,22 @@ export function canDo(row: ReviewRow, action: RowAction): boolean {
     case "leave_out":
       return canBeDecided(row) && row.state !== "left_out";
   }
+}
+
+/** Whether the row and its other side in another own account are one transfer. */
+export function isPaired({ transfer }: ReviewRow): boolean {
+  return transfer?.state === "paired";
+}
+
+/** Whether these rows are the two sides of one transfer. */
+export function isOnePair(rows: ReviewRow[]): boolean {
+  const [first, second] = rows;
+  return (
+    rows.length === 2 &&
+    first !== undefined &&
+    isPaired(first) &&
+    first.transfer?.others[0]?.row_id === second?.id
+  );
 }
 
 /** Whether the user can decide anything about the row. */
@@ -407,6 +439,10 @@ export function whyNotDecided(
       return `Nothing was changed, because something else changed in the meantime. ${KEPT[where]}`;
     case "NOTHING_TO_UNDO":
       return "There is nothing to undo.";
+    case "TRANSFER_NOT_SETTLED":
+      return "Nothing was changed. This looks like a transfer between your accounts, and its other side is not known yet. Say in the list where it is, or choose a category that is not for transfers.";
+    case "NOT_A_TRANSFER":
+      return `Nothing was changed. These rows cannot be one transfer, or a row that could be the other side is open already. ${KEPT[where]}`;
     default:
       return "Nothing was changed. The window of the program shows where the problem is.";
   }

@@ -298,6 +298,23 @@ class Review:
             and (not text or self._contains(one, text))
         ]
 
+    def other_side(self, row: ReviewRow) -> ReviewRow | None:
+        """Return the other side of a pair."""
+        if row.transfer is None or row.transfer.state is not TransferState.PAIRED:
+            return None
+        return self._by_id[row.transfer.other_row_ids[0]]
+
+    def pairs_as_one(self, found: Sequence[ReviewRow]) -> list[ReviewRow]:
+        """Return each pair once: the side that the money leaves, or the only one that was found."""
+        ids = {one.id for one in found}
+        return [
+            one
+            for one in found
+            if one.transaction.amount < 0
+            or (other := self.other_side(one)) is None
+            or other.id not in ids
+        ]
+
     def place_of(self, row_id: str, found: Sequence[ReviewRow]) -> int | None:
         """Return where the row is among those found, or where the next one after it is.
 
