@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Second part of M5-02: the export check in the program and the API. The page follows, and the files are written in M5-03.
+
+- New in the API: `POST /session/export-preview` says what would be written for a budget program, with totals for each account, what stops the export and what the program does not keep. `GET /target-profiles` lists the programs.
+- New: rows without a decision are never entries, also if the user exports without them. All waiting transfers are listed with their totals.
+- Added to Export Design §2.2: a possible other side stops the export also for a row that was confirmed before the other file was open. Otherwise the same transfer could be in the budget twice.
+
 First part of M5-02: target profiles. Nothing uses them yet; the export check and its page follow.
 
 - New: the profiles `mmex-qif`, `mmex-csv` and `general-csv` describe what a budget program expects of a file. A profile with unknown fields, with code, with a format without a writer or with a contradiction is refused. No version is called tested.

@@ -87,6 +87,9 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **Two rows with the same number** always stop the export. The message names both, with date, amount and payee, and the user can leave one of them out. The same bank row in two open files is no conflict: it is written once.
 - **The date of a transfer** is the day on which the money left, also for its other side. So both sides are in the export or neither is.
 - **A linked transfer is written if one of its accounts is chosen.** The page says so. If the other account is exported later, the number is the same, and a program that compares numbers skips it.
+- **A possible other side stops the export,** also for a row that the user confirmed or wrote alone before the other file was open. The user says whether they are one transfer. Otherwise the pair could be found later, get another number, and be in the budget twice.
+- **Every open row is counted exactly once:** written, undecided, left out, before the changeover date, or not chosen.
+- **A transfer without a payee** gets the name of the other account.
 - **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again.
 
 ## 3. Transaction numbers

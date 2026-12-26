@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from transaction_classification.application.session import Session
 
+from .conftest import add_account
 from .test_always import choose
 from .test_decisions import decide, delete, refused, row, send, undo
 from .test_review import add_category, find, revision
@@ -24,46 +25,6 @@ Row = dict[str, Any]
 # Texts that the layout takes for possible transfers.
 MOVE_OUT, MOVE_IN = "INTERAC E-TRANSFER OUT", "INTERAC E-TRANSFER IN"
 CARD = "INTERNET BILL PAYMENT VISA EXAMPLE"
-
-
-@pytest.fixture
-def accounts(page: TestClient) -> dict[str, str]:
-    """Return three accounts, one in US dollars, and a card without bank files."""
-    return {
-        name: add_account(page, name, currency, is_imported=name != "card")
-        for name, currency in (
-            ("chequing", "CAD"),
-            ("savings", "CAD"),
-            ("dollars", "USD"),
-            ("card", "CAD"),
-        )
-    }
-
-
-@pytest.fixture
-def own(page: TestClient) -> str:
-    """Return the category Transfer:Own Accounts of the starter list, renamed."""
-    assert page.post("/api/v1/starter-categories").is_success
-    (category,) = [
-        one for one in page.get("/api/v1/categories").json() if one["name"] == "Own Accounts"
-    ]
-    path = f"/api/v1/categories/{category['id']}"
-    match = {"If-Match": f'"{category["revision"]}"'}
-    assert page.patch(path, json={"name": "Between us"}, headers=match).is_success
-    return cast("str", category["id"])
-
-
-def add_account(
-    page: TestClient, name: str, currency: str = "CAD", *, is_imported: bool = True
-) -> str:
-    body = {
-        "reference_key": f"example-{name}",
-        "name": name,
-        "institution": "Example Bank",
-        "currency_code": currency,
-        "is_imported": is_imported,
-    }
-    return cast("str", page.post("/api/v1/accounts", json=body).json()["id"])
 
 
 def set_changeover(page: TestClient, account_id: str, day: str) -> None:

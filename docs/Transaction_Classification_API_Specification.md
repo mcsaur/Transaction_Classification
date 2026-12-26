@@ -101,7 +101,7 @@ Since M2-03, opening a file answers only `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `NOT
 | `POST /session/undo` | Take back the latest decision of this session |
 | `POST /session/undo-choice` | Then also take back the "always" choice that was saved with it (§3.1) |
 | `POST /session/transfers` | Say what the other side of one or more rows is (§3.1.1) |
-| `POST /session/export-preview` | Counts, totals per account, warnings and what blocks the export |
+| `POST /session/export-preview` | Counts, totals per account, warnings and what stops the export (§3.2). Changes and writes nothing |
 | `POST /session/export` | The finished file as a download |
 
 Opening a file with more than 20 MiB, or a session with more than 50,000 rows, is refused with `413` (OD-20).
@@ -257,7 +257,26 @@ Each of `others` has `row_id`, `account_id`, `date` and `original_text`. While `
 }
 ```
 
-`target_profile` is the key of any installed profile; the first ones are `mmex-qif`, `mmex-csv` and `general-csv`. Undecided rows are never written. With `leave_out_undecided`, the export goes on without them (Export Design §2.2, OD-40). `POST /session/export` needs `If-Match` with the revision of the preview, so the file is always what the user has checked. Dates are optional and never reach before the changeover date. A profile that allows one account per file accepts one account. The preview lists what the target cannot keep, such as categories or linked transfers. The answer is the file with `Content-Disposition: attachment` and the headers `X-TC-Transactions` and `X-TC-Transfers` with the counts to compare after the import. The program keeps no copy. The same session can be exported again; the numbers stay the same.
+This is the body of both addresses. Without `account_ids`, all accounts with open rows are meant. `target_profile` is the key of any installed profile; the first ones are `mmex-qif`, `mmex-csv` and `general-csv`. Undecided rows are never written. With `leave_out_undecided`, the export goes on without them (Export Design §2.2, OD-40). `POST /session/export` needs `If-Match` with the revision of the preview, so the file is always what the user has checked. Dates are optional and never reach before the changeover date. A profile that allows one account per file accepts one account. The answer of `POST /session/export` is the file with `Content-Disposition: attachment` and the headers `X-TC-Transactions` and `X-TC-Transfers` with the counts to compare after the import. The program keeps no copy. The same session can be exported again; the numbers stay the same.
+
+**The preview** (M5-02) needs no `If-Match`. Its answer has the `revision` that was checked. An unknown program or account is refused with `404`.
+
+| Field | Meaning |
+|---|---|
+| `stopped_by` | Empty: the file can be written. Otherwise `undecided`, `same_number`, `file_not_ready`, `several_accounts` (the program takes one account from each file) or `nothing_to_export` |
+| `entries`, `linked_transfers` | How many entries would be written, and how many of them are linked transfers |
+| `accounts` | For each account the totals of what is `written`, `undecided`, `left_out` and `before_changeover`, each with its `total`. A linked transfer counts in both accounts. `is_chosen` is false for an account that only gets such a transfer |
+| `undecided` | For each `reason` (`needs_review`, `marked_unknown`, `transfer`) the rows. They are listed also with `leave_out_undecided` |
+| `same_numbers` | Groups of different entries with the same number, each with date, amount and payee |
+| `files_not_ready` | Open files without an account or a layout |
+| `waiting_transfers` | All rows that wait for the other side of a transfer, whatever was chosen, with totals for each currency |
+| `unread_rows` | For each file of the chosen accounts the rows that are `pending` or `invalid` |
+| `not_chosen` | How many open rows belong to other accounts or days |
+| `losses` | What the program does not keep: `categories`, `linked_transfers` (only if there are some) and `duplicate_check` |
+| `without_category` | Rows that are written without a category, although the program reads categories |
+| `entries_alike` | Only for a program that compares the content: entries with the same account, date, amount and payee |
+
+Lists of rows have the number of `rows` and the first 200 `row_ids`, as many as `POST /session/rows` takes at once.
 
 ### 3.3 Learning from an existing budget
 

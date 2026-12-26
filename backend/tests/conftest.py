@@ -1,6 +1,7 @@
 """Shared by several test files."""
 
 from pathlib import Path
+from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +10,7 @@ from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.profile_files import (
     load_history_layouts,
     load_import_profiles,
+    load_target_profiles,
 )
 from transaction_classification.adapters.settings_file import UserSettings, open_settings
 from transaction_classification.adapters.starter_file import load_starter_categories
@@ -51,8 +53,49 @@ def page(tmp_path: Path, local_settings: UserSettings, session: Session) -> Test
         session,
         lambda: None,
         load_starter_categories(PACKS_FOLDER),
+        load_target_profiles(PACKS_FOLDER),
     )
     headers = {"Origin": access.origin, "X-TC-Request": "1"}
     page = TestClient(app, base_url=access.origin, headers=headers)
     assert page.get(access.new_start_address()).status_code == 200
     return page
+
+
+@pytest.fixture
+def accounts(page: TestClient) -> dict[str, str]:
+    """Return three accounts, one in US dollars, and a card without bank files."""
+    return {
+        name: add_account(page, name, currency, is_imported=name != "card")
+        for name, currency in (
+            ("chequing", "CAD"),
+            ("savings", "CAD"),
+            ("dollars", "USD"),
+            ("card", "CAD"),
+        )
+    }
+
+
+@pytest.fixture
+def own(page: TestClient) -> str:
+    """Return the category Transfer:Own Accounts of the starter list, renamed."""
+    assert page.post("/api/v1/starter-categories").is_success
+    (category,) = [
+        one for one in page.get("/api/v1/categories").json() if one["name"] == "Own Accounts"
+    ]
+    path = f"/api/v1/categories/{category['id']}"
+    match = {"If-Match": f'"{category["revision"]}"'}
+    assert page.patch(path, json={"name": "Between us"}, headers=match).is_success
+    return cast("str", category["id"])
+
+
+def add_account(
+    page: TestClient, name: str, currency: str = "CAD", *, is_imported: bool = True
+) -> str:
+    body = {
+        "reference_key": f"example-{name}",
+        "name": name,
+        "institution": "Example Bank",
+        "currency_code": currency,
+        "is_imported": is_imported,
+    }
+    return cast("str", page.post("/api/v1/accounts", json=body).json()["id"])

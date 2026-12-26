@@ -85,6 +85,7 @@ from transaction_classification.application.settings import (
     OldRevisionError,
     ReferenceKeyTakenError,
 )
+from transaction_classification.application.targets import TargetNotFoundError
 from transaction_classification.application.transfers import (
     NotATransferError,
     TransferNotSettledError,
@@ -268,6 +269,7 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         "Each one needs a bank and one of its categories, and no category can be there twice.",
     ),
     CategoriesExistError: (409, Code.CATEGORIES_EXIST, "There are categories already."),
+    TargetNotFoundError: (404, Code.NOT_FOUND, "This budget program is not known here."),
     RowNotFoundError: (404, Code.NOT_FOUND, "This row is not open."),
     RowNotCompleteError: (
         409,

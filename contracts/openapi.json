@@ -3164,6 +3164,98 @@
         }
       }
     },
+    "/target-profiles": {
+      "get": {
+        "summary": "List Target Profiles",
+        "description": "Return the budget programs that files can be written for.",
+        "operationId": "list_target_profiles",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TargetAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response List Target Profiles"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/session/export-preview": {
+      "post": {
+        "summary": "Preview Export",
+        "description": "Say what would be written, and what stops it. Changes and writes nothing.",
+        "operationId": "preview_export",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportToCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quit": {
       "post": {
         "summary": "Quit Program",
@@ -3296,6 +3388,41 @@
         ],
         "title": "AccountAnswerTotals",
         "description": "All open files of one account together, with each transaction once."
+      },
+      "AccountExportAnswer": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "is_chosen": {
+            "type": "boolean",
+            "title": "Is Chosen"
+          },
+          "written": {
+            "$ref": "#/components/schemas/ExportTotals"
+          },
+          "undecided": {
+            "$ref": "#/components/schemas/ExportTotals"
+          },
+          "left_out": {
+            "$ref": "#/components/schemas/ExportTotals"
+          },
+          "before_changeover": {
+            "$ref": "#/components/schemas/ExportTotals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "is_chosen",
+          "written",
+          "undecided",
+          "left_out",
+          "before_changeover"
+        ],
+        "title": "AccountExportAnswer",
+        "description": "What happens to the rows of one account."
       },
       "AccountMatchesAnswer": {
         "properties": {
@@ -3730,6 +3857,29 @@
         ],
         "title": "CannotAdd",
         "description": "Why a name cannot become a new category. A code never changes its meaning."
+      },
+      "Capabilities": {
+        "properties": {
+          "categories": {
+            "type": "boolean",
+            "title": "Categories"
+          },
+          "linked_transfers": {
+            "$ref": "#/components/schemas/LinkedTransfers"
+          },
+          "duplicates": {
+            "$ref": "#/components/schemas/Duplicates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "categories",
+          "linked_transfers",
+          "duplicates"
+        ],
+        "title": "Capabilities",
+        "description": "What the program keeps of the file. The page warns about everything that is lost."
       },
       "CategoryAnswer": {
         "properties": {
@@ -4711,6 +4861,16 @@
         "title": "Direction",
         "description": "Which way the money moved. Money out is negative."
       },
+      "Duplicates": {
+        "type": "string",
+        "enum": [
+          "by_number",
+          "by_content",
+          "none"
+        ],
+        "title": "Duplicates",
+        "description": "How the program notices an entry that it has already."
+      },
       "EarlierPurchase": {
         "properties": {
           "row_id": {
@@ -4778,6 +4938,49 @@
         ],
         "title": "EndWordsEntry",
         "description": "Words to remove at the end of texts with one of these beginnings."
+      },
+      "EntryAnswer": {
+        "properties": {
+          "row_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Row Ids"
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount"
+          },
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "payee": {
+            "type": "string",
+            "title": "Payee"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_ids",
+          "account_id",
+          "date",
+          "amount",
+          "currency_code",
+          "payee"
+        ],
+        "title": "EntryAnswer",
+        "description": "An entry that would be written."
       },
       "EntryInHistory": {
         "properties": {
@@ -4870,6 +5073,206 @@
         ],
         "title": "EntryTypeColumn",
         "description": "Says which entries move money between the user's own accounts."
+      },
+      "ExportAnswer": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "stopped_by": {
+            "items": {
+              "$ref": "#/components/schemas/StopReason"
+            },
+            "type": "array",
+            "title": "Stopped By"
+          },
+          "entries": {
+            "type": "integer",
+            "title": "Entries"
+          },
+          "linked_transfers": {
+            "type": "integer",
+            "title": "Linked Transfers"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountExportAnswer"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "undecided": {
+            "items": {
+              "$ref": "#/components/schemas/UndecidedRows"
+            },
+            "type": "array",
+            "title": "Undecided"
+          },
+          "same_numbers": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/EntryAnswer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Same Numbers"
+          },
+          "files_not_ready": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files Not Ready"
+          },
+          "unread_rows": {
+            "items": {
+              "$ref": "#/components/schemas/UnreadRows"
+            },
+            "type": "array",
+            "title": "Unread Rows"
+          },
+          "waiting_transfers": {
+            "$ref": "#/components/schemas/WaitingTransfers"
+          },
+          "not_chosen": {
+            "type": "integer",
+            "title": "Not Chosen"
+          },
+          "losses": {
+            "items": {
+              "$ref": "#/components/schemas/Loss"
+            },
+            "type": "array",
+            "title": "Losses"
+          },
+          "without_category": {
+            "$ref": "#/components/schemas/SomeRows"
+          },
+          "entries_alike": {
+            "type": "integer",
+            "title": "Entries Alike"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision",
+          "stopped_by",
+          "entries",
+          "linked_transfers",
+          "accounts",
+          "undecided",
+          "same_numbers",
+          "files_not_ready",
+          "unread_rows",
+          "waiting_transfers",
+          "not_chosen",
+          "losses",
+          "without_category",
+          "entries_alike"
+        ],
+        "title": "ExportAnswer",
+        "description": "What the export would write, and what stops it."
+      },
+      "ExportToCheck": {
+        "properties": {
+          "target_profile": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target Profile"
+          },
+          "account_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 1000,
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Ids"
+          },
+          "from_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Date"
+          },
+          "to_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Date"
+          },
+          "leave_out_undecided": {
+            "type": "boolean",
+            "title": "Leave Out Undecided",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_profile"
+        ],
+        "title": "ExportToCheck",
+        "description": "What to export. Both days are included."
+      },
+      "ExportTotals": {
+        "properties": {
+          "currency_code": {
+            "type": "string",
+            "title": "Currency Code"
+          },
+          "transactions": {
+            "type": "integer",
+            "title": "Transactions"
+          },
+          "money_in": {
+            "type": "string",
+            "title": "Money In"
+          },
+          "money_out": {
+            "type": "string",
+            "title": "Money Out"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency_code",
+          "transactions",
+          "money_in",
+          "money_out",
+          "total"
+        ],
+        "title": "ExportTotals",
+        "description": "The same with the balance of both directions."
       },
       "FileAnswer": {
         "properties": {
@@ -5047,6 +5450,15 @@
         "type": "object",
         "title": "FileDraft",
         "description": "What the layouts of all files have in common, as far as the user has described it."
+      },
+      "FileFormat": {
+        "type": "string",
+        "enum": [
+          "qif",
+          "csv"
+        ],
+        "title": "FileFormat",
+        "description": "The formats that the program can write. A code never changes its meaning."
       },
       "FileProblem": {
         "type": "string",
@@ -6388,6 +6800,25 @@
         ],
         "title": "LeftTextAnswer",
         "description": "A text that stays at the old bank, because another payee has it at the new one."
+      },
+      "LinkedTransfers": {
+        "type": "string",
+        "enum": [
+          "none",
+          "same_currency"
+        ],
+        "title": "LinkedTransfers",
+        "description": "Which transfers between own accounts the program keeps as one entry."
+      },
+      "Loss": {
+        "type": "string",
+        "enum": [
+          "categories",
+          "linked_transfers",
+          "duplicate_check"
+        ],
+        "title": "Loss",
+        "description": "What the budget program does not keep. A code never changes its meaning."
       },
       "Mapping": {
         "properties": {
@@ -9070,6 +9501,28 @@
         "title": "SignedColumn",
         "description": "One column with the sign in the amount."
       },
+      "SomeRows": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "row_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Row Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "row_ids"
+        ],
+        "title": "SomeRows",
+        "description": "How many rows it is about, and the first of them."
+      },
       "SourceRowAnswer": {
         "properties": {
           "line": {
@@ -9181,6 +9634,18 @@
         "title": "StatusColumn",
         "description": "Separates posted from pending rows. Any other value is an error that the user sees."
       },
+      "StopReason": {
+        "type": "string",
+        "enum": [
+          "undecided",
+          "same_number",
+          "file_not_ready",
+          "several_accounts",
+          "nothing_to_export"
+        ],
+        "title": "StopReason",
+        "description": "Why nothing can be written. A code never changes its meaning."
+      },
       "SuggestedKind": {
         "type": "string",
         "enum": [
@@ -9212,6 +9677,50 @@
         ],
         "title": "TakenRows",
         "description": "Rows that would leave another payee."
+      },
+      "TargetAnswer": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "program": {
+            "type": "string",
+            "title": "Program"
+          },
+          "format": {
+            "$ref": "#/components/schemas/FileFormat"
+          },
+          "tested_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tested Versions"
+          },
+          "accounts_per_file": {
+            "type": "string",
+            "enum": [
+              "one",
+              "many"
+            ],
+            "title": "Accounts Per File"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "program",
+          "format",
+          "tested_versions",
+          "accounts_per_file",
+          "capabilities"
+        ],
+        "title": "TargetAnswer",
+        "description": "A budget program that files can be written for."
       },
       "TextCleanupEntry": {
         "properties": {
@@ -9893,6 +10402,42 @@
         "title": "TypeSource",
         "description": "Which step decided the type. Shown on the row."
       },
+      "UndecidedReason": {
+        "type": "string",
+        "enum": [
+          "needs_review",
+          "marked_unknown",
+          "transfer"
+        ],
+        "title": "UndecidedReason",
+        "description": "What the user has not decided yet. A code never changes its meaning."
+      },
+      "UndecidedRows": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "row_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Row Ids"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/UndecidedReason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "row_ids",
+          "reason"
+        ],
+        "title": "UndecidedRows",
+        "description": "Rows that are never written until the user decides about them."
+      },
       "UndoneChoice": {
         "properties": {
           "payee": {
@@ -9985,6 +10530,30 @@
         "title": "UndoneRows",
         "description": "What undoing did."
       },
+      "UnreadRows": {
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "title": "File Id"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "invalid": {
+            "type": "integer",
+            "title": "Invalid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file_id",
+          "pending",
+          "invalid"
+        ],
+        "title": "UnreadRows",
+        "description": "Rows of a file that are not exported: pending at the bank, or not readable."
+      },
       "ValueProblem": {
         "type": "string",
         "enum": [
@@ -9995,6 +10564,36 @@
         ],
         "title": "ValueProblem",
         "description": "Why a text is not a usable value. A code never changes its meaning."
+      },
+      "WaitingTransfers": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "row_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Row Ids"
+          },
+          "totals": {
+            "items": {
+              "$ref": "#/components/schemas/ExportTotals"
+            },
+            "type": "array",
+            "title": "Totals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "row_ids",
+          "totals"
+        ],
+        "title": "WaitingTransfers",
+        "description": "All rows that wait for the other side of a transfer, whatever accounts and days."
       },
       "WrongPayeeAnswer": {
         "properties": {
