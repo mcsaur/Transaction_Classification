@@ -25,6 +25,7 @@ from transaction_classification.application.session import Session
 from transaction_classification.application.targets import (
     Capabilities,
     FileFormat,
+    Hints,
     TargetNotFoundError,
     TargetProfile,
 )
@@ -40,6 +41,7 @@ class TargetAnswer(BaseModel):
     tested_versions: list[str]
     accounts_per_file: Literal["one", "many"]
     capabilities: Capabilities
+    hints: Hints
 
 
 class ExportToCheck(BaseModel):
@@ -128,6 +130,8 @@ class ChangedNameAnswer(BaseModel):
     kind: NameKind
     name: str
     written: str
+    # For a category: how many others in the file are below it. They change with it.
+    below: int
 
 
 class SameCategoryAnswer(BaseModel):
@@ -160,7 +164,7 @@ class ExportAnswer(BaseModel):
     without_category: SomeRows
     # Entries that a program which compares the content could take for one.
     entries_alike: int
-    # Each name once: accounts, then payees, then categories.
+    # Each name once: accounts, then payees, then the categories to rename.
     changed_names: list[ChangedNameAnswer]
     # Entries whose note is not exactly the text of the bank.
     changed_notes: int
@@ -219,6 +223,7 @@ def export_routes(session: Session, targets: Sequence[TargetProfile]) -> APIRout
                 tested_versions=list(one.tested_versions),
                 accounts_per_file=one.options.accounts_per_file,
                 capabilities=one.capabilities,
+                hints=one.hints,
             )
             for one in targets
         ]
@@ -283,7 +288,7 @@ def _answer(found: ExportCheck) -> ExportAnswer:
         without_category=_some(found.without_category),
         entries_alike=found.entries_alike,
         changed_names=[
-            ChangedNameAnswer(kind=one.kind, name=one.name, written=one.written)
+            ChangedNameAnswer(kind=one.kind, name=one.name, written=one.written, below=one.below)
             for one in found.names.changed
         ],
         changed_notes=found.names.changed_notes,

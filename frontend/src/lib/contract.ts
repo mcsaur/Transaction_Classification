@@ -1311,6 +1311,8 @@ export interface components {
             name: string;
             /** Written */
             written: string;
+            /** Below */
+            below: number;
         };
         /**
          * ChangedRows
@@ -1765,6 +1767,16 @@ export interface components {
             /** Capitals At End */
             capitals_at_end?: number | null;
             marker?: components["schemas"]["MarkerEntry"] | null;
+        };
+        /**
+         * Hints
+         * @description Sentences for the user about this budget program.
+         */
+        Hints: {
+            /** Without Category */
+            without_category?: string | null;
+            /** Saved File */
+            saved_file?: string | null;
         };
         /**
          * HistoryAccountAnswer
@@ -3361,6 +3373,7 @@ export interface components {
              */
             accounts_per_file: "one" | "many";
             capabilities: components["schemas"]["Capabilities"];
+            hints: components["schemas"]["Hints"];
         };
         /**
          * TextCleanupEntry

@@ -71,6 +71,8 @@ Users can copy a profile and change it (M5-05) on a screen like the mapping scre
 | `account_currency` | Only for QIF. `in_description` writes the currency into the description of the account, for example `D[USD]`. Left out: the file does not say it |
 | `delimiter`, `columns` | Only for CSV. Each column has a `name` for the first row and a `content`: `date`, `account`, `payee`, `amount` or `money_out` and `money_in`, `currency`, `category`, `number`, `note`. Each is used at most once, and a name that could run as a formula is refused |
 
+A profile can also have `hints`, sentences that the page shows as they are. `without_category` says what the program does with an entry that has no category. `saved_file` says what helps with the file after it is saved. So the program itself names no budget program. A hint has at most 300 characters and is shown as plain text: no HTML and no links that can be clicked. A profile with a line break, an invisible character or another space than the normal one in a hint is refused (owner, 2026-12-26). For a profile that did not come with the program, the page will say where the hint comes from, for example "Note from this profile: …" (M5-05).
+
 What would contradict itself is refused, so that nothing gets lost without a word: for example a program that compares numbers without a column for them, or a category column for a program that does not read categories. A CSV file cannot contain linked transfers. The text file with the import steps for the user follows in M5-04.
 
 ### 2.2 The export check
@@ -83,7 +85,7 @@ Before a file is written, the user chooses the program, the accounts and the dat
 | Two different rows with the same number | Rows that were left out by hand |
 | An open file without an account or a layout | Rows that cannot be read, and rows that are pending at the bank |
 | Nothing to export | Rows without a category, see below |
-| Two categories of this export that would have the same name in the file. Capitals do not count | Names that are written differently, each with its old and new name |
+| Two categories of this export, also those that are only above another one, that would have the same name in the file. Capitals do not count | Names that are written differently, each with its old and new name |
 | An account that gets a linked transfer and has a square bracket in its name, for QIF | How many notes are not exactly the text of the bank |
 
 - Only rows of the chosen accounts and dates stop the export. Waiting transfers are always all listed (§4).
@@ -97,9 +99,10 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **A transfer without a payee** gets the name of the other account.
 - **The page Export** comes after Review in the menu. It starts with all accounts and days, and asks for the budget program. Each reason that needs a decision has a link to its rows; the review then shows only these, at most 200 at once. The choices are kept in memory until the page is closed.
 - **"Export without these rows" counts only for the rows that the user saw.** If other rows are undecided later, the user is asked again.
-- **Every account, payee and category that is written differently** (M5-03) is named by the export check, because the budget program could create a second one. This is about characters that the profile replaces, and about names that could run as a formula. Only names in this file count. It does not stop the export.
+- **Every account, payee and category that is written differently** (M5-03) is named by the export check, because the budget program could create a second one. This is about characters that the profile replaces, and about names that could run as a formula. Only names in this file count. It does not stop the export. For categories, the page shows one line for each one to rename, with the number of categories below it.
 - **A profile without a tested version** is shown as "not tested yet".
-- **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again.
+- **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again. It never saves by itself.
+- **After saving,** the page names the file and the number of entries and linked transfers to compare after the import, and asks the user to delete the file afterwards. For QIF it says before saving that the accounts have to exist in the budget program, because new ones would be added as bank accounts.
 
 ## 3. Transaction numbers
 

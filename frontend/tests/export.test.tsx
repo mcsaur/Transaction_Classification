@@ -2,13 +2,14 @@ import { focusManager } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { Account, ExportCheck, ExportToCheck } from "@/lib/api";
 
 import {
   accountExport,
   exportCheck,
+  exportedFile,
   exportTotals,
   FakeProgram,
   newFile,
@@ -230,14 +231,6 @@ describe("the choices", () => {
 });
 
 describe("what is written", () => {
-  test("says that the file cannot be saved yet", async () => {
-    await open();
-    expect(
-      screen.getByRole("heading", { name: "The export is ready" }),
-    ).toBeVisible();
-    expect(screen.getByText(/cannot save the file yet/)).toBeVisible();
-  });
-
   test("shows totals per account, never across currencies", async () => {
     await open({
       entries: 4,
@@ -452,6 +445,259 @@ describe("what stops the export", () => {
     expect(
       screen.queryByRole("region", { name: "What would be written" }),
     ).toBe(null);
+  });
+});
+
+describe("what is different in the file", () => {
+  const changedName = (
+    kind: "account" | "payee" | "category",
+    name: string,
+    written: string,
+    below = 0,
+  ) => ({ kind, name, written, below });
+
+  test("names each one, what it leads to and what to do", async () => {
+    await open({
+      changed_names: [
+        changedName("account", "=Main", "'=Main"),
+        changedName("payee", "@Home", "'@Home"),
+        changedName("payee", "+Fun", "'+Fun"),
+        changedName("category", "Food/Drinks", "Food-Drinks", 2),
+      ],
+    });
+    const changed = region("What is different in the file");
+    for (const text of [
+      "=Main becomes '=Main.Your budget program may add this as a new account. Rename it here and there to avoid that.",
+      "@Home becomes '@Home.+Fun becomes '+Fun.Your budget program may add these as new payees. Rename them here and there",
+      "Food/Drinks becomes Food-Drinks, also for 2 categories below it.Your budget program may add this as a new category.",
+    ])
+      expect(changed).toHaveTextContent(text);
+    expect(changed).not.toHaveTextContent("text of your bank");
+    // It stops nothing.
+    expect(screen.getByRole("button", { name: "Save the file" })).toBeVisible();
+  });
+
+  test("only counts the notes", async () => {
+    await open({ changed_notes: 2 });
+    expect(region("What is different in the file")).toHaveTextContent(
+      /^What is different in the file2 notes are not exactly the text of your bank/,
+    );
+  });
+
+  test("says nothing if everything is the same", async () => {
+    await open();
+    expect(
+      screen.queryByRole("region", { name: "What is different in the file" }),
+    ).toBe(null);
+  });
+});
+
+/** Returns an answer that comes when the test says so. */
+function later<Value>() {
+  let answer: ((value: Value) => void) | undefined;
+  const promise = new Promise<Value>((resolve) => {
+    answer = resolve;
+  });
+  return [promise, (value: Value) => answer?.(value)] as const;
+}
+
+describe("saving the file", () => {
+  const saved: { name: string; content: Blob | undefined }[] = [];
+  let contents: Map<string, Blob>;
+
+  beforeEach(() => {
+    saved.length = 0;
+    contents = new Map();
+    // The test browser has no downloads.
+    URL.createObjectURL = vi.fn((content: Blob) => {
+      const address = `blob:example-${String(contents.size)}`;
+      contents.set(address, content);
+      return address;
+    });
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push({ name: this.download, content: contents.get(this.href) });
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const button = () => screen.getByRole("button", { name: "Save the file" });
+
+  test("saves what the check described, and says what to compare", async () => {
+    program.onSave = () => exportedFile(2, 1234);
+    await open({ revision: 7 });
+    await userEvent.click(button());
+
+    const file = await screen.findByText("example.qif");
+    expect(program.saves).toEqual([{ wanted: lastWanted(), revision: '"7"' }]);
+    expect(saved.map((one) => one.name)).toEqual(["example.qif"]);
+    expect(await saved[0]?.content?.text()).toBe("EXAMPLE CONTENT");
+    const answer = file.closest("[role=status]");
+    expect(answer).toHaveTextContent(
+      "Compare after the import: the file has 1,234 entries, and 2 of them are transfers between your accounts.",
+    );
+    expect(answer).toHaveTextContent("Delete the file after the import.");
+  });
+
+  test("does not speak of transfers if there are none", async () => {
+    await open();
+    await userEvent.click(button());
+    expect(await screen.findByText(/Compare after/)).toHaveTextContent(
+      "the file has 3 entries.",
+    );
+  });
+
+  test("sends the agreement to leave out rows", async () => {
+    await open(untilAgreed);
+    expect(screen.queryByRole("button", { name: "Save the file" })).toBe(null);
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Export without these 3 rows" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Save the file" }),
+    );
+    await screen.findByText("example.qif");
+    expect(program.saves[0]?.wanted.leave_out_undecided).toBe(true);
+  });
+
+  test.each([
+    [412, "OLD_REVISION"],
+    [409, "EXPORT_STOPPED"],
+    [404, "NOT_FOUND"],
+  ] as const)(
+    "after a change (%i), checks again and does not save by itself",
+    async (status, code) => {
+      await open({ revision: 7 });
+      program.onSave = () => refuse(status, code);
+      program.onExport = () => exportCheck({ revision: 8, entries: 5 });
+      await userEvent.click(button());
+
+      expect(await screen.findByText(/Something has changed/)).toBeVisible();
+      await waitFor(() => {
+        expect(region("What would be written")).toHaveTextContent("5 entries");
+      });
+      expect(program.saves).toHaveLength(1);
+      expect(saved).toEqual([]);
+
+      program.onSave = () => exportedFile();
+      await userEvent.click(button());
+      await screen.findByText("example.qif");
+      expect(program.saves[1]?.revision).toBe('"8"');
+      expect(screen.queryByText(/Something has changed/)).toBe(null);
+    },
+  );
+
+  test("says it if the program does not answer", async () => {
+    await open();
+    const asked = program.exports.length;
+    program.onSave = () => refuse(500, "UNEXPECTED_ERROR");
+    await userEvent.click(button());
+    expect(await screen.findByText(/^No file was saved/)).toBeVisible();
+    expect(saved).toEqual([]);
+    expect(program.exports.length).toBe(asked);
+    // This was about the choices before.
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Example dollars" }),
+    );
+    expect(screen.queryByText(/^No file was saved/)).toBe(null);
+  });
+
+  test("does not save an answer without a name or counts", async () => {
+    await open();
+    program.onSave = () => new Response("EXAMPLE");
+    await userEvent.click(button());
+    expect(await screen.findByText(/^No file was saved/)).toBeVisible();
+    expect(saved).toEqual([]);
+  });
+
+  test("saves only once if the button is pressed twice", async () => {
+    await open();
+    const [promise, answer] = later<Response>();
+    program.onSave = () => promise;
+    await userEvent.dblClick(button());
+    expect(screen.getByText("Writing the file …")).toBeVisible();
+    act(() => {
+      answer(exportedFile());
+    });
+    await screen.findByText("example.qif");
+    expect(program.saves).toHaveLength(1);
+  });
+
+  test("does not save with the check for other choices", async () => {
+    await open();
+    const [promise, answer] = later<ExportCheck>();
+    program.onExport = () => promise;
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Example dollars" }),
+    );
+    expect(button()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button());
+    expect(program.saves).toEqual([]);
+    act(() => {
+      answer(exportCheck({ revision: 9 }));
+    });
+    await waitFor(() => {
+      expect(button()).toHaveAttribute("aria-disabled", "false");
+    });
+  });
+
+  test("asks for the accounts first, only where the file could add them", async () => {
+    await open();
+    const sentence = /^Create your accounts in your budget program first/;
+    expect(screen.getByText(sentence)).toHaveTextContent(
+      "New ones would be added as bank accounts.",
+    );
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Budget program" }),
+      "simple-csv",
+    );
+    await waitFor(() => {
+      expect(screen.queryByText(sentence)).toBe(null);
+    });
+    await waitFor(() => {
+      expect(button()).toHaveAttribute("aria-disabled", "false");
+    });
+    await userEvent.click(button());
+    // What the profile says about its file.
+    expect(await screen.findByText("An example hint.")).toBeVisible();
+  });
+
+  test("says what the program does without a category", async () => {
+    await open({ without_category: { rows: 2, row_ids: ["1", "2"] } });
+    expect(screen.getByText(/written without a category/).textContent).toBe(
+      "2 rows are written without a category. It uses Unknown.",
+    );
+  });
+
+  test("shows a hint only as plain text, never as HTML or a link", async () => {
+    const hint =
+      'See <a href="https://example.com">this</a> https://example.com';
+    const hints = { without_category: hint, saved_file: hint };
+    program.targets = program.targets.map((one) => ({ ...one, hints }));
+    await open({ without_category: { rows: 2, row_ids: ["1", "2"] } });
+    await userEvent.click(button());
+    await screen.findByText("example.qif");
+
+    expect(screen.getByText(hint)).toBeVisible();
+    expect(screen.getByText(/written without a category/)).toHaveTextContent(
+      hint,
+    );
+    expect(document.querySelector('a[href*="example.com"]')).toBe(null);
+  });
+
+  test("has no known problem with accessibility after saving", async () => {
+    await open({ changed_notes: 1 });
+    await userEvent.click(button());
+    await screen.findByText("example.qif");
+    const { violations } = await axe.run(document.body, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(violations).toEqual([]);
   });
 });
 

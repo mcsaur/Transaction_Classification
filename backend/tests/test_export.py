@@ -609,6 +609,7 @@ def test_the_budget_programs_are_listed(page: TestClient) -> None:
             "linked_transfers": "same_currency",
             "duplicates": "by_number",
         },
+        "hints": {"without_category": None, "saved_file": None},
     }
 
 

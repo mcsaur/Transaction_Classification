@@ -25,5 +25,8 @@
     "categories": true,
     "linked_transfers": "none",
     "duplicates": "none"
+  },
+  "hints": {
+    "saved_file": "To open the file in Excel with correct accents, use Data > From Text/CSV."
   }
 }

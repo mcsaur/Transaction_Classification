@@ -393,6 +393,35 @@ export async function previewExport(
   return (await answer.json()) as ExportCheck;
 }
 
+/** The finished file, with the counts to compare after the import. */
+export interface ExportedFile {
+  name: string;
+  content: Blob;
+  entries: number;
+  transfers: number;
+}
+
+/** Returns the file, only if nothing has changed since the check with this revision. */
+export async function exportFile(
+  wanted: ExportToCheck,
+  revision: number,
+): Promise<ExportedFile> {
+  const answer = await ask("/session/export", asPost(wanted, revision));
+  const { headers } = answer;
+  const name = /filename="([^"]+)"/.exec(
+    headers.get("Content-Disposition") ?? "",
+  )?.[1];
+  // Without its name and counts, nobody could compare it.
+  if (name === undefined || !headers.has("X-TC-Transactions"))
+    throw new ApiError("UNEXPECTED_ERROR");
+  return {
+    name,
+    content: await answer.blob(),
+    entries: Number(headers.get("X-TC-Transactions")),
+    transfers: Number(headers.get("X-TC-Transfers")),
+  };
+}
+
 /** Decides about all of these rows, or about none. */
 export async function decideRows(
   decision: Decision,

@@ -23,5 +23,8 @@
     "categories": true,
     "linked_transfers": "none",
     "duplicates": "none"
+  },
+  "hints": {
+    "without_category": "Money Manager Ex uses the default category of the payee, or Unknown if there is none."
   }
 }

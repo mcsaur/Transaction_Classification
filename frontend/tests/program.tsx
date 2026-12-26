@@ -154,10 +154,15 @@ export class FakeProgram {
   };
   targets: Target[] = exampleTargets();
   /** What an export would write. It can depend on what the page asks for. */
-  onExport: (wanted: ExportToCheck) => ExportCheck | Response = () =>
-    exportCheck();
+  onExport: (
+    wanted: ExportToCheck,
+  ) => ExportCheck | Response | Promise<ExportCheck> = () => exportCheck();
   /** Every export that the page asked about, in this order. */
   exports: ExportToCheck[] = [];
+  /** The answer to saving the file. */
+  onSave: () => Response | Promise<Response> = () => exportedFile();
+  /** Every file that the page asked for, with the revision that it was based on. */
+  saves: { wanted: ExportToCheck; revision: string | null }[] = [];
   /** How often the page asked for the replay. */
   replays = 0;
   proposals: Proposals = {
@@ -329,9 +334,15 @@ export class FakeProgram {
       case "POST /api/v1/session/export-preview": {
         const wanted = JSON.parse(init?.body as string) as ExportToCheck;
         this.exports.push(wanted);
-        const answer = this.onExport(wanted);
+        const answer = await this.onExport(wanted);
         return answer instanceof Response ? answer : Response.json(answer);
       }
+      case "POST /api/v1/session/export":
+        this.saves.push({
+          wanted: JSON.parse(init?.body as string) as ExportToCheck,
+          revision: new Headers(init?.headers).get("If-Match"),
+        });
+        return this.onSave();
       case "POST /api/v1/session/decisions":
         return this.decide(init);
       case "POST /api/v1/session/transfers":
@@ -1364,6 +1375,7 @@ export function exampleTargets(): Target[] {
         linked_transfers: "none",
         duplicates: "none",
       },
+      hints: { without_category: null, saved_file: "An example hint." },
     },
     {
       key: "full-qif",
@@ -1376,6 +1388,7 @@ export function exampleTargets(): Target[] {
         linked_transfers: "same_currency",
         duplicates: "by_number",
       },
+      hints: { without_category: "It uses Unknown.", saved_file: null },
     },
   ];
 }
@@ -1409,6 +1422,17 @@ export function accountExport(
     before_changeover: exportTotals(),
     ...parts,
   };
+}
+
+/** A file with three entries. */
+export function exportedFile(transfers = 0, entries = 3): Response {
+  return new Response("EXAMPLE CONTENT", {
+    headers: {
+      "Content-Disposition": 'attachment; filename="example.qif"',
+      "X-TC-Transactions": String(entries),
+      "X-TC-Transfers": String(transfers),
+    },
+  });
 }
 
 /** An export of three entries that nothing stops. */

@@ -3,11 +3,13 @@ import { useEffect, useState } from "react";
 import { Checkbox } from "@/components/checkbox";
 import {
   AccountRows,
+  ChangedNames,
   NotExported,
   Losses,
   ShowRows,
   WhatIsWritten,
 } from "@/components/export-parts";
+import { SavedFile, SaveFile } from "@/components/export-save";
 import { Field } from "@/components/field";
 import { useAccounts } from "@/lib/accounts";
 import type { ExportCheck, ExportToCheck, Session, Target } from "@/lib/api";
@@ -17,6 +19,7 @@ import {
   undecidedState,
   useExportCheck,
   useExportKeeper,
+  useSaveExport,
   useTargets,
 } from "@/lib/export";
 import { useTyped } from "@/lib/review";
@@ -87,6 +90,7 @@ function Choices({
         }
       : null;
   const { data, isError, isPlaceholderData } = useExportCheck(wanted);
+  const save = useSaveExport();
   // After a failure the last answer may be old, and nobody should rely on it.
   const check = wanted && !isError ? data : undefined;
 
@@ -95,6 +99,8 @@ function Choices({
     setChoices({ ...choices, agreed: null });
 
   function change(changed: Partial<typeof choices>) {
+    // What went wrong was about the choices before.
+    if (save.isError) save.reset();
     setChoices({ ...choices, ...changed });
   }
 
@@ -206,8 +212,21 @@ function Choices({
           onAgree={(isAgreed) => {
             change({ agreed: isAgreed ? undecidedState(check) : null });
           }}
-        />
+        >
+          {check.stopped_by.length === 0 && (
+            <SaveFile
+              target={target}
+              isBusy={save.isPending || isPlaceholderData}
+              onSave={() => {
+                // The shown check can still be the one for other choices.
+                if (wanted && !isPlaceholderData && !save.isPending)
+                  save.mutate({ wanted, revision: check.revision });
+              }}
+            />
+          )}
+        </Result>
       )}
+      <SavedFile save={save} targets={targets} />
     </>
   );
 }
@@ -219,6 +238,7 @@ interface ResultProps {
   nameOf: NameOf;
   isAgreed: boolean;
   onAgree: (isAgreed: boolean) => void;
+  children: React.ReactNode;
 }
 
 function Result({
@@ -228,6 +248,7 @@ function Result({
   nameOf,
   isAgreed,
   onAgree,
+  children,
 }: ResultProps) {
   const isStopped = check.stopped_by.length > 0;
   return (
@@ -238,8 +259,7 @@ function Result({
         </h2>
         {!isStopped && (
           <p className="rounded-md bg-ready-background p-3 text-sm text-ready">
-            Nothing stops the export. This version of the program cannot save
-            the file yet; that comes next.
+            Nothing stops the export. See below what would be written.
           </p>
         )}
         <Stops check={check} session={session} nameOf={nameOf} />
@@ -251,8 +271,10 @@ function Result({
         />
       </section>
       <WhatIsWritten check={check} nameOf={nameOf} />
+      <ChangedNames check={check} />
       <Losses check={check} target={target} />
       <NotExported check={check} session={session} nameOf={nameOf} />
+      {children}
     </>
   );
 }

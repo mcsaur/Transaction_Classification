@@ -135,6 +135,54 @@ export function WhatIsWritten({
   );
 }
 
+const KINDS = {
+  account: { one: "a new account", many: "new accounts" },
+  payee: { one: "a new payee", many: "new payees" },
+  category: { one: "a new category", many: "new categories" },
+};
+
+/** Names that are different in the file, with what that leads to and what to do. */
+export function ChangedNames({ check }: { check: ExportCheck }) {
+  const { changed_names: names, changed_notes: notes } = check;
+  if (names.length + notes === 0) return null;
+  return (
+    <section aria-labelledby="changed" className="flex flex-col gap-4 text-sm">
+      <h2 id="changed" className="text-xl font-semibold">
+        What is different in the file
+      </h2>
+      {(["account", "payee", "category"] as const).map((kind) => {
+        const found = names.filter((one) => one.kind === kind);
+        if (found.length === 0) return null;
+        return (
+          <div key={kind}>
+            <ul className="list-disc pl-5 break-words">
+              {found.map(({ name, written, below }) => (
+                <li key={name}>
+                  {name} becomes {written}
+                  {below > 0 &&
+                    `, also for ${count(below, "category", "categories")} below it`}
+                  .
+                </li>
+              ))}
+            </ul>
+            <p>
+              {found.length === 1
+                ? `Your budget program may add this as ${KINDS[kind].one}. Rename it here and there to avoid that.`
+                : `Your budget program may add these as ${KINDS[kind].many}. Rename them here and there to avoid that.`}
+            </p>
+          </div>
+        );
+      })}
+      {notes > 0 && (
+        <p>
+          {count(notes, "note")} {notes === 1 ? "is" : "are"} not exactly the
+          text of your bank, so that it is safe in other programs.
+        </p>
+      )}
+    </section>
+  );
+}
+
 const LOSSES: Record<ExportCheck["losses"][number], string> = {
   categories:
     "It does not read categories from this file, so your categories are lost.",
@@ -175,6 +223,8 @@ export function Losses({
           <li>
             {count(without.rows, "row")} {without.rows === 1 ? "is" : "are"}{" "}
             written without a category.
+            {target.hints.without_category &&
+              ` ${target.hints.without_category}`}
           </li>
         )}
         {!isTested && (

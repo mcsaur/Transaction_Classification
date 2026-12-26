@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Last part of M5-03: saving the file on the page Export. M5-03 is done; next is M5-04, the import steps and the first recorded import.
+
+- New: the button "Save the file". Afterwards the page says how many entries and transfers to compare after the import, and asks to delete the file. If something has changed since the check, it checks again and does not save by itself.
+- New: the page lists each account, payee and category that is different in the file, and what to do. Of the categories only those to rename, with the number of categories below them.
+- New in target profiles: `hints`, sentences that the page shows, such as what the program does with an entry without a category. They are plain text, and one with a line break or an invisible character is refused.
+- Corrected: two categories that would become one also stop the export if they are only above the categories in the file, for example `Food/Drinks:Out` and `Food-Drinks:In`.
+- README: what works now, and what does not.
+
 Second part of M5-03: the export in the program and the API. The button that saves the file follows.
 
 - New: `POST /session/export` checks again and answers with the file. It is refused if something has changed since the check, or if something stops it. The program keeps no copy.

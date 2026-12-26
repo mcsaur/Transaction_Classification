@@ -3,6 +3,7 @@
 The program that the file is for is only data here. A new one needs a new profile, not new code.
 """
 
+import re
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
@@ -119,6 +120,37 @@ class TargetOptions(Strict):
     columns: Annotated[tuple[TargetColumn, ...], Field(min_length=1, max_length=20)] | None = None
 
 
+# Letters and symbols that look like nothing, and marks that only change the sign before them.
+_LOOKS_EMPTY = re.compile(
+    "[\\u034f\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u2800\\u3164\\ufe00-\\ufe0f\\uffa0"
+    "\\U000e0100-\\U000e01ef]"
+)
+
+
+def _only_visible(text: str) -> str:
+    # A line break, another space than the normal one or an unseen sign can hide what it says.
+    if not text.isprintable() or _LOOKS_EMPTY.search(text):
+        raise ValueError("contains a line break or an invisible character")
+    return text
+
+
+# Shown on the page as plain text, so that the program itself names no budget program.
+Hint = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=300),
+    AfterValidator(_only_visible),
+]
+
+
+class Hints(Strict):
+    """Sentences for the user about this budget program."""
+
+    # What it does with an entry that has no category.
+    without_category: Hint | None = None
+    # What helps with the file after it is saved.
+    saved_file: Hint | None = None
+
+
 class Capabilities(Strict):
     """What the program keeps of the file. The page warns about everything that is lost."""
 
@@ -150,12 +182,15 @@ class TargetProfile(PackFile):
     format: FileFormat
     options: TargetOptions
     capabilities: Capabilities
+    hints: Hints = Hints()
 
     @model_validator(mode="after")
     def _fits_together(self) -> Self:
         options, capabilities = self.options, self.capabilities
         if capabilities.categories is (options.category_style is None):
             raise ValueError("needs a category_style if categories are read, and only then")
+        if self.hints.without_category is not None and not capabilities.categories:
+            raise ValueError("only a program that reads categories can miss one")
         links = capabilities.linked_transfers is not LinkedTransfers.NONE
         if links and options.accounts_per_file == "one":
             raise ValueError("a file with one account cannot contain linked transfers")
