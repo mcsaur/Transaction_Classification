@@ -15,6 +15,8 @@ export interface FilterValues {
   last_date: string;
   bank_category: string;
   transfer: TransferState | "";
+  /** Exactly these rows, for example those that stop the export. Empty: it does not matter. */
+  row_ids: readonly string[];
 }
 
 export const NO_FILTER: FilterValues = {
@@ -28,6 +30,7 @@ export const NO_FILTER: FilterValues = {
   last_date: "",
   bank_category: "",
   transfer: "",
+  row_ids: [],
 };
 
 /** A group of rows that the user can look at. Rows that are not exported are one of their own. */
@@ -36,7 +39,7 @@ export type Group = "all" | "not_exported" | RowState;
 /** Translates what the user chose into what the program understands. */
 export function inWords(
   group: Group,
-  { missing, ...filter }: FilterValues,
+  { missing, row_ids, ...filter }: FilterValues,
 ): RowsToFind {
   const wanted = Object.fromEntries(
     Object.entries(filter)
@@ -44,6 +47,7 @@ export function inWords(
       .filter(([, value]) => value !== ""),
   ) as RowsToFind;
   wanted.pairs_as_one = true;
+  if (row_ids.length > 0) wanted.row_ids = [...row_ids];
   if (missing === "payee") wanted.has_payee = false;
   if (missing === "category") wanted.has_category = false;
   if (group === "not_exported" || group === "confirmed") {

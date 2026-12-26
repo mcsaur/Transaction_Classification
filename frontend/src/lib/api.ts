@@ -63,6 +63,11 @@ export type StarterCategory = components["schemas"]["StarterCategoryAnswer"];
 export type RowsToFind = Partial<components["schemas"]["RowsToFind"]>;
 export type FoundRows = components["schemas"]["RowsAnswer"];
 export type ReviewRow = components["schemas"]["RowAnswer"];
+export type Target = components["schemas"]["TargetAnswer"];
+/** Whatever is left out has its usual value. */
+export type ExportToCheck = Partial<components["schemas"]["ExportToCheck"]> &
+  Pick<components["schemas"]["ExportToCheck"], "target_profile">;
+export type ExportCheck = components["schemas"]["ExportAnswer"];
 export type Decision = components["schemas"]["RowsToDecide"];
 export type TransferToSettle = components["schemas"]["TransfersToSettle"];
 export type Settled = components["schemas"]["ChangedRows"];
@@ -369,6 +374,23 @@ export async function findRows(
     ...(signal && { signal }),
   });
   return (await answer.json()) as FoundRows;
+}
+
+/** Returns the budget programs that files can be written for. */
+export async function getTargets(): Promise<Target[]> {
+  return (await (await ask("/target-profiles")).json()) as Target[];
+}
+
+/** Says what an export would write, and what stops it. Changes nothing. */
+export async function previewExport(
+  wanted: ExportToCheck,
+  signal: AbortSignal,
+): Promise<ExportCheck> {
+  const answer = await ask("/session/export-preview", {
+    ...asPost(wanted),
+    signal,
+  });
+  return (await answer.json()) as ExportCheck;
 }
 
 /** Decides about all of these rows, or about none. */

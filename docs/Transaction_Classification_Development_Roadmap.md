@@ -153,9 +153,9 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Issue | What | Done when |
 |---|---|---|
 | M5-01 | Transfers between own accounts, in four parts: 1. the rules and the numbers (**done**), 2. decisions in the session and the API, with undo (**done**), 3. the review shows a pair as one line and asks about the others (**done**), 4. the same changeover date for all accounts (**done**). A row that the user filed under Transfer:Friends is never paired as one, with a test (owner, 2026-12-24). See the notes below | FIN-21, FIN-24, FIN-34 |
-| M5-02 | Target profiles, export check and choice of dates, in three parts: 1. the target profiles, with `mmex-qif`, `mmex-csv` and `general-csv` (**done**), 2. the export check in the program and the API (**done**), 3. the page Export. See the notes below | TGT-01, 03, 05; TGT-02 and TGT-04 for the entries; FIN-12, 32, 33 (stopping the export); API-07 for the check |
+| M5-02 | **Done.** Target profiles, export check and choice of dates, in three parts: 1. the target profiles, with `mmex-qif`, `mmex-csv` and `general-csv` (**done**), 2. the export check in the program and the API (**done**), 3. the page Export (**done**). See the notes below | TGT-01, 03, 05; TGT-02 and TGT-04 for the entries; FIN-12, 32, 33 (stopping the export); API-07 for the check |
 | M5-03 | QIF and CSV writers, and saving the file. See the notes below | FIN-23, 25; SEC-07; TGT-02, TGT-04 and API-07 for the written files. The export check notices if two categories get the same name in the file, for example `A/B` and `A-B` when a slash becomes a hyphen, and names both |
-| M5-04 | Import steps in the page, and a recorded MMEX test of the real output | Testing Strategy §8 |
+| M5-04 | Import steps in the page, and a recorded MMEX test of the real output. Afterwards, "It has not been tested with real imports yet" is removed from the README | Testing Strategy §8 |
 | M5-05 | Copy a target profile and change it, with a preview, and choose the preferred one (owner, 2026-12-25). After M5-04, so that the first real import does not wait for it, but needed for version 1.0 | FR-043; the general CSV of FR-015; DB-03 for the new table |
 
 **Notes for M5-02** (owner, 2026-12-25). The rules are in Export Design §2.2.
@@ -178,8 +178,10 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 - **No text can run as a formula** in a spreadsheet, as `SECURITY.md` promises (SEC-07). This is about every text in a CSV file: account, payee, category and note, also names that the user typed. A text that starts with `=`, `+`, `-` or `@`, also after spaces, gets an apostrophe in front. A tab or a line break becomes a space, wherever it is.
 - **Real amounts stay numbers.** They are written by the program and are never treated as text, so `-41.23` stays as it is. A payee called `-41.23` gets the apostrophe.
-- **To decide before M5-03:** does this also go for the CSV files of a certain budget program, such as `mmex-csv`? Security §5 lets their profiles keep such texts, with a warning on the page, because the program would import the apostrophe too. `SECURITY.md` makes no exception.
-- Tests: each of these beginnings in each text column, read back as a spreadsheet would, and next to them a negative amount that is still a number.
+- **This goes for every CSV file, without an exception,** also for `mmex-csv`. In the owner's files (counts only), 0 of 204 payees, 0 categories and 0 of 992 bank texts start with such a sign.
+- **The export check names every name that this rule changes,** because the budget program would create a second payee.
+- Tests: each of these beginnings in each text column, read back as a spreadsheet would, and next to them a negative amount that is still a number. Also that the export check names a changed name.
+- **The status in the README** is updated in the pull request for M5-03. It says what works then, and nothing more, for example: "Status: in development, not released yet. It opens bank files, recognizes payees, suggests categories, lets you review every row and writes a file for your budget program. It has not been tested with real imports yet, and there is no installer." The rest of the README is checked for other sentences that are out of date.
 
 **Before real bank files are used:** SEC-01 to 07 and SEC-09 pass, and the first import goes into a copy of the database.
 
@@ -257,5 +259,5 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M5, next M5-02 to M5-04, then M5-05.
+1. M5, next M5-03 and M5-04, then M5-05.
 2. M4-05, right after M5 (owner, 2026-12-25).

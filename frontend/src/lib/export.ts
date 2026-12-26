@@ -1,0 +1,112 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { createContext, useContext } from "react";
+
+import {
+  getTargets,
+  previewExport,
+  type ExportCheck,
+  type ExportToCheck,
+  type Target,
+} from "@/lib/api";
+
+/** Returns the budget programs, those that keep the most first. They never change. */
+export function useTargets() {
+  return useQuery({
+    queryKey: ["targets"],
+    queryFn: getTargets,
+    staleTime: Infinity,
+    select: (all) => [...all].sort((one, other) => kept(other) - kept(one)),
+  });
+}
+
+/** How much of the file the program keeps. */
+function kept({ capabilities: can }: Target): number {
+  return [
+    can.categories,
+    can.linked_transfers !== "none",
+    can.duplicates !== "none",
+  ].filter(Boolean).length;
+}
+
+/** What the page calls a program and its format, for example "Example Budget (QIF)". */
+export function targetName({ program, format }: Target): string {
+  return `${program} (${format.toUpperCase()})`;
+}
+
+/**
+ * Asks what an export would write. Null: something is not chosen yet. The browser forgets the
+ * answer as soon as it is not shown, so after a visit to the review it is always new.
+ */
+export function useExportCheck(wanted: ExportToCheck | null) {
+  return useQuery({
+    queryKey: ["export", wanted],
+    queryFn: ({ signal }) =>
+      previewExport(wanted ?? { target_profile: "" }, signal),
+    enabled: wanted !== null,
+    placeholderData: keepPreviousData,
+    gcTime: 0,
+  });
+}
+
+/** What the user chose. Kept only in memory, while the page is open. */
+export interface ExportChoices {
+  target: string;
+  /** Accounts that are not exported. Whatever is opened later is chosen at first. */
+  without: readonly string[];
+  first: string;
+  last: string;
+  /** The undecided rows that the user agreed to leave out, as `undecidedState` names them. */
+  agreed: string | null;
+}
+
+const START: ExportChoices = {
+  target: "",
+  without: [],
+  first: "",
+  last: "",
+  agreed: null,
+};
+
+export interface ExportKeeper {
+  load: () => ExportChoices;
+  save: (choices: ExportChoices) => void;
+}
+
+export function createExportKeeper(): ExportKeeper {
+  let kept = START;
+  return {
+    load: () => kept,
+    save: (choices) => {
+      kept = choices;
+    },
+  };
+}
+
+/** Outlives the page, so that a visit to the review does not lose the choices. */
+export const ExportKeeperContext = createContext(createExportKeeper());
+
+export function useExportKeeper(): ExportKeeper {
+  return useContext(ExportKeeperContext);
+}
+
+export type Part = "written" | "undecided" | "left_out" | "before_changeover";
+
+/** The accounts that have rows in this part. */
+export function accountsWith({ accounts }: ExportCheck, part: Part) {
+  return accounts
+    .filter((one) => one[part].transactions > 0)
+    .map((one) => ({ id: one.account_id, totals: one[part] }));
+}
+
+/** The number of rows in this part, in all accounts. */
+export function rowsIn(check: ExportCheck, part: Part): number {
+  return accountsWith(check, part).reduce(
+    (sum, { totals }) => sum + totals.transactions,
+    0,
+  );
+}
+
+/** Names the undecided rows, so that an agreement never counts for others. */
+export function undecidedState(check: ExportCheck): string {
+  return JSON.stringify([check.undecided, accountsWith(check, "undecided")]);
+}

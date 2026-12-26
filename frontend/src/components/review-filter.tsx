@@ -5,6 +5,9 @@ import type { FilterValues } from "@/lib/review-filter";
 import { TYPE_NAMES } from "@/lib/transaction-types";
 import { TRANSFER_NAMES } from "@/lib/transfers";
 
+/** What has an input here. */
+type Shown = Exclude<keyof FilterValues, "row_ids">;
+
 interface ReviewFilterProps {
   values: FilterValues;
   onChange: (values: FilterValues) => void;
@@ -22,11 +25,11 @@ export function ReviewFilter({
   categories,
 }: ReviewFilterProps) {
   const inUse = Object.entries(values).filter(
-    ([name, value]) => name !== "text" && value !== "",
+    ([name, value]) => name !== "text" && name !== "row_ids" && value !== "",
   ).length;
 
   function choice(
-    name: keyof FilterValues,
+    name: Shown,
     label: string,
     options: (readonly [string, string])[],
   ) {
@@ -52,11 +55,7 @@ export function ReviewFilter({
     );
   }
 
-  function entry(
-    name: keyof FilterValues,
-    label: string,
-    type: "search" | "date",
-  ) {
+  function entry(name: Shown, label: string, type: "search" | "date") {
     return (
       <Field label={label} error={undefined}>
         {(input) => (
