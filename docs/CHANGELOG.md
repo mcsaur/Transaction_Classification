@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Last part of M5-01: the same changeover date for all accounts. M5-01 is done; next is M5-02.
+
+- New: when the user sets a changeover date for an account, the page offers it for the others. It says what changes for each one, also how many open rows will not be exported. Only accounts without a date are selected at first.
+- New in the API: `POST /accounts/changeover-date` saves one date for several accounts, all or nothing.
+
 Third part of M5-01: transfers between own accounts on the review page.
 
 - New: a pair is one line with both accounts, both texts, and both dates if they differ. Every decision is for both sides. "Not one transfer" takes it apart after a warning. The form for a pair has nothing to remember, because a transfer needs no payee.

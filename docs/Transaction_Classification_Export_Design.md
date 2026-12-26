@@ -157,7 +157,7 @@ The name of the other account counts only for the open session. **A waiting row 
 Two cases at the edges:
 
 - **Waiting in the first days of a file.** The other side was probably exported last time. The page marks such rows and suggests leaving them out. This is only for money in during the first three days: a transfer is written with the side that the money leaves, so leaving out money out could lose the transfer.
-- **Around the changeover date.** The date of the money-out side decides, compared with the changeover dates of both accounts. Before both, the transfer is already in the budget program and neither side is exported. From both dates on, it is exported. In between, the program asks, because it cannot know whether the budget has it already. An account that exists only in the budget program has no say. The same date for all accounts avoids the question, so the page offers it when a date is set.
+- **Around the changeover date.** The date of the money-out side decides, compared with the changeover dates of both accounts. Before both, the transfer is already in the budget program and neither side is exported. From both dates on, it is exported. In between, the program asks, because it cannot know whether the budget has it already. An account that exists only in the budget program has no say. The same date for all accounts avoids the question, so the page offers it when a date is set (§5.1).
 
 **Which transfers need a payee.** A paired transfer needs none: it names the other account instead. This takes both accounts in this program, also one that exists only in the budget program, and the same currency. Everything else is written as an ordinary row and needs a payee: payments to a card or account that is not in this program, transfers between currencies (until P1), cash, and payments to people. So the Payees page keeps possible transfers in its list and says when they need none.
 
@@ -180,6 +180,8 @@ Everything entered in the budget program before this program was used has no suc
 3. Delete entries in the budget program that are dated on or after it and were imported or typed by hand. The program writes them again, categorized and with numbers.
 
 This also settles rows that were imported while still pending, and expected payments typed in advance: choose a date before them.
+
+**The same date for the other accounts.** When the user sets a new date for an account, the page offers it for the others. It lists those that have bank files and another date or none, and says what the new date changes for each. If the new date is later, or the first one, that includes how many open rows it takes out of the export. Only accounts without a date are selected at first, because another date in an account that is used already changes what is exported. Nothing changes without the user, and the selected accounts are saved together or not at all.
 
 **Changing to another budget program** works the same way: move the old data with that program's own tools, set a changeover date, choose the other target profile. Categories, payees, rules and "always" choices stay.
 

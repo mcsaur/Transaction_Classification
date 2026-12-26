@@ -10,6 +10,7 @@ import {
   ApiError,
   decideRows,
   findRows,
+  type Account,
   settleTransfers,
   undoChoice,
   undoDecision,
@@ -67,6 +68,37 @@ export function useRows(wanted: RowsToFind) {
     placeholderData: keepPreviousData,
     gcTime: 0,
   });
+}
+
+/**
+ * Counts the open rows of an account that another changeover date takes out of the export:
+ * those from its date so far, if it has one, to the day before the new one. An earlier date
+ * takes out none.
+ */
+export function useRowsTakenOut(
+  { id, changeover_date: before }: Account,
+  day: string,
+): number {
+  const wanted: RowsToFind = {
+    account_id: id,
+    ...(before !== null && { first_date: before }),
+    last_date: dayBefore(day),
+    limit: 1,
+  };
+  const { data } = useQuery({
+    queryKey: ["rows", "taken-out", wanted],
+    queryFn: ({ signal }) => findRows(wanted, signal),
+    enabled: before === null || before < day,
+    gcTime: 0,
+  });
+  return data?.found ?? 0;
+}
+
+/** Returns the day before, for example "2026-11-30" for "2026-12-01". */
+function dayBefore(day: string): string {
+  const date = new Date(day); // midnight in UTC, so no change of the clock matters
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
 }
 
 /**

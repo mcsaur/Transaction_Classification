@@ -161,6 +161,81 @@ def test_an_unknown_account_is_not_found(page: TestClient) -> None:
     assert (answer.status_code, answer.json()["code"]) == (404, "NOT_FOUND")
 
 
+# --- one changeover date for several accounts (Export Design, section 4)
+
+DATE_PATH = f"{PATH}/changeover-date"
+
+
+def three_accounts(page: TestClient) -> list[dict[str, object]]:
+    """Add three accounts. The last one has been changed since, so its revision is 2."""
+    names = ("Card", "Checking", "Savings")
+    added = [
+        page.post(PATH, json={**NEW, "name": name, "reference_key": name.lower()}).json()
+        for name in names
+    ]
+    path = f"{PATH}/{added[2]['id']}"
+    page.patch(path, json={"changeover_date": None}, headers={"If-Match": '"1"'})
+    accounts: list[dict[str, object]] = page.get(PATH).json()
+    return accounts
+
+
+def test_several_accounts_get_the_same_changeover_date(page: TestClient) -> None:
+    card, checking, savings = three_accounts(page)
+    wanted = {
+        "changeover_date": "2026-12-05",
+        "revisions": {savings["id"]: savings["revision"], card["id"]: card["revision"]},
+    }
+
+    answer = page.post(DATE_PATH, json=wanted)
+
+    new_card = {**card, "changeover_date": "2026-12-05", "revision": 2}
+    new_savings = {**savings, "changeover_date": "2026-12-05", "revision": 3}
+    assert (answer.status_code, answer.json()) == (200, [new_savings, new_card])
+    assert page.get(PATH).json() == [new_card, checking, new_savings]
+
+
+@pytest.mark.parametrize(
+    ("is_known", "status", "code"), [(True, 412, "OLD_REVISION"), (False, 404, "NOT_FOUND")]
+)
+def test_all_accounts_get_the_date_or_none(
+    page: TestClient, *, is_known: bool, status: int, code: str
+) -> None:
+    before = three_accounts(page)
+    card, _, savings = before
+    # The right one comes first, so it has been changed already when the wrong one fails.
+    revisions = {card["id"]: card["revision"], savings["id"] if is_known else "unknown": 1}
+
+    answer = page.post(DATE_PATH, json={"changeover_date": "2026-12-05", "revisions": revisions})
+
+    assert (answer.status_code, answer.json()["code"]) == (status, code)
+    assert page.get(PATH).json() == before
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"changeover_date": None},
+        {"changeover_date": "0026-12-01"},
+        {"changeover_date": "1999-12-31"},
+        {"revisions": {}},
+        {"revisions": {"id": 0}},
+        {"revisions": {"id": "1"}},
+        {"revisions": {"id": 2**53}},
+        {"revisions": {"": 1}},
+        {"revisions": {str(n): 1 for n in range(201)}},
+        {"name": "Other"},
+    ],
+)
+def test_a_wrong_date_for_several_accounts_is_refused(
+    page: TestClient, change: dict[str, object]
+) -> None:
+    good = {"changeover_date": "2026-12-05", "revisions": {"id": 1}}
+
+    answer = page.post(DATE_PATH, json={**good, **change})
+
+    assert (answer.status_code, answer.json()["code"]) == (422, "INVALID_INPUT")
+
+
 def test_accounts_cannot_be_deleted(page: TestClient) -> None:
     account = page.post(PATH, json=NEW).json()
 

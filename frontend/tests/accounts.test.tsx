@@ -1,11 +1,11 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { isReferenceKey, suggestReferenceKey } from "@/lib/accounts";
 import type { Account } from "@/lib/api";
 
-import { FakeProgram, openPage, refuse } from "./program";
+import { FakeProgram, openPage, refuse, reviewRow } from "./program";
 
 const CHECKING: Account = {
   id: "id-1",
@@ -304,6 +304,256 @@ test("a second click while saving does not send the account twice", async () => 
   expect(program.changes).toHaveLength(1);
   answer(refuse(500, "UNEXPECTED_ERROR"));
   expect(await screen.findByText(/was not saved/)).toBeVisible();
+});
+
+describe("the same changeover date for the other accounts", () => {
+  const other = (name: string, change: Partial<Account> = {}): Account => ({
+    ...CHECKING,
+    id: `id-${name}`,
+    reference_key: name.toLowerCase(),
+    name,
+    changeover_date: null,
+    revision: 7,
+    ...change,
+  });
+  const OFFER = /^Use 2026-12-05 for your other accounts too/;
+
+  function offer() {
+    return screen.findByRole("form", { name: OFFER });
+  }
+
+  /** Changes the date of Checking from 2026-12-01 to 2026-12-05 and saves. */
+  async function setDate(...others: Account[]) {
+    program.accounts = [CHECKING, ...others];
+    openPage(program, "#/accounts");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change Checking" }),
+    );
+    await retype("Changeover date", "2026-12-05");
+    await userEvent.click(button("Save"));
+    await screen.findByText("Checking was saved.");
+  }
+
+  test("offers it, and only accounts without a date are selected", async () => {
+    await setDate(
+      other("Card"),
+      other("Early", { changeover_date: "2026-11-01" }),
+      other("Late", { changeover_date: "2026-12-20" }),
+      other("Same", { changeover_date: "2026-12-05" }),
+      other("Budget only", { is_imported: false }),
+      other("Old", { is_active: false }),
+    );
+
+    const form = await offer();
+    expect(screen.getByRole("heading", { name: OFFER })).toHaveFocus();
+    expect(form).toHaveTextContent("Checking has this changeover date now.");
+    const boxes = within(form).getAllByRole("checkbox");
+    expect(boxes).toEqual([field("Card"), field("Early"), field("Late")]);
+    expect(field("Card")).toBeChecked();
+    expect(field("Card")).toHaveAccessibleDescription(/^No date yet/);
+    expect(field("Early")).not.toBeChecked();
+    expect(field("Early")).toHaveAccessibleDescription(
+      "Exported from 2026-11-01 now. With the later date, less is exported.",
+    );
+    expect(field("Late")).not.toBeChecked();
+    expect(field("Late")).toHaveAccessibleDescription(
+      /^Exported from 2026-12-20 now\. With the earlier date, more is exported\..* since 2026-12-05 .* twice/,
+    );
+    expect(program.dates).toEqual([]);
+  });
+
+  test("says how many open rows will not be exported", async () => {
+    const row = (id: string, account: string, date: string) =>
+      reviewRow(id, { account_id: `id-${account}`, date });
+    program.review = [
+      row("1", "Card", "2026-10-02"),
+      row("2", "Card", "2026-12-04"),
+      row("3", "Card", "2026-12-05"),
+      row("4", "Early", "2026-10-31"), // not exported before either
+      row("5", "Early", "2026-11-01"),
+      row("6", "Late", "2026-12-04"),
+    ];
+    await setDate(
+      other("Card"),
+      other("Early", { changeover_date: "2026-11-01" }),
+      other("Late", { changeover_date: "2026-12-20" }),
+      other("Closed"),
+    );
+    await offer();
+
+    await waitFor(() => {
+      expect(field("Card")).toHaveAccessibleDescription(
+        "No date yet, so everything is exported. 2 open rows before this date will not be exported.",
+      );
+    });
+    await waitFor(() => {
+      expect(field("Early")).toHaveAccessibleDescription(
+        "Exported from 2026-11-01 now. 1 open row between the two dates will not be exported.",
+      );
+    });
+    expect(field("Late")).toHaveAccessibleDescription(/more is exported/);
+    expect(field("Closed")).toHaveAccessibleDescription(
+      "No date yet, so everything is exported. With this date, earlier transactions are not exported.",
+    );
+    // Nothing is asked for the earlier date, and no row itself is needed.
+    expect(program.searches.map((one) => [one.account_id, one.limit])).toEqual([
+      ["id-Card", 1],
+      ["id-Early", 1],
+      ["id-Closed", 1],
+    ]);
+  });
+
+  test("the first day of a month follows the last one of the month before", async () => {
+    program.accounts = [{ ...CHECKING, changeover_date: null }, other("Card")];
+    openPage(program, "#/accounts");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change Checking" }),
+    );
+    await userEvent.type(field("Changeover date"), "2024-03-01");
+    await userEvent.click(button("Save"));
+
+    await screen.findByRole("form", { name: /^Use 2024-03-01/ });
+    expect(program.searches[0]?.last_date).toBe("2024-02-29");
+  });
+
+  test("saves it for the selected accounts in one step", async () => {
+    await setDate(
+      other("Card"),
+      other("Savings"),
+      other("Late", { changeover_date: "2026-12-20", revision: 9 }),
+    );
+    await offer();
+    await userEvent.click(field("Savings"));
+    await userEvent.click(field("Late"));
+    await userEvent.click(button("Use this date"));
+
+    expect(
+      await screen.findByText(
+        "The changeover date 2026-12-05 was saved for Card, Late.",
+      ),
+    ).toBeVisible();
+    expect(program.dates).toEqual([
+      {
+        changeover_date: "2026-12-05",
+        revisions: { "id-Card": 7, "id-Late": 9 },
+      },
+    ]);
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(button("Change Checking")).toHaveFocus();
+    expect(screen.getAllByText("Exported from 2026-12-05")).toHaveLength(3);
+
+    // The message is about the last change only.
+    await userEvent.click(button("Change Card"));
+    expect(screen.queryByText(/was saved for/)).toBeNull();
+  });
+
+  test("Not now saves nothing", async () => {
+    await setDate(other("Card"));
+    await offer();
+    await userEvent.click(button("Not now"));
+
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(button("Change Checking")).toHaveFocus();
+    expect(screen.getByText("Checking was saved.")).toBeVisible();
+    expect(program.dates).toEqual([]);
+    expect(program.accounts[1]?.changeover_date).toBeNull();
+  });
+
+  test("cannot be saved without an account", async () => {
+    await setDate(other("Card"));
+    await offer();
+    await userEvent.click(field("Card"));
+
+    expect(button("Use this date")).toHaveAttribute("aria-disabled", "true");
+    fireEvent.submit(await offer()); // does not need the button
+    await userEvent.click(button("Use this date"));
+    expect(program.dates).toEqual([]);
+  });
+
+  test("a new account offers its date too", async () => {
+    program.accounts = [other("Card")];
+    await openNewForm();
+    await userEvent.type(field("Name"), "Savings");
+    await userEvent.selectOptions(field("Currency"), "CAD");
+    await userEvent.type(field("Changeover date"), "2026-12-05");
+    await userEvent.click(button("Save"));
+
+    expect(await offer()).toHaveTextContent("Savings has this");
+    expect(within(await offer()).getAllByRole("checkbox")).toHaveLength(1);
+  });
+
+  test.each<[string, () => Promise<void>]>([
+    ["the date stays", () => retype("Name", "Checking")],
+    ["it is removed", () => userEvent.clear(field("Changeover date"))],
+    [
+      "the account is switched off",
+      async () => {
+        await retype("Changeover date", "2026-12-05");
+        await userEvent.click(field("In use"));
+      },
+    ],
+    [
+      "it exists only in the budget program",
+      async () => {
+        await retype("Changeover date", "2026-12-05");
+        await userEvent.click(
+          field("This account exists only in my budget program"),
+        );
+      },
+    ],
+  ])("offers nothing if %s", async (_, change) => {
+    program.accounts = [CHECKING, other("Card")];
+    openPage(program, "#/accounts");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Change Checking" }),
+    );
+    await change();
+    await userEvent.click(button("Save"));
+
+    await screen.findByText("Checking was saved.");
+    expect(screen.queryByRole("form")).toBeNull();
+    expect(button("Change Checking")).toHaveFocus();
+  });
+
+  test("offers nothing if the others have the date already", async () => {
+    await setDate(other("Card", { changeover_date: "2026-12-05" }));
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  test("a change in another tab is shown before it can be overwritten", async () => {
+    await setDate(other("Card"), other("Savings"));
+    await offer();
+    program.accounts = program.accounts.map((one) =>
+      one.name === "Card"
+        ? { ...one, changeover_date: "2026-11-01", revision: 8 }
+        : one,
+    );
+    await userEvent.click(button("Use this date"));
+
+    expect(await screen.findByText(/in another tab/)).toBeVisible();
+    expect(program.accounts.map((one) => one.changeover_date)).toEqual([
+      "2026-12-05",
+      "2026-11-01",
+      null,
+    ]);
+    await waitFor(() => {
+      expect(field("Card")).toHaveAccessibleDescription(/2026-11-01/);
+    });
+    expect(field("Card")).not.toBeChecked();
+
+    await userEvent.click(button("Use this date"));
+    expect(await screen.findByText(/was saved for Savings\./)).toBeVisible();
+  });
+
+  test("a second click while saving sends nothing twice", async () => {
+    await setDate(other("Card"));
+    await offer();
+    program.onChange = () => new Promise(() => undefined);
+    await userEvent.click(button("Use this date"));
+    fireEvent.submit(await offer());
+    await userEvent.click(button("Use this date"));
+    expect(program.dates).toHaveLength(1);
+  });
 });
 
 describe("reference keys", () => {

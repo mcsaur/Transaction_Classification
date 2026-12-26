@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import uuid
 from collections import Counter
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -200,6 +200,18 @@ class UserSettings:
         """
         with _explained(), self._changing_rows() as connection:
             return self._change_account(connection, account_id, revision, change)
+
+    def set_changeover_date(self, day: date, revisions: Mapping[str, int]) -> list[Account]:
+        """Save one changeover date for several accounts, each with its revision: all or nothing.
+
+        Raise AccountNotFoundError, or OldRevisionError if a revision is not the current one.
+        """
+        # One transaction: accounts with different dates are what the user wants to avoid.
+        with self._changing_rows() as connection:
+            return [
+                self._change_account(connection, account_id, revision, {"changeover_date": day})
+                for account_id, revision in revisions.items()
+            ]
 
     def try_bank(self, account_id: str, institution: str) -> BankRename:
         """Say what another bank name of an account means for the texts. Saves nothing.

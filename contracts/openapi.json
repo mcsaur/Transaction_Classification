@@ -102,6 +102,59 @@
         }
       }
     },
+    "/accounts/changeover-date": {
+      "post": {
+        "summary": "Set Changeover Date",
+        "description": "Use one changeover date for several accounts: all of them, or none.",
+        "operationId": "set_changeover_date",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DateForAccounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AccountAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Set Changeover Date"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/accounts/{account_id}": {
       "patch": {
         "summary": "Change Account",
@@ -4509,6 +4562,39 @@
         ],
         "title": "DateColumn",
         "description": "The column with the date of the transaction."
+      },
+      "DateForAccounts": {
+        "properties": {
+          "changeover_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Changeover Date",
+            "description": "2000-01-01 or later"
+          },
+          "revisions": {
+            "additionalProperties": {
+              "type": "integer",
+              "maximum": 9007199254740991.0,
+              "minimum": 1.0
+            },
+            "propertyNames": {
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "object",
+            "maxProperties": 200,
+            "minProperties": 1,
+            "title": "Revisions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "changeover_date",
+          "revisions"
+        ],
+        "title": "DateForAccounts",
+        "description": "One changeover date for several accounts."
       },
       "DateFormat": {
         "type": "string",
