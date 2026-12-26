@@ -137,7 +137,7 @@ Ready and Confirmed rows are exported. When a setting changes, all rows except C
 7. Type, then category, with method and reason (Engine Design).
 8. Transfers between own accounts are paired across the open files.
 9. The user reviews. "Always" and rules are saved to the settings as they are made.
-10. The user chooses the target and the dates. Checks: no unresolved row, no repeated number, all transfers settled. Invalid rows do not block, but are listed again, because the user has to enter them by hand. Totals per account and everything the target cannot keep are shown.
+10. The user chooses the target and the dates. Checks: no undecided row, no repeated number, all transfers settled. The user can export without the undecided rows, but never write them (OD-40). Invalid rows do not block, but are listed again, because the user has to enter them by hand. Totals per account and everything the target cannot keep are shown.
 11. The browser saves the file where the user chooses. The page shows the import steps of that program.
 
 Open the files of all accounts together when possible. Transfers can then be paired by the program.

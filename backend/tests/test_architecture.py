@@ -18,7 +18,11 @@ ALLOWED_PARTS = {
 }
 
 # Names of banks and budget programs belong in packs/, never in these parts.
-PRODUCT_NAMES = ("simplii", "usaa", "mmex", "money manager", "homebank", "gnucash", "actual budget")
+PRODUCT_NAMES = (
+    *("simplii", "usaa"),
+    *("mmex", "money manager", "homebank", "gnucash", "actual budget", "firefly", "kmymoney"),
+    *("ynab", "quicken"),
+)
 NEUTRAL_PARTS = ("core", "application", "adapters")
 
 

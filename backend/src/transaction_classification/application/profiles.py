@@ -249,12 +249,17 @@ class TextCleanupEntry(Strict):
     references: Annotated[tuple[Reference, ...], Field(max_length=len(Reference))] = ()
 
 
-class FileLayout(Strict):
-    """How any file is laid out that the program reads: a bank file or a budget export."""
+class PackFile(Strict):
+    """What every description in packs/ starts with."""
 
     # The version of this description. It grows when an existing field changes its meaning.
     schema_version: Literal[1]
     key: Annotated[str, StringConstraints(max_length=60, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
+
+
+class FileLayout(PackFile):
+    """How any file is laid out that the program reads: a bank file or a budget export."""
+
     # What the user sees.
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     format_key: Literal["csv"]

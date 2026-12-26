@@ -23,7 +23,7 @@ So a new program usually needs a new profile, not new code. A new format needs o
 
 ## 2. Target profiles
 
-A target profile is checked data, like a bank layout. The shipped ones live in `packs/target-profiles/`. Shortened example:
+A target profile is checked data, like a bank layout. The shipped ones live in `packs/target-profiles/`. Example:
 
 ```json
 {
@@ -35,27 +35,59 @@ A target profile is checked data, like a bank layout. The shipped ones live in `
   "options": {
     "date_format": "YYYY-MM-DD",
     "accounts_per_file": "many",
-    "category_style": {"levels": 2, "separator": ":", "replace": {"/": "-"}},
+    "category_style": {"separator": ":", "replace": {"/": "-"}},
     "note": "original_text"
   },
   "capabilities": {
     "categories": true,
     "linked_transfers": "same_currency",
     "duplicates": "by_number"
-  },
-  "import_steps": "mmex-qif.md"
+  }
 }
 ```
 
 | Capability | Values | Effect |
 |---|---|---|
 | `categories` | yes, no | If no, the page says before the export that categories will not arrive |
-| `linked_transfers` | none, same currency, all | Decides how transfers are written (§4) |
+| `linked_transfers` | `none`, `same_currency`. `all` follows with transfers between currencies (P1) and is refused until then | Decides how transfers are written (§4) |
 | `duplicates` | `by_number`, `by_content`, `none` | Decides what the page tells the user about overlapping periods (§5) |
 
-Users can copy a profile and change it on a screen like the mapping screen for bank files: choose the fields, their order, names, date format and amount style, with a preview. That covers most programs that read CSV.
+Users can copy a profile and change it (M5-05) on a screen like the mapping screen for bank files: choose the fields, their order, names, date format and amount style, with a preview. That covers most programs that read CSV.
 
 `tested_versions` stays empty until a real import has been recorded. The page shows untested profiles as "not tested yet".
+
+### 2.1 What a profile can say
+
+| Field | Rule |
+|---|---|
+| `format` | `qif` or `csv`. A format without a writer is refused |
+| `date_format` | One of the formats that bank layouts have, never a pattern with code |
+| `accounts_per_file` | `one` or `many`. A CSV file with several accounts needs a column for them |
+| `money_out` | `negative` (default) or `positive`. QIF only knows the first one |
+| `decimal_character` | `.` (default) or `,` |
+| `category_style` | Needed if the program reads categories. `separator` stands between the two levels, in QIF always a colon. `replace` names single characters and what is written instead, never a colon, a square bracket or the separator |
+| `note` | `original_text`, or left out |
+| `delimiter`, `columns` | Only for CSV. Each column has a `name` for the first row and a `content`: `date`, `account`, `payee`, `amount` or `money_out` and `money_in`, `currency`, `category`, `number`, `note`. Each is used at most once, and a name cannot start like a formula |
+
+What would contradict itself is refused, so that nothing gets lost without a word: for example a program that compares numbers without a column for them, or a category column for a program that does not read categories. A CSV file cannot contain linked transfers. The text file with the import steps for the user follows in M5-04.
+
+### 2.2 The export check
+
+Before a file is written, the user chooses the program, the accounts and the dates, and sees the number of entries and the totals per account. Rules approved by the owner on 2026-12-25 (parts 2 and 3 of M5-02):
+
+| Stops the export | Only listed, with counts |
+|---|---|
+| Undecided rows: those that need review or are marked as unknown, and transfers that wait or are only proposed | Rows before the changeover date |
+| Two different rows with the same number | Rows that were left out by hand |
+| An open file without an account or a layout | Rows that cannot be read, and rows that are pending at the bank |
+| Nothing to export | Confirmed rows without a category |
+
+- Only rows of the chosen accounts and dates stop the export. Waiting transfers are always all listed (§4).
+- **Undecided rows are never written** (OD-40). The user can export without them. The page then says how many they are and their total for each account, because accounts can have different currencies. It also says that the balance in the budget differs from the bank by these totals until the rows are exported. To export them later, the user opens the same bank file again.
+- **Two rows with the same number** always stop the export. The message names both, with date, amount and payee, and the user can leave one of them out. The same bank row in two open files is no conflict: it is written once.
+- **The date of a transfer** is the day on which the money left, also for its other side. So both sides are in the export or neither is.
+- **A linked transfer is written if one of its accounts is chosen.** The page says so. If the other account is exported later, the number is the same, and a program that compares numbers skips it.
+- **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again.
 
 ## 3. Transaction numbers
 

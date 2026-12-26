@@ -1,4 +1,4 @@
-"""Loads the layouts that come with the program."""
+"""Loads the layouts and target profiles that come with the program."""
 
 import json
 from pathlib import Path
@@ -6,7 +6,8 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from transaction_classification.application.history import HistoryLayout
-from transaction_classification.application.profiles import FileLayout, ImportProfile
+from transaction_classification.application.profiles import ImportProfile, PackFile
+from transaction_classification.application.targets import TargetProfile
 
 
 class ProfileFileError(Exception):
@@ -23,14 +24,19 @@ def load_history_layouts(packs_folder: Path) -> tuple[HistoryLayout, ...]:
     return _load_all(packs_folder / "history-layouts", HistoryLayout)
 
 
-def _load_all[Layout: FileLayout](folder: Path, model: type[Layout]) -> tuple[Layout, ...]:
-    layouts = tuple(_load(file, model) for file in sorted(folder.glob("*.json")))
-    if not layouts:
+def load_target_profiles(packs_folder: Path) -> tuple[TargetProfile, ...]:
+    """Return the descriptions of the programs that files are written for, in the same way."""
+    return _load_all(packs_folder / "target-profiles", TargetProfile)
+
+
+def _load_all[Kind: PackFile](folder: Path, model: type[Kind]) -> tuple[Kind, ...]:
+    found = tuple(_load(file, model) for file in sorted(folder.glob("*.json")))
+    if not found:
         raise ProfileFileError(f"There are no {folder.name} in the packs folder.")
-    return layouts
+    return found
 
 
-def _load[Layout: FileLayout](file: Path, model: type[Layout]) -> Layout:
+def _load[Kind: PackFile](file: Path, model: type[Kind]) -> Kind:
     profile = read_pack_file(file, model)
     if profile.key != file.stem:
         raise ProfileFileError(f"{file.name}: the file must be named after its key")
