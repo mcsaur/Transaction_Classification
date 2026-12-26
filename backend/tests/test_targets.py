@@ -225,7 +225,19 @@ WRONG: dict[str, tuple[dict[str, Any], str]] = {
     ),
     "a formula as a name": (
         changed(SECOND, options={"columns": [{"name": "=1+1", "content": "date"}]}),
-        "starts like a formula",
+        "could run as a formula",
+    ),
+    "a formula with a wide sign": (
+        changed(SECOND, options={"columns": [{"name": "\uff1d1+1", "content": "date"}]}),
+        "could run as a formula",
+    ),
+    "a formula after a semicolon": (
+        changed(SECOND, options={"columns": [{"name": "A;=1+1", "content": "date"}]}),
+        "could run as a formula",
+    ),
+    "a currency without a place in CSV": (
+        changed(SECOND, options={"account_currency": "in_description"}),
+        "only a QIF file has a description",
     ),
     "two kinds of amounts": (
         changed(SECOND, options={"columns": columns(*ALL, "money_in", "money_out")}),

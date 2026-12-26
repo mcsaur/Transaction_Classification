@@ -78,3 +78,14 @@ def parse_date(text: str, date_format: DateFormat) -> date:
         except ValueError:
             pass  # for example February 30
     raise WrongValueError(ValueProblem.NOT_A_DATE)
+
+
+def write_amount(amount: Decimal, decimal_character: DecimalCharacter = ".") -> str:
+    """Write the exact amount, for example -1234.50. Zero has no sign."""
+    return f"{abs(amount) if amount.is_zero() else amount:f}".replace(".", decimal_character)
+
+
+def write_date(day: date, date_format: DateFormat) -> str:
+    """Write the date in this format, for example 02.10.2026."""
+    text = date_format.value.replace("YYYY", f"{day.year:04}")
+    return text.replace("MM", f"{day.month:02}").replace("DD", f"{day.day:02}")
