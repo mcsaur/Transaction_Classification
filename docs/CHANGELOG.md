@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Third part of M5-04, first half: the recorded import with invented files. The real import into a copy follows.
+
+- New: QIF files of the program were imported into Money Manager Ex 1.9.5, with the expected balances and nothing added twice. MMEX Integration §7 has the results, and what was not noted.
+- New in the target profile `mmex-qif`: 1.9.5 is a tested version, so the page Export no longer says "Not tested yet" for it. The two CSV profiles still say it.
+- Confirmed: the program works with the network switched off, from opening the files to saving the export (SEC-09).
+- Confirmed: Money Manager Ex finds an account whose name has other capitals.
+- Clearer in Export Design §2: an import of invented data into the real program is enough for a tested version.
+
 Second part of M5-04: ready for real files. The recorded import follows in part 3.
 
 - New: two [checklists](First_Import_Checklists.md) for the first import into Money Manager Ex, one with invented files and one for a copy of the real database.

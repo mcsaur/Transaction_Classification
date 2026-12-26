@@ -602,7 +602,7 @@ def test_the_budget_programs_are_listed(page: TestClient) -> None:
         "key": "mmex-qif",
         "program": "Money Manager Ex",
         "format": "qif",
-        "tested_versions": [],
+        "tested_versions": ["1.9.5"],
         "accounts_per_file": "many",
         "capabilities": {
             "categories": True,

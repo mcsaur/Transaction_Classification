@@ -220,7 +220,9 @@ def test_the_page_gets_the_hints(page: TestClient) -> None:
 
 
 def test_no_version_is_called_tested_without_a_recorded_import() -> None:
-    assert [one.tested_versions for one in SHIPPED.values()] == [()] * 3
+    """The record is in MMEX Integration, section 7."""
+    found = {key: one.tested_versions for key, one in SHIPPED.items()}
+    assert found == {"general-csv": (), "mmex-csv": (), "mmex-qif": ("1.9.5",)}
 
 
 def test_the_columns_are_those_of_the_documents() -> None:

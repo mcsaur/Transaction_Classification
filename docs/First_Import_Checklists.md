@@ -28,6 +28,8 @@ The same for every import below. The settings matter each time, because MMEX doe
 
 The files are in `fixtures/synthetic/first-import`, in the folders `november` and `december`. A test checks that the numbers below fit the files.
 
+**Done on 2026-12-26 with MMEX 1.9.5,** without the optional A6. The results are in [MMEX Integration §7](Transaction_Classification_MMEX_Integration.md).
+
 ### A1. Prepare MMEX
 
 - [ ] Note the version: **Help → About**.
@@ -103,6 +105,8 @@ The files overlap: four entries are already in MMEX, among them the 150.00. Now 
 - [ ] Import the same file once more, and compare with import 3.
 - [ ] Everything worked without a network. Switch it on again.
 
+If you already imported December with the network on, do these steps again up to saving the file. You do not need to import it.
+
 ### A5. What you should see
 
 | Import | File | Entries in the file | Total Imported | Skipped | Example Chequing | Example Savings | Example US Checking |
@@ -134,7 +138,7 @@ An address that starts with `blob:http://127.0.0.1` is the file that you save, a
 
 **Nothing is ever deleted in the real database.** Entries are deleted only in the copy, and only for this test. How the real database begins is in B7.
 
-Only after A had the right results and they are recorded.
+Only after A had the right results and they are recorded, including the session with the network switched off (A4).
 
 ### B1. Make the copy
 
@@ -178,7 +182,7 @@ Only after A had the right results and they are recorded.
   3. A transfer was confirmed with only one side, and the other side is not in the bank's file yet.
   4. Old entries on or after the changeover date were not deleted, so they are there twice.
   5. Rows were left out in the review, or were invalid.
-- [ ] Look at a few entries: a purchase, a refund, a transfer between your accounts, and a payee with an accent, if you have one. Date, sign, payee and category are right.
+- [ ] Look at a few entries: a purchase, a refund, a transfer between your accounts, and a payee with an accent or quotes, if you have one. Date, sign, payee and category are right.
 - [ ] No account, and no category that you did not expect, was added.
 
 ### B6. Report and clean up

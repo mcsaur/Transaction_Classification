@@ -2,7 +2,7 @@
   "schema_version": 1,
   "key": "mmex-qif",
   "program": "Money Manager Ex",
-  "tested_versions": [],
+  "tested_versions": ["1.9.5"],
   "format": "qif",
   "options": {
     "date_format": "YYYY-MM-DD",
