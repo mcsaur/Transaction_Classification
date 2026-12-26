@@ -35,6 +35,7 @@ A target profile is checked data, like a bank layout. The shipped ones live in `
   "options": {
     "date_format": "YYYY-MM-DD",
     "accounts_per_file": "many",
+    "account_currency": "in_description",
     "category_style": {"separator": ":", "replace": {"/": "-"}},
     "note": "original_text"
   },
@@ -67,7 +68,8 @@ Users can copy a profile and change it (M5-05) on a screen like the mapping scre
 | `decimal_character` | `.` (default) or `,` |
 | `category_style` | Needed if the program reads categories. `separator` stands between the two levels, in QIF always a colon. `replace` names single characters and what is written instead, never a colon, a square bracket or the separator |
 | `note` | `original_text`, or left out |
-| `delimiter`, `columns` | Only for CSV. Each column has a `name` for the first row and a `content`: `date`, `account`, `payee`, `amount` or `money_out` and `money_in`, `currency`, `category`, `number`, `note`. Each is used at most once, and a name cannot start like a formula |
+| `account_currency` | Only for QIF. `in_description` writes the currency into the description of the account, for example `D[USD]`. Left out: the file does not say it |
+| `delimiter`, `columns` | Only for CSV. Each column has a `name` for the first row and a `content`: `date`, `account`, `payee`, `amount` or `money_out` and `money_in`, `currency`, `category`, `number`, `note`. Each is used at most once, and a name that could run as a formula is refused |
 
 What would contradict itself is refused, so that nothing gets lost without a word: for example a program that compares numbers without a column for them, or a category column for a program that does not read categories. A CSV file cannot contain linked transfers. The text file with the import steps for the user follows in M5-04.
 
@@ -80,7 +82,7 @@ Before a file is written, the user chooses the program, the accounts and the dat
 | Undecided rows: those that need review or are marked as unknown, and transfers that wait or are only proposed | Rows before the changeover date |
 | Two different rows with the same number | Rows that were left out by hand |
 | An open file without an account or a layout | Rows that cannot be read, and rows that are pending at the bank |
-| Nothing to export | Confirmed rows without a category |
+| Nothing to export | Rows without a category, see below |
 
 - Only rows of the chosen accounts and dates stop the export. Waiting transfers are always all listed (§4).
 - **Undecided rows are never written** (OD-40). The user can export without them. The page then says how many they are and their total for each account, because accounts can have different currencies. It also says that the balance in the budget differs from the bank by these totals until the rows are exported. To export them later, the user opens the same bank file again.
@@ -89,6 +91,7 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **A linked transfer is written if one of its accounts is chosen.** The page says so. If the other account is exported later, the number is the same, and a program that compares numbers skips it.
 - **A possible other side stops the export,** also for a row that the user confirmed or wrote alone before the other file was open. The user says whether they are one transfer. Otherwise the pair could be found later, get another number, and be in the budget twice.
 - **Every open row is counted exactly once:** written, undecided, left out, before the changeover date, or not chosen.
+- **Rows without a category** are written and only listed. These can only be transfers between own accounts, and only if the user had no active category Transfer:Own Accounts when the transfer was confirmed. Every other row needs a category to be confirmed or ready. A program that links transfers needs no category for them, so there it does not matter.
 - **A transfer without a payee** gets the name of the other account.
 - **The page Export** comes after Review in the menu. It starts with all accounts and days, and asks for the budget program. Each reason that needs a decision has a link to its rows; the review then shows only these, at most 200 at once. The choices are kept in memory until the page is closed.
 - **"Export without these rows" counts only for the rows that the user saw.** If other rows are undecided later, the user is asked again.
@@ -322,6 +325,16 @@ These rules belong to the format, not to one program:
 - **A colon separates the levels of a category,** so a name cannot contain one either.
 - Both are refused when a category is saved, also for users of other formats, so that changing the budget program needs no renaming.
 - Replaced characters can make two names equal: if a slash becomes a hyphen (`category_style`, §2), `A/B` and `A-B` are the same category in the file. The export check notices this and names both (M5-03).
+
+### 7.2 What every writer does
+
+Approved by the owner on 2026-12-25 (M5-03).
+
+- **UTF-8 without a mark (BOM) at the start,** because some programs take the mark for a part of the first column name. Lines end with CR and LF.
+- **Every text is one line.** A tab, a line break or another control character becomes a space. So no text can end an entry in QIF or start a new field.
+- **No text in a CSV file can run as a formula** in a spreadsheet. A text that starts with `=`, `+`, `-` or `@`, or with the wide form of these signs, gets an apostrophe in front, also after spaces and invisible characters. The same goes for such a sign after a semicolon, a tab or a `|` inside a text, because some spreadsheets split a line there although the file has commas. This is for every text column, and only in the file: the original text and the transaction number stay as they are. Amounts and dates are written by the program and stay as they are.
+- **Amounts are exact.** Zero has no sign.
+- **QIF:** a section for each account. A linked transfer is one entry in the account that the money leaves, with the other account in square brackets instead of a category. A category or other account with a square bracket in its name is refused.
 
 ## 8. Budget programs
 

@@ -520,6 +520,26 @@ def test_a_missing_category_is_counted_where_it_is_missed(
     assert preview(page, "general-csv")["without_category"] == {"rows": 2, "row_ids": list(ids)}
 
 
+@pytest.mark.parametrize("ending", ["the other file is closed", "it is no transfer"])
+def test_only_a_transfer_between_own_accounts_can_be_written_without_a_category(
+    page: TestClient, session: Session, accounts: Ids, ending: str
+) -> None:
+    file = open_pair(page, accounts)
+    decide(page, [row(page, MOVE_IN)], "confirm")
+    assert len(check(session, NO_LINKS).without_category) == 2
+
+    if ending == "it is no transfer":
+        settled(page, "separate", MOVE_OUT, MOVE_IN)
+    else:
+        match = {"If-Match": f'"{revision(page)}"'}
+        assert page.delete(file, headers=match).is_success
+
+    # As an ordinary row, it needs a category first.
+    found = check(session, NO_LINKS, leave_out_undecided=True)
+    assert (found.entries, found.without_category) == ((), ())
+    assert find(page)["rows"][0]["state"] == "needs_review"
+
+
 def test_equal_entries_are_counted_if_the_program_compares_the_content(
     page: TestClient, session: Session, accounts: Ids
 ) -> None:

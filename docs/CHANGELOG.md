@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+First part of M5-03: the writers for QIF and CSV. Nothing uses them yet; the export in the API and the button on the page follow.
+
+- New: a writer for QIF and one for CSV. They take everything that is special about a budget program from its target profile.
+- New: no text in a file can start a new line or field, and none in a CSV file can run as a formula, also not with the wide forms of the signs or after a semicolon, a tab or a `|` inside a text. Amounts stay numbers (Export Design §7.2).
+- New in target profiles: `account_currency` says whether a QIF file has the currency of an account in its description.
+- Corrected: MMEX Integration §2 now agrees with Export Design §2.2. Rows without a category are only listed, and both say which rows these can be.
+- Decided for the next parts: two categories with the same name in the file stop the export, changed names are listed with what to do, and what the file is called.
+
 Last part of M5-02: the page Export. M5-02 is done; next is M5-03, which writes and saves the file.
 
 - New: the page Export, after Review in the menu. The user chooses the budget program, the accounts and the days, and sees the totals for each account, what stops the export and what is not in the file. The file cannot be saved yet, and the page says so.

@@ -26,7 +26,7 @@ Use one or the other for a period, never both. Two target profiles describe them
 | Creates only withdrawals and deposits | Transfers get a transfer category |
 | Lists Account, Currency, Status, ID and Balance but ignores them | Not written |
 | Creates unknown categories and payees without asking | Use the exact MMEX names |
-| Without a category, uses the payee's default category in MMEX, otherwise `Unknown` | Do not write rows without a category unless the user wants it |
+| Without a category, uses the payee's default category in MMEX, otherwise `Unknown` | Rows without a category are written and only listed (Export Design §2.2). These can only be transfers between own accounts, and only if the user had no active category Transfer:Own Accounts when the transfer was confirmed. Every other row needs a category to be confirmed or ready. The page says what MMEX does with them (M5-03) |
 | Rejects rows before the account's opening date | Warn |
 
 ## 3. The CSV file for MMEX

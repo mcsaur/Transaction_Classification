@@ -11,6 +11,7 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 from transaction_classification.application.profiles import PackFile, Strict
 from transaction_classification.application.reading import Delimiter
 from transaction_classification.core.categories import FORBIDDEN_IN_NAMES
+from transaction_classification.core.file_texts import without_formula
 from transaction_classification.core.values import DateFormat, DecimalCharacter
 
 ONE_LINE = r"^[^\x00-\x1f\x7f]*$"
@@ -61,8 +62,8 @@ class Duplicates(StrEnum):
 
 def _no_formula(name: str) -> str:
     # A spreadsheet would calculate it. A shared profile can come from anyone.
-    if name.startswith(("=", "+", "-", "@")):
-        raise ValueError("the name of a column starts like a formula")
+    if without_formula(name) != name:
+        raise ValueError("the name of a column could run as a formula")
     return name
 
 
@@ -111,6 +112,8 @@ class TargetOptions(Strict):
     category_style: CategoryStyle | None = None
     # What the note of an entry contains. Left out: nothing.
     note: Literal["original_text"] | None = None
+    # Only for QIF: where the currency of an account is, for example D[USD]. Left out: nowhere.
+    account_currency: Literal["in_description"] | None = None
     # Only for CSV, in the order of the file.
     delimiter: Delimiter | None = None
     columns: Annotated[tuple[TargetColumn, ...], Field(min_length=1, max_length=20)] | None = None
@@ -175,6 +178,8 @@ class TargetProfile(PackFile):
         options, capabilities = self.options, self.capabilities
         if options.columns is None or options.delimiter is None:
             raise ValueError("a CSV file needs columns and a delimiter")
+        if options.account_currency is not None:
+            raise ValueError("only a QIF file has a description of the account")
         if links:
             raise ValueError("a CSV file cannot contain linked transfers")
         contents = [one.content for one in options.columns]
