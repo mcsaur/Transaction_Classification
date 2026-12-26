@@ -36,14 +36,15 @@ function button(name: string) {
   return screen.getByRole("button", { name });
 }
 
-/** Opens the form, types another bank name and saves. */
-async function changeBank(bank: string) {
+/** Opens the form, types another bank name and perhaps a changeover date, and saves. */
+async function changeBank(bank: string, day?: string) {
   openPage(program, "#/accounts");
   await userEvent.click(
     await screen.findByRole("button", { name: "Change Checking" }),
   );
   await userEvent.clear(screen.getByLabelText("Bank"));
   if (bank) await userEvent.type(screen.getByLabelText("Bank"), bank);
+  if (day) await userEvent.type(screen.getByLabelText("Changeover date"), day);
   await userEvent.click(button("Save"));
 }
 
@@ -190,6 +191,20 @@ test("names the texts that stay, in the question and after saving", async () => 
   await userEvent.click(button("Add account"));
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
   expect(screen.queryByText(/Example Shop has it/)).toBeNull();
+});
+
+test("the texts that stayed are still listed after the offer of the date", async () => {
+  program.rename = { ...NO_TEXTS, taken: 1, left: [SHOP] };
+  program.accounts = [CHECKING, { ...CHECKING, id: "id-2", name: "Card" }];
+  await changeBank("Example Union", "2026-12-05");
+  const dialog = await question();
+  await userEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText(/1 text stays at Example Bank/)).toBeVisible();
+  await userEvent.click(button("Use this date"));
+
+  expect(await screen.findByText(/2026-12-05 was saved for/)).toBeVisible();
+  expect(screen.getByText(/1 text stays at Example Bank/)).toBeVisible();
 });
 
 test("offers no choice if every text has to stay", async () => {

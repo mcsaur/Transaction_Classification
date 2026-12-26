@@ -282,6 +282,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | Path | Methods | Notes |
 |---|---|---|
 | `/accounts`, `/accounts/{id}` | GET, POST, PATCH | Rules in §4.1. An account is switched off, never deleted |
+| `/accounts/changeover-date` | POST | Saves one changeover date for several accounts, all or nothing (§4.1) |
 | `/accounts/{id}/try-bank` | POST | Says what another bank name means for the texts of the old bank. Saves nothing (§4.1) |
 | `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program, and those of the other kind |
 | `/history-layouts`, `/history-layouts/{key}` | GET, POST, PATCH | The same for exports of budget programs (Import Profiles §7.1) |
@@ -313,6 +314,8 @@ After a change that can affect open rows, the session gets a new revision. See "
 | `is_active` | `false` if the account is switched off. Only when changing |
 
 The page suggests a reference key from the bank and the name, and checks the same rules before it sends anything.
+
+**The same changeover date.** `POST /accounts/changeover-date` has the new `changeover_date`, which cannot be `null`, and `revisions`: the id of each account with the revision that the user saw, 1 to 200 of them. The answer is the changed accounts. If one revision is old (`412`) or one account is unknown (`404`), no account changes, because different dates are what the user wants to avoid.
 
 **Another bank name.** Texts belong to a bank name, so those of the old bank no longer fit the account. `POST /accounts/{id}/try-bank` with `institution` says what would happen to them:
 

@@ -30,6 +30,7 @@ from transaction_classification.core.payees import TextMatch
 
 ONE_LINE = r"^[^\x00-\x1f\x7f]*$"
 EARLIEST_YEAR = 2000  # finds a year that was typed as 26 or 0026
+LARGEST_REVISION = 2**53 - 1  # what JavaScript can write exactly
 
 
 def _only_a_day(value: object) -> object:
@@ -153,6 +154,22 @@ class AccountToChange(TypedDict, total=False):
     take_texts: Annotated[bool, Field(strict=True)]
 
 
+class DateForAccounts(BaseModel):
+    """One changeover date for several accounts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    changeover_date: ChangeoverDate
+    # The id of each account with the revision that the user saw.
+    revisions: Annotated[
+        dict[
+            Annotated[str, Text(min_length=1, max_length=100)],
+            Annotated[int, Field(strict=True, ge=1, le=LARGEST_REVISION)],
+        ],
+        Field(min_length=1, max_length=200),
+    ]
+
+
 def accounts_routes(settings: Settings) -> APIRouter:
     """Return the addresses for the accounts of one user."""
     routes = APIRouter()
@@ -176,6 +193,12 @@ def accounts_routes(settings: Settings) -> APIRouter:
         )
         response.headers["ETag"] = revision_out(saved.revision)
         return _answer(saved)
+
+    @routes.post("/accounts/changeover-date")
+    def set_changeover_date(wanted: DateForAccounts) -> list[AccountAnswer]:
+        """Use one changeover date for several accounts: all of them, or none."""
+        saved = settings.set_changeover_date(wanted.changeover_date, wanted.revisions)
+        return [_answer(account) for account in saved]
 
     @routes.patch("/accounts/{account_id}", response_model_exclude_unset=True)
     def change_account(

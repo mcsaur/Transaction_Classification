@@ -22,6 +22,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/changeover-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Changeover Date
+         * @description Use one changeover date for several accounts: all of them, or none.
+         */
+        post: operations["set_changeover_date"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{account_id}": {
         parameters: {
             query?: never;
@@ -1299,6 +1319,22 @@ export interface components {
             /** Name */
             name: string;
             format: components["schemas"]["DateFormat"];
+        };
+        /**
+         * DateForAccounts
+         * @description One changeover date for several accounts.
+         */
+        DateForAccounts: {
+            /**
+             * Changeover Date
+             * Format: date
+             * @description 2000-01-01 or later
+             */
+            changeover_date: string;
+            /** Revisions */
+            revisions: {
+                [key: string]: number;
+            };
         };
         /**
          * DateFormat
@@ -3475,6 +3511,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_changeover_date: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DateForAccounts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountAnswer"][];
                 };
             };
             /** @description The program refused the request */

@@ -47,6 +47,8 @@ export interface SavedAccount {
   name: string;
   /** What happened to the texts, if they should be taken along to another bank. */
   moved?: { oldBank: string; newBank: string; texts: BankRename };
+  /** The changeover date, if it is new and the account can have bank files. */
+  newDate?: string;
 }
 
 interface FormProps {
@@ -69,7 +71,7 @@ export function NewAccountForm(props: FormProps) {
           changeover_date: values.changeover_date || null,
           is_imported: !values.only_in_budget,
         });
-        return { name: values.name };
+        return { name: values.name, ...newDateIn(values, null) };
       }}
     />
   );
@@ -119,6 +121,7 @@ export function ChangeAccountForm({
           return {
             name: values.name,
             ...(texts && { moved: { oldBank, newBank, texts } }),
+            ...newDateIn(values, account.changeover_date),
           };
         }}
       />
@@ -135,6 +138,16 @@ export function ChangeAccountForm({
       )}
     </>
   );
+}
+
+function newDateIn(
+  { changeover_date, only_in_budget, is_active }: Values,
+  before: string | null,
+): Pick<SavedAccount, "newDate"> {
+  const isNew = changeover_date !== "" && changeover_date !== before;
+  return isNew && is_active && !only_in_budget
+    ? { newDate: changeover_date }
+    : {};
 }
 
 interface Question {

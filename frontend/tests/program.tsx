@@ -6,6 +6,7 @@ import { App } from "@/app";
 import type {
   Account,
   BankCategories,
+  DateForAccounts,
   PayeeDefault,
   PayeeDefaultChange,
   RowChanges,
@@ -265,6 +266,8 @@ export class FakeProgram {
         return this.onReadAccounts();
       case "POST /api/v1/accounts":
         return this.addAccount(init);
+      case "POST /api/v1/accounts/changeover-date":
+        return this.setDates(init);
       case "GET /api/v1/payees":
         return this.onReadPayees();
       case "POST /api/v1/payees":
@@ -444,6 +447,9 @@ export class FakeProgram {
         ) &&
         (wanted.row_ids?.includes(row.id) ?? true) &&
         [undefined, row.state].includes(wanted.state ?? undefined) &&
+        [undefined, row.account_id].includes(wanted.account_id ?? undefined) &&
+        (wanted.first_date ?? "") <= row.date &&
+        row.date <= (wanted.last_date ?? "9999-12-31") &&
         [undefined, row.is_before_changeover].includes(
           wanted.is_before_changeover ?? undefined,
         ) &&
@@ -865,6 +871,29 @@ export class FakeProgram {
     return Response.json(
       take_texts ? { ...account, texts: this.rename } : account,
     );
+  }
+
+  /** The changeover dates that the page saved for several accounts at once. */
+  dates: DateForAccounts[] = [];
+
+  private async setDates(init?: RequestInit): Promise<Response> {
+    const wanted = JSON.parse(init?.body as string) as DateForAccounts;
+    this.dates.push(wanted);
+    const refused =
+      this.refused(new Headers(init?.headers)) ?? (await this.onChange?.());
+    if (refused) return refused;
+    const { changeover_date, revisions } = wanted;
+    const isOld = Object.entries(revisions).some(
+      ([id, revision]) =>
+        this.accounts.find((one) => one.id === id)?.revision !== revision,
+    );
+    if (isOld) return refuse(412, "OLD_REVISION");
+    this.accounts = this.accounts.map((one) =>
+      one.id in revisions
+        ? { ...one, changeover_date, revision: one.revision + 1 }
+        : one,
+    );
+    return Response.json(this.accounts.filter(({ id }) => id in revisions));
   }
 
   private hasPayee(name: string): boolean {

@@ -92,11 +92,15 @@ def kill_with_children(process: subprocess.Popen[str] | subprocess.Popen[bytes])
     if sys.platform == "win32":
         taskkill = shutil.which("taskkill")
         assert taskkill is not None
+        # It stops the child first. The parent can then end by itself, before its turn comes, and
+        # taskkill reports an error although nothing is left. So the result does not count.
         subprocess.run(  # noqa: S603
-            [taskkill, "/PID", str(process.pid), "/T", "/F"], check=True, capture_output=True
+            [taskkill, "/PID", str(process.pid), "/T", "/F"], check=False, capture_output=True
         )
     else:
         process.kill()
+    # The parent waits for its child, so this fails if one of them still runs.
+    process.wait(timeout=20)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has other permissions, see below")

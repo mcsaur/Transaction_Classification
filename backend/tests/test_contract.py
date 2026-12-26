@@ -11,7 +11,8 @@ FILE = Path(__file__).parents[2] / "contracts" / "openapi.json"
 # What the contract uses of JSON Schema. A new word is fine if it is part of the standard.
 KEYWORDS = {
     *("$ref", "additionalProperties", "anyOf", "const", "default", "description", "enum"),
-    *("format", "items", "maxItems", "maxLength", "maximum", "minItems", "minLength", "minimum"),
+    *("format", "items", "maxItems", "maxLength", "maxProperties", "maximum"),
+    *("minItems", "minLength", "minProperties", "minimum"),
     *("pattern", "properties", "propertyNames", "required", "title", "type", "uniqueItems"),
 }
 

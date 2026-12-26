@@ -513,6 +513,28 @@ def test_the_day_on_which_the_money_left_decides(
     assert not_settled(page, "pair", MOVE_OUT, MOVE_IN) == "ROW_CANNOT_BE_DECIDED"
 
 
+def test_one_date_for_all_accounts_ends_the_question(
+    page: TestClient, accounts: dict[str, str]
+) -> None:
+    open_pair(page, accounts)
+    set_changeover(page, accounts["chequing"], "2026-12-09")
+    assert row(page, MOVE_IN)["transfer"]["reason"] == "changeover"
+    before = page.get("/api/v1/session").json()["revision"]
+    revisions = {
+        one["id"]: one["revision"]
+        for one in page.get("/api/v1/accounts").json()
+        if one["changeover_date"] is None
+    }
+
+    wanted = {"changeover_date": "2026-12-09", "revisions": revisions}
+    answer = page.post("/api/v1/accounts/changeover-date", json=wanted)
+
+    assert answer.is_success
+    assert both(page) == [("before_changeover", "paired")] * 2
+    # One change for the session, however many accounts it was.
+    assert page.get("/api/v1/session").json()["revision"] == before + 1
+
+
 def test_rows_before_the_changeover_do_not_wait(page: TestClient, accounts: dict[str, str]) -> None:
     open_file(page, accounts["chequing"], (8, MOVE_OUT, "-200.00"))
     set_changeover(page, accounts["chequing"], "2026-12-09")

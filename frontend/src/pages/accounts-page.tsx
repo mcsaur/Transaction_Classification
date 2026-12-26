@@ -6,8 +6,9 @@ import {
   type SavedAccount,
 } from "@/components/account-form";
 import { LeftCategories, LeftTexts, textsAnd } from "@/components/rename-bank";
+import { SameDate } from "@/components/same-date";
 import { Button } from "@/components/ui/button";
-import { useAccounts } from "@/lib/accounts";
+import { useAccounts, withOtherDate } from "@/lib/accounts";
 import type { Account } from "@/lib/api";
 
 /** Lists the accounts, and adds and changes them. One form is open at a time. */
@@ -15,11 +16,13 @@ export function AccountsPage() {
   const { data: accounts, isError } = useAccounts();
   const [open, setOpen] = useState<Account | "new" | null>(null);
   const [saved, setSaved] = useState<SavedAccount | null>(null);
+  const [sameDate, setSameDate] = useState("");
   const opener = useRef<HTMLElement>(null);
 
   function openForm(what: Account | "new", button: HTMLElement) {
     opener.current = button;
     setSaved(null);
+    setSameDate("");
     setOpen(what);
   }
 
@@ -28,6 +31,20 @@ export function AccountsPage() {
     opener.current?.focus();
   }
 
+  function closeOffer(done = "") {
+    setSaved(
+      (before) =>
+        before && {
+          name: before.name,
+          ...(before.moved && { moved: before.moved }),
+        },
+    );
+    setSameDate(done);
+    opener.current?.focus();
+  }
+
+  const newDate = saved?.newDate;
+  const others = newDate ? withOtherDate(accounts ?? [], newDate) : [];
   const form = {
     onCancel: close,
     onSaved: (account: SavedAccount) => {
@@ -53,7 +70,7 @@ export function AccountsPage() {
           Add account
         </Button>
         <p role="status" className="text-sm">
-          {saved && describeSaved(saved)}
+          {sameDate || (saved && describeSaved(saved))}
         </p>
       </div>
       {saved?.moved && (
@@ -64,6 +81,17 @@ export function AccountsPage() {
             left={saved.moved.texts.categories_left}
           />
         </>
+      )}
+      {newDate && others.length > 0 && (
+        <SameDate
+          day={newDate}
+          name={saved.name}
+          others={others}
+          onSaved={closeOffer}
+          onCancel={() => {
+            closeOffer();
+          }}
+        />
       )}
       {open === "new" && <NewAccountForm {...form} />}
       {!accounts && isError && (

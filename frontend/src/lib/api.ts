@@ -5,6 +5,7 @@ export type PreferencesChange = components["schemas"]["PreferencesChange"];
 export type Account = components["schemas"]["AccountAnswer"];
 export type NewAccount = components["schemas"]["AccountToAdd"];
 export type AccountChange = components["schemas"]["AccountToChange"];
+export type DateForAccounts = components["schemas"]["DateForAccounts"];
 export type ChangedAccount = components["schemas"]["ChangedAccountAnswer"];
 export type BankRename = components["schemas"]["BankRenameAnswer"];
 export type LeftCategory = components["schemas"]["LeftCategoryAnswer"];
@@ -162,6 +163,14 @@ export async function changeAccount(
   const path = `/accounts/${encodeURIComponent(id)}` as const;
   const answer = await ask(path, asPatch(change, revision));
   return (await answer.json()) as ChangedAccount;
+}
+
+/** Saves one changeover date for several accounts: for all of them, or for none. */
+export async function setChangeoverDate(
+  wanted: DateForAccounts,
+): Promise<Account[]> {
+  const answer = await ask("/accounts/changeover-date", asPost(wanted));
+  return (await answer.json()) as Account[];
 }
 
 /** Says what another bank name of an account means for the saved texts. Saves nothing. */

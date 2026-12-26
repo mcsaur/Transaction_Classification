@@ -9,6 +9,7 @@ import {
   addAccount,
   changeAccount,
   getAccounts,
+  setChangeoverDate,
   type Account,
   type AccountChange,
 } from "@/lib/api";
@@ -32,6 +33,21 @@ export function useChangeAccount({ id, revision }: Account) {
     mutationFn: (change: AccountChange) => changeAccount(id, change, revision),
     onSettled: reload,
   });
+}
+
+export function useSetChangeoverDate() {
+  const reload = useReload();
+  return useMutation({ mutationFn: setChangeoverDate, onSettled: reload });
+}
+
+/**
+ * Returns the accounts that have another changeover date or none. Accounts without bank files
+ * are left out, because their date decides nothing (Export Design §4).
+ */
+export function withOtherDate(accounts: Account[], day: string): Account[] {
+  return accounts.filter(
+    (one) => canHaveFiles(one) && one.changeover_date !== day,
+  );
 }
 
 /** Asks for the list again, also after a failure: another tab may have changed it. */

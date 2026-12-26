@@ -1,7 +1,7 @@
 """What the program remembers for a user."""
 
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
@@ -184,6 +184,12 @@ class Settings(Protocol):
 
         Raise AccountNotFoundError, NameTakenError, or OldRevisionError if revision is not the
         current one.
+        """
+
+    def set_changeover_date(self, day: date, revisions: Mapping[str, int]) -> list[Account]:
+        """Save one changeover date for several accounts, each with its revision: all or nothing.
+
+        Raise AccountNotFoundError, or OldRevisionError if a revision is not the current one.
         """
 
     def try_bank(self, account_id: str, institution: str) -> BankRename:
