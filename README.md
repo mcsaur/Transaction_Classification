@@ -4,7 +4,7 @@
 
 **Turn raw bank files into clean, categorized transactions that are ready for your budgeting app.**
 
-> **Status: early development.** The design is finished and the project is set up, but the program can only open bank files and show them. It cannot classify or export anything yet. The approach has been tested on real data in a small experiment. Everything below describes what is being built.
+> **Status: in development, not released yet.** It opens bank files, recognizes payees, suggests categories, lets you review every row and writes a file for your budget program. It has not been tested with real imports yet, and there is no installer. The text below describes the first release; the [table of milestones](#roadmap) shows what is done.
 
 ## Why this exists
 
@@ -90,11 +90,11 @@ For readers interested in the third goal, good places to start:
 
 ## Technology
 
-Python 3.14, FastAPI and Pydantic for the program; SQLite for the settings; React, TypeScript, Tailwind CSS and shadcn/ui for the page; pytest, Playwright and GitHub Actions to test it. No Docker and no database server. The reasons are in [Technology and Standards](docs/Transaction_Classification_Technology_and_Standards.md).
+Python 3.14, FastAPI and Pydantic for the program; SQLite for the settings; React, TypeScript, Tailwind CSS and shadcn/ui for the page; pytest, Vitest and GitHub Actions to test it. No Docker and no database server. The reasons are in [Technology and Standards](docs/Transaction_Classification_Technology_and_Standards.md).
 
 ## Getting started
 
-There is nothing to use yet. To start the program, look at its first page and run the checks, follow [CONTRIBUTING](CONTRIBUTING.md). To read the design, open the [documentation index](docs/README.md), which lists every document and what it covers.
+There is no installer yet. To start the program from the source code and run the checks, follow [CONTRIBUTING](CONTRIBUTING.md). To read the design, open the [documentation index](docs/README.md), which lists every document and what it covers.
 
 ## Roadmap
 
@@ -105,7 +105,7 @@ There is nothing to use yet. To start the program, look at its first page and ru
 | M2 | Open bank files | Done |
 | M3 | Payees and categories | Done |
 | M4 | Review and remembered corrections | In progress |
-| M5 | Export: **first useful version** | Planned |
+| M5 | Export: **first useful version** | In progress |
 | M6 | Rules based on amount, account and more | Planned |
 | M7 | First public release | Planned |
 | M8 | More formats and a second budget program | Planned |

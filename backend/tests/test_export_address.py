@@ -33,7 +33,7 @@ from transaction_classification.application.targets import TargetProfile
 from .test_decisions import decide, row
 from .test_export import LINKS, NO_LINKS, ONE_ACCOUNT, SESSION, SHIPPED, preview
 from .test_review import add_category, find, revision
-from .test_targets import SECOND, load
+from .test_targets import SECOND, changed, load
 from .test_transfer_decisions import MOVE_IN, MOVE_OUT, open_file, open_pair, settled
 
 Ids = dict[str, str]
@@ -287,7 +287,6 @@ def test_every_changed_name_is_named_once(
 
     assert names(session, LINKS) == [
         ("category", "Food/Drinks", "Food-Drinks"),
-        ("category", "Food/Drinks:Out", "Food-Drinks:Out"),
     ]
     in_csv = [
         ("payee", "-5.00", "'-5.00"),
@@ -304,7 +303,45 @@ def test_every_changed_name_is_named_once(
     text = export(page, "general-csv").content.decode("utf-8")
     assert all(f",{written}," in text for _, _, written in in_csv)
     shown = preview(page)["changed_names"]
-    assert shown[0] == {"kind": "category", "name": "Food/Drinks", "written": "Food-Drinks"}
+    assert shown[0] == {
+        "kind": "category",
+        "name": "Food/Drinks",
+        "written": "Food-Drinks",
+        "below": 1,
+    }
+
+
+def test_only_the_categories_to_rename_are_named(
+    page: TestClient, session: Session, accounts: Ids
+) -> None:
+    """One line for the one above, and one for each that also changes by itself."""
+    food, home = add_category(page, "Food/Drinks"), add_category(page, "Home")
+    below = [
+        add_category(page, name, parent=parent)
+        for name, parent in (("Out", food), ("In", food), ("Take/out", food), ("A/C", home))
+    ]
+    add_category(page, "Not used", parent=food)
+    texts = [f"SHOP {number}" for number in range(5)]
+    open_file(page, accounts["chequing"], *((8, one, "-1.00") for one in texts))
+    for what, category in zip(texts, [*below, below[0]], strict=True):
+        confirm(page, what, category)
+
+    assert [(one.name, one.written, one.below) for one in check(session).names.changed] == [
+        ("Food/Drinks", "Food-Drinks", 3),
+        ("Food/Drinks:Take/out", "Food-Drinks:Take-out", 0),
+        ("Home:A/C", "Home:A-C", 0),
+    ]
+
+
+def test_a_name_that_could_be_a_formula_changes_those_below_it(
+    page: TestClient, session: Session, accounts: Ids
+) -> None:
+    parent = add_category(page, "+Fun")
+    open_file(page, accounts["chequing"], (9, "SHOP", "-1.00"))
+    confirm(page, "SHOP", add_category(page, "=Out", parent=parent))
+    found = check(session, NO_LINKS).names.changed
+    # Only the first sign in the cell could start a formula.
+    assert [(one.name, one.written, one.below) for one in found] == [("+Fun", "'+Fun", 1)]
 
 
 def test_only_names_in_this_file_are_named(
@@ -420,6 +457,55 @@ def test_only_categories_in_this_export_count(
     one_shop(page, accounts["chequing"], "Food/Drinks")
     assert check(session).stopped_by == ()
     assert check(session).names.same_categories == ()
+
+
+@pytest.mark.parametrize("second", ["Out", "In"])
+def test_categories_that_become_one_with_others_below_stop_the_export(
+    page: TestClient, session: Session, accounts: Ids, second: str
+) -> None:
+    """Also if none of those below has the name of another one. The ones above are named."""
+    open_file(page, accounts["chequing"], (8, "SHOP 1", "-1.00"), (9, "SHOP 2", "-1.00"))
+    ids = []
+    for number, name, child in ((1, "Food/Drinks", "Out"), (2, "Food-Drinks", second)):
+        parent = add_category(page, name)
+        ids.append(confirm(page, f"SHOP {number}", add_category(page, child, parent=parent)))
+
+    (found,) = check(session).names.same_categories
+    assert (found.written.casefold(), found.names) == (
+        "food-drinks",
+        ("Food-Drinks", "Food/Drinks"),
+    )
+    assert sorted(stopped(export(page))) == sorted(ids)
+
+
+@pytest.mark.parametrize("other", [("A-B",), ("A", "B-C")])
+def test_the_separator_can_make_two_categories_one(
+    tmp_path: Path, page: TestClient, session: Session, accounts: Ids, other: tuple[str, ...]
+) -> None:
+    """The ones above stay different, so these are named themselves."""
+    style = {"separator": "-", "replace": {}}
+    target = load(tmp_path, changed(SECOND, options={"category_style": style}))
+    first = ("A", "B") if len(other) == 1 else ("A-B", "C")
+    open_file(page, accounts["chequing"], (8, "SHOP 1", "-1.00"), (9, "SHOP 2", "-1.00"))
+    for number, levels in enumerate((first, other), 1):
+        category = ""
+        for name in levels:
+            category = add_category(page, name, parent=category)
+        confirm(page, f"SHOP {number}", category)
+
+    (found,) = check(session, target).names.same_categories
+    assert found.names == ("-".join(first),) * 2
+
+
+def test_two_below_the_same_category_can_become_one(
+    page: TestClient, session: Session, accounts: Ids
+) -> None:
+    parent = add_category(page, "Food/Drinks")
+    open_file(page, accounts["chequing"], (8, "SHOP 1", "-1.00"), (9, "SHOP 2", "-1.00"))
+    confirm(page, "SHOP 1", add_category(page, "Take/out", parent=parent))
+    confirm(page, "SHOP 2", add_category(page, "Take-out", parent=parent))
+    (found,) = check(session).names.same_categories
+    assert found.names == ("Food/Drinks:Take-out", "Food/Drinks:Take/out")
 
 
 def test_the_same_name_below_different_categories_is_no_conflict(

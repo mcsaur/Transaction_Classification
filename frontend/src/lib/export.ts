@@ -1,7 +1,14 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 
 import {
+  ApiError,
+  exportFile,
   getTargets,
   previewExport,
   type ExportCheck,
@@ -46,6 +53,53 @@ export function useExportCheck(wanted: ExportToCheck | null) {
     placeholderData: keepPreviousData,
     gcTime: 0,
   });
+}
+
+/**
+ * Saves the file that the check described. If something has changed since, it loads the check
+ * again, and the user has to look at it before saving.
+ */
+export function useSaveExport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      wanted,
+      revision,
+    }: {
+      wanted: ExportToCheck;
+      revision: number;
+    }) => {
+      const { content, ...file } = await exportFile(wanted, revision);
+      download(content, file.name);
+      // Without the content, so that the page does not keep the transactions.
+      return file;
+    },
+    gcTime: 0,
+    onError: async (error) => {
+      if (isOutdated(error))
+        await client.invalidateQueries({ queryKey: ["export"] });
+    },
+  });
+}
+
+/** Says whether the check is not true any more. */
+export function isOutdated(error: Error): boolean {
+  return (
+    error instanceof ApiError &&
+    ["OLD_REVISION", "EXPORT_STOPPED", "NOT_FOUND"].includes(error.code)
+  );
+}
+
+/** Gives the file to the browser, which saves it or asks where. */
+function download(content: Blob, name: string): void {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(content);
+  link.download = name;
+  link.click();
+  // Not at once, because the browser may still be reading it.
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+  }, 60_000);
 }
 
 /** What the user chose. Kept only in memory, while the page is open. */

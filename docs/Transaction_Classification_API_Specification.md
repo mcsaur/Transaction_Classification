@@ -276,9 +276,9 @@ This is the body of both addresses. Without `account_ids`, all accounts with ope
 | `losses` | What the program does not keep: `categories`, `linked_transfers` (only if there are some) and `duplicate_check` |
 | `without_category` | Rows that are written without a category, although the program reads categories |
 | `entries_alike` | Only for a program that compares the content: entries with the same account, date, amount and payee |
-| `changed_names` | Each name in the file that is written differently, once, with its `kind` (`account`, `payee` or `category`), `name` and `written`. Does not stop the export |
+| `changed_names` | Each name in the file that is written differently, once, with its `kind` (`account`, `payee` or `category`), `name` and `written`. Of the categories only those to rename: one that changes just because of the category above it is not listed, but counted in `below` of that one. Does not stop the export |
 | `changed_notes` | How many entries have a note that is not exactly the text of the bank |
-| `same_categories` | Groups of categories that would have the same name in the file, with the `names` here and the name as `written`. Capitals do not count. Stops the export |
+| `same_categories` | Groups of categories that would have the same name in the file, with the `names` here and the name as `written`. Capitals do not count. If the categories above them would become one, only those are named. Stops the export |
 | `accounts_not_writable` | Accounts that get a linked transfer, although the file cannot name them, because of a square bracket in QIF. Stops the export |
 
 Lists of rows have the number of `rows` and the first 200 `row_ids`, as many as `POST /session/rows` takes at once.
@@ -318,7 +318,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | `/accounts/{id}/try-bank` | POST | Says what another bank name means for the texts of the old bank. Saves nothing (§4.1) |
 | `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program, and those of the other kind |
 | `/history-layouts`, `/history-layouts/{key}` | GET, POST, PATCH | The same for exports of budget programs (Import Profiles §7.1) |
-| `/target-profiles` | GET, POST | `GET` lists the profiles that come with the program (M5-02). `POST` follows in M5-05: a change creates a new version; built-in ones are copied first |
+| `/target-profiles` | GET, POST | `GET` lists the profiles that come with the program (M5-02), with their `hints`. `POST` follows in M5-05: a change creates a new version; built-in ones are copied first |
 | `/categories`, `/categories/{id}` | GET, POST, PATCH, DELETE | Rules in §4.3. `POST /categories/{id}/merge` gives everything that uses the category another one, and deletes it |
 | `/starter-categories` | GET, POST | The list that comes with the program. `POST` saves it, only if there are no categories (`CATEGORIES_EXIST`) |
 | `/payees`, `/payees/{id}` | GET, POST, PATCH, DELETE | Rules in §4.2. Each payee has its texts in `aliases`; `POST` can save them together with the payee, all or nothing |

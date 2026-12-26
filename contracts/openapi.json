@@ -4534,13 +4534,18 @@
           "written": {
             "type": "string",
             "title": "Written"
+          },
+          "below": {
+            "type": "integer",
+            "title": "Below"
           }
         },
         "type": "object",
         "required": [
           "kind",
           "name",
-          "written"
+          "written",
+          "below"
         ],
         "title": "ChangedNameAnswer",
         "description": "A name that is written differently. The budget program could add it as a new one."
@@ -5746,6 +5751,40 @@
         ],
         "title": "FixedPositionsEntry",
         "description": "Rows with a fixed place for each part. The name of the payee is the first part."
+      },
+      "Hints": {
+        "properties": {
+          "without_category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Without Category"
+          },
+          "saved_file": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved File"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Hints",
+        "description": "Sentences for the user about this budget program."
       },
       "HistoryAccountAnswer": {
         "properties": {
@@ -9875,6 +9914,9 @@
           },
           "capabilities": {
             "$ref": "#/components/schemas/Capabilities"
+          },
+          "hints": {
+            "$ref": "#/components/schemas/Hints"
           }
         },
         "type": "object",
@@ -9884,7 +9926,8 @@
           "format",
           "tested_versions",
           "accounts_per_file",
-          "capabilities"
+          "capabilities",
+          "hints"
         ],
         "title": "TargetAnswer",
         "description": "A budget program that files can be written for."

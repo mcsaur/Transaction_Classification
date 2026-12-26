@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from transaction_classification.adapters.profile_files import (
     ProfileFileError,
@@ -113,6 +114,58 @@ def test_these_profiles_come_with_the_program() -> None:
     assert all(one.capabilities.categories for one in SHIPPED.values())
 
 
+def test_hints_say_what_a_program_does() -> None:
+    hints = {key: one.hints for key, one in SHIPPED.items()}
+    assert "Unknown" in (hints["mmex-csv"].without_category or "")
+    assert "From Text/CSV" in (hints["general-csv"].saved_file or "")
+    assert (hints["mmex-qif"].without_category, hints["mmex-qif"].saved_file) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "character",
+    [
+        "\n",
+        "\r",
+        "\t",
+        "\x00",
+        "\x7f",
+        "\x85",
+        "\u2028",
+        "\u2029",
+        "\u200b",  # a space without width
+        "\u202e",  # turns the direction of the text
+        "\u2066",
+        "\ufeff",
+        "\u00ad",  # a hyphen that is not shown
+        "\u00a0",
+        "\u3000",
+        "\u3164",  # letters that look empty
+        "\u2800",
+        "\ufe0f",
+        "\U000e0041",
+        "\U000e0100",
+    ],
+)
+@pytest.mark.parametrize("hint", ["without_category", "saved_file"])
+def test_a_hint_has_nothing_that_the_user_cannot_see(
+    tmp_path: Path, hint: str, character: str
+) -> None:
+    with pytest.raises(ProfileFileError) as error:
+        load(tmp_path, changed(SECOND, hints={hint: f"Exam{character}ple"}))
+    assert "invisible character" in str(error.value)
+    assert "Exam" not in str(error.value)
+
+
+def test_a_hint_can_be_written_in_any_language(tmp_path: Path) -> None:
+    text = "Über <b>Größe</b> & 例え: a > b, https://example.com"
+    assert load(tmp_path, changed(SECOND, hints={"saved_file": text})).hints.saved_file == text
+
+
+def test_the_page_gets_the_hints(page: TestClient) -> None:
+    found = {one["key"]: one["hints"] for one in page.get("/api/v1/target-profiles").json()}
+    assert found == {key: one.hints.model_dump() for key, one in SHIPPED.items()}
+
+
 def test_no_version_is_called_tested_without_a_recorded_import() -> None:
     assert [one.tested_versions for one in SHIPPED.values()] == [()] * 3
 
@@ -176,6 +229,20 @@ WRONG: dict[str, tuple[dict[str, Any], str]] = {
     "unknown field": (changed(SECOND, script="print(1)"), "script: Extra inputs"),
     "unknown option": (changed(SECOND, options={"run": "x"}), "options.run: Extra inputs"),
     "unknown capability": (changed(SECOND, can={"tags": True}), "capabilities.tags: Extra"),
+    "unknown hint": (changed(SECOND, hints={"run": "x"}), "hints.run: Extra inputs"),
+    "a line break in a hint": (changed(SECOND, hints={"saved_file": "A\nB"}), "hints.saved_file"),
+    "a hint without a use": (
+        changed(
+            SECOND,
+            options={
+                "category_style": None,
+                "columns": columns("date", "payee", "amount", "account"),
+            },
+            can={"categories": False},
+            hints={"without_category": "Example"},
+        ),
+        "can miss one",
+    ),
     "newer version": (changed(SECOND, schema_version=2), "schema_version"),
     "format without a writer": (changed(SECOND, format="ofx"), "format: Input should be"),
     "code as a format": (changed(SECOND, format="os.system"), "format: Input should be"),

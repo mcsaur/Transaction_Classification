@@ -1,6 +1,6 @@
 """Finds the names that a budget program would get in another way (Export Design, section 2.2)."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -12,6 +12,7 @@ from transaction_classification.application.export_file import (
     category_text,
 )
 from transaction_classification.application.targets import (
+    CategoryStyle,
     Content,
     FileFormat,
     TargetProfile,
@@ -34,6 +35,8 @@ class ChangedName:
     kind: NameKind
     name: str = field(repr=False)
     written: str = field(repr=False)
+    # For a category: how many others in the file are below it. They change with it.
+    below: int = 0
 
 
 @dataclass(frozen=True)
@@ -49,7 +52,7 @@ class SameCategory:
 class NameCheck:
     """What the file does to the names in it."""
 
-    # Each name once.
+    # Each name once. Of the categories only those to rename.
     changed: tuple[ChangedName, ...]
     # Entries whose note is not exactly the text of the bank.
     changed_notes: int
@@ -67,27 +70,14 @@ def check_names(
     writer: FileWriter,
 ) -> NameCheck:
     """Compare every name with what the writer makes of it. accounts has the names by ID."""
-    style = target.options.category_style
-    # By category. A linked transfer names an account instead.
-    rows: defaultdict[str, list[str]] = defaultdict(list)
-    for one in entries:
-        if style is not None and one.to_account_id is None and one.category_id is not None:
-            rows[one.category_id] += one.row_ids
-    originals: dict[str, str] = {}
-    written: dict[str, str] = {}
-    if style is not None:
-        plain = style.model_copy(update={"replace": {}})
-        for one_id in rows:
-            originals[one_id] = category_text(categories[one_id], categories, plain)
-            as_in_file = category_text(categories[one_id], categories, style)
-            written[one_id] = writer.as_written(as_in_file)
-
-    names = {(NameKind.CATEGORY, originals[one]): written[one] for one in rows}
-    for kind, name in _other_names(entries, accounts, target):
-        names[kind, name] = writer.as_written(name)
+    in_file = _Categories(entries, categories, target.options.category_style, writer)
+    names = {
+        (kind, name): writer.as_written(name) for kind, name in _names(entries, accounts, target)
+    }
+    found = [ChangedName(kind, name, new) for (kind, name), new in names.items() if new != name]
     order = list(NameKind)
     changed = sorted(
-        (ChangedName(kind, name, new) for (kind, name), new in names.items() if new != name),
+        (*found, *in_file.changed()),
         key=lambda one: (order.index(one.kind), simple_text(one.name)),
     )
     has_notes = target.options.note is not None
@@ -102,13 +92,13 @@ def check_names(
             has_notes and writer.as_written(one.original_text) != one.original_text
             for one in entries
         ),
-        same_categories=_same_categories(originals, written, rows),
+        same_categories=in_file.same(),
         accounts_not_writable=tuple(dict.fromkeys(str(one.to_account_id) for one in to_them)),
         rows_to_them=tuple(row_id for one in to_them for row_id in one.row_ids),
     )
 
 
-def _other_names(
+def _names(
     entries: Iterable[Entry], accounts: Mapping[str, str], target: TargetProfile
 ) -> Iterable[tuple[NameKind, str]]:
     columns = target.options.columns or ()
@@ -123,19 +113,70 @@ def _other_names(
                 yield NameKind.ACCOUNT, accounts[one.to_account_id]
 
 
-def _same_categories(
-    originals: Mapping[str, str], written: Mapping[str, str], rows: Mapping[str, Sequence[str]]
-) -> tuple[SameCategory, ...]:
-    # Capitals do not count, because a budget program can ignore them.
-    groups: defaultdict[str, list[str]] = defaultdict(list)
-    for category_id, text in written.items():
-        groups[simple_text(text)].append(category_id)
-    return tuple(
-        SameCategory(
-            written[ids[0]],
-            tuple(sorted(originals[one] for one in ids)),
-            tuple(row_id for one in ids for row_id in rows[one]),
+class _Categories:
+    """The categories in the file, also those that are only above another one."""
+
+    def __init__(
+        self,
+        entries: Iterable[Entry],
+        categories: Mapping[str, Category],
+        style: CategoryStyle | None,
+        writer: FileWriter,
+    ) -> None:
+        self._categories = categories
+        self._separator = style.separator if style else ""
+        # The rows of each one, with those of the categories below it.
+        self._rows: defaultdict[str, list[str]] = defaultdict(list)
+        self._below: Counter[str] = Counter()
+        self._original: dict[str, str] = {}
+        self._written: dict[str, str] = {}
+        if style is None:
+            return
+        for one in entries:
+            # A linked transfer names an account instead.
+            if one.to_account_id is not None or one.category_id is None:
+                continue
+            parent_id = categories[one.category_id].parent_id
+            if parent_id is not None:
+                self._below[parent_id] += one.category_id not in self._rows
+                self._rows[parent_id] += one.row_ids
+            self._rows[one.category_id] += one.row_ids
+        plain = style.model_copy(update={"replace": {}})
+        for one_id in self._rows:
+            category = categories[one_id]
+            self._original[one_id] = category_text(category, categories, plain)
+            self._written[one_id] = writer.as_written(category_text(category, categories, style))
+
+    def changed(self) -> Iterable[ChangedName]:
+        """Return the categories to rename. Others change only because of the one above."""
+        for one_id, written in self._written.items():
+            category = self._categories[one_id]
+            expected = self._original[one_id]
+            if category.parent_id is not None:
+                expected = f"{self._written[category.parent_id]}{self._separator}{category.name}"
+            if written != expected:
+                yield ChangedName(
+                    NameKind.CATEGORY, self._original[one_id], written, self._below[one_id]
+                )
+
+    def same(self) -> tuple[SameCategory, ...]:
+        """Return the groups that would become one category."""
+        # Capitals do not count, because a budget program can ignore them.
+        groups: defaultdict[str, list[str]] = defaultdict(list)
+        for one_id, written in self._written.items():
+            groups[simple_text(written)].append(one_id)
+        return tuple(
+            SameCategory(
+                self._written[ids[0]],
+                tuple(sorted(self._original[one] for one in ids)),
+                tuple(dict.fromkeys(row_id for one in ids for row_id in self._rows[one])),
+            )
+            for _, ids in sorted(groups.items())
+            if len(ids) > 1 and not self._are_below_such_a_group(ids)
         )
-        for _, ids in sorted(groups.items())
-        if len(ids) > 1
-    )
+
+    def _are_below_such_a_group(self, ids: Iterable[str]) -> bool:
+        """Say whether it is enough to rename the categories above."""
+        parents = {self._categories[one].parent_id for one in ids}
+        written = {simple_text(self._written[one]) for one in parents if one is not None}
+        return None not in parents and len(parents) > len(written) == 1
