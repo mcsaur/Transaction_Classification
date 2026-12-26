@@ -27,6 +27,12 @@ from transaction_classification.application.decisions import (
     RowNotCompleteError,
     RowNotFoundError,
 )
+from transaction_classification.application.export import (
+    ExportCheck,
+    ExportChoice,
+    FileInExport,
+    check_export,
+)
 from transaction_classification.application.history import (
     History,
     HistoryAlreadyOpenError,
@@ -199,6 +205,8 @@ class Done:
 class NumberedRow:
     """A transaction with its number. repr() shows only where it is, never what it contains."""
 
+    # What the page calls the row.
+    row_id: str
     file_id: str
     account_id: str
     transaction: BankTransaction
@@ -353,7 +361,13 @@ class Session:
             # By account and content, not by number: two different rows with the same number must
             # both stay, so that the export notices them.
             return tuple(
-                NumberedRow(file_id, account_id, row, row_number(reference_keys[account_id], key))
+                NumberedRow(
+                    self._row_ids[account_id, key],
+                    file_id,
+                    account_id,
+                    row,
+                    row_number(reference_keys[account_id], key),
+                )
                 for (account_id, key), (file_id, row) in self._rows_once().items()
             )
 
@@ -384,6 +398,31 @@ class Session:
         """Return each settled transfer once, with its number."""
         with self._lock:
             return self._transfers().numbered(self.review())
+
+    def check_export(self, wanted: ExportChoice) -> ExportCheck:
+        """Return what an export would write now, and what stops it. Writes nothing.
+
+        Raise AccountNotFoundError.
+        """
+        with self._lock:
+            files = [
+                FileInExport(
+                    one.id,
+                    one.account_id,
+                    is_ready=one.content is not None,
+                    pending=len(one.content.skipped) if one.content else 0,
+                    invalid=len(one.content.invalid) if one.content else 0,
+                )
+                for one in self._files.values()
+            ]
+            return check_export(
+                self.review(),
+                {one.row_id: one.number for one in self.numbered_rows()},
+                self.numbered_transfers(),
+                self._settings.accounts(),
+                files,
+                wanted,
+            )
 
     @property
     def undo_steps(self) -> int:

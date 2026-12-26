@@ -16,6 +16,7 @@ from transaction_classification.adapters.profile_files import (
     ProfileFileError,
     load_history_layouts,
     load_import_profiles,
+    load_target_profiles,
 )
 from transaction_classification.adapters.running_program import (
     RunningProgram,
@@ -31,6 +32,7 @@ from transaction_classification.application.categories import StarterCategory
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
+from transaction_classification.application.targets import TargetProfile
 
 # Never make this a setting: no other computer may reach the program (Security, section 4).
 ADDRESS = "127.0.0.1"
@@ -65,6 +67,7 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
         profiles = load_import_profiles(PACKS_FOLDER)
         history_layouts = load_history_layouts(PACKS_FOLDER)
         starter = load_starter_categories(PACKS_FOLDER)
+        targets = load_target_profiles(PACKS_FOLDER)
     except ProfileFileError as error:
         return _cannot_start(f"A file of the program cannot be used.\n{error}")
     try:
@@ -88,7 +91,13 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                     layouts = Layouts(user_settings, profiles, history_layouts)
                     session = Session(user_settings, CsvReader(), layouts)
                     return _serve(
-                        page_folder, own_folder, user_settings, session, starter, open_browser
+                        page_folder,
+                        own_folder,
+                        user_settings,
+                        session,
+                        starter,
+                        targets,
+                        open_browser,
                     )
             program = find_running_program(own_folder)
             address = program and ask_for_start_address(ADDRESS, program.port, program.secret)
@@ -113,6 +122,7 @@ def _serve(
     settings: Settings,
     session: Session,
     starter: Sequence[StarterCategory],
+    targets: Sequence[TargetProfile],
     open_browser: Callable[[str], bool],
 ) -> int:
     """Serve the page until the user stops the program."""
@@ -125,7 +135,7 @@ def _serve(
             server.should_exit = True
 
         config = uvicorn.Config(
-            create_app(page_folder, access, settings, session, stop, starter),
+            create_app(page_folder, access, settings, session, stop, starter, targets),
             access_log=False,  # it would contain the start key
             log_level="warning",
             timeout_graceful_shutdown=SECONDS_TO_FINISH_REQUESTS,

@@ -18,6 +18,7 @@ from transaction_classification.api.errors import (
     UnexpectedErrors,
     answer_errors,
 )
+from transaction_classification.api.export import export_routes
 from transaction_classification.api.history import history_routes
 from transaction_classification.api.layouts import layouts_routes
 from transaction_classification.api.page import page_routes
@@ -31,6 +32,7 @@ from transaction_classification.application.categories import StarterCategory
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
+from transaction_classification.application.targets import TargetProfile
 
 
 def create_app(
@@ -40,6 +42,7 @@ def create_app(
     session: Session,
     stop_program: Callable[[], None],
     starter: Sequence[StarterCategory] = (),
+    targets: Sequence[TargetProfile] = (),
 ) -> FastAPI:
     """Return the web application that serves the built page to whoever has access.
 
@@ -61,7 +64,9 @@ def create_app(
     async def new_start_key() -> dict[str, str]:
         return {"start_key": access.new_start_key()}
 
-    app.mount(API_PATH, create_api(settings, session.layouts, session, stop_program, starter))
+    app.mount(
+        API_PATH, create_api(settings, session.layouts, session, stop_program, starter, targets)
+    )
     app.include_router(page_routes(page_folder, settings))
     app.mount("/", StaticFiles(directory=page_folder, html=True))
     return app
@@ -73,6 +78,7 @@ def create_api(
     session: Session,
     stop_program: Callable[[], None],
     starter: Sequence[StarterCategory] = (),
+    targets: Sequence[TargetProfile] = (),
 ) -> FastAPI:
     """Return what the page's code talks to. It is separate, because its errors are different."""
     api = FastAPI(
@@ -98,6 +104,7 @@ def create_api(
     api.include_router(session_routes(session))
     api.include_router(history_routes(session))
     api.include_router(review_routes(session))
+    api.include_router(export_routes(session, targets))
 
     @api.post("/quit", status_code=204)
     def quit_program(if_match: Annotated[str | None, Header()] = None) -> None:

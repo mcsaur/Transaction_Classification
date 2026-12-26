@@ -779,6 +779,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/target-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Target Profiles
+         * @description Return the budget programs that files can be written for.
+         */
+        get: operations["list_target_profiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session/export-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Export
+         * @description Say what would be written, and what stops it. Changes and writes nothing.
+         */
+        post: operations["preview_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quit": {
         parameters: {
             query?: never;
@@ -835,6 +875,20 @@ export interface components {
             /** Account Id */
             account_id: string;
             totals: components["schemas"]["TotalsAnswer"];
+        };
+        /**
+         * AccountExportAnswer
+         * @description What happens to the rows of one account.
+         */
+        AccountExportAnswer: {
+            /** Account Id */
+            account_id: string;
+            /** Is Chosen */
+            is_chosen: boolean;
+            written: components["schemas"]["ExportTotals"];
+            undecided: components["schemas"]["ExportTotals"];
+            left_out: components["schemas"]["ExportTotals"];
+            before_changeover: components["schemas"]["ExportTotals"];
         };
         /**
          * AccountMatchesAnswer
@@ -1013,6 +1067,16 @@ export interface components {
          * @enum {string}
          */
         CannotAdd: "exists" | "archived" | "misplaced_colon" | "too_many_levels" | "forbidden_character" | "too_long";
+        /**
+         * Capabilities
+         * @description What the program keeps of the file. The page warns about everything that is lost.
+         */
+        Capabilities: {
+            /** Categories */
+            categories: boolean;
+            linked_transfers: components["schemas"]["LinkedTransfers"];
+            duplicates: components["schemas"]["Duplicates"];
+        };
         /**
          * CategoryAnswer
          * @description A saved category.
@@ -1384,6 +1448,12 @@ export interface components {
          */
         Direction: "money_out" | "money_in";
         /**
+         * Duplicates
+         * @description How the program notices an entry that it has already.
+         * @enum {string}
+         */
+        Duplicates: "by_number" | "by_content" | "none";
+        /**
          * EarlierPurchase
          * @description A purchase that a refund could pay back.
          */
@@ -1412,6 +1482,27 @@ export interface components {
             words: string;
             /** After */
             after: string[];
+        };
+        /**
+         * EntryAnswer
+         * @description An entry that would be written.
+         */
+        EntryAnswer: {
+            /** Row Ids */
+            row_ids: string[];
+            /** Account Id */
+            account_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Amount */
+            amount: string;
+            /** Currency Code */
+            currency_code: string;
+            /** Payee */
+            payee: string;
         };
         /**
          * EntryInHistory
@@ -1448,6 +1539,73 @@ export interface components {
             name: string;
             /** Transfer */
             transfer: string[];
+        };
+        /**
+         * ExportAnswer
+         * @description What the export would write, and what stops it.
+         */
+        ExportAnswer: {
+            /** Revision */
+            revision: number;
+            /** Stopped By */
+            stopped_by: components["schemas"]["StopReason"][];
+            /** Entries */
+            entries: number;
+            /** Linked Transfers */
+            linked_transfers: number;
+            /** Accounts */
+            accounts: components["schemas"]["AccountExportAnswer"][];
+            /** Undecided */
+            undecided: components["schemas"]["UndecidedRows"][];
+            /** Same Numbers */
+            same_numbers: components["schemas"]["EntryAnswer"][][];
+            /** Files Not Ready */
+            files_not_ready: string[];
+            /** Unread Rows */
+            unread_rows: components["schemas"]["UnreadRows"][];
+            waiting_transfers: components["schemas"]["WaitingTransfers"];
+            /** Not Chosen */
+            not_chosen: number;
+            /** Losses */
+            losses: components["schemas"]["Loss"][];
+            without_category: components["schemas"]["SomeRows"];
+            /** Entries Alike */
+            entries_alike: number;
+        };
+        /**
+         * ExportToCheck
+         * @description What to export. Both days are included.
+         */
+        ExportToCheck: {
+            /** Target Profile */
+            target_profile: string;
+            /** Account Ids */
+            account_ids?: string[] | null;
+            /** From Date */
+            from_date?: string | null;
+            /** To Date */
+            to_date?: string | null;
+            /**
+             * Leave Out Undecided
+             * @default false
+             */
+            leave_out_undecided: boolean;
+        };
+        /**
+         * ExportTotals
+         * @description The same with the balance of both directions.
+         */
+        ExportTotals: {
+            /** Currency Code */
+            currency_code: string;
+            /** Transactions */
+            transactions: number;
+            /** Money In */
+            money_in: string;
+            /** Money Out */
+            money_out: string;
+            /** Total */
+            total: string;
         };
         /**
          * FileAnswer
@@ -1515,6 +1673,12 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /**
+         * FileFormat
+         * @description The formats that the program can write. A code never changes its meaning.
+         * @enum {string}
+         */
+        FileFormat: "qif" | "csv";
         /**
          * FileProblem
          * @description Why a whole file cannot be read. A code never changes its meaning.
@@ -2048,6 +2212,18 @@ export interface components {
             /** Owner Is Active */
             owner_is_active: boolean;
         };
+        /**
+         * LinkedTransfers
+         * @description Which transfers between own accounts the program keeps as one entry.
+         * @enum {string}
+         */
+        LinkedTransfers: "none" | "same_currency";
+        /**
+         * Loss
+         * @description What the budget program does not keep. A code never changes its meaning.
+         * @enum {string}
+         */
+        Loss: "categories" | "linked_transfers" | "duplicate_check";
         /**
          * Mapping
          * @description One of the user's categories for a category of a bank. Capitals do not matter.
@@ -3032,6 +3208,16 @@ export interface components {
             money_out: "negative" | "positive";
         };
         /**
+         * SomeRows
+         * @description How many rows it is about, and the first of them.
+         */
+        SomeRows: {
+            /** Rows */
+            rows: number;
+            /** Row Ids */
+            row_ids: string[];
+        };
+        /**
          * SourceRowAnswer
          * @description A row as it is in the file, one value for each column of the header.
          */
@@ -3079,6 +3265,12 @@ export interface components {
             skip: string[];
         };
         /**
+         * StopReason
+         * @description Why nothing can be written. A code never changes its meaning.
+         * @enum {string}
+         */
+        StopReason: "undecided" | "same_number" | "file_not_ready" | "several_accounts" | "nothing_to_export";
+        /**
          * SuggestedKind
          * @description What a layout can suggest as the kind of a new payee. It never chooses a payee.
          * @enum {string}
@@ -3095,6 +3287,25 @@ export interface components {
             payee_name: string;
             /** Rows */
             rows: number;
+        };
+        /**
+         * TargetAnswer
+         * @description A budget program that files can be written for.
+         */
+        TargetAnswer: {
+            /** Key */
+            key: string;
+            /** Program */
+            program: string;
+            format: components["schemas"]["FileFormat"];
+            /** Tested Versions */
+            tested_versions: string[];
+            /**
+             * Accounts Per File
+             * @enum {string}
+             */
+            accounts_per_file: "one" | "many";
+            capabilities: components["schemas"]["Capabilities"];
         };
         /**
          * TextCleanupEntry
@@ -3352,6 +3563,23 @@ export interface components {
          */
         TypeSource: "profile_pattern" | "fallback" | "zero_amount";
         /**
+         * UndecidedReason
+         * @description What the user has not decided yet. A code never changes its meaning.
+         * @enum {string}
+         */
+        UndecidedReason: "needs_review" | "marked_unknown" | "transfer";
+        /**
+         * UndecidedRows
+         * @description Rows that are never written until the user decides about them.
+         */
+        UndecidedRows: {
+            /** Rows */
+            rows: number;
+            /** Row Ids */
+            row_ids: string[];
+            reason: components["schemas"]["UndecidedReason"];
+        };
+        /**
          * UndoneChoice
          * @description The "always" choice that was saved with an undone step. It is still saved.
          */
@@ -3385,11 +3613,35 @@ export interface components {
             choice: components["schemas"]["UndoneChoice"] | null;
         };
         /**
+         * UnreadRows
+         * @description Rows of a file that are not exported: pending at the bank, or not readable.
+         */
+        UnreadRows: {
+            /** File Id */
+            file_id: string;
+            /** Pending */
+            pending: number;
+            /** Invalid */
+            invalid: number;
+        };
+        /**
          * ValueProblem
          * @description Why a text is not a usable value. A code never changes its meaning.
          * @enum {string}
          */
         ValueProblem: "not_an_amount" | "too_many_decimals" | "amount_too_large" | "not_a_date";
+        /**
+         * WaitingTransfers
+         * @description All rows that wait for the other side of a transfer, whatever accounts and days.
+         */
+        WaitingTransfers: {
+            /** Rows */
+            rows: number;
+            /** Row Ids */
+            row_ids: string[];
+            /** Totals */
+            totals: components["schemas"]["ExportTotals"][];
+        };
         /**
          * WrongPayeeAnswer
          * @description A payee whose "always" choice made rows ready that have another category in the budget.
@@ -5967,6 +6219,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChoiceTakenBack"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_target_profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetAnswer"][];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportToCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportAnswer"];
                 };
             };
             /** @description The program refused the request */

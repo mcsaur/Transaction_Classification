@@ -154,6 +154,12 @@ def use_everything(browser: Browser) -> None:
                 )
                 assert status == 200
                 found = json.loads(shown)
+            # What would be written, and what is refused about it.
+            for program, code in (("mmex-qif", 200), (TEXT, 404)):
+                body = json.dumps({"target_profile": program}).encode()
+                status, shown = browser.send("POST", "/session/export-preview", body, **as_json)
+                assert (status, AMOUNT in shown) == (code, code == 200)
+                assert TEXT not in shown
             # What is refused about the other side of a transfer names nothing either.
             side = {"row_ids": decision["row_ids"], "action": "write", "other_account_id": TEXT}
             match = {"If_Match": f'"{found["revision"]}"'}

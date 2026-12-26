@@ -16,6 +16,10 @@ from transaction_classification.core.values import DateFormat, DecimalCharacter
 ONE_LINE = r"^[^\x00-\x1f\x7f]*$"
 
 
+class TargetNotFoundError(Exception):
+    """There is no target profile with this key."""
+
+
 class FileFormat(StrEnum):
     """The formats that the program can write. A code never changes its meaning."""
 
