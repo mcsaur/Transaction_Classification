@@ -270,7 +270,7 @@ def test_the_watch_notices_it(tmp_path: Path, code: str, event: str) -> None:
     command = [sys.executable, "-c", f"{WATCH}\nimport socket, subprocess\n{code}", str(seen)]
     result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
     assert event in seen.read_text(encoding="utf-8").splitlines()
-    is_blocked = "192.0.2.1" in event or "example.com" in event
+    is_blocked = event.partition(" ")[2] in {"192.0.2.1", "example.com"}
     assert ("the network is switched off" in result.stderr) is is_blocked
 
 
