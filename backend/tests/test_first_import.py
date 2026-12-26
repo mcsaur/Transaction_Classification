@@ -222,6 +222,9 @@ def sessions(tmp_path_factory: pytest.TempPathFactory) -> Sessions:
                     done.files.append(file)
                     done.counts.append(counts)
                     page.change("DELETE", "/session")
+                # This can take longer than the program keeps an unused connection.
+                # The next request opens a new one, like a real browser.
+                browser.close()
                 done.reached = [one for one in other_addresses() if answers(one, port)]
                 assert answers("127.0.0.1", port)
                 page.change("POST", "/quit")
