@@ -78,6 +78,8 @@ class FileReading(BaseModel):
     totals: TotalsAnswer
     # Part of the transactions that an earlier open file of this account has already.
     already_open: int
+    # The rows of this file that stop the export. A row in two files counts for both.
+    undecided: int
     skipped: int
     invalid: int
     first_date: date | None
@@ -132,6 +134,8 @@ class RowCountsAnswer(BaseModel):
     # Rows that would be exported. Rows that are left out, or from before the changeover date of
     # their account, are in neither count.
     decided: int
+    # Rows that two or more files of an account contain, whatever their state.
+    in_several_files: int
     # Those of the decided rows that were never in a saved file, for any budget program. Only
     # accounts with such rows.
     not_saved: list[AccountRowsAnswer]
@@ -604,6 +608,7 @@ def session_answer(state: SessionState, response: Response) -> SessionAnswer:
         rows=RowCountsAnswer(
             undecided=state.rows.undecided,
             decided=state.rows.decided,
+            in_several_files=state.rows_in_several_files,
             not_saved=_by_account(state.rows.not_saved),
             changed_after_saving=_by_account(state.rows.changed),
             left_out_after_saving=_by_account(state.rows.left_out),
@@ -621,6 +626,7 @@ def _file(state: FileState) -> FileAnswer:
         reading = FileReading(
             totals=totals_answer(state.totals),
             already_open=state.already_open,
+            undecided=state.undecided,
             skipped=len(content.skipped),
             invalid=len(content.invalid),
             first_date=min(dates, default=None),

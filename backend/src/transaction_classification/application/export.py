@@ -133,7 +133,7 @@ class RowCounts:
     """How far the user is with all open rows. A transfer between own accounts is two rows."""
 
     # They stop the export.
-    undecided: int
+    undecided_ids: frozenset[str]
     # They would be written.
     decided: int
     # Those of them that were never in a saved file, by account. Only accounts with some.
@@ -143,6 +143,11 @@ class RowCounts:
     # Rows that would not be written any more, although a saved file has them.
     left_out: Mapping[str, int] = field(default_factory=dict[str, int])
     marked_unknown: Mapping[str, int] = field(default_factory=dict[str, int])
+
+    @property
+    def undecided(self) -> int:
+        """Return how many rows stop the export."""
+        return len(self.undecided_ids)
 
 
 @dataclass(frozen=True)
@@ -224,7 +229,7 @@ def count_rows(review: Review, now: RowsNow, saved: SavedRows) -> RowCounts:
         if saved.is_too_much(now, one.id)
     )
     return RowCounts(
-        undecided=len(parts[_Part.UNDECIDED]),
+        undecided_ids=frozenset(one.id for one in parts[_Part.UNDECIDED]),
         decided=len(written),
         not_saved=_accounts_with(Saved.NEVER, by_saved),
         changed=_accounts_with(Saved.CHANGED, by_saved),

@@ -16,6 +16,7 @@ import {
   openPage,
   refuse,
   reviewRow,
+  menuLink,
 } from "./program";
 
 function account(id: string, name: string, currency_code: "CAD" | "USD") {
@@ -215,7 +216,7 @@ describe("the choices", () => {
     await userEvent.click(screen.getByRole("link", { name: "Settings" }));
     await screen.findByRole("heading", { level: 1, name: "Settings" });
     const asked = program.exports.length;
-    await userEvent.click(screen.getByRole("link", { name: "Export" }));
+    await userEvent.click(menuLink("Export"));
 
     expect(
       await screen.findByRole("combobox", { name: "Budget program" }),
@@ -363,7 +364,7 @@ describe("what stops the export", () => {
     await screen.findByRole("heading", { name: "The export is ready" });
     await userEvent.click(screen.getByRole("link", { name: "Settings" }));
     await screen.findByRole("heading", { level: 1, name: "Settings" });
-    await userEvent.click(screen.getByRole("link", { name: "Export" }));
+    await userEvent.click(menuLink("Export"));
     expect(
       await screen.findByRole("heading", { name: "The export is ready" }),
     ).toBeVisible();
@@ -903,7 +904,7 @@ describe("the links to the rows", () => {
       "4",
     );
     program.onExport = () => exportCheck(UNDECIDED);
-    await userEvent.click(screen.getByRole("link", { name: "Export" }));
+    await userEvent.click(menuLink("Export"));
     await userEvent.selectOptions(
       await screen.findByRole("combobox", { name: "Budget program" }),
       "full-qif",
@@ -1119,7 +1120,7 @@ describe("the preferred budget program", () => {
       await userEvent.selectOptions(await choice(), chosen);
       await userEvent.click(screen.getByRole("link", { name: "Accounts" }));
       await screen.findByRole("heading", { name: "Accounts", level: 1 });
-      await userEvent.click(screen.getByRole("link", { name: "Export" }));
+      await userEvent.click(menuLink("Export"));
       expect(await choice()).toHaveValue(chosen);
     }
   });

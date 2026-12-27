@@ -518,7 +518,9 @@ describe("closing", () => {
       await screen.findByRole("alertdialog", { name: `Discard ${what}?` });
       await userEvent.click(button("Discard"));
 
-      expect(await screen.findByText("No files are open.")).toBeVisible();
+      expect(
+        await screen.findByRole("heading", { name: "Open your bank files" }),
+      ).toBeVisible();
       expect(program.session.history_name).toBeNull();
       await waitFor(() => {
         expect(button("Open bank files")).toHaveFocus();
@@ -531,6 +533,7 @@ describe("closing", () => {
     program.session.history_name = "budget.csv";
     openPage(program);
 
-    expect(await screen.findByText("No bank files are open.")).toBeVisible();
+    expect(await screen.findByText(/^Open the CSV files/)).toBeVisible();
+    expect(screen.getByText("The export budget.csv is open.")).toBeVisible();
   });
 });

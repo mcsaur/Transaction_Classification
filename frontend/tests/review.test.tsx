@@ -19,6 +19,7 @@ import {
   openPage,
   refuse,
   reviewRow,
+  menuLink,
 } from "./program";
 
 const ACCOUNT: Account = {
@@ -54,8 +55,7 @@ function row(id: string) {
 }
 
 function openPageNamed(name: string) {
-  const menu = within(screen.getByRole("banner"));
-  return userEvent.click(menu.getByRole("link", { name }));
+  return userEvent.click(menuLink(name));
 }
 
 function shownRows() {
@@ -596,7 +596,9 @@ describe("something changed", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Close a.csv" }),
     );
-    expect(await screen.findByText("No files are open.")).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Open your bank files" }),
+    ).toBeVisible();
   });
 
   test.each([

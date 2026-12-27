@@ -139,6 +139,7 @@ The values above were checked by calculation on 2026-12-16: text reaches at leas
 - Addresses look like `/#/settings`. The part after `#` never reaches the program, so it does not have to know the pages, and no extra package is needed.
 - The page is up to 1200 px wide; paragraphs, forms and single fields up to 672 px. Both values are in `frontend/src/index.css` (M5-06).
 - Two menus (M5-06): "Steps" (Start, Review, Export) says what each step still needs, and "Setup" has the pages for what is saved. The counts come only from `GET /session`. After every change, the page asks for it again (`frontend/src/lib/query-client.ts`), because a changed setting can also concern open rows.
+- Files are only taken by the page Start. Everywhere else, `frontend/src/lib/file-drop.ts` keeps the browser from leaving the program to show a dropped file (M5-06).
 - After a change of page, the heading of the new page gets the focus, and the title of the tab names the page.
 - The page asks the program even if the computer has no internet connection, and it does not repeat a request by itself.
 

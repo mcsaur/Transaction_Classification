@@ -1,5 +1,4 @@
 import { Check, CircleAlert } from "lucide-react";
-import { useId } from "react";
 
 import { STEPS, type PageName } from "@/lib/navigation";
 import { useStepStates, type StepState } from "@/lib/steps";
@@ -48,15 +47,11 @@ function Step({
   /** Undefined: not known, for example because the program does not answer. */
   state: StepState | undefined;
 }) {
-  const id = useId();
   const { Icon, colors } = LOOKS[state?.kind ?? "plain"];
   return (
     <a
       href={address}
       aria-current={isCurrent ? "page" : undefined}
-      // The name stays short, and screen readers read the state after it.
-      aria-labelledby={`${id}-name`}
-      aria-describedby={state && `${id}-state`}
       className={cn(
         "flex h-full flex-col gap-1 rounded-md border bg-card px-4 py-3 text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring",
         // A thicker border as well.
@@ -64,15 +59,11 @@ function Step({
       )}
     >
       <span
-        id={`${id}-name`}
         className={cn("text-base font-semibold", isCurrent && "text-primary")}
       >
         {name}
-      </span>
-      <span
-        id={`${id}-state`}
-        className={cn("flex min-h-5 items-center gap-1.5", colors)}
-      >
+      </span>{" "}
+      <span className={cn("flex min-h-5 items-center gap-1.5", colors)}>
         {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
         {state?.text}
       </span>

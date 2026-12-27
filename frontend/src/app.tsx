@@ -6,6 +6,7 @@ import { StepsMenu } from "@/components/steps-menu";
 import { StoppedPage } from "@/components/stopped-page";
 import { useAppearance } from "@/lib/appearance";
 import { createExportKeeper, ExportKeeperContext } from "@/lib/export";
+import { useNoFileInstead } from "@/lib/file-drop";
 import {
   useBudgetPage,
   useCurrentPage,
@@ -14,6 +15,7 @@ import {
   type PageName,
 } from "@/lib/navigation";
 import { createPlaceKeeper, PlaceKeeperContext } from "@/lib/review-place";
+import { useSession } from "@/lib/session";
 import { applyAppearance } from "@/lib/theme";
 import { AccountsPage } from "@/pages/accounts-page";
 import { BudgetCategoriesPage } from "@/pages/budget-categories-page";
@@ -50,6 +52,7 @@ const BUDGET_CONTENT: Record<BudgetPageName, () => React.ReactNode> = {
 export function App() {
   const [stopped, setStopped] = useState(false);
   const appearance = useAppearance();
+  useNoFileInstead();
   useEffect(() => {
     applyAppearance(appearance);
   }, [appearance]);
@@ -102,7 +105,7 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
           tabIndex={-1}
           className="text-3xl font-semibold outline-none"
         >
-          {title}
+          {title === "Start" ? <StartHeading /> : title}
         </h1>
         <PlaceKeeperContext value={keeper}>
           <ExportKeeperContext value={exportKeeper}>
@@ -116,4 +119,12 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
       </main>
     </div>
   );
+}
+
+/** Says what the page is about. The menu and the browser tab still call it Start. */
+function StartHeading() {
+  const { data: session } = useSession();
+  return session?.files.length === 0
+    ? "Open your bank files"
+    : "Your bank files";
 }

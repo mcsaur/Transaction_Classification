@@ -40,6 +40,7 @@ beforeEach(() => {
       decided: 0,
       not_saved: [],
       changed_after_saving: [],
+      in_several_files: 0,
       left_out_after_saving: [],
       unknown_after_saving: [],
     },
@@ -118,12 +119,14 @@ describe("the mapping screen", () => {
     await userEvent.click(
       screen.getByRole("link", { name: "Back to the open files" }),
     );
-    expect(await screen.findByRole("heading", { name: "Start" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Your bank files" }),
+    ).toBeVisible();
   });
 
   test.each([
     ["#/files/other/layout", "This file is not open any more."],
-    ["#/files/%E0/layout", "Start"],
+    ["#/files/%E0/layout", "Your bank files"],
   ])("does not describe a file that is not open: %s", async (address, text) => {
     openPage(program, address);
 
@@ -395,7 +398,9 @@ describe("the mapping screen", () => {
 
     await userEvent.click(saveButton());
 
-    expect(await screen.findByRole("heading", { name: "Start" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Your bank files" }),
+    ).toBeVisible();
     expect(program.layouts).toEqual([
       {
         schema_version: 1,
@@ -423,6 +428,10 @@ describe("the mapping screen", () => {
       },
     ]);
     expect(program.fileChanges.at(-1)).toEqual({ profile_key: "example-card" });
+    // The file has an account already, so its rows are read now.
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Details of / }),
+    );
     expect(await screen.findByText("Layout: Example Card")).toBeVisible();
   });
 
@@ -459,7 +468,9 @@ describe("the mapping screen", () => {
     ).toBeVisible();
     await userEvent.click(saveButton());
 
-    expect(await screen.findByRole("heading", { name: "Start" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Your bank files" }),
+    ).toBeVisible();
     expect(program.layouts).toHaveLength(1);
   });
 
@@ -480,6 +491,12 @@ describe("the mapping screen", () => {
       } satisfies Preview;
     };
     await completeLayout();
+    expect(
+      await screen.findByText("1 invalid line, not used. Everything else is."),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Line 3: The date cannot be read. Column: Date."),
+    ).toBeVisible();
 
     await userEvent.click(saveButton());
     const dialog = await screen.findByRole("alertdialog");
@@ -497,7 +514,9 @@ describe("the mapping screen", () => {
         name: "Save anyway",
       }),
     );
-    expect(await screen.findByRole("heading", { name: "Start" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Your bank files" }),
+    ).toBeVisible();
   });
 
   test("does not ask when few rows are invalid", async () => {
@@ -514,7 +533,9 @@ describe("the mapping screen", () => {
 
     await userEvent.click(saveButton());
 
-    expect(await screen.findByRole("heading", { name: "Start" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Your bank files" }),
+    ).toBeVisible();
   });
 });
 

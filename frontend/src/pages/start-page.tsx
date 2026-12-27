@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { WideTable } from "@/components/wide-table";
 import { canHaveFiles, useAccounts } from "@/lib/accounts";
 import type { Account, Session } from "@/lib/api";
+import { useDroppedFiles } from "@/lib/file-drop";
 import { BUDGET_PAGES } from "@/lib/navigation";
 import {
   count,
@@ -17,6 +18,8 @@ import {
   whatIsOpen,
   whyNothingChanged,
 } from "@/lib/session";
+import { nextStep, type NextStep } from "@/lib/steps";
+import { cn } from "@/lib/utils";
 
 /** Opens bank files and shows what the program has read. */
 export function StartPage() {
@@ -27,7 +30,23 @@ export function StartPage() {
   const openButton = useRef<HTMLButtonElement>(null);
   const filesBefore = useRef(0);
   const refused = openFiles.data ?? [];
+  const isOpening = openFiles.isPending;
+  // Their names, so that a file that is dropped again counts once.
+  const [tooEarly, setTooEarly] = useState<ReadonlySet<string>>(new Set());
+  const isOver = useDroppedFiles((files) => {
+    if (isOpening)
+      setTooEarly(
+        (before) => new Set([...before, ...files.map(({ name }) => name)]),
+      );
+    else open(files);
+  });
 
+  function open(files: File[]) {
+    setTooEarly(new Set());
+    openFiles.mutate(files);
+  }
+
+  const hasFiles = (session?.files.length ?? 0) > 0;
   // The export of a budget has the button Finish in common with the files.
   const files =
     (session?.files.length ?? 0) + (session?.history_name == null ? 0 : 1);
@@ -42,18 +61,24 @@ export function StartPage() {
   return (
     <>
       <p className="text-muted-foreground">
-        Open the CSV files that you downloaded from your bank. They are kept
-        only in memory, and closing the program discards them. Your downloads
-        are never changed.
+        Bank files are kept only in memory, and closing the program discards
+        them. Your downloads are never changed.
       </p>
+      {session && accounts && (
+        <NextStepBox
+          step={nextStep(session, accounts.some(canHaveFiles))}
+          isOver={isOver && !isOpening}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-4">
         <Button
           ref={openButton}
-          disabled={openFiles.isPending}
+          variant={hasFiles ? "outline" : "default"}
+          disabled={isOpening}
           focusableWhenDisabled
           onClick={() => picker.current?.click()}
         >
-          Open bank files
+          {hasFiles ? "Add files" : "Open bank files"}
         </Button>
         <input
           ref={picker}
@@ -65,13 +90,18 @@ export function StartPage() {
           onChange={({ currentTarget: input }) => {
             const files = Array.from(input.files ?? []);
             input.value = ""; // so that the same file can be chosen again
-            if (files.length > 0) openFiles.mutate(files);
+            if (files.length > 0) open(files);
           }}
         />
         <p role="status" className="text-sm">
-          {openFiles.isPending && "Opening …"}
+          {isOpening && "Opening …"}
         </p>
       </div>
+      {tooEarly.size > 0 && (
+        <p role="alert" className="text-sm font-medium text-review">
+          {whyTooEarly(tooEarly.size, isOpening)}
+        </p>
+      )}
       {refused.length > 0 && (
         <div
           role="alert"
@@ -90,13 +120,6 @@ export function StartPage() {
           The open files cannot be shown. The program may have stopped.
         </p>
       )}
-      {session?.files.length === 0 && (
-        <p>
-          {session.history_name === null
-            ? "No files are open."
-            : "No bank files are open."}
-        </p>
-      )}
       {session && accounts && session.files.length > 0 && (
         <OpenFiles session={session} accounts={accounts} />
       )}
@@ -109,6 +132,16 @@ export function StartPage() {
   );
 }
 
+function whyTooEarly(files: number, isOpening: boolean) {
+  const [were, them] = files === 1 ? ["was", "it"] : ["were", "them"];
+  return (
+    `${count(files, "file")} ${were} not opened, because others ` +
+    (isOpening
+      ? `are still opening. Drop ${them} again when those are done.`
+      : `were still opening. Drop ${them} again now.`)
+  );
+}
+
 interface OpenFilesProps {
   session: Session;
   accounts: Account[];
@@ -117,15 +150,6 @@ interface OpenFilesProps {
 function OpenFiles({ session, accounts }: OpenFilesProps) {
   return (
     <>
-      {!accounts.some(canHaveFiles) && (
-        <p>
-          No account can have bank files yet.{" "}
-          <a href="#/accounts" className="font-medium text-primary underline">
-            Add an account
-          </a>{" "}
-          first. Your files stay open.
-        </p>
-      )}
       <ul aria-label="Open files" className="flex flex-col gap-4">
         {session.files.map((file) => (
           <OpenFileCard
@@ -141,13 +165,56 @@ function OpenFiles({ session, accounts }: OpenFilesProps) {
           />
         ))}
       </ul>
+      <CountedOnce session={session} />
       {session.accounts.length > 0 && (
-        <>
-          <AccountTotals session={session} accounts={accounts} />
-          <LinkButton href="#/review">Review the rows</LinkButton>
-        </>
+        <AccountTotals session={session} accounts={accounts} />
       )}
     </>
+  );
+}
+
+/** Names the first thing that is missing. */
+function NextStepBox({ step, isOver }: { step: NextStep; isOver: boolean }) {
+  return (
+    <section
+      aria-labelledby="next"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-accent p-4",
+        // Files are held over the page. The words change as well.
+        isOver && "border-dashed border-primary ring-1 ring-primary",
+      )}
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 id="next" className="font-semibold">
+          Next step
+        </h2>
+        <p className="break-words">
+          {isOver ? "Drop the files to open them." : step.text}
+        </p>
+      </div>
+      {step.link && (
+        <LinkButton href={step.link.address}>{step.link.name}</LinkButton>
+      )}
+    </section>
+  );
+}
+
+/** Explains why the files have more rows than the totals, but only if it is so. */
+function CountedOnce({ session: { files, rows } }: { session: Session }) {
+  const rowsAgain = files.reduce(
+    (sum, one) => sum + (one.reading?.already_open ?? 0),
+    0,
+  );
+  const number = rows.in_several_files;
+  if (number === 0) return null;
+  // Each of them once more: no row is in a third file.
+  const where = rowsAgain === number ? "two" : "several";
+  return (
+    <p className="text-sm">
+      {number === 1
+        ? `1 row is in ${where} files and counts once in the total.`
+        : `${count(number, "row")} are in ${where} files and count once in the total.`}
+    </p>
   );
 }
 
@@ -185,9 +252,6 @@ function AccountTotals({ session, accounts }: OpenFilesProps) {
       <h2 id="totals" className="text-xl font-semibold">
         Totals per account
       </h2>
-      <p className="text-sm text-muted-foreground">
-        Transactions that are in several files of an account count once.
-      </p>
       <WideTable title="Totals per account" hideTitle className="max-w-reading">
         <thead>
           <tr className="border-b">

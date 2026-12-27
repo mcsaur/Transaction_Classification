@@ -11,7 +11,14 @@ import {
 } from "@/lib/api";
 import { banksOf, outrankedBy, searchPayees, whyNoText } from "@/lib/payees";
 
-import { FakeProgram, newFile, NO_ROWS, openPage, refuse } from "./program";
+import {
+  FakeProgram,
+  newFile,
+  NO_ROWS,
+  openPage,
+  refuse,
+  menuLink,
+} from "./program";
 
 const CHECKING: Account = {
   id: "id-1",
@@ -851,6 +858,7 @@ test("open rows are asked for again after a payee was changed", async () => {
       decided: 0,
       not_saved: [],
       changed_after_saving: [],
+      in_several_files: 0,
       left_out_after_saving: [],
       unknown_after_saving: [],
     },
@@ -861,6 +869,9 @@ test("open rows are asked for again after a payee was changed", async () => {
       ([path]) => path === "/api/v1/session/files/file-1",
     ).length;
   openPage(program);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Details of a.csv" }),
+  );
   await waitFor(() => {
     expect(reads()).toBe(1);
   });
@@ -869,7 +880,10 @@ test("open rows are asked for again after a payee was changed", async () => {
   await press("Change Example Pets");
   await userEvent.click(button("Save"));
   await screen.findByText("Example Pets was saved.");
-  await userEvent.click(screen.getByRole("link", { name: "Start" }));
+  await userEvent.click(menuLink("Start"));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Details of a.csv" }),
+  );
 
   await waitFor(() => {
     expect(reads()).toBe(2);

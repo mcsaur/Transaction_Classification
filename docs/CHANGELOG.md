@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Third part of M5-06: the page Start. The bar on the page Review and tooltips follow.
+
+- New: a box names the next step, for example "Choose the account of example.csv" or "12 rows need you", with a link to it.
+- New: bank files can be dropped onto the page Start. If others are still opening, a message asks you to drop them again. A file that is dropped on another page is ignored; before, the browser left the program to show it.
+- Changed: each file says in one line what it contains and how many of its rows need you. "Details" shows the rest. Problems are always visible.
+- Changed: if rows are in several files, one sentence says how many, and that they count once in the total. Otherwise there is no such text.
+- Fixed: the name of a step now includes what it still needs, as it is on the page. People who speak to the computer can use what they see.
+- New in the API: `undecided` for each file and `in_several_files` in `GET /session`.
+
 Second part of M5-06: two menus. The page Start and tooltips follow.
 
 - New: the menu "Steps" shows Start, Review and Export as three cards. Each says what it still needs, for example "1 file needs an account", "12 rows need you" or "Ready to export". After saving, Export says "Saved" if every decided row is in a saved file as it is now. Otherwise it says "Partly saved", and the page Export names the rows that were never saved, and those that were changed, left out or marked as unknown after saving.

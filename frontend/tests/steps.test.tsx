@@ -12,6 +12,7 @@ import {
   openPage,
   refuse,
   reviewRow,
+  menuLink,
 } from "./program";
 
 const ACCOUNT: Account = {
@@ -66,24 +67,20 @@ function show(
       // Nothing was saved yet.
       not_saved: decided > 0 ? [{ account_id: "id-1", rows: decided }] : [],
       changed_after_saving: [],
+      in_several_files: 0,
       left_out_after_saving: [],
       unknown_after_saving: [],
     },
   };
 }
 
-function step(name: string) {
-  const menu = within(screen.getByRole("navigation", { name: "Steps" }));
-  return menu.getByRole("link", { name });
-}
-
 /** What the three steps say, with the icon that goes with it. */
 function states() {
   return ["Start", "Review", "Export"].map((name) => {
-    const icon = step(name).querySelector("svg")?.getAttribute("class") ?? "";
-    const text = step(name).getAttribute("aria-describedby");
+    const link = menuLink(name);
+    const icon = link.querySelector("svg")?.getAttribute("class") ?? "";
     const mark = icon.includes("alert") ? "! " : icon ? "✓ " : "";
-    return mark + (document.getElementById(text ?? "")?.textContent ?? "");
+    return mark + link.textContent.slice(name.length).trim();
   });
 }
 
@@ -169,9 +166,9 @@ describe("what the steps say", () => {
     openPage(program);
     await expectStates("1 file open", "! 12 rows need you", "After the review");
 
-    expect(step("Review")).toHaveAccessibleName("Review");
-    expect(step("Review")).toHaveAccessibleDescription("12 rows need you");
-    expect(step("Start")).toHaveAttribute("aria-current", "page");
+    // All that is visible, for people who speak to the computer (WCAG 2.5.3).
+    expect(menuLink("Review")).toHaveAccessibleName("Review 12 rows need you");
+    expect(menuLink("Start")).toHaveAttribute("aria-current", "page");
     const { violations } = await axe.run(document.body, {
       rules: { "color-contrast": { enabled: false } },
     });
@@ -189,8 +186,8 @@ describe("what the steps say", () => {
     });
 
     await expectStates("", "", "");
-    expect(step("Review")).not.toHaveAttribute("aria-describedby");
-    expect(step("Review")).toHaveAttribute("href", "#/review");
+    expect(menuLink("Review")).toHaveAccessibleName("Review");
+    expect(menuLink("Review")).toHaveAttribute("href", "#/review");
   });
 });
 
@@ -208,6 +205,7 @@ describe("the counts are new after a change", () => {
           decided: 1,
           not_saved: [{ account_id: "id-1", rows: 1 }],
           changed_after_saving: [],
+          in_several_files: 0,
           left_out_after_saving: [],
           unknown_after_saving: [],
         },
@@ -469,12 +467,12 @@ test("Export opens also while rows need the user", async () => {
   openPage(program);
   await expectStates("1 file open", "! 5 rows need you", "After the review");
 
-  await userEvent.click(step("Export"));
+  await userEvent.click(menuLink("Export"));
 
   expect(
     await screen.findByRole("combobox", { name: "Budget program" }),
   ).toBeVisible();
-  expect(step("Export")).toHaveAttribute("aria-current", "page");
+  expect(menuLink("Export")).toHaveAttribute("aria-current", "page");
 });
 
 test("the pages for settings are in a menu of their own", () => {
@@ -488,5 +486,5 @@ test("the pages for settings are in a menu of their own", () => {
     ["Categories", "page"],
     ["Settings", null],
   ]);
-  expect(step("Start")).not.toHaveAttribute("aria-current");
+  expect(menuLink("Start")).not.toHaveAttribute("aria-current");
 });

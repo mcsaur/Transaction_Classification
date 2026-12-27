@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { App } from "@/app";
@@ -150,6 +150,7 @@ export class FakeProgram {
       decided: 0,
       not_saved: [],
       changed_after_saving: [],
+      in_several_files: 0,
       left_out_after_saving: [],
       unknown_after_saving: [],
     },
@@ -223,6 +224,7 @@ export class FakeProgram {
       money_out: "-3.50",
     },
     already_open: 0,
+    undecided: 0,
     skipped: 0,
     invalid: 0,
     first_date: "2026-10-02",
@@ -1932,6 +1934,12 @@ export function incompleteRow(id: string): ReviewRow {
 
 export function refuse(status: number, code: string): Response {
   return Response.json({ status, code }, { status });
+}
+
+/** A link in the menus. After its name, a step also says what it still needs. */
+export function menuLink(name: string) {
+  const menus = within(screen.getByRole("banner"));
+  return menus.getByRole("link", { name: new RegExp(`^${name}( |$)`) });
 }
 
 /** Opens the page as the program sends it: the saved colors are already in it. */

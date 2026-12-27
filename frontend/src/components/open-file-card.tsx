@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { Check, CircleAlert } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Field } from "@/components/field";
 import { Button, LinkButton } from "@/components/ui/button";
@@ -12,12 +13,14 @@ import {
   count,
   ROW_PROBLEMS,
   showAmount,
+  showDay,
   useChooseAccount,
   useChooseLayout,
   useCloseFile,
   useFileRows,
   whyNothingChanged,
 } from "@/lib/session";
+import { cn } from "@/lib/utils";
 
 /** A damaged file can have thousands of invalid lines. The count is always complete. */
 const LINES_SHOWN = 100;
@@ -30,6 +33,9 @@ interface OpenFileCardProps {
   accounts: Account[];
   nameOf: (accountId: string) => string;
 }
+
+/** So many invalid lines are shown without the details, so that nobody misses why. */
+const LINES_AT_FIRST = 3;
 
 /** An open file: its account, and what the program has read. */
 export function OpenFileCard({
@@ -53,6 +59,17 @@ export function OpenFileCard({
     decisions: number;
   } | null>(null);
 
+  const { reading } = file;
+  const card = useRef<HTMLLIElement>(null);
+  const [showsDetails, setShowsDetails] = useState(false);
+  const wasRead = useRef(reading !== null);
+  useEffect(() => {
+    // The field for the account moves to the details. Do not leave keyboard users at the top.
+    if (reading && !wasRead.current && document.activeElement === document.body)
+      card.current?.querySelector<HTMLElement>("[aria-expanded]")?.focus();
+    wasRead.current = reading !== null;
+  }, [reading]);
+
   function askOr(accountId: string | null, change: () => void) {
     choose.reset();
     close.reset();
@@ -60,36 +77,88 @@ export function OpenFileCard({
     else setAsked({ accountId, revision, decisions: file.own_decisions });
   }
 
-  return (
-    <li
-      aria-labelledby={title}
-      className="flex flex-col gap-4 rounded-lg border bg-card p-4"
+  const accountField = (
+    <Field
+      label="Account"
+      {...(!chosen && {
+        hint: "The file does not say which account it is from. Choose the right one.",
+      })}
+      error={undefined}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 id={title} className="font-semibold break-words">
-            {file.name}
-          </h2>
-          {file.profile_name !== null && (
-            <p className="text-sm text-muted-foreground">
-              Layout: {file.profile_name}
-            </p>
-          )}
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={`Close ${file.name}`}
-          disabled={close.isPending}
-          focusableWhenDisabled
-          onClick={() => {
-            askOr(null, () => {
-              close.mutate(undefined);
+      {(input) => (
+        <select
+          {...input}
+          value={chosen ?? ""}
+          onChange={(event) => {
+            const accountId = event.target.value;
+            askOr(accountId, () => {
+              choose.mutate({ accountId });
             });
           }}
         >
-          Close
-        </Button>
+          {!chosen && <option value="">Choose</option>}
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name} ({account.currency_code})
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+
+  return (
+    <li
+      ref={card}
+      aria-labelledby={title}
+      className="flex flex-col gap-4 rounded-lg border bg-card p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:flex-nowrap">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h2 id={title} className="font-semibold break-words">
+            {file.name}
+          </h2>
+          {reading ? (
+            <Summary
+              reading={reading}
+              account={file.account_id && nameOf(file.account_id)}
+            />
+          ) : (
+            <LayoutName file={file} />
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0">
+          {reading && reading.totals.transactions > 0 && (
+            <LeftToDo rows={reading.undecided} />
+          )}
+          {reading && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Details of ${file.name}`}
+              aria-expanded={showsDetails}
+              onClick={() => {
+                setShowsDetails(!showsDetails);
+              }}
+            >
+              Details
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Close ${file.name}`}
+            disabled={close.isPending}
+            focusableWhenDisabled
+            onClick={() => {
+              askOr(null, () => {
+                close.mutate(undefined);
+              });
+            }}
+          >
+            Close
+          </Button>
+        </div>
       </div>
       {file.profile_key === null && file.layout_choices.length === 0 && (
         <div className="flex flex-col items-start gap-3 rounded-md bg-review-background p-3 text-sm text-review">
@@ -127,33 +196,7 @@ export function OpenFileCard({
           )}
         </Field>
       )}
-      <Field
-        label="Account"
-        {...(!chosen && {
-          hint: "The file does not say which account it is from. Choose the right one.",
-        })}
-        error={undefined}
-      >
-        {(input) => (
-          <select
-            {...input}
-            value={chosen ?? ""}
-            onChange={(event) => {
-              const accountId = event.target.value;
-              askOr(accountId, () => {
-                choose.mutate({ accountId });
-              });
-            }}
-          >
-            {!chosen && <option value="">Choose</option>}
-            {accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name} ({account.currency_code})
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      {!reading && accountField}
       {error && (
         <p role="alert" className="text-sm">
           {whyNothingChanged(error)}
@@ -169,7 +212,20 @@ export function OpenFileCard({
           probably wrong.
         </p>
       )}
-      {file.reading && <Reading file={file} reading={file.reading} />}
+      {reading && reading.invalid > 0 && (
+        <InvalidLinesOf
+          file={file}
+          number={reading.invalid}
+          showsAll={showsDetails}
+        />
+      )}
+      {reading && showsDetails && (
+        <>
+          <LayoutName file={file} />
+          {accountField}
+          <Reading file={file} reading={reading} />
+        </>
+      )}
       <ConfirmDialog
         open={asked !== null}
         title={`Discard ${count(asked?.decisions ?? 0, "decision")}?`}
@@ -196,6 +252,114 @@ export function OpenFileCard({
         This cannot be undone.
       </ConfirmDialog>
     </li>
+  );
+}
+
+function LayoutName({ file }: { file: OpenFile }) {
+  if (file.profile_name === null) return null;
+  return (
+    <p className="text-sm break-words text-muted-foreground">
+      Layout: {file.profile_name}
+    </p>
+  );
+}
+
+/** What the file contains, in one line. */
+function Summary({
+  reading,
+  account,
+}: {
+  reading: NonNullable<OpenFile["reading"]>;
+  account: string | null;
+}) {
+  const { totals, first_date: first, last_date: last } = reading;
+  const facts = [
+    account,
+    first !== null && last !== null
+      ? first === last
+        ? showDay(first)
+        : `${showDay(first)} to ${showDay(last)}`
+      : null,
+    count(totals.transactions, "row"),
+    totals.currency_code,
+    // They are not read yet, so nobody should miss them.
+    reading.skipped > 0
+      ? `${count(reading.skipped, "row")} still pending`
+      : null,
+  ];
+  return (
+    <p className="min-w-0 text-sm break-words text-muted-foreground">
+      {facts.filter((one) => one !== null).join(" · ")}
+    </p>
+  );
+}
+
+function LeftToDo({ rows }: { rows: number }) {
+  const isOpen = rows > 0;
+  const Icon = isOpen ? CircleAlert : Check;
+  return (
+    <p
+      className={cn(
+        "flex items-center gap-1.5 text-sm font-medium",
+        isOpen ? "text-review" : "text-ready",
+      )}
+    >
+      <Icon aria-hidden className="size-4 shrink-0" />
+      {isOpen
+        ? `${count(rows, "row")} ${rows === 1 ? "needs" : "need"} you`
+        : "All ready"}
+    </p>
+  );
+}
+
+function InvalidLinesOf({
+  file,
+  number,
+  showsAll,
+}: {
+  file: OpenFile;
+  number: number;
+  showsAll: boolean;
+}) {
+  const { data } = useFileRows(file);
+  return (
+    <InvalidLines lines={data?.invalid} number={number} showsAll={showsAll} />
+  );
+}
+
+/** The number is always right, even while the lines themselves are not there. */
+export function InvalidLines({
+  lines,
+  number,
+  showsAll,
+}: {
+  lines: FileRows["invalid"] | undefined;
+  number: number;
+  showsAll: boolean;
+}) {
+  const limit = showsAll ? LINES_SHOWN : LINES_AT_FIRST;
+  return (
+    <div className="rounded-md bg-error-background p-3 text-sm text-error">
+      <p className="font-medium">
+        {count(number, "invalid line")}, not used. Everything else is.
+      </p>
+      {lines && (
+        <ul className="list-disc pl-5">
+          {lines.slice(0, limit).map(({ line, problem, column }) => (
+            <li key={line}>
+              Line {line}: {ROW_PROBLEMS[problem]}
+              {column !== null && ` Column: ${column}.`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {lines && number > limit && (
+        <p>
+          and {count(number - limit, "more line")}
+          {!showsAll && " in the details"}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -258,30 +422,12 @@ export function Rows({
   rows,
   transactions,
 }: {
-  rows: FileRows;
+  rows: Pick<FileRows, "first_transactions" | "skipped">;
   transactions: number;
 }) {
   const shown = rows.first_transactions;
   return (
     <>
-      {rows.invalid.length > 0 && (
-        <div className="rounded-md bg-error-background p-3 text-sm text-error">
-          <h3 className="font-medium">
-            Invalid lines. They are not used; everything else is.
-          </h3>
-          <ul className="list-disc pl-5">
-            {rows.invalid
-              .slice(0, LINES_SHOWN)
-              .map(({ line, problem, column }) => (
-                <li key={line}>
-                  Line {line}: {ROW_PROBLEMS[problem]}
-                  {column !== null && ` Column: ${column}.`}
-                </li>
-              ))}
-          </ul>
-          <More all={rows.invalid.length} />
-        </div>
-      )}
       {rows.skipped.length > 0 && (
         <p className="text-sm">
           Skipped lines: {rows.skipped.slice(0, LINES_SHOWN).join(", ")}
