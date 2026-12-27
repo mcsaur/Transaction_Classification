@@ -102,6 +102,7 @@ MIGRATIONS = Path(__file__).parent / "migrations"
 # Keys in app_settings
 _THEME = "theme"
 _COLOR_MODE = "color_mode"
+_PREFERRED_TARGET = "preferred_target"
 
 
 class SettingsFileError(Exception):
@@ -924,9 +925,17 @@ class UserSettings:
             return self._preferences(connection)
 
     def change_preferences(
-        self, revision: int, *, theme: Theme | None = None, color_mode: ColorMode | None = None
+        self,
+        revision: int,
+        *,
+        theme: Theme | None = None,
+        color_mode: ColorMode | None = None,
+        preferred_target: str | None = None,
     ) -> Preferences:
-        """Save what is not None. Raise OldRevisionError if revision is not the current one."""
+        """Save what is not None. An empty preferred_target means none from now on.
+
+        Raise OldRevisionError if revision is not the current one.
+        """
         with self._engine.begin() as connection:
             # Checks and counts in one step, so that of two changes at once only one succeeds.
             count = (
@@ -936,7 +945,11 @@ class UserSettings:
             )
             if connection.execute(count).rowcount != 1:
                 raise OldRevisionError
-            for key, value in ((_THEME, theme), (_COLOR_MODE, color_mode)):
+            for key, value in (
+                (_THEME, theme),
+                (_COLOR_MODE, color_mode),
+                (_PREFERRED_TARGET, preferred_target),
+            ):
                 if value is not None:
                     connection.execute(self._set(key, value))
             return self._preferences(connection)
@@ -954,6 +967,7 @@ class UserSettings:
                 (one for one in ColorMode if one == saved.get(_COLOR_MODE)), ColorMode.SYSTEM
             ),
             revision=connection.execute(revision).scalar_one(),
+            preferred_target=saved.get(_PREFERRED_TARGET) or None,
         )
 
     def _set(self, key: str, value: str) -> sa.Insert:

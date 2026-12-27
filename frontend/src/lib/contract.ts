@@ -2888,6 +2888,8 @@ export interface components {
         PreferencesAnswer: {
             theme: components["schemas"]["Theme"];
             color_mode: components["schemas"]["ColorMode"];
+            /** Preferred Target */
+            preferred_target: string | null;
             /** Revision */
             revision: number;
         };
@@ -2898,6 +2900,8 @@ export interface components {
         PreferencesChange: {
             theme?: components["schemas"]["Theme"];
             color_mode?: components["schemas"]["ColorMode"];
+            /** Preferred Target */
+            preferred_target?: string | null;
         };
         /**
          * PreviewAnswer

@@ -1,6 +1,11 @@
 import { Button } from "@/components/ui/button";
 import type { ExportCheck, Target } from "@/lib/api";
-import { isOutdated, targetName, type useSaveExport } from "@/lib/export";
+import {
+  hintOf,
+  isOutdated,
+  targetName,
+  type useSaveExport,
+} from "@/lib/export";
 import { count } from "@/lib/session";
 
 /** The button that saves the file, with what to do before the import. */
@@ -102,7 +107,9 @@ export function SavedFile({
               Your browser saves the file as{" "}
               <strong className="font-medium">{file.name}</strong>.
             </p>
-            {target?.hints.saved_file && <p>{target.hints.saved_file}</p>}
+            {target?.hints.saved_file && (
+              <p>{hintOf(target, target.hints.saved_file)}</p>
+            )}
             <p>
               Compare after the import: the file has{" "}
               {count(file.entries, "entry", "entries")}
@@ -131,6 +138,12 @@ function ImportSteps({ target }: { target: Target }) {
       <h2 id="import" className="text-xl font-semibold">
         Import into {targetName(target)}
       </h2>
+      {!target.is_builtin && (
+        <p>
+          These {steps.length > 0 ? "steps" : "notes"} come from the profile{" "}
+          {target.program}.
+        </p>
+      )}
       {steps.length > 0 && (
         <ol className="flex list-decimal flex-col gap-2 pl-5 break-words">
           {steps.map((one) => (
@@ -140,7 +153,9 @@ function ImportSteps({ target }: { target: Target }) {
       )}
       {notes.length > 0 && (
         <>
-          <h3 className="text-base font-semibold">Good to know</h3>
+          <h3 className="text-base font-semibold">
+            {target.is_builtin ? "Good to know" : "Notes from this profile"}
+          </h3>
           <ul className="flex list-disc flex-col gap-2 pl-5 break-words">
             {notes.map((one) => (
               <li key={one}>{one}</li>

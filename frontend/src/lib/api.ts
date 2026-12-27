@@ -67,7 +67,8 @@ export type ReviewRow = components["schemas"]["RowAnswer"];
 export type Target = Pick<
   components["schemas"]["TargetProfile"],
   "key" | "program" | "format" | "tested_versions" | "capabilities" | "hints"
->;
+> &
+  Pick<components["schemas"]["TargetAnswer"], "is_builtin">;
 /** Whatever is left out has its usual value. */
 export type ExportToCheck = Partial<components["schemas"]["ExportToCheck"]> &
   Pick<components["schemas"]["ExportToCheck"], "target_profile">;
@@ -386,7 +387,9 @@ export async function getTargets(): Promise<Target[]> {
     await ask("/target-profiles")
   ).json()) as components["schemas"]["TargetAnswer"][];
   return all.flatMap((one) =>
-    one.is_active && one.definition ? [one.definition] : [],
+    one.is_active && one.definition
+      ? [{ ...one.definition, is_builtin: one.is_builtin }]
+      : [],
   );
 }
 

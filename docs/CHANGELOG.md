@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Second part of M5-05: the preferred budget program, and where a hint comes from. The page to copy and change profiles follows in part 3.
+
+- New: "Start with this one next time" on the page Export. The page then opens with this budget program. Nothing is remembered without the tick. If the budget program is switched off, the page asks again.
+- New: hints of an own profile say where they come from, for example "Note from this profile: …".
+- New in the API: `preferred_target` in `/preferences`. The tables stay the same.
+
 Found while trying "Contains" with real files: a gas station with a name of four letters was refused.
 
 - Changed (owner decision, Engine Design §5.1): "Contains" needs two characters instead of five. It still matches whole words only: `fuel` matches `main st fuel` and `paypal *fuel`, but not `fuels` or `refuel`.

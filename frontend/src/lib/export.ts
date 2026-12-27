@@ -39,6 +39,11 @@ export function targetName({ program, format }: Target): string {
   return `${program} (${format.toUpperCase()})`;
 }
 
+/** A sentence of a profile. For one that did not come with the program, it says so. */
+export function hintOf({ is_builtin }: Target, hint: string): string {
+  return is_builtin ? hint : `Note from this profile: ${hint}`;
+}
+
 /**
  * Asks what an export would write. Null: something is not chosen yet. The browser forgets the
  * answer as soon as it is not shown, so after a visit to the review it is always new.
@@ -108,7 +113,8 @@ function download(content: Blob, name: string): void {
 
 /** What the user chose. Kept only in memory, while the page is open. */
 export interface ExportChoices {
-  target: string;
+  /** Empty: none. Null: the page was not open yet, so it starts with the preferred one. */
+  target: string | null;
   /** Accounts that are not exported. Whatever is opened later is chosen at first. */
   without: readonly string[];
   first: string;
@@ -118,7 +124,7 @@ export interface ExportChoices {
 }
 
 const START: ExportChoices = {
-  target: "",
+  target: null,
   without: [],
   first: "",
   last: "",

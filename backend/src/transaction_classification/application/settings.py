@@ -117,6 +117,8 @@ class Preferences:
     color_mode: ColorMode = ColorMode.SYSTEM
     # One for all preferences together.
     revision: int = 1
+    # The key of the target profile that an export starts with. It can be switched off by now.
+    preferred_target: str | None = None
 
 
 class LayoutKind(StrEnum):
@@ -436,6 +438,14 @@ class Settings(Protocol):
         """Return the preferences of the user."""
 
     def change_preferences(
-        self, revision: int, *, theme: Theme | None = None, color_mode: ColorMode | None = None
+        self,
+        revision: int,
+        *,
+        theme: Theme | None = None,
+        color_mode: ColorMode | None = None,
+        preferred_target: str | None = None,
     ) -> Preferences:
-        """Save what is not None. Raise OldRevisionError if revision is not the current one."""
+        """Save what is not None. An empty preferred_target means none from now on.
+
+        Raise OldRevisionError if revision is not the current one.
+        """

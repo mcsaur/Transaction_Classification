@@ -79,7 +79,12 @@ export function payeeDefault(
 }
 
 export class FakeProgram {
-  saved: Preferences = { theme: "harbor", color_mode: "system", revision: 1 };
+  saved: Preferences = {
+    theme: "harbor",
+    color_mode: "system",
+    preferred_target: null,
+    revision: 1,
+  };
   /** Every change that the page sent, in this order. */
   changes: { change: unknown; revision: string | null }[] = [];
   quits: RequestInit[] = [];
@@ -336,12 +341,12 @@ export class FakeProgram {
         return this.findRows(init);
       case "GET /api/v1/target-profiles":
         return Response.json(
-          this.targets.map((definition) => ({
+          this.targets.map(({ is_builtin, ...definition }) => ({
             key: definition.key,
             program: definition.program,
             format: definition.format,
             version: 1,
-            is_builtin: true,
+            is_builtin,
             is_active: !this.targetsOff.includes(definition.key),
             revision: null,
             definition,
@@ -1397,6 +1402,7 @@ export function categoryName(
 export function exampleTargets(): Target[] {
   return [
     {
+      is_builtin: true,
       key: "simple-csv",
       program: "Simple Budget",
       format: "csv",
@@ -1415,6 +1421,7 @@ export function exampleTargets(): Target[] {
       },
     },
     {
+      is_builtin: true,
       key: "full-qif",
       program: "Full Budget",
       format: "qif",
