@@ -89,9 +89,11 @@ export function SavedFile({
         {isPending && <p>Writing the file …</p>}
         {error && (
           <p className="rounded-md bg-review-background p-3 text-review">
-            {isOutdated(error)
-              ? "Something has changed since the check, so no file was saved. The check above is new. Look at it again, then save the file."
-              : "No file was saved. The program may have stopped."}
+            {!isOutdated(error)
+              ? "No file was saved. The program may have stopped."
+              : target
+                ? "Something has changed since the check, so no file was saved. The check above is new. Look at it again, then save the file."
+                : "This budget program was switched off since the check, so no file was saved. Choose another one, or switch it on again."}
           </p>
         )}
         {file && (

@@ -16,12 +16,11 @@ import {
   type Target,
 } from "@/lib/api";
 
-/** Returns the budget programs, those that keep the most first. They never change. */
+/** Returns the budget programs, those that keep the most first. */
 export function useTargets() {
   return useQuery({
     queryKey: ["targets"],
     queryFn: getTargets,
-    staleTime: Infinity,
     select: (all) => [...all].sort((one, other) => kept(other) - kept(one)),
   });
 }
@@ -64,20 +63,25 @@ export function useSaveExport() {
   return useMutation({
     mutationFn: async ({
       wanted,
-      revision,
+      checked,
     }: {
       wanted: ExportToCheck;
-      revision: number;
+      checked: ExportCheck;
     }) => {
-      const { content, ...file } = await exportFile(wanted, revision);
+      const { content, ...file } = await exportFile(wanted, checked);
       download(content, file.name);
       // Without the content, so that the page does not keep the transactions.
       return file;
     },
     gcTime: 0,
     onError: async (error) => {
-      if (isOutdated(error))
-        await client.invalidateQueries({ queryKey: ["export"] });
+      if (!isOutdated(error)) return;
+      // The budget program too, because it can be changed or switched off.
+      await Promise.all(
+        ["targets", "export"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
     },
   });
 }

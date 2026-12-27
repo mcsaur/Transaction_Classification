@@ -63,7 +63,11 @@ export type StarterCategory = components["schemas"]["StarterCategoryAnswer"];
 export type RowsToFind = Partial<components["schemas"]["RowsToFind"]>;
 export type FoundRows = components["schemas"]["RowsAnswer"];
 export type ReviewRow = components["schemas"]["RowAnswer"];
-export type Target = components["schemas"]["TargetAnswer"];
+/** A budget program, as far as the page needs its profile. */
+export type Target = Pick<
+  components["schemas"]["TargetProfile"],
+  "key" | "program" | "format" | "tested_versions" | "capabilities" | "hints"
+>;
 /** Whatever is left out has its usual value. */
 export type ExportToCheck = Partial<components["schemas"]["ExportToCheck"]> &
   Pick<components["schemas"]["ExportToCheck"], "target_profile">;
@@ -376,9 +380,14 @@ export async function findRows(
   return (await answer.json()) as FoundRows;
 }
 
-/** Returns the budget programs that files can be written for. */
+/** Returns the budget programs that files can be written for, without those that are off. */
 export async function getTargets(): Promise<Target[]> {
-  return (await (await ask("/target-profiles")).json()) as Target[];
+  const all = (await (
+    await ask("/target-profiles")
+  ).json()) as components["schemas"]["TargetAnswer"][];
+  return all.flatMap((one) =>
+    one.is_active && one.definition ? [one.definition] : [],
+  );
 }
 
 /** Says what an export would write, and what stops it. Changes nothing. */
@@ -401,12 +410,16 @@ export interface ExportedFile {
   transfers: number;
 }
 
-/** Returns the file, only if nothing has changed since the check with this revision. */
+/** Returns the file, only if nothing has changed since this check. */
 export async function exportFile(
   wanted: ExportToCheck,
-  revision: number,
+  checked: Pick<ExportCheck, "revision" | "target_revision">,
 ): Promise<ExportedFile> {
-  const answer = await ask("/session/export", asPost(wanted, revision));
+  const { revision, target_revision } = checked;
+  const answer = await ask(
+    "/session/export",
+    asPost({ ...wanted, target_revision }, revision),
+  );
   const { headers } = answer;
   const name = /filename="([^"]+)"/.exec(
     headers.get("Content-Disposition") ?? "",

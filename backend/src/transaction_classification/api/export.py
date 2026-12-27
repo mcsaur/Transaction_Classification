@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from datetime import date
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Self
 
 from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -21,27 +21,9 @@ from transaction_classification.application.export import (
 )
 from transaction_classification.application.export_file import Entry
 from transaction_classification.application.export_names import NameKind
+from transaction_classification.application.own_targets import TargetInUse, Targets
 from transaction_classification.application.session import Session
-from transaction_classification.application.targets import (
-    Capabilities,
-    FileFormat,
-    Hints,
-    TargetNotFoundError,
-    TargetProfile,
-)
-
-
-class TargetAnswer(BaseModel):
-    """A budget program that files can be written for."""
-
-    key: str
-    program: str
-    format: FileFormat
-    # Versions with a recorded import. Empty: not tested yet.
-    tested_versions: list[str]
-    accounts_per_file: Literal["one", "many"]
-    capabilities: Capabilities
-    hints: Hints
+from transaction_classification.application.settings import OldRevisionError
 
 
 class ExportToCheck(BaseModel):
@@ -63,6 +45,13 @@ class ExportToCheck(BaseModel):
             message = "the first day is after the last one"
             raise ValueError(message)
         return self
+
+
+class ExportToWrite(ExportToCheck):
+    """The same, with the version of the target profile that was checked."""
+
+    # From the answer of the check. None for a profile that comes with the program.
+    target_revision: int | None = None
 
 
 class ExportTotals(TotalsAnswer):
@@ -160,8 +149,10 @@ class MissingAccountsAnswer(BaseModel):
 class ExportAnswer(BaseModel):
     """What the export would write, and what stops it."""
 
-    # The state that was checked. The export needs it.
+    # The state that was checked. The export needs both.
     revision: int
+    # None for a profile that comes with the program, because it never changes.
+    target_revision: int | None
     # Empty: the file can be written.
     stopped_by: list[StopReason]
     entries: int
@@ -217,49 +208,34 @@ _FILE: dict[int | str, dict[str, Any]] = {
 }
 
 
-def export_routes(session: Session, targets: Sequence[TargetProfile]) -> APIRouter:
+def export_routes(session: Session, targets: Targets) -> APIRouter:
     """Return the addresses for the export."""
     routes = APIRouter()
-    by_key = {one.key: one for one in targets}
 
-    def choice(wanted: ExportToCheck) -> ExportChoice:
-        if (target := by_key.get(wanted.target_profile)) is None:
-            raise TargetNotFoundError
+    def choice(wanted: ExportToCheck, target: TargetInUse) -> ExportChoice:
         return ExportChoice(
-            target,
+            target.profile,
             wanted.account_ids,
             wanted.from_date,
             wanted.to_date,
             wanted.leave_out_undecided,
         )
 
-    @routes.get("/target-profiles")
-    def list_target_profiles() -> list[TargetAnswer]:
-        """Return the budget programs that files can be written for."""
-        return [
-            TargetAnswer(
-                key=one.key,
-                program=one.program,
-                format=one.format,
-                tested_versions=list(one.tested_versions),
-                accounts_per_file=one.options.accounts_per_file,
-                capabilities=one.capabilities,
-                hints=one.hints,
-            )
-            for one in targets
-        ]
-
     @routes.post("/session/export-preview")
     def preview_export(wanted: ExportToCheck, response: Response) -> ExportAnswer:
         """Say what would be written, and what stops it. Changes and writes nothing."""
-        found = session.check_export(choice(wanted))
+        target = targets.to_use(wanted.target_profile)
+        found = session.check_export(choice(wanted, target))
         response.headers["ETag"] = revision_out(found.revision)
-        return _answer(found)
+        return _answer(found, target.revision)
 
     @routes.post("/session/export", response_class=Response, responses=_FILE)
-    def export(wanted: ExportToCheck, if_match: Annotated[str, Header()]) -> Response:
+    def export(wanted: ExportToWrite, if_match: Annotated[str, Header()]) -> Response:
         """Return the file, exactly as the preview with this revision described it."""
-        file = session.export(choice(wanted), revision_in(if_match))
+        target = targets.to_use(wanted.target_profile)
+        if target.revision != wanted.target_revision:
+            raise OldRevisionError
+        file = session.export(choice(wanted, target), revision_in(if_match))
         return Response(
             file.content,
             media_type="application/octet-stream",
@@ -273,9 +249,10 @@ def export_routes(session: Session, targets: Sequence[TargetProfile]) -> APIRout
     return routes
 
 
-def _answer(found: ExportCheck) -> ExportAnswer:
+def _answer(found: ExportCheck, target_revision: int | None) -> ExportAnswer:
     return ExportAnswer(
         revision=found.revision,
+        target_revision=target_revision,
         stopped_by=list(found.stopped_by),
         entries=len(found.entries),
         linked_transfers=sum(one.to_account_id is not None for one in found.entries),

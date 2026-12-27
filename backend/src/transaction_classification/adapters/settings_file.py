@@ -29,6 +29,8 @@ from transaction_classification.adapters.tables import (
     payee_categories,
     payee_defaults,
     payees,
+    target_profile_versions,
+    target_profiles,
     users,
 )
 from transaction_classification.application.bank_categories import (
@@ -80,6 +82,10 @@ from transaction_classification.application.settings import (
     Preferences,
     ReferenceKeyTakenError,
     SavedLayout,
+    SavedTarget,
+    TargetKeyTakenError,
+    TargetNameTakenError,
+    TargetNotFoundError,
     Theme,
 )
 from transaction_classification.core.cleanup import simple_text
@@ -412,6 +418,110 @@ class UserSettings:
                 **dict(row._mapping)
                 | {"is_active": bool(row.is_active), "kind": LayoutKind(row.kind)}
             )
+            for row in connection.execute(query)
+        ]
+
+    def targets(self) -> list[SavedTarget]:
+        """Return the newest version of every target profile of the user, sorted by name."""
+        with self._engine.begin() as connection:
+            return self._targets(connection)
+
+    def add_target(self, key: str, program: str, file_format: str, definition: str) -> SavedTarget:
+        """Save a new target profile. Raise TargetKeyTakenError or TargetNameTakenError."""
+        with _explained(), self._engine.begin() as connection:
+            connection.execute(
+                sa.insert(target_profiles).values(
+                    user_id=self._user_id,
+                    key=key,
+                    program=program,
+                    program_key=simple_text(program),
+                    format=file_format,
+                    is_active=1,
+                    revision=1,
+                )
+            )
+            connection.execute(
+                sa.insert(target_profile_versions).values(
+                    user_id=self._user_id, key=key, version=1, definition=definition
+                )
+            )
+            return self._targets(connection, key)[0]
+
+    def change_target(
+        self,
+        key: str,
+        revision: int,
+        *,
+        new_version: tuple[str, str] | None = None,
+        is_active: bool | None = None,
+    ) -> SavedTarget:
+        """Save a new version, as name and definition, or switch the profile on or off.
+
+        Raise TargetNotFoundError, TargetNameTakenError, or OldRevisionError if revision is not
+        the current one.
+        """
+        values: dict[str, object] = {"revision": revision + 1}
+        if is_active is not None:
+            values["is_active"] = int(is_active)
+        if new_version:
+            values |= {"program": new_version[0], "program_key": simple_text(new_version[0])}
+        this_one = sa.and_(target_profiles.c.user_id == self._user_id, target_profiles.c.key == key)
+        # Checks and changes in one step, so that of two changes at once only one succeeds.
+        query = sa.update(target_profiles).where(this_one, target_profiles.c.revision == revision)
+        # Not counted as a change that concerns rows. The export compares the revision itself.
+        with _explained(), self._engine.begin() as connection:
+            if connection.execute(query.values(values)).rowcount != 1:
+                if connection.execute(sa.select(target_profiles.c.key).where(this_one)).first():
+                    raise OldRevisionError
+                raise TargetNotFoundError
+            if new_version:
+                newest = sa.select(sa.func.max(target_profile_versions.c.version)).where(
+                    target_profile_versions.c.user_id == self._user_id,
+                    target_profile_versions.c.key == key,
+                )
+                connection.execute(
+                    sa.insert(target_profile_versions).values(
+                        user_id=self._user_id,
+                        key=key,
+                        version=connection.execute(newest).scalar_one() + 1,
+                        definition=new_version[1],
+                    )
+                )
+            return self._targets(connection, key)[0]
+
+    def _targets(self, connection: sa.Connection, key: str | None = None) -> list[SavedTarget]:
+        versions = target_profile_versions.c
+        newest = (
+            sa.select(versions.key, sa.func.max(versions.version).label("version"))
+            .where(versions.user_id == self._user_id)
+            .group_by(versions.key)
+            .subquery()
+        )
+        targets = target_profiles.c
+        query = (
+            sa.select(
+                targets.key,
+                targets.program,
+                targets.format,
+                versions.version,
+                versions.definition,
+                targets.is_active,
+                targets.revision,
+            )
+            .join(
+                target_profile_versions,
+                sa.and_(versions.user_id == targets.user_id, versions.key == targets.key),
+            )
+            .join(
+                newest, sa.and_(newest.c.key == versions.key, newest.c.version == versions.version)
+            )
+            .where(targets.user_id == self._user_id)
+            .order_by(targets.program_key, targets.format)
+        )
+        if key is not None:
+            query = query.where(targets.key == key)
+        return [
+            SavedTarget(**dict(row._mapping) | {"is_active": bool(row.is_active)})
             for row in connection.execute(query)
         ]
 
@@ -1079,6 +1189,10 @@ def _explained() -> Iterator[None]:
             raise LayoutKeyTakenError from None
         if "import_profiles.name" in str(error.orig):
             raise LayoutNameTakenError from None
+        if "target_profiles.program_key" in str(error.orig):
+            raise TargetNameTakenError from None
+        if "target_profiles.key" in str(error.orig):
+            raise TargetKeyTakenError from None
         raise
 
 

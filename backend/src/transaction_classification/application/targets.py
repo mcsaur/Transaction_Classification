@@ -18,10 +18,6 @@ from transaction_classification.core.values import DateFormat, DecimalCharacter
 ONE_LINE = r"^[^\x00-\x1f\x7f]*$"
 
 
-class TargetNotFoundError(Exception):
-    """There is no target profile with this key."""
-
-
 class FileFormat(StrEnum):
     """The formats that the program can write. A code never changes its meaning."""
 
@@ -176,9 +172,11 @@ class Capabilities(Strict):
 class TargetProfile(PackFile):
     """What one budget program expects of a file, and what it does with it."""
 
+    # Without unseen characters, so that two names that look the same are the same.
     program: Annotated[
         str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=ONE_LINE),
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+        AfterValidator(_only_visible),
     ]
     # Only versions with a recorded import. Empty: not tested yet.
     tested_versions: Annotated[
@@ -234,6 +232,8 @@ class TargetProfile(PackFile):
         contents = [one.content for one in options.columns]
         if len(set(contents)) < len(contents):
             raise ValueError("two columns have the same content")
+        if any(without_formula(one.name, options.delimiter) != one.name for one in options.columns):
+            raise ValueError("the name of a column could run as a formula")
         names = [one.name.casefold() for one in options.columns]
         if len(set(names)) < len(names):
             raise ValueError("two columns have the same name")

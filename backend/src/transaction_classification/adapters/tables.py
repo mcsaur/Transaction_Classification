@@ -85,6 +85,45 @@ import_profile_versions = sa.Table(
     sqlite_strict=True,
 )
 
+# The user's own descriptions of budget programs, like the layouts above.
+target_profiles = sa.Table(
+    "target_profiles",
+    metadata,
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id"), primary_key=True, nullable=False),
+    sa.Column("key", sa.Text, primary_key=True, nullable=False),
+    # The name of the newest version, and the same as names are compared.
+    sa.Column("program", sa.Text, nullable=False),
+    sa.Column("program_key", sa.Text, nullable=False),
+    sa.Column("format", sa.Text, nullable=False),
+    sa.Column("is_active", sa.Integer, nullable=False),
+    sa.Column("revision", sa.Integer, nullable=False),
+    # One program can read several formats, each with a profile of its own.
+    sa.UniqueConstraint("user_id", "program_key", "format"),
+    sa.CheckConstraint("key GLOB '[a-z0-9]*' AND key NOT GLOB '*[^a-z0-9-]*'"),
+    sa.CheckConstraint("program <> '' AND program = trim(program)"),
+    sa.CheckConstraint("program_key <> '' AND program_key = trim(program_key)"),
+    # The program knows the formats. A list here would need a new table for each new one.
+    sa.CheckConstraint("format GLOB '[a-z0-9]*' AND format NOT GLOB '*[^a-z0-9]*'"),
+    sa.CheckConstraint("is_active IN (0, 1)"),
+    sa.CheckConstraint("revision >= 1"),
+    sqlite_strict=True,
+)
+
+# Every version stays as it was saved. A trigger refuses changes.
+target_profile_versions = sa.Table(
+    "target_profile_versions",
+    metadata,
+    sa.Column("user_id", sa.Text, primary_key=True, nullable=False),
+    sa.Column("key", sa.Text, primary_key=True, nullable=False),
+    sa.Column("version", sa.Integer, primary_key=True, nullable=False),
+    sa.Column("definition", sa.Text, nullable=False),
+    sa.ForeignKeyConstraint(["user_id", "key"], ["target_profiles.user_id", "target_profiles.key"]),
+    sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
+    sa.CheckConstraint("version >= 1"),
+    sa.CheckConstraint("json_valid(definition) AND json_type(definition) = 'object'"),
+    sqlite_strict=True,
+)
+
 # A payee is a store, a person, a bank and so on. Deleting it deletes its texts too.
 payees = sa.Table(
     "payees",

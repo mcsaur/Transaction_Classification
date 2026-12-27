@@ -153,6 +153,8 @@ export class FakeProgram {
     wrong_payees_not_shown: 0,
   };
   targets: Target[] = exampleTargets();
+  /** The keys of those that are switched off. */
+  targetsOff: string[] = [];
   /** What an export would write. It can depend on what the page asks for. */
   onExport: (
     wanted: ExportToCheck,
@@ -162,7 +164,10 @@ export class FakeProgram {
   /** The answer to saving the file. */
   onSave: () => Response | Promise<Response> = () => exportedFile();
   /** Every file that the page asked for, with the revision that it was based on. */
-  saves: { wanted: ExportToCheck; revision: string | null }[] = [];
+  saves: {
+    wanted: ExportToCheck & { target_revision?: number | null };
+    revision: string | null;
+  }[] = [];
   /** How often the page asked for the replay. */
   replays = 0;
   proposals: Proposals = {
@@ -330,7 +335,18 @@ export class FakeProgram {
       case "POST /api/v1/session/rows":
         return this.findRows(init);
       case "GET /api/v1/target-profiles":
-        return Response.json(this.targets);
+        return Response.json(
+          this.targets.map((definition) => ({
+            key: definition.key,
+            program: definition.program,
+            format: definition.format,
+            version: 1,
+            is_builtin: true,
+            is_active: !this.targetsOff.includes(definition.key),
+            revision: null,
+            definition,
+          })),
+        );
       case "POST /api/v1/session/export-preview": {
         const wanted = JSON.parse(init?.body as string) as ExportToCheck;
         this.exports.push(wanted);
@@ -1369,7 +1385,6 @@ export function exampleTargets(): Target[] {
       program: "Simple Budget",
       format: "csv",
       tested_versions: [],
-      accounts_per_file: "many",
       capabilities: {
         categories: false,
         linked_transfers: "none",
@@ -1388,7 +1403,6 @@ export function exampleTargets(): Target[] {
       program: "Full Budget",
       format: "qif",
       tested_versions: ["1.0"],
-      accounts_per_file: "many",
       capabilities: {
         categories: true,
         linked_transfers: "same_currency",
@@ -1451,6 +1465,7 @@ export function exportedFile(transfers = 0, entries = 3): Response {
 export function exportCheck(changes: Partial<ExportCheck> = {}): ExportCheck {
   return {
     revision: 1,
+    target_revision: null,
     stopped_by: [],
     entries: 3,
     linked_transfers: 0,

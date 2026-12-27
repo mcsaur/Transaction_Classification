@@ -3205,6 +3205,120 @@
             }
           }
         }
+      },
+      "post": {
+        "summary": "Add Target Profile",
+        "operationId": "add_target_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/target-profiles/{key}": {
+      "patch": {
+        "summary": "Change Target Profile",
+        "operationId": "change_target_profile",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/session/export-preview": {
@@ -3277,7 +3391,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExportToCheck"
+                "$ref": "#/components/schemas/ExportToWrite"
               }
             }
           }
@@ -4285,6 +4399,38 @@
         "title": "CategoryReason",
         "description": "Why a row has a suggested category, or why it has none. A code never changes its meaning."
       },
+      "CategoryStyle": {
+        "properties": {
+          "separator": {
+            "type": "string",
+            "maxLength": 3,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Separator"
+          },
+          "replace": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 3,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+            },
+            "propertyNames": {
+              "maxLength": 1,
+              "minLength": 1
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Replace"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "separator"
+        ],
+        "title": "CategoryStyle",
+        "description": "How the two levels of a category are written, for example Food:Groceries."
+      },
       "CategoryToAdd": {
         "properties": {
           "name": {
@@ -4786,6 +4932,23 @@
         "title": "Columns",
         "description": "What each column means. All other columns are ignored."
       },
+      "Content": {
+        "type": "string",
+        "enum": [
+          "date",
+          "account",
+          "payee",
+          "amount",
+          "money_out",
+          "money_in",
+          "currency",
+          "category",
+          "number",
+          "note"
+        ],
+        "title": "Content",
+        "description": "What a column of a CSV file can contain. A code never changes its meaning."
+      },
       "CopiesAnswer": {
         "properties": {
           "names": {
@@ -5202,6 +5365,17 @@
             "type": "integer",
             "title": "Revision"
           },
+          "target_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Revision"
+          },
           "stopped_by": {
             "items": {
               "$ref": "#/components/schemas/StopReason"
@@ -5325,6 +5499,7 @@
         "type": "object",
         "required": [
           "revision",
+          "target_revision",
           "stopped_by",
           "entries",
           "linked_transfers",
@@ -5412,6 +5587,82 @@
         ],
         "title": "ExportToCheck",
         "description": "What to export. Both days are included."
+      },
+      "ExportToWrite": {
+        "properties": {
+          "target_profile": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Target Profile"
+          },
+          "account_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 1000,
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Ids"
+          },
+          "from_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Date"
+          },
+          "to_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Date"
+          },
+          "leave_out_undecided": {
+            "type": "boolean",
+            "title": "Leave Out Undecided",
+            "default": false
+          },
+          "target_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_profile"
+        ],
+        "title": "ExportToWrite",
+        "description": "The same, with the version of the target profile that was checked."
       },
       "ExportTotals": {
         "properties": {
@@ -10001,14 +10252,112 @@
             "title": "Program"
           },
           "format": {
-            "$ref": "#/components/schemas/FileFormat"
+            "type": "string",
+            "title": "Format"
           },
-          "tested_versions": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Tested Versions"
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "is_builtin": {
+            "type": "boolean",
+            "title": "Is Builtin"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "program",
+          "format",
+          "version",
+          "is_builtin",
+          "is_active",
+          "revision",
+          "definition"
+        ],
+        "title": "TargetAnswer",
+        "description": "A budget program that files can be written for."
+      },
+      "TargetChange": {
+        "properties": {
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TargetProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TargetChange",
+        "description": "A new version, or the switch. Whatever is left out stays as it is."
+      },
+      "TargetColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "content"
+        ],
+        "title": "TargetColumn",
+        "description": "A column of a CSV file, with its name in the first row."
+      },
+      "TargetOptions": {
+        "properties": {
+          "date_format": {
+            "$ref": "#/components/schemas/DateFormat"
           },
           "accounts_per_file": {
             "type": "string",
@@ -10018,25 +10367,175 @@
             ],
             "title": "Accounts Per File"
           },
+          "money_out": {
+            "type": "string",
+            "enum": [
+              "negative",
+              "positive"
+            ],
+            "title": "Money Out",
+            "default": "negative"
+          },
+          "decimal_character": {
+            "type": "string",
+            "enum": [
+              ".",
+              ","
+            ],
+            "title": "Decimal Character",
+            "default": "."
+          },
+          "category_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "original_text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "account_currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "in_description"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Currency"
+          },
+          "delimiter": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  ",",
+                  ";",
+                  "\t",
+                  "|"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delimiter"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TargetColumn"
+                },
+                "type": "array",
+                "maxItems": 20,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Columns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date_format",
+          "accounts_per_file"
+        ],
+        "title": "TargetOptions",
+        "description": "How the file is written."
+      },
+      "TargetProfile": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "title": "Key"
+          },
+          "program": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Program"
+          },
+          "tested_versions": {
+            "items": {
+              "type": "string",
+              "maxLength": 30,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Tested Versions"
+          },
+          "format": {
+            "$ref": "#/components/schemas/FileFormat"
+          },
+          "options": {
+            "$ref": "#/components/schemas/TargetOptions"
+          },
           "capabilities": {
             "$ref": "#/components/schemas/Capabilities"
           },
           "hints": {
-            "$ref": "#/components/schemas/Hints"
+            "$ref": "#/components/schemas/Hints",
+            "default": {
+              "import_steps": [],
+              "import_notes": []
+            }
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
+          "schema_version",
           "key",
           "program",
-          "format",
           "tested_versions",
-          "accounts_per_file",
-          "capabilities",
-          "hints"
+          "format",
+          "options",
+          "capabilities"
         ],
-        "title": "TargetAnswer",
-        "description": "A budget program that files can be written for."
+        "title": "TargetProfile",
+        "description": "What one budget program expects of a file, and what it does with it."
+      },
+      "TargetToAdd": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/TargetProfile"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "definition"
+        ],
+        "title": "TargetToAdd",
+        "description": "A new target profile of the user. It cannot name tested versions."
       },
       "TextCleanupEntry": {
         "properties": {
@@ -10978,6 +11477,9 @@
           "LAYOUT_NAME_TAKEN",
           "LAYOUT_KEY_TAKEN",
           "BUILT_IN_LAYOUT",
+          "TARGET_NAME_TAKEN",
+          "TARGET_KEY_TAKEN",
+          "BUILT_IN_TARGET",
           "LAYOUT_ALREADY_CHOSEN",
           "LAYOUT_DOES_NOT_FIT",
           "FILES_ARE_OPEN",

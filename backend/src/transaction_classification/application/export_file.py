@@ -62,7 +62,7 @@ class FileWriter(Protocol):
         """Return the content of the file."""
         ...
 
-    def as_written(self, text: str) -> str:
+    def as_written(self, text: str, options: TargetOptions) -> str:
         """Return what write() makes of a name or a note."""
         ...
 

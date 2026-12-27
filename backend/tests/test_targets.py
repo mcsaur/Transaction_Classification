@@ -215,7 +215,9 @@ def test_import_steps_have_the_limits_of_a_hint(tmp_path: Path, hint: str, wrong
 
 
 def test_the_page_gets_the_hints(page: TestClient) -> None:
-    found = {one["key"]: one["hints"] for one in page.get("/api/v1/target-profiles").json()}
+    found = {
+        one["key"]: one["definition"]["hints"] for one in page.get("/api/v1/target-profiles").json()
+    }
     assert found == {key: one.hints.model_dump(mode="json") for key, one in SHIPPED.items()}
 
 
@@ -457,3 +459,13 @@ def test_the_name_of_the_file_is_the_key(tmp_path: Path) -> None:
 def test_missing_target_profiles_are_noticed(tmp_path: Path) -> None:
     with pytest.raises(ProfileFileError, match="no target-profiles"):
         load_target_profiles(tmp_path)
+
+
+def test_the_name_of_a_column_is_safe_for_its_separator() -> None:
+    """In a file with commas, the name is in quotation marks. In another one it could be split."""
+    named = [{"name": "Tag,=1", "content": "date"}, *SECOND["options"]["columns"][:2]]
+    named += SECOND["options"]["columns"][3:]
+
+    TargetProfile.model_validate(changed(SECOND, options={"columns": named, "delimiter": ","}))
+    with pytest.raises(ValueError, match="could run as a formula"):
+        TargetProfile.model_validate(changed(SECOND, options={"columns": named}))

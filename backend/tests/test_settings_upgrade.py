@@ -25,6 +25,7 @@ from transaction_classification.adapters.settings_file import (
     open_settings,
 )
 from transaction_classification.application.layouts import Layouts
+from transaction_classification.application.own_targets import Targets
 from transaction_classification.application.settings import Account, Theme
 
 SAVED = Path(__file__).parents[2] / "fixtures" / "synthetic" / "settings"
@@ -133,6 +134,22 @@ def test_saved_layouts_survive_every_upgrade(tmp_path: Path, version: str) -> No
         ("example-old", "Example Old", 1, False),
     ]
     assert all(one.profile for one in layouts)
+
+
+@pytest.mark.parametrize(
+    "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0010")
+)
+def test_saved_target_profiles_survive_every_upgrade(tmp_path: Path, version: str) -> None:
+    load(tmp_path / FILE_NAME, version)
+
+    opened = open_settings(tmp_path)
+    targets = Targets(opened.for_user(opened.local_user_id), ()).all()
+
+    assert [(one.key, one.program, one.format, one.version, one.is_active) for one in targets] == [
+        ("example-budget", "Example Budget", "csv", 2, True),
+        ("example-old", "Example Old", "csv", 1, False),
+    ]
+    assert all(one.profile for one in targets)
 
 
 @pytest.mark.parametrize(

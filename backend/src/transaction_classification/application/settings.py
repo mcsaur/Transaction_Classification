@@ -142,6 +142,22 @@ class SavedLayout:
     kind: LayoutKind = LayoutKind.BANK
 
 
+@dataclass(frozen=True)
+class SavedTarget:
+    """A target profile of the user, in its newest version."""
+
+    key: str
+    program: str
+    # Never changes, like the key.
+    format: str
+    version: int
+    # The checked JSON document of the profile (Export Design, section 2).
+    definition: str = field(repr=False)
+    is_active: bool = True
+    # Grows with every change. A new version is one kind of change.
+    revision: int = 1
+
+
 class LayoutNameTakenError(Exception):
     """Another layout has this name already. Nothing was saved."""
 
@@ -152,6 +168,18 @@ class LayoutKeyTakenError(Exception):
 
 class LayoutNotFoundError(Exception):
     """The user has no such layout."""
+
+
+class TargetNameTakenError(Exception):
+    """Another target profile of this format has this name already. Nothing was saved."""
+
+
+class TargetKeyTakenError(Exception):
+    """Another target profile has this key already. Nothing was saved."""
+
+
+class TargetNotFoundError(Exception):
+    """There is no target profile with this key, or it cannot be used."""
 
 
 class OldRevisionError(Exception):
@@ -229,6 +257,29 @@ class Settings(Protocol):
         """Save a new version, as name and definition, or switch the layout on or off.
 
         Raise LayoutNotFoundError, LayoutNameTakenError, or OldRevisionError if revision is not
+        the current one.
+        """
+
+    def targets(self) -> list[SavedTarget]:
+        """Return the newest version of every target profile of the user, sorted by name."""
+
+    def add_target(self, key: str, program: str, file_format: str, definition: str) -> SavedTarget:
+        """Save a new target profile. A name is used once for each format.
+
+        Raise TargetKeyTakenError or TargetNameTakenError.
+        """
+
+    def change_target(
+        self,
+        key: str,
+        revision: int,
+        *,
+        new_version: tuple[str, str] | None = None,
+        is_active: bool | None = None,
+    ) -> SavedTarget:
+        """Save a new version, as name and definition, or switch the profile on or off.
+
+        Raise TargetNotFoundError, TargetNameTakenError, or OldRevisionError if revision is not
         the current one.
         """
 
