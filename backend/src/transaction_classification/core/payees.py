@@ -8,8 +8,11 @@ from enum import StrEnum
 
 from transaction_classification.core.cleanup import simple_text
 
-# A shorter start would match too many names. As a whole name, a shorter text is fine.
-SHORTEST_PREFIX = 5
+# A single character would match too many names. As a whole name, it is fine.
+SHORTEST_PREFIX = 2
+# From this length on, a start can end inside a word. A shorter one matches whole words only, and
+# only the user can enter it: the program never proposes it.
+SHORTEST_OPEN_PREFIX = 5
 # A number with the signs before it, for example the branch in "example store #1234".
 _NUMBER = re.compile(r"[\W_]*\d+")
 
@@ -36,7 +39,7 @@ class TextMatch(StrEnum):
     """How a text is compared with the cleaned text of a row."""
 
     EXACT = "exact"
-    # The row starts with the text. It can end inside a word, because banks cut names short.
+    # The row starts with the text, see starts_with.
     PREFIX = "prefix"
 
 
@@ -71,8 +74,19 @@ class IdentifyingText:
         if self.bank not in (None, _bank(bank)):
             return False
         if self.match is TextMatch.PREFIX:
-            return cleaned_text.startswith(self.text)
+            return starts_with(cleaned_text, self.text)
         return cleaned_text == self.text
+
+
+def starts_with(name: str, start: str) -> bool:
+    """Say whether a name matches this start. Both are simplified.
+
+    The start can end inside a word, because banks cut names short. A short one cannot: a space or
+    the end of the name must follow, so "mac" matches neither "macys" nor "mac's".
+    """
+    if not name.startswith(start):
+        return False
+    return len(start) >= SHORTEST_OPEN_PREFIX or name[len(start) : len(start) + 1] in ("", " ")
 
 
 def possible_starts(name: str) -> tuple[str, ...]:
@@ -83,7 +97,7 @@ def possible_starts(name: str) -> tuple[str, ...]:
     """
     simple = simple_text(name)
     starts = [simple, *(simple[: one.start()] for one in reversed([*_NUMBER.finditer(simple)]))]
-    return tuple(one for one in starts if len(one) >= SHORTEST_PREFIX)
+    return tuple(one for one in starts if len(one) >= SHORTEST_OPEN_PREFIX)
 
 
 def continues(name: str, start: str) -> bool:
@@ -111,7 +125,7 @@ def shared_start(names: Sequence[str]) -> str | None:
     """
     first, last = min(names), max(names)  # what these two share, all others share too
     start = first[: next((n for n, one in enumerate(first) if last[n : n + 1] != one), len(first))]
-    while len(start) >= SHORTEST_PREFIX:
+    while len(start) >= SHORTEST_OPEN_PREFIX:
         is_whole = all(name == start or continues(name, start) for name in names)
         if (_is_letter(start[-1]) or start[-1].isnumeric()) and is_whole:
             return start
@@ -176,7 +190,9 @@ class PayeeFinder:
             for length in self._lengths.get(place, ()):
                 if found:
                     break
-                found = self._texts.get((place, TextMatch.PREFIX, cleaned_text[:length]))
+                start = cleaned_text[:length]
+                if starts_with(cleaned_text, start):
+                    found = self._texts.get((place, TextMatch.PREFIX, start))
             if found:
                 return PayeeResult(tuple(found[payee_id] for payee_id in sorted(found)))
         return PayeeResult()

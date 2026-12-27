@@ -101,7 +101,7 @@ def test_a_payee_with_a_wrong_text_is_not_saved_at_all(settings: UserSettings) -
     good = NewAlias(EXACT, "example books")
 
     for wrong, error in (
-        (NewAlias(PREFIX, "book"), WrongIdentifyingTextError),
+        (NewAlias(PREFIX, "b"), WrongIdentifyingTextError),
         (NewAlias(PREFIX, "example pets"), AliasTakenError),
         (good, AliasTakenError),  # twice in the same payee
     ):
@@ -216,7 +216,7 @@ def test_a_name_exists_once_also_in_other_capitals(settings: UserSettings, twin:
         "payees SET user_id = 'nobody'",
         "payee_aliases SET match = 'inside'",
         "payee_aliases SET text = ''",
-        "payee_aliases SET text = 'four'",
+        "payee_aliases SET text = 'm'",
         "payee_aliases SET institution = ' x'",
         "payee_aliases SET payee_id = 'nobody'",
     ],
@@ -241,6 +241,15 @@ def test_a_changed_payee_keeps_the_rest(settings: UserSettings) -> None:
     assert settings.payees() == [off]
 
 
+def test_a_short_start_is_saved_and_changed(settings: UserSettings) -> None:
+    store = settings.add_payee(NewPayee("Mac", PayeeKind.OTHER, aliases=(NewAlias(PREFIX, "Mac"),)))
+
+    shorter = settings.change_alias(store.id, 1, store.aliases[0].id, {"text": "MA"})
+
+    assert texts(store) == [("prefix", "mac", None)]
+    assert texts(shorter) == [("prefix", "ma", None)]
+
+
 def test_a_text_is_changed_in_one_step(settings: UserSettings) -> None:
     pets = settings.add_payee(PETS)
     settings.add_payee(
@@ -257,7 +266,7 @@ def test_a_text_is_changed_in_one_step(settings: UserSettings) -> None:
     assert texts(bank) == [("prefix", "example pets shop", "example bank")]
     assert bank.aliases[0].id == alias
     with pytest.raises(WrongIdentifyingTextError):
-        settings.change_alias(pets.id, 4, alias, {"text": "four"})
+        settings.change_alias(pets.id, 4, alias, {"text": "m"})
     taken: AliasChange = {"text": "example books", "match": EXACT, "institution": None}
     with pytest.raises(AliasTakenError):
         settings.change_alias(pets.id, 4, alias, taken)

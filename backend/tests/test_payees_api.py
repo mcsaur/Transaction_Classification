@@ -110,7 +110,7 @@ def test_the_reasons_can_be_told_apart(page: TestClient) -> None:
     other = {"name": "Other", "kind": "other"}
 
     same_name = page.post(PATH, json={**other, "name": "EXAMPLE pets"})
-    short = page.post(PATH, json={**other, "aliases": [{**TEXT, "text": "Mark"}]})
+    short = page.post(PATH, json={**other, "aliases": [{**TEXT, "text": " \u00c9 "}]})
     taken = page.post(PATH, json={**other, "aliases": [TEXT]})
     page.patch(f"{PATH}/{pets['id']}", json={"is_active": False}, headers=revision(1))
     off = page.post(PATH, json={**other, "aliases": [TEXT]})
@@ -123,7 +123,8 @@ def test_the_reasons_can_be_told_apart(page: TestClient) -> None:
         (409, "TEXT_TAKEN_BY_SWITCHED_OFF"),
     ]
     assert "switched off" in off.json()["detail"]
-    assert "Mark" not in short.text
+    assert "\u00e9" not in short.text.lower()
+    assert short.json()["detail"] == "The start of a name needs at least 2 characters."
 
 
 @pytest.mark.parametrize(

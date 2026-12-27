@@ -499,10 +499,39 @@ def test_the_payee_that_loses_most_comes_first(page: TestClient) -> None:
     ]
 
 
+def test_a_short_start_decides_the_rows_that_it_was_tried_with(page: TestClient) -> None:
+    account = add_account(page)
+    names = ["MAC", "MAC WINDSOR", "MAC #12", "MACYS", "MAC'S CONVENIENCE", "MAC HARDWARE"]
+    path = open_rows(page, names, account)
+    add_payee(page, "Hardware", text("mac hardware"))
+
+    trial = tried(page, text("Mac"))
+    add_payee(page, "Mac", text("Mac"))
+
+    assert named(trial) == [("mac", 1), ("mac #12", 1), ("mac hardware", 1), ("mac windsor", 1)]
+    assert (trial["fits"], trial["decides"], trial["takes_from"]) == (4, 3, [])
+    # What was shown before is what happens afterwards.
+    assert [payees for _, payees in shown(page, path)] == [
+        ["Mac"],
+        ["Mac"],
+        ["Mac"],
+        [],
+        [],
+        ["Hardware"],
+    ]
+
+
+def test_a_short_start_is_never_proposed(page: TestClient) -> None:
+    open_rows(page, ["MAC", "MAC WINDSOR", "MAC 12", "MAC 34"], add_account(page))
+
+    for name in ("mac", "mac 12", "mac windsor"):
+        assert tried(page, text(name, "exact"))["shared_start"] is None
+
+
 @pytest.mark.parametrize(
     ("body", "status", "code"),
     [
-        (text("mark"), 422, "TEXT_TOO_SHORT"),
+        (text("m"), 422, "TEXT_TOO_SHORT"),
         (text("marked", bank=" "), 422, "INVALID_INPUT"),
         ({"match": "exact", "text": "marked"}, 422, "INVALID_INPUT"),
         ({**text("marked"), "payee_id": "unknown"}, 404, "NOT_FOUND"),

@@ -6,9 +6,13 @@ import { useAccounts } from "@/lib/accounts";
 import type { NameWithoutPayee, NewText, PayeeText, Trial } from "@/lib/api";
 import {
   banksOf,
+  isShortStart,
+  outrankedBy,
+  type OutrankedText,
   SHORTEST_START,
   simpleText,
   TOO_SHORT,
+  usePayees,
   useTrial,
 } from "@/lib/payees";
 import { count } from "@/lib/session";
@@ -89,6 +93,7 @@ export function TextFields({
     name: ["match", "text", "bank"],
   });
   const { data: accounts } = useAccounts();
+  const { data: payees = [] } = usePayees();
   const banks = banksOf(accounts ?? []);
   // The bank that is filled in is always possible, also if no account uses it any more.
   for (const bank of [replaced?.institution, ...(found?.institutions ?? [])]) {
@@ -107,6 +112,9 @@ export function TextFields({
         }
       : null,
   );
+
+  const isShort = isShortStart({ match, text, institution: null });
+  const outranked = outrankedBy(textOf({ match, text, bank }), payeeId, payees);
 
   return (
     <>
@@ -133,7 +141,7 @@ export function TextFields({
       </Field>
       <Field
         label="Compare"
-        hint="The start is useful if the bank adds changing numbers or cuts names short."
+        hint="The start is useful if the bank adds changing numbers or cuts names short. With 2 to 4 characters, it must be a whole word."
         error={undefined}
       >
         {(input) => (
@@ -188,6 +196,10 @@ export function TextFields({
         </p>
       )}
       <div role="status" className="flex flex-col items-start gap-2 text-sm">
+        {isShort && <p>Short texts match whole words only.</p>}
+        {outranked.length > 0 && (
+          <Outranked start={simpleText(text)} texts={outranked} />
+        )}
         {isUsable && bank === "" && (
           <p>Choose the bank to see which open rows fit.</p>
         )}
@@ -229,6 +241,50 @@ function whyNotUsable(match: NewText["match"], text: string): string | null {
   if (match === "prefix" && Array.from(simple).length < SHORTEST_START)
     return TOO_SHORT;
   return null;
+}
+
+/** More are only counted, so that the note stays short. */
+const OUTRANKED_SHOWN = 5;
+
+/** Only a note: both texts can be right, and the user can save them all the same. */
+function Outranked({
+  start,
+  texts,
+}: {
+  start: string;
+  texts: OutrankedText[];
+}) {
+  const more = texts.length - OUTRANKED_SHOWN;
+  const [only] = texts.length === 1 ? texts : [];
+  if (only)
+    return (
+      <p className="max-w-full font-medium break-words">
+        At this bank, &quot;{start}&quot; would also win over &quot;{only.text}
+        &quot;, which belongs to {only.payee}.{" "}
+        {only.canBeKept
+          ? `To keep both, save "${only.text}" for this bank too.`
+          : "For this bank, only one payee can have it."}
+      </p>
+    );
+  return (
+    <div className="max-w-full font-medium break-words">
+      <p>
+        At this bank, &quot;{start}&quot; would also win over these texts for
+        all banks. To keep them, save them for this bank too:
+      </p>
+      <ul aria-label="Texts that it wins over" className="pl-5">
+        {texts.slice(0, OUTRANKED_SHOWN).map((one) => (
+          <li key={one.id} className="list-disc">
+            &quot;{one.text}&quot;, which belongs to {one.payee}
+            {!one.canBeKept && ". For this bank, only one payee can have it."}
+          </li>
+        ))}
+        {more > 0 && (
+          <li className="list-disc">and {count(more, "more text")}</li>
+        )}
+      </ul>
+    </div>
+  );
 }
 
 function TrialResult({

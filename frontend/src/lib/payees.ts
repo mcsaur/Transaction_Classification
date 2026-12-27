@@ -29,7 +29,10 @@ import {
 import { explain } from "@/lib/problems";
 
 /** The program refuses a shorter start, because it would fit too many names. */
-export const SHORTEST_START = 5;
+export const SHORTEST_START = 2;
+
+/** From this length on, a start can end inside a word. The page never proposes a shorter one. */
+export const SHORTEST_OPEN_START = 5;
 
 /** The program refuses a longer name. */
 export const LONGEST_NAME = 80;
@@ -280,6 +283,76 @@ export function whyNoText(
     default:
       return null;
   }
+}
+
+/** Whether this start matches whole words only. */
+export function isShortStart({ match, text }: NewText): boolean {
+  // Characters as the program counts them, not halves of rare ones.
+  const { length } = Array.from(simpleText(text));
+  return (
+    match === "prefix" &&
+    length >= SHORTEST_START &&
+    length < SHORTEST_OPEN_START
+  );
+}
+
+/** A text of another payee that a short start for one bank wins over. */
+export interface OutrankedText {
+  id: string;
+  text: string;
+  payee: string;
+  /** Whether it can be saved for the bank too. The same text cannot, because it would be taken. */
+  canBeKept: boolean;
+}
+
+/**
+ * Returns the longer texts for all banks that begin with the words of this short start, because
+ * a text for one bank comes first. A payee that has its own text for that bank keeps its rows.
+ */
+export function outrankedBy(
+  short: NewText,
+  ownerId: string | undefined,
+  all: Payee[],
+): OutrankedText[] {
+  // Without a bank, it is for all banks, or the bank is not chosen yet.
+  if (!isShortStart(short) || !short.institution) return [];
+  const start = simpleText(short.text);
+  const bank = simpleText(short.institution);
+  return all
+    .filter((payee) => payee.is_active && payee.id !== ownerId)
+    .flatMap((payee) =>
+      payee.aliases
+        .filter(
+          (one) =>
+            one.institution === null &&
+            `${one.text} `.startsWith(`${start} `) &&
+            !payee.aliases.some(
+              (own) =>
+                simpleText(own.institution ?? "") === bank &&
+                keepsRowsOf(own, one, start),
+            ),
+        )
+        .map(({ id, text, match }) => ({
+          id,
+          text,
+          payee: payee.name,
+          canBeKept: match === "exact" || text !== start,
+        })),
+    );
+}
+
+/** Whether a text for the bank keeps all rows of one for all banks, in spite of the short start. */
+function keepsRowsOf(
+  own: PayeeText,
+  general: PayeeText,
+  start: string,
+): boolean {
+  if (own.match === "exact")
+    return general.match === "exact" && own.text === general.text;
+  if (own.text.length <= start.length) return false; // the longer start wins
+  return isShortStart(own)
+    ? `${general.text} `.startsWith(`${own.text} `)
+    : general.text.startsWith(own.text);
 }
 
 /** Says what is wrong with a category that the program refused, or null for something else. */

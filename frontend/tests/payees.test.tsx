@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { Account, Payee, TextToTry, Trial } from "@/lib/api";
-import { banksOf, searchPayees } from "@/lib/payees";
+import { banksOf, outrankedBy, searchPayees } from "@/lib/payees";
 
 import { FakeProgram, newFile, NO_ROWS, openPage, refuse } from "./program";
 
@@ -55,6 +55,23 @@ const SAM: Payee = {
   ],
   revision: 2,
 };
+
+function general(
+  text: string,
+  other: Partial<Payee["aliases"][number]> = {},
+): Payee["aliases"][number] {
+  return {
+    id: `for-${text}`,
+    match: "prefix",
+    text,
+    institution: null,
+    ...other,
+  };
+}
+
+function hardware(...aliases: Payee["aliases"]): Payee {
+  return { ...PETS, id: "hardware", name: "Example Hardware", aliases };
+}
 
 const START = 'Change text: Starts with "example pets" · Example Bank';
 
@@ -392,13 +409,13 @@ describe("a text", () => {
     expect(program.changes).toEqual([]);
   });
 
-  test("needs five characters if it is a start", async () => {
+  test("needs two characters if it is a start", async () => {
     await openForm("Add text to Example Pets");
     await userEvent.selectOptions(field("Compare"), "The start of the name");
-    await enterText(" pe  t ");
+    await enterText("  p ");
     await userEvent.click(button("Save"));
 
-    expect(await screen.findByText(/at least 5 characters/)).toBeVisible();
+    expect(await screen.findByText(/at least 2 characters/)).toBeVisible();
     expect(program.changes).toEqual([]);
     expect(program.tried).toEqual([]);
 
@@ -541,6 +558,91 @@ describe("trying a text", () => {
     ).toBeVisible();
   });
 
+  test("says that a short start matches whole words only, before a bank is chosen", async () => {
+    await openForm("Add text to Example Pets");
+    const note = "Short texts match whole words only.";
+    await userEvent.type(field("Text"), "mac");
+    expect(screen.queryByText(note)).toBeNull(); // the whole name
+    await userEvent.selectOptions(field("Compare"), "The start of the name");
+    expect(screen.getByText(note)).toBeVisible();
+    await userEvent.type(field("Text"), "ys");
+    expect(screen.queryByText(note)).toBeNull();
+
+    await userEvent.clear(field("Text"));
+    await userEvent.type(field("Text"), "m");
+    expect(screen.queryByText(note)).toBeNull(); // it cannot be saved
+    await userEvent.type(field("Text"), "ac");
+    await userEvent.selectOptions(field("Bank"), "Example Bank");
+    await userEvent.click(button("Save"));
+    await screen.findByText("The text of Example Pets was saved.");
+    expect(program.changes).toEqual([
+      {
+        change: { match: "prefix", text: "mac", institution: "example bank" },
+        revision: '"4"',
+      },
+    ]);
+  });
+
+  test("a short start for one bank names the texts for all banks that lose", async () => {
+    program.payees = [PETS, SAM, hardware(general("mac hardware"))];
+    await openForm("Add text to Example Pets");
+    await userEvent.selectOptions(field("Compare"), "The start of the name");
+    await userEvent.type(field("Text"), "Mac");
+    expect(screen.queryByText(/would also win/)).toBeNull(); // no bank yet
+    await userEvent.selectOptions(field("Bank"), "All banks");
+    expect(screen.queryByText(/would also win/)).toBeNull();
+    await userEvent.selectOptions(field("Bank"), "Example Bank");
+    expect(
+      screen.getByText(
+        'At this bank, "mac" would also win over "mac hardware", which belongs to Example Hardware. To keep both, save "mac hardware" for this bank too.',
+      ),
+    ).toBeVisible();
+    // Only a note.
+    await userEvent.click(button("Save"));
+    await screen.findByText("The text of Example Pets was saved.");
+  });
+
+  test("but not the texts of the same payee, and says if both cannot be kept", async () => {
+    program.payees = [
+      { ...PETS, aliases: [...PETS.aliases, general("mac pets")] },
+      hardware(general("mac")),
+    ];
+    await openForm("Add text to Example Pets");
+    await userEvent.selectOptions(field("Compare"), "The start of the name");
+    await enterText("mac");
+    expect(
+      screen.getByText(
+        'At this bank, "mac" would also win over "mac", which belongs to Example Hardware. For this bank, only one payee can have it.',
+      ),
+    ).toBeVisible();
+  });
+
+  test("several such texts are listed, and only the first five", async () => {
+    program.payees = [
+      PETS,
+      hardware(
+        general("mac"),
+        ...["a", "b", "c", "d", "e", "f"].map((one) => general(`mac ${one}`)),
+      ),
+    ];
+    await openForm("Add text to Example Pets");
+    await userEvent.selectOptions(field("Compare"), "The start of the name");
+    await enterText("mac");
+    const list = screen.getByRole("list", { name: "Texts that it wins over" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((one) => one.textContent),
+    ).toEqual([
+      '"mac", which belongs to Example Hardware. For this bank, only one payee can have it.',
+      '"mac a", which belongs to Example Hardware',
+      '"mac b", which belongs to Example Hardware',
+      '"mac c", which belongs to Example Hardware',
+      '"mac d", which belongs to Example Hardware',
+      "and 2 more texts",
+    ]);
+  });
+
   test("waits for a bank", async () => {
     await openForm("Add text to Example Pets");
     await userEvent.type(field("Text"), "pets");
@@ -658,5 +760,74 @@ test("open rows are asked for again after a payee was changed", async () => {
 
   await waitFor(() => {
     expect(reads()).toBe(2);
+  });
+});
+
+describe("the texts that a short start for one bank wins over", () => {
+  const MINE = {
+    match: "prefix",
+    text: "Mac",
+    institution: "Example Bank",
+  } as const;
+  const lost = (...aliases: Payee["aliases"]) =>
+    outrankedBy(MINE, "pets", [PETS, hardware(...aliases)]).map(
+      (one) => one.text,
+    );
+  const here = { institution: "example bank" };
+
+  test("begin with the same whole word and are for all banks", () => {
+    expect(
+      lost(
+        general("mac hardware"),
+        general("mac windsor", { match: "exact" }),
+        general("macys"),
+        general("mac's place"),
+        general("the mac"),
+        general("mac garden", { institution: "other bank" }),
+      ),
+    ).toEqual(["mac hardware", "mac windsor"]);
+  });
+
+  test("are kept by a longer text of the same payee for that bank", () => {
+    const text = general("mac hardware");
+    expect(lost(text, general("mac hardware", here))).toEqual([]);
+    expect(lost(text, general("mac hard", here))).toEqual([]);
+    expect(lost(text, general("mac hardware north", here))).toHaveLength(1);
+    // The whole name for this bank does not keep names that go on.
+    const whole = general("mac hardware", { ...here, match: "exact" });
+    expect(lost(text, whole)).toHaveLength(1);
+    expect(lost({ ...text, match: "exact" }, whole)).toEqual([]);
+    // For another bank, or shorter than the new one.
+    const other = general("mac hardware", { institution: "other bank" });
+    expect(lost(text, other)).toHaveLength(1);
+    const long = { ...MINE, text: "m a" };
+    const own = hardware(general("m a b"), general("m a", here));
+    expect(outrankedBy(long, "pets", [own])).toHaveLength(1);
+    expect(lost(general("mac a"), general("mac", here))).toHaveLength(1);
+  });
+
+  test("say whether both can be kept", () => {
+    const all = [hardware(general("mac"), general("mac", { match: "exact" }))];
+    expect(
+      outrankedBy(MINE, undefined, all).map((one) => one.canBeKept),
+    ).toEqual([false, true]);
+  });
+
+  test("are not those of the same payee or of one that is switched off", () => {
+    const other = hardware(general("mac hardware"));
+    expect(outrankedBy(MINE, "hardware", [other])).toEqual([]);
+    expect(outrankedBy(MINE, "pets", [{ ...other, is_active: false }])).toEqual(
+      [],
+    );
+  });
+
+  test("are none for a longer start, a whole name or all banks", () => {
+    const all = [hardware(general("mac hardware"))];
+    for (const change of [
+      { text: "mac h" },
+      { match: "exact" as const },
+      { institution: null },
+    ])
+      expect(outrankedBy({ ...MINE, ...change }, "pets", all)).toEqual([]);
   });
 });
