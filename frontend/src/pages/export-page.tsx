@@ -221,7 +221,7 @@ function Choices({
               onSave={() => {
                 // The shown check can still be the one for other choices.
                 if (wanted && !isPlaceholderData && !save.isPending)
-                  save.mutate({ wanted, revision: check.revision });
+                  save.mutate({ wanted, checked: check });
               }}
             />
           )}

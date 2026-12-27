@@ -552,7 +552,9 @@ describe("saving the file", () => {
     await userEvent.click(button());
 
     const file = await screen.findByText("example.qif");
-    expect(program.saves).toEqual([{ wanted: lastWanted(), revision: '"7"' }]);
+    expect(program.saves).toEqual([
+      { wanted: { ...lastWanted(), target_revision: null }, revision: '"7"' },
+    ]);
     expect(saved.map((one) => one.name)).toEqual(["example.qif"]);
     expect(await saved[0]?.content?.text()).toBe("EXAMPLE CONTENT");
     const answer = file.closest("[role=status]");
@@ -609,6 +611,48 @@ describe("saving the file", () => {
       expect(screen.queryByText(/Something has changed/)).toBe(null);
     },
   );
+
+  test("after a change of its profile in another tab, checks again with the new one", async () => {
+    await open({ target_revision: 1 });
+    program.onSave = () => refuse(412, "OLD_REVISION");
+    program.onExport = () => exportCheck({ target_revision: 2, entries: 5 });
+    program.targets = program.targets.map((one) => ({
+      ...one,
+      program: `New ${one.program}`,
+    }));
+    await userEvent.click(button());
+
+    await screen.findByText(/Something has changed/);
+    await waitFor(() => {
+      expect(region("What would be written")).toHaveTextContent("5 entries");
+    });
+    expect(
+      screen.getByRole("option", { name: "New Full Budget (QIF)" }),
+    ).toBeVisible();
+    expect(saved).toEqual([]);
+
+    program.onSave = () => exportedFile();
+    await userEvent.click(button());
+    await screen.findByText("example.qif");
+    expect(program.saves.map((one) => one.wanted.target_revision)).toEqual([
+      1, 2,
+    ]);
+  });
+
+  test("after its profile was switched off in another tab, asks for another one", async () => {
+    await open({ target_revision: 1 });
+    program.onSave = () => refuse(404, "NOT_FOUND");
+    program.targetsOff = ["full-qif"];
+    await userEvent.click(button());
+
+    expect(await screen.findByText(/was switched off/)).toBeVisible();
+    expect(screen.queryByRole("option", { name: /Full Budget/ })).toBe(null);
+    expect(
+      screen.getByText(/^Choose your budget program to see/),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save the file" })).toBe(null);
+    expect(saved).toEqual([]);
+  });
 
   test("says it if the program does not answer", async () => {
     await open();
@@ -884,6 +928,19 @@ describe("the links to the rows", () => {
         name: "Show the rows that need review (the first 200)",
       }),
     ).toBeVisible();
+  });
+});
+
+describe("own profiles", () => {
+  test("a budget program that is switched off cannot be chosen", async () => {
+    program.targetsOff = ["simple-csv"];
+    await open();
+    const names = within(
+      screen.getByRole("combobox", { name: "Budget program" }),
+    )
+      .getAllByRole("option")
+      .map((one) => one.textContent);
+    expect(names).toEqual(["Choose", "Full Budget (QIF)"]);
   });
 });
 

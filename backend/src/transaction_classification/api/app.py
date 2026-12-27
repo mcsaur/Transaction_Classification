@@ -28,8 +28,10 @@ from transaction_classification.api.preferences import preferences_routes
 from transaction_classification.api.review import review_routes
 from transaction_classification.api.revisions import revision_in
 from transaction_classification.api.session import session_routes
+from transaction_classification.api.targets import targets_routes
 from transaction_classification.application.categories import StarterCategory
 from transaction_classification.application.layouts import Layouts
+from transaction_classification.application.own_targets import Targets
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
 from transaction_classification.application.targets import TargetProfile
@@ -94,6 +96,7 @@ def create_api(
         redirect_slashes=False,
     )
     answer_errors(api)
+    all_targets = Targets(settings, targets)
     api.include_router(accounts_routes(settings))
     api.include_router(categories_routes(settings, session, starter))
     api.include_router(bank_categories_routes(settings, session))
@@ -104,7 +107,8 @@ def create_api(
     api.include_router(session_routes(session))
     api.include_router(history_routes(session))
     api.include_router(review_routes(session))
-    api.include_router(export_routes(session, targets))
+    api.include_router(targets_routes(all_targets))
+    api.include_router(export_routes(session, all_targets))
 
     @api.post("/quit", status_code=204)
     def quit_program(if_match: Annotated[str | None, Header()] = None) -> None:

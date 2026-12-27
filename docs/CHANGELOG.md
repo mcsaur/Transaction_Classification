@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+First part of M5-05: own target profiles are saved and used. There is no page for them yet; the preferred profile and that page follow in parts 2 and 3.
+
+- New: own target profiles in the settings, with two new tables and all their versions, and addresses to add, change and switch them off. The page Export lists those that are switched on.
+- New: the export is refused if its own profile was changed or switched off since the check, for example in another tab. The page then checks again. Other profiles and an open review are not affected.
+- New: in a CSV file with another separator than a comma, a formula after a comma inside a text is made safe too, and so is one in the name of a column.
+- An own profile cannot name tested versions. Its key and format never change, and its name is used once for each format.
+- Stricter: the name of a budget program in a profile cannot have an invisible character.
+- Corrected in Database Design and API Specification: target profiles are saved like bank layouts, in two tables without the shipped ones, and are changed with `PATCH`.
+- Decided (Export Design §2.3): how a copy says that its budget program skips known entries, and that a copy keeps its hints.
+
 Third part of M5-04, first half: the recorded import with invented files. The real import into a copy follows.
 
 - New: QIF files of the program were imported into Money Manager Ex 1.9.5, with the expected balances and nothing added twice. MMEX Integration §7 has the results, and what was not noted.

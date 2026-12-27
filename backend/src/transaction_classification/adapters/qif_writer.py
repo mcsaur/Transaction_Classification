@@ -28,7 +28,7 @@ class QifWriter:
                 lines += [*_fields(entry, options), _END]
         return "".join(f"{in_one_line(line)}\r\n" for line in lines).encode("utf-8")
 
-    def as_written(self, text: str) -> str:
+    def as_written(self, text: str, options: TargetOptions) -> str:
         """Return the text as it is in a line."""
         return in_one_line(text)
 

@@ -598,20 +598,18 @@ def test_every_open_row_is_in_exactly_one_part(
 def test_the_budget_programs_are_listed(page: TestClient) -> None:
     found = page.get("/api/v1/target-profiles").json()
     assert [one["key"] for one in found] == ["general-csv", "mmex-csv", "mmex-qif"]
+    definition = found[2].pop("definition")
     assert found[2] == {
         "key": "mmex-qif",
         "program": "Money Manager Ex",
         "format": "qif",
-        "tested_versions": ["1.9.5"],
-        "accounts_per_file": "many",
-        "capabilities": {
-            "categories": True,
-            "linked_transfers": "same_currency",
-            "duplicates": "by_number",
-            "account_names": "any_case_a_to_z",
-        },
-        "hints": SHIPPED["mmex-qif"].hints.model_dump(mode="json"),
+        "version": 1,
+        "is_builtin": True,
+        "is_active": True,
+        "revision": None,
     }
+    assert definition == SHIPPED["mmex-qif"].model_dump(mode="json")
+    assert definition["tested_versions"] == ["1.9.5"]
 
 
 @pytest.mark.parametrize(

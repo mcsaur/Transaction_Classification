@@ -73,6 +73,7 @@ Codes so far. An existing code never changes its meaning.
 | `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `TRANSFER_NOT_SETTLED`, `NOT_A_TRANSFER`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT`, `CHOICE_EXISTS`, `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING`, `PAYEE_NOT_RECOGNIZED` | 409 |
 | `EXPORT_STOPPED` | 409 |
 | `FILES_ARE_OPEN`, `HISTORY_ALREADY_OPEN`, `HISTORY_WITHOUT_LAYOUT` | 409 |
+| `TARGET_NAME_TAKEN`, `TARGET_KEY_TAKEN`, `BUILT_IN_TARGET` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
 | `FILE_TOO_LARGE`, `TOO_MANY_ROWS` | 413 |
@@ -258,9 +259,9 @@ Each of `others` has `row_id`, `account_id`, `date` and `original_text`. While `
 }
 ```
 
-This is the body of both addresses. Without `account_ids`, all accounts with open rows are meant. `target_profile` is the key of any installed profile; the first ones are `mmex-qif`, `mmex-csv` and `general-csv`. Undecided rows are never written. With `leave_out_undecided`, the export goes on without them (Export Design §2.2, OD-40). `POST /session/export` needs `If-Match` with the revision of the preview, so the file is always what the user has checked. Dates are optional and never reach before the changeover date. A profile that allows one account per file accepts one account. The answer of `POST /session/export` is the file with `Content-Disposition: attachment` and the headers `X-TC-Transactions` and `X-TC-Transfers` with the counts to compare after the import. The program keeps no copy. The same session can be exported again; the numbers stay the same.
+This is the body of both addresses. Without `account_ids`, all accounts with open rows are meant. `target_profile` is the key of any profile that is switched on; the first ones are `mmex-qif`, `mmex-csv` and `general-csv`. Undecided rows are never written. With `leave_out_undecided`, the export goes on without them (Export Design §2.2, OD-40). `POST /session/export` needs `If-Match` with the revision of the preview, and in the body the `target_revision` of the preview, so the file is always what the user has checked. Dates are optional and never reach before the changeover date. A profile that allows one account per file accepts one account. The answer of `POST /session/export` is the file with `Content-Disposition: attachment` and the headers `X-TC-Transactions` and `X-TC-Transfers` with the counts to compare after the import. The program keeps no copy. The same session can be exported again; the numbers stay the same.
 
-**The preview** (M5-02) needs no `If-Match`. Its answer has the `revision` that was checked. An unknown program or account is refused with `404`.
+**The preview** (M5-02) needs no `If-Match`. Its answer has the `revision` that was checked, and the `target_revision` of an own profile, which is `null` for one that comes with the program. An unknown program or account is refused with `404`.
 
 | Field | Meaning |
 |---|---|
@@ -290,7 +291,7 @@ Lists of rows have the number of `rows` and the first 200 `row_ids`, as many as 
 | Answer | When |
 |---|---|
 | `200` | The file, as `application/octet-stream`. Its name has the key of the profile, the reference key of the account if only one is chosen, and the days: `mmex-csv_example-main_2026-10-01_2026-10-31.csv`. Without a chosen day, it is the first or last day of an entry |
-| `412` `OLD_REVISION` | Something has changed since the preview, also a name in the settings. The page loads the preview again and never exports by itself |
+| `412` `OLD_REVISION` | Something has changed since the preview, also a name in the settings or the chosen target profile. A change of another profile does not matter. If the chosen one was switched off, the answer is `404`. The page loads the preview again and never exports by itself |
 | `409` `EXPORT_STOPPED` | Something stops the export. `row_ids` names the rows that are the reason, at most 200, if it is about certain rows |
 
 ### 3.3 Learning from an existing budget
@@ -320,7 +321,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | `/accounts/{id}/try-bank` | POST | Says what another bank name means for the texts of the old bank. Saves nothing (§4.1) |
 | `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program, and those of the other kind |
 | `/history-layouts`, `/history-layouts/{key}` | GET, POST, PATCH | The same for exports of budget programs (Import Profiles §7.1) |
-| `/target-profiles` | GET, POST | `GET` lists the profiles that come with the program (M5-02), with their `hints`. `POST` follows in M5-05: a change creates a new version; built-in ones are copied first |
+| `/target-profiles`, `/target-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_TARGET`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key and the format never change. `definition` is empty in the answer if a saved one breaks a newer rule. An own profile with `tested_versions` is refused (Export Design §2.3) |
 | `/categories`, `/categories/{id}` | GET, POST, PATCH, DELETE | Rules in §4.3. `POST /categories/{id}/merge` gives everything that uses the category another one, and deletes it |
 | `/starter-categories` | GET, POST | The list that comes with the program. `POST` saves it, only if there are no categories (`CATEGORIES_EXIST`) |
 | `/payees`, `/payees/{id}` | GET, POST, PATCH, DELETE | Rules in §4.2. Each payee has its texts in `aliases`; `POST` can save them together with the payee, all or nothing |
@@ -333,7 +334,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5-05. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
-After a change that can affect open rows, the session gets a new revision. See "State and revision" in §3.
+After a change that can affect open rows, the session gets a new revision. A target profile cannot affect a row, so only the export checks its revision (§3.2). See "State and revision" in §3.
 
 ### 4.1 Accounts
 

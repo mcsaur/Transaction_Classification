@@ -792,11 +792,29 @@ export interface paths {
          */
         get: operations["list_target_profiles"];
         put?: never;
-        post?: never;
+        /** Add Target Profile */
+        post: operations["add_target_profile"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/target-profiles/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Target Profile */
+        patch: operations["change_target_profile"];
         trace?: never;
     };
     "/session/export-preview": {
@@ -1219,6 +1237,18 @@ export interface components {
          */
         CategoryReason: "payee_default" | "one_possible" | "bank_category" | "same_purchase" | "purchase_choice" | "own_transfer" | "several_purchases" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
         /**
+         * CategoryStyle
+         * @description How the two levels of a category are written, for example Food:Groceries.
+         */
+        CategoryStyle: {
+            /** Separator */
+            separator: string;
+            /** Replace */
+            replace?: {
+                [key: string]: string;
+            };
+        };
+        /**
          * CategoryToAdd
          * @description A new category. Either a kind, or the parent, which has a kind already.
          */
@@ -1402,6 +1432,12 @@ export interface components {
             bank_category?: components["schemas"]["CategoryColumn"] | null;
             status?: components["schemas"]["StatusColumn"] | null;
         };
+        /**
+         * Content
+         * @description What a column of a CSV file can contain. A code never changes its meaning.
+         * @enum {string}
+         */
+        Content: "date" | "account" | "payee" | "amount" | "money_out" | "money_in" | "currency" | "category" | "number" | "note";
         /**
          * CopiesAnswer
          * @description The copies of the settings from before upgrades. Deleted names can still be in them.
@@ -1588,6 +1624,8 @@ export interface components {
         ExportAnswer: {
             /** Revision */
             revision: number;
+            /** Target Revision */
+            target_revision: number | null;
             /** Stopped By */
             stopped_by: components["schemas"]["StopReason"][];
             /** Entries */
@@ -1642,6 +1680,27 @@ export interface components {
              * @default false
              */
             leave_out_undecided: boolean;
+        };
+        /**
+         * ExportToWrite
+         * @description The same, with the version of the target profile that was checked.
+         */
+        ExportToWrite: {
+            /** Target Profile */
+            target_profile: string;
+            /** Account Ids */
+            account_ids?: string[] | null;
+            /** From Date */
+            from_date?: string | null;
+            /** To Date */
+            to_date?: string | null;
+            /**
+             * Leave Out Undecided
+             * @default false
+             */
+            leave_out_undecided: boolean;
+            /** Target Revision */
+            target_revision?: number | null;
         };
         /**
          * ExportTotals
@@ -3405,16 +3464,102 @@ export interface components {
             key: string;
             /** Program */
             program: string;
-            format: components["schemas"]["FileFormat"];
-            /** Tested Versions */
-            tested_versions: string[];
+            /** Format */
+            format: string;
+            /** Version */
+            version: number;
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /** Revision */
+            revision: number | null;
+            definition: components["schemas"]["TargetProfile"] | null;
+        };
+        /**
+         * TargetChange
+         * @description A new version, or the switch. Whatever is left out stays as it is.
+         */
+        TargetChange: {
+            definition?: components["schemas"]["TargetProfile"] | null;
+            /** Is Active */
+            is_active?: boolean | null;
+        };
+        /**
+         * TargetColumn
+         * @description A column of a CSV file, with its name in the first row.
+         */
+        TargetColumn: {
+            /** Name */
+            name: string;
+            content: components["schemas"]["Content"];
+        };
+        /**
+         * TargetOptions
+         * @description How the file is written.
+         */
+        TargetOptions: {
+            date_format: components["schemas"]["DateFormat"];
             /**
              * Accounts Per File
              * @enum {string}
              */
             accounts_per_file: "one" | "many";
+            /**
+             * Money Out
+             * @default negative
+             * @enum {string}
+             */
+            money_out: "negative" | "positive";
+            /**
+             * Decimal Character
+             * @default .
+             * @enum {string}
+             */
+            decimal_character: "." | ",";
+            category_style?: components["schemas"]["CategoryStyle"] | null;
+            /** Note */
+            note?: "original_text" | null;
+            /** Account Currency */
+            account_currency?: "in_description" | null;
+            /** Delimiter */
+            delimiter?: ("," | ";" | "\t" | "|") | null;
+            /** Columns */
+            columns?: components["schemas"]["TargetColumn"][] | null;
+        };
+        /**
+         * TargetProfile
+         * @description What one budget program expects of a file, and what it does with it.
+         */
+        TargetProfile: {
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Key */
+            key: string;
+            /** Program */
+            program: string;
+            /** Tested Versions */
+            tested_versions: string[];
+            format: components["schemas"]["FileFormat"];
+            options: components["schemas"]["TargetOptions"];
             capabilities: components["schemas"]["Capabilities"];
+            /**
+             * @default {
+             *       "import_steps": [],
+             *       "import_notes": []
+             *     }
+             */
             hints: components["schemas"]["Hints"];
+        };
+        /**
+         * TargetToAdd
+         * @description A new target profile of the user. It cannot name tested versions.
+         */
+        TargetToAdd: {
+            definition: components["schemas"]["TargetProfile"];
         };
         /**
          * TextCleanupEntry
@@ -3769,7 +3914,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "TRANSFER_NOT_SETTLED" | "NOT_A_TRANSFER" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "EXPORT_STOPPED" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "TRANSFER_NOT_SETTLED" | "NOT_A_TRANSFER" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "TARGET_NAME_TAKEN" | "TARGET_KEY_TAKEN" | "BUILT_IN_TARGET" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "EXPORT_STOPPED" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -6388,6 +6533,94 @@ export interface operations {
             };
         };
     };
+    add_target_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_target_profile: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     preview_export: {
         parameters: {
             query?: never;
@@ -6441,7 +6674,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExportToCheck"];
+                "application/json": components["schemas"]["ExportToWrite"];
             };
         };
         responses: {

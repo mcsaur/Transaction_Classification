@@ -28,9 +28,9 @@ class CsvWriter:
             writer.writerow(cells[one.content] for one in options.columns)
         return file.getvalue().encode("utf-8")
 
-    def as_written(self, text: str) -> str:
+    def as_written(self, text: str, options: TargetOptions) -> str:
         """Return the text as every text column has it."""
-        return without_formula(text)
+        return without_formula(text, options.delimiter or ",")
 
     def can_link_to(self, account: str) -> bool:
         """Say no: a CSV file has no linked transfers."""
@@ -41,6 +41,9 @@ def _cells(entry: FileEntry, options: TargetOptions) -> dict[Content, str]:
     def amount(value: Decimal) -> str:
         return write_amount(value, options.decimal_character)
 
+    def text(value: str) -> str:
+        return without_formula(value, options.delimiter or ",")
+
     is_out = entry.amount < 0
     return {
         Content.DATE: write_date(entry.date, options.date_format),
@@ -48,10 +51,10 @@ def _cells(entry: FileEntry, options: TargetOptions) -> dict[Content, str]:
         Content.AMOUNT: amount(-entry.amount if options.money_out == "positive" else entry.amount),
         Content.MONEY_OUT: amount(-entry.amount) if is_out else "",
         Content.MONEY_IN: "" if is_out else amount(entry.amount),
-        Content.ACCOUNT: without_formula(entry.account),
-        Content.PAYEE: without_formula(entry.payee),
-        Content.CURRENCY: without_formula(entry.currency_code),
-        Content.CATEGORY: without_formula(entry.category or ""),
-        Content.NUMBER: without_formula(entry.number),
-        Content.NOTE: without_formula(entry.note or ""),
+        Content.ACCOUNT: text(entry.account),
+        Content.PAYEE: text(entry.payee),
+        Content.CURRENCY: text(entry.currency_code),
+        Content.CATEGORY: text(entry.category or ""),
+        Content.NUMBER: text(entry.number),
+        Content.NOTE: text(entry.note or ""),
     }

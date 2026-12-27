@@ -55,6 +55,11 @@ from transaction_classification.application.history_proposals import (
     WrongProposalError,
 )
 from transaction_classification.application.layouts import BuiltInLayoutError, KeyChangedError
+from transaction_classification.application.own_targets import (
+    BuiltInTargetError,
+    FixedInTargetError,
+    NotTestedError,
+)
 from transaction_classification.application.payee_defaults import (
     PayeeDefaultExistsError,
     PayeeDefaultNotFoundError,
@@ -86,8 +91,10 @@ from transaction_classification.application.settings import (
     NameTakenError,
     OldRevisionError,
     ReferenceKeyTakenError,
+    TargetKeyTakenError,
+    TargetNameTakenError,
+    TargetNotFoundError,
 )
-from transaction_classification.application.targets import TargetNotFoundError
 from transaction_classification.application.transfers import (
     NotATransferError,
     TransferNotSettledError,
@@ -139,6 +146,9 @@ class Code(StrEnum):
     LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
     BUILT_IN_LAYOUT = "BUILT_IN_LAYOUT"
+    TARGET_NAME_TAKEN = "TARGET_NAME_TAKEN"
+    TARGET_KEY_TAKEN = "TARGET_KEY_TAKEN"
+    BUILT_IN_TARGET = "BUILT_IN_TARGET"
     LAYOUT_ALREADY_CHOSEN = "LAYOUT_ALREADY_CHOSEN"
     LAYOUT_DOES_NOT_FIT = "LAYOUT_DOES_NOT_FIT"
     FILES_ARE_OPEN = "FILES_ARE_OPEN"
@@ -330,6 +340,31 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         "A layout that comes with the program cannot be changed, only copied.",
     ),
     KeyChangedError: (422, Code.INVALID_INPUT, "The key of a layout never changes."),
+    TargetNameTakenError: (
+        409,
+        Code.TARGET_NAME_TAKEN,
+        "Another budget program with this format has this name already.",
+    ),
+    TargetKeyTakenError: (
+        409,
+        Code.TARGET_KEY_TAKEN,
+        "Another budget program has this key already.",
+    ),
+    BuiltInTargetError: (
+        409,
+        Code.BUILT_IN_TARGET,
+        "This comes with the program. It cannot be changed, only copied.",
+    ),
+    FixedInTargetError: (
+        422,
+        Code.INVALID_INPUT,
+        "The key and the format of a budget program never change.",
+    ),
+    NotTestedError: (
+        422,
+        Code.INVALID_INPUT,
+        "Only what comes with the program can name tested versions.",
+    ),
     LayoutAlreadyChosenError: (
         409,
         Code.LAYOUT_ALREADY_CHOSEN,

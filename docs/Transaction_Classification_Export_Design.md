@@ -23,7 +23,7 @@ So a new program usually needs a new profile, not new code. A new format needs o
 
 ## 2. Target profiles
 
-A target profile is checked data, like a bank layout. The shipped ones live in `packs/target-profiles/`. Example:
+A target profile is checked data, like a bank layout. The shipped ones live in `packs/target-profiles/`, those of the user in the settings (§2.3). Example:
 
 ```json
 {
@@ -71,7 +71,7 @@ Users can copy a profile and change it (M5-05) on a screen like the mapping scre
 | `category_style` | Needed if the program reads categories. `separator` stands between the two levels, in QIF always a colon. `replace` names single characters and what is written instead, never a colon, a square bracket or the separator |
 | `note` | `original_text`, or left out |
 | `account_currency` | Only for QIF. `in_description` writes the currency into the description of the account, for example `D[USD]`. Left out: the file does not say it |
-| `delimiter`, `columns` | Only for CSV. Each column has a `name` for the first row and a `content`: `date`, `account`, `payee`, `amount` or `money_out` and `money_in`, `currency`, `category`, `number`, `note`. Each is used at most once, and a name that could run as a formula is refused |
+| `delimiter`, `columns` | Only for CSV. Each column has a `name` for the first row and a `content`: `date`, `account`, `payee`, `amount` or `money_out` and `money_in`, `currency`, `category`, `number`, `note`. Each is used at most once, and a name that could run as a formula is refused, also after a comma if the file has another separator |
 
 A profile can also have `hints`, sentences that the page shows as they are. `without_category` says what the program does with an entry that has no category. `saved_file` says what helps with the file after it is saved. `import_steps` says what to do in the budget program, in this order, and `import_notes` what can surprise the user there; each has at most 10 sentences. They are in the profile and not in a separate text file, so that everything about a program is in one place (owner, 2026-12-26). So the program itself names no budget program. A hint has at most 300 characters and is shown as plain text: no HTML and no links that can be clicked. A profile with a line break, an invisible character or another space than the normal one in a hint is refused (owner, 2026-12-26). For a profile that did not come with the program, the page will say where the hint comes from, for example "Note from this profile: …" (M5-05).
 
@@ -105,9 +105,20 @@ Before a file is written, the user chooses the program, the accounts and the dat
 - **"Export without these rows" counts only for the rows that the user saw.** If other rows are undecided later, the user is asked again.
 - **Every account, payee and category that is written differently** (M5-03) is named by the export check, because the budget program could create a second one. This is about characters that the profile replaces, and about names that could run as a formula. Only names in this file count. It does not stop the export. For categories, the page shows one line for each one to rename, with the number of categories below it.
 - **A profile without a tested version** is shown as "not tested yet".
-- **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again. It never saves by itself.
+- **The file is what was checked.** If something has changed since, the export is refused, and the page shows the check again. It never saves by itself. A change of the chosen target profile counts too, also switching it off, because the file would be another one. A change of another profile does not, and an open review is not affected, because a profile cannot change a row (owner, 2026-12-26).
 - **After saving,** the page names the file and the number of entries and linked transfers to compare after the import, and asks the user to delete the file afterwards. For QIF it says before saving that the accounts have to exist in the budget program, because new ones would be added as bank accounts. Below the message, it shows the `import_steps` and `import_notes` of the profile (M5-04).
 - **Accounts are compared with the open export** of the budget program (§6), if there is one and the file names its accounts. Whether capitals count is said by `account_names` in the profile. The page names each account that is not there, and the similar name if only case or spaces are different. It also says what was compared, with the name of that export's layout, because it can come from another program. It only warns, because an account without entries can be missing in that export (owner, 2026-12-26).
+
+### 2.3 Own profiles
+
+Approved by the owner on 2026-12-26 (M5-05). Saving and using them is done (part 1). The preferred profile (part 2) and the page to copy and change them (part 3) follow.
+
+- **A shipped profile is copied, never changed.** A change of an own one is a new version, and saved versions stay as they are. A profile is switched off, never deleted. One that is switched off, or that breaks a rule of a newer program, is listed but not used.
+- **The key and the format never change,** and a key is used once. A name is used once for each format, compared without case and extra spaces, also with the shipped ones. A name with an invisible character is refused, because two names could look the same.
+- **An own profile is never called tested.** It names no `tested_versions`, and the program refuses any. Even a small change can break an import.
+- **"Skips what it already has" stays a careful choice** (part 3). A profile says this with `duplicates`: `by_number` means that the budget program skips entries with a known transaction number. A copy keeps the value of its original, because the format is the same: a copy of `mmex-qif` starts with `by_number`, and a copy of either CSV profile with `none`. The field explains: "Only choose this if you have tested it. Otherwise a second import of the same days creates everything twice."
+- **A copy keeps the hints, and the user can change them** (part 3). They can become wrong if the columns change, so the page then asks to check them.
+- **The preview uses invented entries** (part 3), and the preferred profile is remembered only if the user ticks it on the page Export (part 2).
 
 ## 3. Transaction numbers
 
@@ -342,7 +353,7 @@ Approved by the owner on 2026-12-25 (M5-03).
 
 - **UTF-8 without a mark (BOM) at the start,** because some programs take the mark for a part of the first column name. Lines end with CR and LF.
 - **Every text is one line.** A tab, a line break or another control character becomes a space. So no text can end an entry in QIF or start a new field.
-- **No text in a CSV file can run as a formula** in a spreadsheet. A text that starts with `=`, `+`, `-` or `@`, or with the wide form of these signs, gets an apostrophe in front, also after spaces and invisible characters. The same goes for such a sign after a semicolon, a tab or a `|` inside a text, because some spreadsheets split a line there although the file has commas. This is for every text column, and only in the file: the original text and the transaction number stay as they are. Amounts and dates are written by the program and stay as they are.
+- **No text in a CSV file can run as a formula** in a spreadsheet. A text that starts with `=`, `+`, `-` or `@`, or with the wide form of these signs, gets an apostrophe in front, also after spaces and invisible characters. The same goes for such a sign after a semicolon, a tab or a `|` inside a text, because some spreadsheets split a line there although the file has commas. In a file with another separator, a comma counts too (M5-05). In a file with commas it is no danger, because the text is in quotation marks there. This is for every text column, and only in the file: the original text and the transaction number stay as they are. Amounts and dates are written by the program and stay as they are.
 - **Amounts are exact.** Zero has no sign.
 - **QIF:** a section for each account. A linked transfer is one entry in the account that the money leaves, with the other account in square brackets instead of a category. A category or other account with a square bracket in its name is refused.
 

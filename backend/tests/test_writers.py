@@ -145,6 +145,40 @@ def test_a_split_line_contains_no_formula() -> None:
         assert not [one for one in row_found if one.strip().startswith(SIGNS)]
 
 
+@pytest.mark.parametrize("delimiter", [";", "\t", "|"])
+@pytest.mark.parametrize("between", ["", " ", "\u00a0\u200b", '"', "\n"])
+@pytest.mark.parametrize("sign", SIGNS)
+def test_a_comma_is_a_separator_too_in_a_file_with_another_one(
+    sign: str, between: str, delimiter: str
+) -> None:
+    """A spreadsheet that is set to commas would split the line there."""
+    text = f"A,{between}{sign}1+1"
+    assert without_formula(text, delimiter) == f"{in_one_line(f'A,{between}')}'{sign}1+1"
+    assert without_formula(text) == in_one_line(text)  # in quotation marks there
+
+
+@pytest.mark.parametrize("delimiter", [",", ";", "\t", "|"])
+def test_no_cell_is_a_formula_however_the_line_is_split(delimiter: str) -> None:
+    bad = 'A,=1+1;@2|+3\t-4,"=5'
+    target = TargetProfile.model_validate(changed(SECOND, options={"delimiter": delimiter})).options
+    names = ("account", "payee", "category")
+
+    line = as_csv(target, entry(**dict.fromkeys(names, bad))).splitlines()[1]
+
+    for separator in (",", ";", "|", "\t"):
+        (row_found,) = csv.reader([line], delimiter=separator)
+        assert not [one for one in row_found if one.strip().startswith(SIGNS)]
+
+
+@pytest.mark.parametrize("delimiter", [",", ";"])
+def test_the_check_shows_a_name_as_the_file_has_it(delimiter: str) -> None:
+    options = GENERAL.model_copy(update={"delimiter": delimiter})
+    line = as_csv(options, entry(payee="Shop,=1"))
+    (found,) = csv.DictReader(io.StringIO(line), delimiter=delimiter)
+    assert found["Payee"] == CsvWriter().as_written("Shop,=1", options)
+    assert (found["Payee"] == "Shop,=1") is (delimiter == ",")
+
+
 @pytest.mark.parametrize(
     "text",
     [

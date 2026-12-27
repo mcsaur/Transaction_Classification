@@ -15,9 +15,9 @@ from transaction_classification.application.export_file import (
 from transaction_classification.application.history import account_key
 from transaction_classification.application.targets import (
     AccountNames,
-    CategoryStyle,
     Content,
     FileFormat,
+    TargetOptions,
     TargetProfile,
 )
 from transaction_classification.core.cleanup import simple_text
@@ -111,9 +111,11 @@ def check_names(
 
     budget is the open export of the budget program, if there is one.
     """
-    in_file = _Categories(entries, categories, target.options.category_style, writer)
+    options = target.options
+    in_file = _Categories(entries, categories, options, writer)
     names = {
-        (kind, name): writer.as_written(name) for kind, name in _names(entries, accounts, target)
+        (kind, name): writer.as_written(name, options)
+        for kind, name in _names(entries, accounts, target)
     }
     found = [ChangedName(kind, name, new) for (kind, name), new in names.items() if new != name]
     order = list(NameKind)
@@ -121,7 +123,7 @@ def check_names(
         (*found, *in_file.changed()),
         key=lambda one: (order.index(one.kind), simple_text(one.name)),
     )
-    has_notes = target.options.note is not None
+    has_notes = options.note is not None
     to_them = [
         one
         for one in entries
@@ -130,7 +132,7 @@ def check_names(
     return NameCheck(
         changed=tuple(changed),
         changed_notes=sum(
-            has_notes and writer.as_written(one.original_text) != one.original_text
+            has_notes and writer.as_written(one.original_text, options) != one.original_text
             for one in entries
         ),
         same_categories=in_file.same(),
@@ -141,7 +143,10 @@ def check_names(
             MissingAccounts(
                 budget.layout_name,
                 _not_in_budget(
-                    {writer.as_written(accounts[one_id]) for one_id in _account_ids(entries)},
+                    {
+                        writer.as_written(accounts[one_id], options)
+                        for one_id in _account_ids(entries)
+                    },
                     budget.accounts,
                     target.capabilities.account_names,
                 ),
@@ -171,7 +176,7 @@ def _same_accounts(
         return ()
     groups: defaultdict[str, list[str]] = defaultdict(list)
     for one_id in sorted(set(_account_ids(entries)), key=lambda one_id: accounts[one_id]):
-        written = writer.as_written(accounts[one_id])
+        written = writer.as_written(accounts[one_id], target.options)
         groups[_as_program_sees(written, target.capabilities.account_names)].append(one_id)
     return tuple(tuple(ids) for ids in groups.values() if len(ids) > 1)
 
@@ -212,9 +217,10 @@ class _Categories:
         self,
         entries: Iterable[Entry],
         categories: Mapping[str, Category],
-        style: CategoryStyle | None,
+        options: TargetOptions,
         writer: FileWriter,
     ) -> None:
+        style = options.category_style
         self._categories = categories
         self._separator = style.separator if style else ""
         # The rows of each one, with those of the categories below it.
@@ -237,7 +243,9 @@ class _Categories:
         for one_id in self._rows:
             category = categories[one_id]
             self._original[one_id] = category_text(category, categories, plain)
-            self._written[one_id] = writer.as_written(category_text(category, categories, style))
+            self._written[one_id] = writer.as_written(
+                category_text(category, categories, style), options
+            )
 
     def changed(self) -> Iterable[ChangedName]:
         """Return the categories to rename. Others change only because of the one above."""
