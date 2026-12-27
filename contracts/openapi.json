@@ -4827,6 +4827,30 @@
         "title": "ChoiceToRemember",
         "description": "Save the correction as an \"always\" choice for the payee, in the same step."
       },
+      "CityEntry": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Position"
+          },
+          "length": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Length"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "position",
+          "length"
+        ],
+        "title": "CityEntry",
+        "description": "Where the city of the store is, counted from 1. A phone number can be there instead."
+      },
       "ColorMode": {
         "type": "string",
         "enum": [
@@ -6023,6 +6047,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MarkerEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CityEntry"
               },
               {
                 "type": "null"
@@ -7689,7 +7723,7 @@
             "type": "array",
             "title": "Institutions"
           },
-          "bank_payee": {
+          "suggested_payee": {
             "anyOf": [
               {
                 "type": "string"
@@ -7698,7 +7732,7 @@
                 "type": "null"
               }
             ],
-            "title": "Bank Payee"
+            "title": "Suggested Payee"
           },
           "possible_transfers": {
             "type": "integer",
@@ -7724,7 +7758,7 @@
           "name",
           "rows",
           "institutions",
-          "bank_payee",
+          "suggested_payee",
           "possible_transfers",
           "ask_each_time",
           "suggested_kind"
@@ -9166,6 +9200,17 @@
             ],
             "title": "Bank Payee"
           },
+          "suggested_payee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Payee"
+          },
           "bank_category": {
             "anyOf": [
               {
@@ -9330,6 +9375,7 @@
           "file_id",
           "account_id",
           "bank_payee",
+          "suggested_payee",
           "bank_category",
           "state",
           "category",

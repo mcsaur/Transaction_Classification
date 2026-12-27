@@ -211,6 +211,13 @@ class MarkerEntry(Strict):
     text: BankWords
 
 
+class CityEntry(Strict):
+    """Where the city of the store is, counted from 1. A phone number can be there instead."""
+
+    position: Annotated[int, Field(ge=1, le=2000)]
+    length: Annotated[int, Field(ge=1, le=100)]
+
+
 class FixedPositionsEntry(Strict):
     """Rows with a fixed place for each part. The name of the payee is the first part."""
 
@@ -218,6 +225,8 @@ class FixedPositionsEntry(Strict):
     length: Annotated[int | None, Field(ge=1, le=2000)] = None
     capitals_at_end: Annotated[int | None, Field(ge=1, le=10)] = None
     marker: MarkerEntry | None = None
+    # Removed from the end of the bank's own name for the payee.
+    city: CityEntry | None = None
 
     @model_validator(mode="after")
     def _says_which_rows(self) -> Self:
@@ -228,6 +237,11 @@ class FixedPositionsEntry(Strict):
             raise ValueError("the name is as long as the whole text")
         if self.marker is not None and self.marker.position <= self.name_length:
             raise ValueError("the marker is inside the name")
+        if self.city is not None:
+            if self.city.position <= self.name_length:
+                raise ValueError("the city is inside the name")
+            if self.length is not None and self.city.position + self.city.length > self.length + 1:
+                raise ValueError("the city is longer than the text")
         return self
 
 
@@ -336,6 +350,8 @@ class ImportProfile(FileLayout):
                     one.capitals_at_end,
                     one.marker.text if one.marker else None,
                     one.marker.position if one.marker else 1,
+                    one.city.position if one.city else None,
+                    one.city.length if one.city else 0,
                 )
                 for one in given.fixed_positions
             ),

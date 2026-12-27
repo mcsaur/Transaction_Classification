@@ -177,6 +177,8 @@ class RowAnswer(TransactionAnswer):
     file_id: str
     account_id: str
     bank_payee: str | None
+    # The same without the city, as a name for a new payee. null for people.
+    suggested_payee: str | None
     bank_category: str | None
     state: RowState
     category: RowCategoryAnswer
@@ -530,6 +532,7 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         file_id=row.file_id,
         account_id=row.account_id,
         bank_payee=transaction.bank_payee,
+        suggested_payee=transaction.suggested_payee,
         bank_category=transaction.bank_category,
         state=row.state,
         category=_row_category(review, row.category),

@@ -181,7 +181,7 @@ def test_a_name_comes_with_its_banks_and_possible_transfers(page: TestClient) ->
         "name": "example store",
         "rows": 4,
         "institutions": [None, "Another Bank", "Example Bank"],
-        "bank_payee": None,
+        "suggested_payee": None,
         "possible_transfers": 0,
         "ask_each_time": False,
         "suggested_kind": None,
@@ -213,7 +213,7 @@ def test_the_name_that_a_bank_gives_most_often_is_suggested(page: TestClient) ->
     rows = [(name, own, "Food") for name, names in given.items() for own in names]
     open_described(page, rows, add_account(page))
 
-    names = {one["name"]: one["bank_payee"] for one in page.get(NAMES).json()["names"]}
+    names = {one["name"]: one["suggested_payee"] for one in page.get(NAMES).json()["names"]}
 
     assert names == {"example a": "The usual", "example b": "First", "example c": None}
 
@@ -232,6 +232,29 @@ def test_a_name_says_if_the_layout_suggests_to_ask(page: TestClient) -> None:
         "deposit@mobile": (True, None),
         "sam sample": (True, "person"),
         "example store": (False, None),
+    }
+
+
+def test_the_suggested_name_has_no_city_and_is_never_for_people(page: TestClient) -> None:
+    card = "EXAMPLE BAKERY           SAMPLEVILLE  ON"
+    rows = [
+        (card, "Example Bakery Sampleville", "Food"),
+        ("Zelle: SAM SAMPLE", "Sam Sample", ""),
+        ("OTHER STORE", "", "Food"),
+    ]
+    open_described(page, rows, add_account(page))
+
+    found = page.post("/api/v1/session/rows", json={}).json()["rows"]
+    assert {one["cleaned_text"]: (one["bank_payee"], one["suggested_payee"]) for one in found} == {
+        "example bakery": ("Example Bakery Sampleville", "Example Bakery"),
+        "sam sample": ("Sam Sample", None),
+        "other store": (None, None),
+    }
+    names = page.get(NAMES).json()["names"]
+    assert {one["name"]: one["suggested_payee"] for one in names} == {
+        "example bakery": "Example Bakery",
+        "sam sample": None,
+        "other store": None,
     }
 
 
@@ -254,7 +277,7 @@ def test_cash_rows_with_the_same_text_do_not_describe_a_name(page: TestClient) -
             "name": "example place",
             "rows": 1,
             "institutions": ["Another Bank"],
-            "bank_payee": "Store",
+            "suggested_payee": "Store",
             "possible_transfers": 0,
             "ask_each_time": False,
             "suggested_kind": None,

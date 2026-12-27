@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 
 import { TransferSide } from "@/components/transfer-side";
 import { Button } from "@/components/ui/button";
-import type { Account, ReviewRow, TransferToSettle } from "@/lib/api";
+import type { Account, Payee, ReviewRow, TransferToSettle } from "@/lib/api";
 import {
   ACTION_NAMES,
   canBeCorrected,
@@ -26,7 +26,7 @@ import {
   type RowAction,
   type RowState,
 } from "@/lib/review";
-import { typeOf } from "@/lib/correction";
+import { newNameOf, suggestedPayee, typeOf } from "@/lib/correction";
 import { describePayee } from "@/lib/row-payees";
 import { TYPE_NAMES, whyOtherType, whyThisType } from "@/lib/transaction-types";
 import { cn } from "@/lib/utils";
@@ -171,6 +171,7 @@ export function ReviewEntry({
 interface ReviewRowItemProps {
   row: ReviewRow;
   accounts: Account[];
+  payees: Payee[];
   nameOf: (accountId: string) => string;
   onSettle: (settling: TransferToSettle) => void;
   isSelected: boolean;
@@ -178,17 +179,28 @@ interface ReviewRowItemProps {
   isBusy: boolean;
   onDecide: (action: RowAction) => void;
   onCorrect: () => void;
+  /** Opens the same form for a new payee. */
+  onAddPayee: () => void;
 }
 
 /** One transaction: what the bank wrote, what the program makes of it and why. */
 export function ReviewRowItem({
   row,
   accounts,
+  payees,
   nameOf,
   onSettle,
+  onAddPayee,
   ...entry
 }: ReviewRowItemProps) {
   const isOther = !row.decision && isOtherType(row);
+  const saved = suggestedPayee([row], payees);
+  const isOffered =
+    canBeCorrected(row) &&
+    row.payee?.reason === "no_match" &&
+    !row.decision &&
+    row.type !== "transfer_candidate"; // it may need no payee
+  const offer = saved ? `Use ${saved.name}` : `Add ${newNameOf([row])}`;
   return (
     <ReviewEntry
       {...entry}
@@ -202,6 +214,21 @@ export function ReviewRowItem({
             `. The bank's category: ${row.bank_category}`}
         </p>
       }
+      buttons={
+        isOffered && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-auto min-h-9 max-w-full py-1 text-left break-words whitespace-normal"
+            aria-label={`${offer}: ${row.original_text}`}
+            disabled={entry.isBusy}
+            focusableWhenDisabled
+            onClick={onAddPayee}
+          >
+            {offer}
+          </Button>
+        )
+      }
     >
       <ul className="flex flex-col gap-1">
         <li>
@@ -212,7 +239,7 @@ export function ReviewRowItem({
           </span>{" "}
           {whyType(row, isOther)}
         </li>
-        <li>{describePayeeOf(row)}</li>
+        <li>{describePayeeOf(row, saved)}</li>
         <li>{describeCategory(row)}</li>
       </ul>
       <TransferSide
@@ -227,11 +254,20 @@ export function ReviewRowItem({
 }
 
 /** Says which payee a row has or could have, and why. */
-export function describePayeeOf(row: ReviewRow): string {
-  const { decision, payee } = row;
+export function describePayeeOf(
+  row: ReviewRow,
+  /** The saved payee that has the name of the row, although no text fits. */
+  saved: Payee | null = null,
+): string {
+  const { decision, payee, suggested_payee: called } = row;
   const asked = row.asks_each_time
     ? " You are asked about this payee each time."
     : "";
+  if (!decision && payee?.reason === "no_match") {
+    const ofBank = called === null ? "" : ` The bank calls it ${called}.`;
+    const known = saved ? ` Your payee ${saved.name} has this name.` : "";
+    return `${describePayee(payee)}${ofBank}${known}${asked}`;
+  }
   if (!decision) return `${payee ? describePayee(payee) : ""}${asked}`;
   if (!decision.payee)
     return "No payee: a transfer between your accounts needs none.";

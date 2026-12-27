@@ -343,7 +343,7 @@ describe("decisions", () => {
   test("an incomplete row cannot be confirmed, but left out or marked", async () => {
     const program = programWith(incompleteRow("1"));
     openPage(program, "#/review");
-    await screen.findByText("No payee yet.");
+    await screen.findByText("No payee yet. The bank calls it Bank's Store.");
     expect(screen.queryByRole("button", { name: /^Confirm: / })).toBeNull();
     await userEvent.click(button("Leave out: EXAMPLE STORE 1"));
     expect(await screen.findByText("1 row left out.")).toBeVisible();

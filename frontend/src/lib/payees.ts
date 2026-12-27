@@ -34,6 +34,28 @@ export const SHORTEST_START = 5;
 /** The program refuses a longer name. */
 export const LONGEST_NAME = 80;
 
+/** What a new payee for cash is called at first. */
+export const CASH = "Cash";
+
+/**
+ * What a new payee could be called. The bank's own name is usually nicer than the cleaned text. The
+ * program gives none for people.
+ */
+export function suggestedName(
+  bankName: string | null,
+  cleanedText: string,
+): string {
+  const name = Array.from(bankName ?? withCapitals(cleanedText));
+  return name.slice(0, LONGEST_NAME).join("").trim();
+}
+
+/** Not after an apostrophe or a dot, so "example's" and "example.com" get only one capital. */
+function withCapitals(text: string): string {
+  return text.replace(/(?<![\p{L}\p{M}\p{N}'’.])\p{L}/gu, (letter) =>
+    letter.toUpperCase(),
+  );
+}
+
 /** Waits this long after the last key before it tries a text. */
 const TYPING_PAUSE_MS = 300;
 

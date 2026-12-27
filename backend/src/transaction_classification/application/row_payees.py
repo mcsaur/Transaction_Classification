@@ -62,8 +62,8 @@ class NameWithoutPayee(NameCount):
 
     # Of the accounts with these rows, in the spelling of one of them. None: without a bank name.
     institutions: tuple[str | None, ...] = field(repr=False)
-    # The name that the bank itself gives most often, as a suggestion.
-    bank_payee: str | None = field(repr=False)
+    # The name that the bank itself gives most often, without the city. None for people.
+    suggested_payee: str | None = field(repr=False)
     # Rows that need no payee if they are paired as a transfer between own accounts.
     possible_transfers: int
     # Whether the layout suggests, for any of these rows, to ask about the payee each time.
@@ -176,13 +176,12 @@ def _describe(
     spelling: dict[str, str | None] = {}
     for bank in sorted({banks[account_id] for account_id, _ in rows}):
         spelling.setdefault(simple_text(bank), bank if simple_text(bank) else None)
-    own_names = Counter(" ".join((row.bank_payee or "").split()) for _, row in rows)
-    del own_names[""]
+    own_names = Counter(row.suggested_payee for _, row in rows if row.suggested_payee)
     return NameWithoutPayee(
         name=one.name,
         rows=one.rows,
         institutions=tuple(spelling[simple] for simple in sorted(spelling)),
-        bank_payee=min(own_names, key=lambda name: (-own_names[name], name), default=None),
+        suggested_payee=min(own_names, key=lambda name: (-own_names[name], name), default=None),
         possible_transfers=sum(
             row.type_decision.type is TransactionType.TRANSFER_CANDIDATE for _, row in rows
         ),

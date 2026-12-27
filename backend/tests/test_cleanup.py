@@ -12,6 +12,7 @@ from transaction_classification.core.cleanup import (
     TextCleanup,
     clean_text,
     simple_text,
+    without_city,
 )
 from transaction_classification.main import PACKS_FOLDER
 
@@ -150,6 +151,91 @@ def test_positions_count_before_spaces_are_joined() -> None:
 
 def test_an_empty_name_gives_the_whole_text() -> None:
     assert clean_text(" " * 25 + "SAMPLEVILLE  ON", USAA) == "sampleville on"
+
+
+# --- The city in the bank's own name
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Example Bakery Sampleville", "Example Bakery"),
+        ("EXAMPLE  Bakery   sampleville", "EXAMPLE Bakery"),
+        ("Example Bakery - Sampleville", "Example Bakery"),
+        ("Example Bakery, Sampleville", "Example Bakery"),
+        ("Example Bakery", "Example Bakery"),
+        # Only at the end, and only whole words.
+        ("Sampleville Bakery", "Sampleville Bakery"),
+        ("Example Newsampleville", "Example Newsampleville"),
+        # Nothing would be left.
+        ("Sampleville", "Sampleville"),
+        ("- Sampleville", "- Sampleville"),
+        ("& Sampleville", "& Sampleville"),
+        # Not the city of this row.
+        ("Example Bakery Otherville", "Example Bakery Otherville"),
+    ],
+)
+def test_the_city_is_removed_from_the_end(name: str, expected: str) -> None:
+    assert without_city(name, CARD, USAA) == expected
+
+
+def test_a_city_can_have_several_words_or_be_a_phone_number() -> None:
+    town = "EXAMPLE BAKERY           NEW SAMPLE   ON"
+    phone = "EXAMPLE BAKERY           800-555-0100 ON"
+    longest = "EXAMPLE BAKERY           SAINT EXAMPLEON"
+
+    assert without_city("Example Bakery New Sample", town, USAA) == "Example Bakery"
+    assert without_city("Example Bakery Sample", town, USAA) == "Example Bakery Sample"
+    assert without_city("Example Bakery 800-555-0100", phone, USAA) == "Example Bakery"
+    assert without_city("Example Bakery Saint Example", longest, USAA) == "Example Bakery"
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Example Bakery Sampleville ON", "Example Bakery"),
+        ("Example Bakery, Sampleville, on", "Example Bakery, Sampleville, on"),
+        # Another region, more after it, or no city before it.
+        ("Example Bakery Sampleville MI", "Example Bakery Sampleville MI"),
+        ("Example Bakery Sampleville ON 5", "Example Bakery Sampleville ON 5"),
+        ("Example Bakery ON", "Example Bakery ON"),
+        ("Sampleville ON", "Sampleville ON"),
+    ],
+)
+def test_the_region_goes_with_the_city(name: str, expected: str) -> None:
+    assert without_city(name, CARD, USAA) == expected
+
+
+def test_without_capitals_at_the_end_there_is_no_region() -> None:
+    cleanup = TextCleanup((FixedPositions(8, length=12, city_position=9, city_length=4),))
+
+    assert without_city("Example City", "EXAMPLE CITY", cleanup) == "Example"
+    assert without_city("Example City TY", "EXAMPLE CITY", cleanup) == "Example City TY"
+
+
+def test_a_city_in_the_name_of_the_store_stays() -> None:
+    hotel = "HOTEL SAMPLEVILLE        SAMPLEVILLE  ON"
+    other = "HOTEL NEWSAMPLEVILLE     SAMPLEVILLE  ON"
+    before = "SAMPLEVILLE HOTEL        SAMPLEVILLE  ON"
+
+    assert without_city("Hotel Sampleville", hotel, USAA) == "Hotel Sampleville"
+    assert without_city("Hotel Sampleville", other, USAA) == "Hotel"
+    assert without_city("Sampleville Hotel Sampleville", before, USAA) == "Sampleville Hotel"
+
+
+@pytest.mark.parametrize(
+    ("original", "cleanup"),
+    [
+        (CARD, NOTHING),
+        (CARD, SIMPLII),
+        ("EXAMPLE BAKERY SAMPLEVILLE", USAA),
+        (PAYMENT, USAA),
+        ("EXAMPLE BAKERY" + " " * 24 + "ON", USAA),
+    ],
+)
+def test_without_a_known_city_the_name_stays(original: str, cleanup: TextCleanup) -> None:
+    for name in ("Example Sampleville", "Example ON"):
+        assert without_city(name, original, cleanup) == name
 
 
 # --- References that change every time

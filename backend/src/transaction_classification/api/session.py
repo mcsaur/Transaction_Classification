@@ -337,8 +337,9 @@ class NameWithoutPayeeAnswer(NameAnswer):
 
     # The banks of the accounts with these rows. null: an account without a bank name.
     institutions: list[str | None]
-    # The name that the bank itself gives, if there is one. A suggestion for a new payee.
-    bank_payee: str | None
+    # The name that the bank itself gives most often, without the city, for a new payee. null for
+    # people.
+    suggested_payee: str | None
     # Rows that need no payee if they are paired as a transfer between own accounts.
     possible_transfers: int
     # Whether the bank's layout suggests to ask about this payee each time.
@@ -490,7 +491,7 @@ def session_routes(session: Session) -> APIRouter:
                     name=one.name,
                     rows=one.rows,
                     institutions=list(one.institutions),
-                    bank_payee=one.bank_payee,
+                    suggested_payee=one.suggested_payee,
                     possible_transfers=one.possible_transfers,
                     ask_each_time=one.asks_each_time,
                     suggested_kind=one.suggested_kind,

@@ -680,6 +680,22 @@ WRONG = {
         cleaned_up(fixed_positions=[{"name_length": 16, "marker": {"position": 16, "text": "*"}}]),
         "inside the name",
     ),
+    "city inside the name": (
+        cleaned_up(
+            fixed_positions=[
+                {"name_length": 25, "length": 40, "city": {"position": 25, "length": 13}}
+            ]
+        ),
+        "the city is inside the name",
+    ),
+    "city behind the end": (
+        cleaned_up(
+            fixed_positions=[
+                {"name_length": 25, "length": 40, "city": {"position": 26, "length": 16}}
+            ]
+        ),
+        "the city is longer than the text",
+    ),
     "private marker": (
         cleaned_up(
             fixed_positions=[{"name_length": 16, "marker": {"position": 29, "text": "12345"}}]

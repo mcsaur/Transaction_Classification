@@ -17,7 +17,13 @@ import {
 import { textOf, valuesOfName } from "@/components/text-fields";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
-import { ApiError, type Decision, type ReviewRow } from "@/lib/api";
+import {
+  ApiError,
+  type Category,
+  type Decision,
+  type Payee,
+  type ReviewRow,
+} from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import {
   archivedMatchOf,
@@ -33,6 +39,7 @@ import {
   payeeOf,
   startValues,
   stillPossible,
+  suggestedPayee,
   typeOf,
   typesWith,
   whatBankSays,
@@ -96,6 +103,8 @@ interface CorrectFormProps {
   position: { number: number; all: number } | null;
   /** Whether "Save and next" is offered. */
   hasNext: boolean;
+  /** Whether the user wants a new payee for these rows. */
+  isNewPayee?: boolean;
   /** Gets what was done, in words. */
   onSaved: (what: string, isNext: boolean) => Promise<void>;
   onCancel: () => void;
@@ -107,6 +116,7 @@ export function CorrectForm({
   revision: revisionBefore,
   position,
   hasNext,
+  isNewPayee: startsNew = false,
   onSaved,
   onCancel,
 }: CorrectFormProps) {
@@ -137,7 +147,7 @@ export function CorrectForm({
 
   const form = useForm<FormValues>({
     defaultValues: {
-      ...startValues(before),
+      ...firstValues(before, startsNew, payees, categories),
       remember: "just",
       kind: firstKind(before),
       ask_each_time: asksEachTime(firstKind(before), layoutAsks(before)),
@@ -224,44 +234,12 @@ export function CorrectForm({
     return rows.filter((row) => !isRecognized(row, owner, values.kind));
   }
 
-  /** The categories of a payee that suit all rows. */
-  function suitableOf(payee: string) {
-    const owner = ownerOf(rows, { ...values, payee }, payees);
-    return categoriesOfPayee(payee, rows, payees, categories).filter((one) => {
-      if (!maySuggest(one, rows, owner)) return false;
-      const types = typesWith(
-        rows,
-        { ...values, category: one.id },
-        categories,
-      );
-      return types && "types" in types;
-    });
-  }
-
   /** Another payee has other categories, so an old suggestion does not stay. */
   function suggestFor(payee: string) {
     if (isCategoryChosen || rows.every((row) => row.decision)) return;
     clearErrors("category");
-    if (payee === KEEP) {
-      setValue("category", possible.category);
-      return;
-    }
-    const suitable = suitableOf(payee);
-    // The category of the bank counts for every payee that gives none.
-    if (
-      suitable.length === 0 &&
-      rows.every((row) => row.category.reason === "bank_category") &&
-      rows.every((row) => {
-        const shown = categories.find((one) => one.id === categoryOf(row)?.id);
-        const owner = ownerOf(rows, { ...values, payee }, payees);
-        return !shown || maySuggest(shown, rows, owner);
-      })
-    ) {
-      setValue("category", possible.category);
-      return;
-    }
-    const [first] = suitable;
-    setValue("category", (suitable.length === 1 && first?.id) || "");
+    const chosen = { ...values, payee };
+    setValue("category", categoryFor(chosen, rows, payees, categories));
   }
 
   /** Fills in the text once. What the user changed stays, also after "just these". */
@@ -523,7 +501,7 @@ export function CorrectForm({
         note={
           archived &&
           values.category === "" &&
-          suitableOf(values.payee).length === 0
+          suitableFor(values, rows, payees, categories).length === 0
             ? describeArchived(archived)
             : undefined
         }
@@ -716,6 +694,66 @@ export function CorrectForm({
       )}
     </Form>
   );
+}
+
+/** What the form starts with, also with the payee whose name the rows have already. */
+function firstValues(
+  rows: ReviewRow[],
+  startsNew: boolean,
+  payees: Payee[],
+  categories: Category[],
+): CorrectionValues {
+  const start = startValues(rows);
+  const payee =
+    suggestedPayee(rows, payees)?.id ?? (startsNew ? OTHER : start.payee);
+  if (payee === start.payee) return start;
+  const values = { ...start, payee };
+  return { ...values, category: categoryFor(values, rows, payees, categories) };
+}
+
+/** The categories of the chosen payee that suit all rows. */
+function suitableFor(
+  values: CorrectionValues,
+  rows: ReviewRow[],
+  payees: Payee[],
+  categories: Category[],
+): Category[] {
+  const owner = ownerOf(rows, values, payees);
+  return categoriesOfPayee(values.payee, rows, payees, categories).filter(
+    (one) => {
+      if (!maySuggest(one, rows, owner)) return false;
+      const types = typesWith(
+        rows,
+        { ...values, category: one.id },
+        categories,
+      );
+      return types && "types" in types;
+    },
+  );
+}
+
+/** The category to start with for the chosen payee, or "" if the user has to choose. */
+function categoryFor(
+  values: CorrectionValues,
+  rows: ReviewRow[],
+  payees: Payee[],
+  categories: Category[],
+): string {
+  const shown = startValues(rows).category;
+  if (values.payee === KEEP) return shown;
+  const suitable = suitableFor(values, rows, payees, categories);
+  const owner = ownerOf(rows, values, payees);
+  // The category of the bank counts for every payee that gives none.
+  const isOfBank = rows.every((row) => {
+    const category = categories.find((one) => one.id === categoryOf(row)?.id);
+    return (
+      row.category.reason === "bank_category" &&
+      (!category || maySuggest(category, rows, owner))
+    );
+  });
+  if (suitable.length === 0 && isOfBank) return shown;
+  const [first] = suitable;
+  return (suitable.length === 1 && first?.id) || "";
 }
 
 /** Why the program refused the choice. Nothing was changed, and the form keeps everything. */

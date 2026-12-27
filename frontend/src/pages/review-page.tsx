@@ -62,6 +62,8 @@ interface Correcting {
   revision: number;
   /** Where the row is among those that need a review. Null: it is not one of them. */
   position: { number: number; all: number } | null;
+  /** Whether the user asked for a new payee. */
+  isNewPayee?: boolean;
   /** How many rows "Save and next" has finished since the form was opened. */
   done: number;
 }
@@ -277,13 +279,13 @@ export function ReviewPage() {
     );
   }
 
-  async function correct(lines: ReviewRow[]) {
+  async function correct(lines: ReviewRow[], isNewPayee = false) {
     clearMessages();
     const rows = lines.flatMap((one) => [one, otherSideOf(one) ?? []].flat());
     const [row] = lines;
     if (!row) return;
     setLastRow(row.id);
-    setCorrecting({ rows, revision, position: null, done: 0 });
+    setCorrecting({ rows, revision, position: null, done: 0, isNewPayee });
     if (lines.length > 1 || !waiting) return;
     const place = await findFrom(waiting, row.id);
     if (place?.row?.id !== row.id) return;
@@ -358,6 +360,7 @@ export function ReviewPage() {
         rows={correcting.rows}
         revision={correcting.revision}
         position={correcting.position}
+        isNewPayee={correcting.isNewPayee ?? false}
         hasNext={
           waiting !== null &&
           (correcting.rows.length === 1 || isOnePair(correcting.rows))
@@ -566,6 +569,10 @@ export function ReviewPage() {
                 key={row.id}
                 {...entry}
                 accounts={accounts ?? []}
+                payees={payees ?? []}
+                onAddPayee={() => {
+                  void correct([row], true);
+                }}
               />
             );
           })}

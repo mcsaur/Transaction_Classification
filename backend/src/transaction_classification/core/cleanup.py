@@ -52,6 +52,9 @@ class FixedPositions:
     # A text at a fixed place, counted from 1.
     marker: str | None = None
     marker_position: int = 1
+    # Where the place of the store is, counted from 1.
+    city_position: int | None = None
+    city_length: int = 0
 
     def fits(self, original: str) -> bool:
         """Say whether the text is written like this."""
@@ -84,13 +87,9 @@ class TextCleanup:
 
 def clean_text(original: str, cleanup: TextCleanup) -> str:
     """Return the text to recognize the payee by. If nothing else is left, the whole text."""
-    name = original
     # First, because joining the spaces would move everything.
-    for layout in cleanup.fixed_positions:
-        if layout.fits(original):
-            name = original[: layout.name_length]
-            break
-    text = simple_text(name)
+    layout = _layout_of(original, cleanup)
+    text = simple_text(original[: layout.name_length] if layout else original)
     # The end first: it depends on the beginning, which is removed after it.
     start = _longest_start(text, cleanup.remove_at_start)
     for end in cleanup.remove_at_end:
@@ -101,6 +100,36 @@ def clean_text(original: str, cleanup: TextCleanup) -> str:
         if kind in cleanup.references:
             text = simple_text(_REFERENCES[kind].sub("", text))
     return text or simple_text(original)
+
+
+def without_city(name: str, original: str, cleanup: TextCleanup) -> str:
+    """Return the bank's own name for a payee without the city at its end.
+
+    Only the city that stands at its place in the original text is removed, and only whole words,
+    also with the region after it. It stays if it belongs to the name of the store, or if no letter
+    or digit would be left.
+    """
+    name = " ".join(name.split())
+    layout = _layout_of(original, cleanup)
+    if layout is None or layout.city_position is None:
+        return name
+    start = layout.city_position - 1
+    city = simple_text(original[start : start + layout.city_length])
+    store = simple_text(original[: layout.name_length])
+    if not city or f" {store}".endswith(f" {city}"):
+        return name
+    region = simple_text(original[-layout.capitals_at_end :]) if layout.capitals_at_end else ""
+    words = name.split()
+    for place in (city, f"{city} {region}".rstrip()):
+        count = len(place.split())
+        if simple_text(" ".join(words[-count:])) == place:
+            left = " ".join(words[:-count]).rstrip(" ,-")
+            return left if any(one.isalnum() for one in left) else name
+    return name
+
+
+def _layout_of(original: str, cleanup: TextCleanup) -> FixedPositions | None:
+    return next((one for one in cleanup.fixed_positions if one.fits(original)), None)
 
 
 def simple_text(text: str) -> str:

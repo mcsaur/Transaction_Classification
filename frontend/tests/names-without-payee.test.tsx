@@ -22,7 +22,7 @@ const STORE: NameWithoutPayee = {
   name: "example store 12",
   rows: 3,
   institutions: ["Example Bank"],
-  bank_payee: "Example Store",
+  suggested_payee: "Example Store",
   possible_transfers: 0,
   ask_each_time: false,
   suggested_kind: null,
@@ -211,10 +211,10 @@ describe("a new payee for a name", () => {
   });
 
   test("gets the cleaned text as its name if the bank has none", async () => {
-    program.names.names = [{ ...STORE, bank_payee: null }];
+    program.names.names = [{ ...STORE, suggested_payee: null }];
     openPage(program, "#/payees");
     await press(NEW);
-    expect(field("Name")).toHaveValue("example store 12");
+    expect(field("Name")).toHaveValue("Example Store 12");
   });
 
   test.each([
@@ -237,13 +237,13 @@ describe("a new payee for a name", () => {
 
   test("uses the start of a name that is too long to save", async () => {
     program.names.names = [
-      { ...STORE, name: "a".repeat(201), bank_payee: null },
+      { ...STORE, name: "a".repeat(201), suggested_payee: null },
     ];
     openPage(program, "#/payees");
     await press(`New payee for ${"a".repeat(201)}`);
     expect(field("Text (optional)")).toHaveValue("a".repeat(200));
     expect(field("Compare")).toHaveValue("prefix");
-    expect(field("Name")).toHaveValue("a".repeat(80));
+    expect(field("Name")).toHaveValue(`A${"a".repeat(79)}`);
   });
 
   test("can be cancelled, and the focus goes back", async () => {
