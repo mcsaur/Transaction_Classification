@@ -375,7 +375,7 @@ All of it is empty if the old name was empty or only case and spaces change. `ta
 | `ask_each_time` | If it is left out for a new payee, it is `true` for a person and a payment service |
 | `is_active` | `false` if the payee is switched off. Only when changing |
 | `aliases[].match` | `exact` or `prefix` |
-| `aliases[].text` | 1 to 200 characters on one line; a prefix at least five. Saved in lower case and with single spaces |
+| `aliases[].text` | 1 to 200 characters on one line; a prefix at least two, and with fewer than five it matches whole words only (Engine Design §5.1). Saved in lower case and with single spaces |
 | `aliases[].institution` | The name of the bank, 1 to 80 characters, or `null` for all banks. Always needed in a new text; an empty name or only spaces are refused, so that a text for one bank never becomes one for all banks by accident. Saved like the text |
 
 `category_ids` has the possible categories, at most 100, in the order of `/categories`. In a change it replaces all of them. `UNKNOWN_CATEGORY` if one does not exist; `ARCHIVED_CATEGORY` if one that the payee does not have yet is archived.

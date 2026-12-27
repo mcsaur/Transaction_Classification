@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Found in the first import of real files: a store with a name of three letters plus the location could not get one text for all its names.
+
+- Changed (owner decision, Engine Design §5.1): the start of a name needs two characters instead of five. With two to four characters, it matches whole words only: `mac` matches `mac windsor`, but not `macys` or `mac's convenience`. From five characters on, nothing changes. The program still never proposes a start with fewer than five characters.
+- New: before saving, the page says that short texts match whole words only. If a short start for one bank would win over texts of other payees for all banks, it names them and says how to keep both.
+- Changed in the settings: version `0011` of the tables accepts short starts. The old file is kept as a copy, as with every upgrade.
+
 Found in the first import of real files: a category that was missing in the review could only be added on another page.
 
 - New: "New category" beside the category in the form to correct rows opens the form for a category in a dialog. Afterwards the new category is chosen, and everything entered in the form stays. The same button is on the page Payees beside "Possible categories".

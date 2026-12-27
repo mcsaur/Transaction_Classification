@@ -204,8 +204,8 @@ def test_a_text_is_simplified_but_not_cleaned() -> None:
 @pytest.mark.parametrize(
     ("match", "text", "problem"),
     [
-        (PREFIX, "exam", TextProblem.TOO_SHORT),
-        (PREFIX, "  exam  ", TextProblem.TOO_SHORT),  # counted after simplifying
+        (PREFIX, "m", TextProblem.TOO_SHORT),
+        (PREFIX, "  m  ", TextProblem.TOO_SHORT),  # counted after simplifying
         (PREFIX, " ", TextProblem.EMPTY),
         (EXACT, "", TextProblem.EMPTY),
     ],
@@ -220,8 +220,87 @@ def test_a_text_that_would_match_too_much_is_refused(
     assert str(error.value) == problem.value
 
 
-def test_five_characters_are_enough_for_a_start() -> None:
+def test_five_characters_are_enough_for_a_start_inside_a_word() -> None:
     assert found("mobility", IdentifyingText("store", PREFIX, "mobil")) == "store"
+    assert found("mobility", IdentifyingText("store", PREFIX, "mobi")) is None
+
+
+# --- Short starts match whole words only
+
+
+@pytest.mark.parametrize(
+    ("start", "row", "fits"),
+    [
+        ("mac", "mac", True),
+        ("mac", "mac windsor", True),
+        ("mac", "mac #12", True),
+        ("  MAC ", "mac windsor", True),  # simplified first
+        ("mac", "macys", False),
+        ("mac", "mac's convenience", False),
+        ("mac", "mac-windsor", False),
+        ("mac", "mac*windsor", False),
+        ("mac", "mac12", False),
+        ("mac", "the mac", False),
+        ("mac", "ma", False),
+        ("ab", "ab store", True),
+        ("ab", "abc", False),
+        ("a b", "a b store", True),
+        ("a b", "a bc", False),
+        ("a&w", "a&w windsor", True),
+        ("four", "four stores", True),
+        ("four", "fours", False),
+        ("four ", "fours", False),
+        # From five characters on, a start can end inside a word. The spaces between words count.
+        ("macys", "macysville", True),
+        ("mac w", "mac windsor", True),
+        # Counted in characters, not in bytes.
+        ("\u00e9t\u00e9", "\u00e9t\u00e9 store", True),
+        ("\u00e9t\u00e9", "\u00e9t\u00e9s", False),
+    ],
+)
+def test_a_short_start_matches_whole_words_only(start: str, row: str, *, fits: bool) -> None:
+    text = IdentifyingText("store", PREFIX, start)
+
+    assert text.fits(row, BANK) is fits
+    assert found(row, text) == ("store" if fits else None)
+
+
+SHORT = [
+    IdentifyingText("bank, whole", EXACT, "mac hardware", BANK),
+    IdentifyingText("bank, longer", PREFIX, "mac hardw", BANK),
+    IdentifyingText("bank, short", PREFIX, "mac", BANK),
+    IdentifyingText("all, whole", EXACT, "mac hardware"),
+    IdentifyingText("all, longer", PREFIX, "mac hardware"),
+    IdentifyingText("all, short", PREFIX, "mac"),
+]
+
+
+@pytest.mark.parametrize(("better", "worse"), list(itertools.combinations(SHORT, 2)))
+def test_short_starts_keep_the_order(better: IdentifyingText, worse: IdentifyingText) -> None:
+    assert found("mac hardware", better, worse) == better.payee_id
+    assert found("mac hardware", worse, better) == better.payee_id
+
+
+def test_a_short_start_that_does_not_fit_leaves_the_row_to_another_text() -> None:
+    texts = [
+        IdentifyingText("mac", PREFIX, "mac", BANK),
+        IdentifyingText("ma", PREFIX, "ma", BANK),
+        IdentifyingText("macys", PREFIX, "macys"),
+    ]
+
+    assert found("macys windsor", *texts) == "macys"
+    assert found("mac windsor", *texts) == "mac"
+    assert found("macro", *texts) is None
+
+
+@given(st.text("ab '-1", max_size=8), st.text("ab '-1", min_size=2, max_size=6))
+def test_finding_and_fitting_agree(row: str, start: str) -> None:
+    name = " ".join(row.split())
+    if len(" ".join(start.split())) < 2:
+        return
+    text = IdentifyingText("store", PREFIX, start)
+
+    assert (found(name, text) == "store") is text.fits(name, BANK)
 
 
 def test_messages_do_not_name_a_person() -> None:
@@ -295,6 +374,8 @@ def test_a_text_fits_a_row(match: TextMatch, text: str, bank: str | None, fits: 
     ("name", "starts"),
     [
         ("EXAMPLE  Store", ("example store",)),
+        ("mac 12 no. 7", ("mac 12 no. 7", "mac 12 no")),  # not "mac"
+        ("mac", ()),
         ("example store #1234", ("example store #1234", "example store")),
         ("examplestore1234", ("examplestore1234", "examplestore")),
         ("store 24 no. 7 town", ("store 24 no. 7 town", "store 24 no", "store")),

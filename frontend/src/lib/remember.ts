@@ -12,7 +12,7 @@ import {
   payeeOf,
   type CorrectionValues,
 } from "@/lib/correction";
-import { SHORTEST_START, simpleText } from "@/lib/payees";
+import { SHORTEST_OPEN_START, simpleText } from "@/lib/payees";
 import { withParent } from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
@@ -168,7 +168,7 @@ function sharedStart(names: string[]): string | null {
     others.every((name) => name[length] === first[length])
   )
     length += 1;
-  for (; length >= SHORTEST_START; length -= 1) {
+  for (; length >= SHORTEST_OPEN_START; length -= 1) {
     const [before = "", after = ""] = first.slice(length - 1, length + 1);
     if (!/[\p{L}\p{M}\p{N}]/u.test(before)) continue; // a space, or a sign as in "#12"
     const cuts = [after, ...others.map((name) => name[length] ?? "")].some(

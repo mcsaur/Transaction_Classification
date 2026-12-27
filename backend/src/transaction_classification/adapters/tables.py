@@ -166,7 +166,7 @@ payee_aliases = sa.Table(
     sa.UniqueConstraint("user_id", "institution", "match", "text"),
     sa.CheckConstraint("institution = trim(institution)"),
     sa.CheckConstraint("text <> '' AND text = trim(text)"),
-    sa.CheckConstraint("match = 'exact' OR (match = 'prefix' AND length(text) >= 5)"),
+    sa.CheckConstraint("match = 'exact' OR (match = 'prefix' AND length(text) >= 2)"),
     sqlite_strict=True,
 )
 

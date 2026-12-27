@@ -196,6 +196,36 @@ describe("one row", () => {
     expect(field("Compare")).toHaveDisplayValue("The start of the name");
   });
 
+  test("can use a short start, with the same notes as on the Payees page", async () => {
+    program.payees = [
+      {
+        ...STORE,
+        aliases: [
+          { id: "1", match: "prefix", text: "mac hardware", institution: null },
+        ],
+      },
+    ];
+    await correct({ ...incompleteRow("1"), cleaned_text: "mac windsor" });
+    await newPayee("Mac");
+    await always();
+    await choose("Compare", "The start of the name");
+    await userEvent.clear(field("Text"));
+    await userEvent.type(field("Text"), "mac");
+    expect(
+      screen.getByText("Short texts match whole words only."),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/"mac" would also win over "mac hardware"/),
+    ).toBeVisible();
+    await confirm();
+    await screen.findByText(/Your choice for Mac was saved/);
+    expect(lastSent()?.remember?.text).toEqual({
+      match: "prefix",
+      text: "mac",
+      institution: "example bank",
+    });
+  });
+
   test.each(["Person", "Payment service"])(
     "of a new payee of the kind %s gets only a default",
     async (kind) => {
