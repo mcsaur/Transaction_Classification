@@ -341,7 +341,7 @@ def test_one_user_neither_sees_nor_changes_the_settings_of_another(tmp_path: Pat
         connection.execute("INSERT INTO users (id) VALUES ('second-user')")
     first, second = opened.for_user(opened.local_user_id), opened.for_user("second-user")
     mine = first.add_account(CHECKING)
-    first.change_preferences(1, theme=Theme.PLUM)
+    first.change_preferences(1, theme=Theme.PLUM, preferred_target="mmex-qif")
 
     assert second.accounts() == []
     assert second.preferences() == Preferences()
@@ -355,7 +355,9 @@ def test_one_user_neither_sees_nor_changes_the_settings_of_another(tmp_path: Pat
 
     assert first.accounts() == [mine]
     assert second.accounts() == [theirs]
-    assert first.preferences() == Preferences(theme=Theme.PLUM, revision=2)
+    assert first.preferences() == Preferences(
+        theme=Theme.PLUM, revision=2, preferred_target="mmex-qif"
+    )
     assert second.preferences() == Preferences(theme=Theme.EVERGREEN, revision=2)
 
 

@@ -54,7 +54,7 @@ erDiagram
 | `payee_defaults` | id, payee_id, direction, account_id?, transaction_type, category_id, layout_type, is_active, created_on | "Always for this payee", or the default that is only filled in if the payee has `ask_each_time`. One per payee, direction and account, also counting those that are switched off, with one index for all accounts and one for a single account, for the same reason as for categories. `layout_type` is the type that the bank's layout gave the row for which the user made the choice (Engine Design §8.1). `created_on` is the day on which the user chose type and category. The revision of the payee counts changes |
 | `rules` | id, name, priority, enabled, account_id?, conditions, mode, category_id, updated_at | Conditions are checked JSON (Engine Design §7). Mode is `suggest` or `automatic` |
 | `bank_category_mappings` | institution, bank_category, category_id | Institution and bank category together are the key. Both are saved as they are compared: in lower case and with single spaces. Neither can be empty, so an account without a bank name has none |
-| `app_settings` | key, value | The preferred target profile, `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default. |
+| `app_settings` | key, value | `preferred_target` (the key of a target profile, or empty), `theme` (`harbor`, `evergreen`, `plum`) and `color_mode` (`system`, `light`, `dark`). A value that this version does not know counts as the default. |
 
 IDs are UUIDs stored as text. Dates are `YYYY-MM-DD`. Amounts appear in one place only, as limits inside rule conditions, and are stored as decimal text, never as floating-point numbers.
 

@@ -942,6 +942,228 @@ describe("own profiles", () => {
       .map((one) => one.textContent);
     expect(names).toEqual(["Choose", "Full Budget (QIF)"]);
   });
+
+  /** Makes both programs the user's own, or not. */
+  function areBuiltIn(is_builtin: boolean) {
+    program.targets = program.targets.map((one) => ({ ...one, is_builtin }));
+  }
+
+  /** Saves the file, and returns all that the page says in its hints. */
+  async function hintsOf(target: "full-qif" | "simple-csv") {
+    URL.createObjectURL = () => "blob:example";
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    await open({ without_category: { rows: 2, row_ids: ["1", "2"] } }, target);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Save the file" }),
+    );
+    await screen.findByText("example.qif");
+    click.mockRestore();
+  }
+
+  test("say where a hint comes from", async () => {
+    areBuiltIn(false);
+    await hintsOf("full-qif");
+    expect(screen.getByText(/written without a category/).textContent).toBe(
+      "2 rows are written without a category. Note from this profile: It uses Unknown.",
+    );
+    const steps = region("Import into Full Budget (QIF)");
+    expect(steps).toHaveTextContent(
+      "These steps come from the profile Full Budget.",
+    );
+    expect(
+      within(steps).getByRole("heading", { name: "Notes from this profile" }),
+    ).toBeVisible();
+    expect(steps).not.toHaveTextContent("Good to know");
+  });
+
+  test("name the profile of notes without steps", async () => {
+    areBuiltIn(false);
+    program.targets = program.targets.map((one) => ({
+      ...one,
+      hints: { ...one.hints, import_steps: [] },
+    }));
+    await hintsOf("full-qif");
+    expect(
+      screen.getByText("These notes come from the profile Full Budget."),
+    ).toBeVisible();
+  });
+
+  test("show every text of the profile only as plain text", async () => {
+    const text = 'Open <a href="https://example.com">this</a>';
+    program.targets = program.targets.map((one) => ({
+      ...one,
+      is_builtin: false,
+      program: text,
+      hints: {
+        without_category: text,
+        saved_file: text,
+        import_steps: [text],
+        import_notes: [text],
+      },
+    }));
+    await hintsOf("full-qif");
+    const steps = region(`Import into ${text} (QIF)`);
+    expect(steps).toHaveTextContent(
+      `These steps come from the profile ${text}.`,
+    );
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map((one) => one.textContent),
+    ).toEqual([text, text]);
+    expect(within(steps).queryByRole("link")).toBe(null);
+    expect(document.querySelector('a[href*="example.com"]')).toBe(null);
+  });
+
+  test("say where the hint about the file comes from", async () => {
+    areBuiltIn(false);
+    await hintsOf("simple-csv");
+    expect(
+      screen.getByText("Note from this profile: An example hint."),
+    ).toBeVisible();
+  });
+
+  test("a hint that comes with the program is shown as it is", async () => {
+    await hintsOf("full-qif");
+    expect(screen.queryByText(/this profile/)).toBe(null);
+    expect(screen.getByRole("heading", { name: "Good to know" })).toBeVisible();
+  });
+});
+
+describe("the preferred budget program", () => {
+  const choice = () =>
+    screen.findByRole("combobox", { name: "Budget program" });
+  const box = () =>
+    screen.getByRole("checkbox", { name: "Start with this one next time" });
+  const noBox = () => {
+    expect(
+      screen.queryByRole("checkbox", { name: "Start with this one next time" }),
+    ).toBe(null);
+  };
+
+  test("is chosen when the page opens, and checked at once", async () => {
+    program.saved.preferred_target = "simple-csv";
+    openPage(program, "#/export");
+    expect(await choice()).toHaveValue("simple-csv");
+    await screen.findByRole("heading", { name: /^The export is/ });
+    expect(box()).toBeChecked();
+    expect(program.exports.map((one) => one.target_profile)).toEqual([
+      "simple-csv",
+    ]);
+    expect(program.changes).toEqual([]);
+  });
+
+  test("is saved only if the user ticks it", async () => {
+    await open();
+    expect(program.changes).toEqual([]);
+    expect(box()).not.toBeChecked();
+
+    await userEvent.click(box());
+
+    expect(box()).toBeChecked();
+    await waitFor(() => {
+      expect(program.saved.preferred_target).toBe("full-qif");
+    });
+    expect(program.changes).toEqual([
+      { change: { preferred_target: "full-qif" }, revision: '"1"' },
+    ]);
+  });
+
+  test("is ticked at once, before the program has answered", async () => {
+    await open();
+    program.onChange = () => new Promise(() => undefined);
+    await userEvent.click(box());
+    expect(box()).toBeChecked();
+    expect(program.saved.preferred_target).toBe(null);
+  });
+
+  test("another one takes its place, and the page says which one it was", async () => {
+    program.saved.preferred_target = "simple-csv";
+    await open();
+    expect(await choice()).toHaveValue("full-qif");
+    expect(box()).not.toBeChecked();
+    expect(box()).toHaveAccessibleDescription(
+      "At the moment, this page starts with Simple Budget (CSV).",
+    );
+    // Choosing another one for this export does not change what is saved.
+    expect(program.changes).toEqual([]);
+
+    await userEvent.click(box());
+
+    await waitFor(() => {
+      expect(program.saved.preferred_target).toBe("full-qif");
+    });
+    expect(box()).not.toHaveAccessibleDescription(/At the moment/);
+  });
+
+  test("taking it back keeps the budget program of this export", async () => {
+    program.saved.preferred_target = "full-qif";
+    openPage(program, "#/export");
+    await choice();
+
+    await userEvent.click(box());
+
+    await waitFor(() => {
+      expect(program.saved.preferred_target).toBe(null);
+    });
+    expect(box()).not.toBeChecked();
+    expect(await choice()).toHaveValue("full-qif");
+  });
+
+  test("does not replace a choice after a visit to another page", async () => {
+    program.saved.preferred_target = "simple-csv";
+    openPage(program, "#/export");
+    for (const chosen of ["full-qif", ""]) {
+      await userEvent.selectOptions(await choice(), chosen);
+      await userEvent.click(screen.getByRole("link", { name: "Accounts" }));
+      await screen.findByRole("heading", { name: "Accounts", level: 1 });
+      await userEvent.click(screen.getByRole("link", { name: "Export" }));
+      expect(await choice()).toHaveValue(chosen);
+    }
+  });
+
+  test("the page asks again if it is switched off", async () => {
+    program.saved.preferred_target = "simple-csv";
+    program.targetsOff = ["simple-csv"];
+    openPage(program, "#/export");
+    expect(await choice()).toHaveValue("");
+    expect(screen.getByText(/^Choose your budget program to/)).toBeVisible();
+    noBox();
+    expect(program.exports).toEqual([]);
+    // As if none were preferred: nothing looks like an error.
+    for (const alert of screen.queryAllByRole("alert"))
+      expect(alert).toBeEmptyDOMElement();
+
+    await userEvent.selectOptions(await choice(), "full-qif");
+    expect(box()).not.toHaveAccessibleDescription(/Simple Budget/);
+  });
+
+  test("says it if the choice was not saved, until something else is chosen", async () => {
+    await open();
+    program.onChange = () => Promise.resolve(refuse(412, "OLD_REVISION"));
+    await userEvent.click(box());
+    expect(
+      await screen.findByText(/^Your choice was not saved.* Choose again\.$/),
+    ).toBeVisible();
+    expect(box()).not.toBeChecked();
+
+    await userEvent.selectOptions(await choice(), "simple-csv");
+    expect(screen.queryByText(/was not saved/)).toBe(null);
+  });
+
+  test("asks again if it was switched off in another tab before it was saved", async () => {
+    await open();
+    program.onChange = () => Promise.resolve(refuse(404, "NOT_FOUND"));
+    program.targetsOff = ["full-qif"];
+    await userEvent.click(box());
+    expect(
+      await screen.findByText(/was switched off in another tab\.$/),
+    ).toBeVisible();
+    await waitFor(noBox);
+    expect(await choice()).toHaveValue("");
+  });
 });
 
 describe("TGT-05: what the program loses", () => {

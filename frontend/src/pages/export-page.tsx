@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { Checkbox } from "@/components/checkbox";
+import { PreferredTarget } from "@/components/preferred-target";
 import {
   AccountRows,
   ChangedNames,
@@ -22,6 +23,7 @@ import {
   useSaveExport,
   useTargets,
 } from "@/lib/export";
+import { useChangePreferences, usePreferences } from "@/lib/preferences";
 import { useTyped } from "@/lib/review";
 import { count, showAmount, showDay, useSession } from "@/lib/session";
 
@@ -32,8 +34,9 @@ export function ExportPage() {
   const { data: session, isError: noSession } = useSession();
   const { data: accounts, isError: noAccounts } = useAccounts();
   const { data: targets, isError: noTargets } = useTargets();
-  if (!session || !accounts || !targets)
-    return noSession || noAccounts || noTargets ? (
+  const { data: preferences, isError: noPreferences } = usePreferences();
+  if (!session || !accounts || !targets || !preferences)
+    return noSession || noAccounts || noTargets || noPreferences ? (
       <p role="alert">
         The export cannot be shown. The program may have stopped.
       </p>
@@ -50,20 +53,33 @@ export function ExportPage() {
     );
   const nameOf = (id: string) =>
     accounts.find((one) => one.id === id)?.name ?? "Unknown account";
-  return <Choices session={session} targets={targets} nameOf={nameOf} />;
+  return (
+    <Choices
+      session={session}
+      targets={targets}
+      preferred={preferences.preferred_target}
+      nameOf={nameOf}
+    />
+  );
 }
 
 function Choices({
   session,
   targets,
+  preferred,
   nameOf,
 }: {
   session: Session;
   targets: Target[];
+  preferred: string | null;
   nameOf: NameOf;
 }) {
   const keeper = useExportKeeper();
-  const [choices, setChoices] = useState(keeper.load);
+  const [choices, setChoices] = useState(() => {
+    const kept = keeper.load();
+    // Only once: what is preferred later must not change what is chosen now.
+    return { ...kept, target: kept.target ?? preferred ?? "" };
+  });
   useEffect(() => {
     keeper.save(choices);
   }, [keeper, choices]);
@@ -91,6 +107,7 @@ function Choices({
       : null;
   const { data, isError, isPlaceholderData } = useExportCheck(wanted);
   const save = useSaveExport();
+  const prefer = useChangePreferences();
   // After a failure the last answer may be old, and nobody should rely on it.
   const check = wanted && !isError ? data : undefined;
 
@@ -101,6 +118,7 @@ function Choices({
   function change(changed: Partial<typeof choices>) {
     // What went wrong was about the choices before.
     if (save.isError) save.reset();
+    if (prefer.isError) prefer.reset();
     setChoices({ ...choices, ...changed });
   }
 
@@ -131,6 +149,12 @@ function Choices({
           </select>
         )}
       </Field>
+      <PreferredTarget
+        target={target}
+        targets={targets}
+        saved={preferred}
+        change={prefer}
+      />
       {open.length > 0 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">Accounts</legend>

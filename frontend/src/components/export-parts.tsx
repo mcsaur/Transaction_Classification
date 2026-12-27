@@ -1,6 +1,6 @@
 import { LinkButton } from "@/components/ui/button";
 import type { ExportCheck, Session, Target } from "@/lib/api";
-import { accountsWith, rowsIn, type Part } from "@/lib/export";
+import { accountsWith, hintOf, rowsIn, type Part } from "@/lib/export";
 import { MOST_ROWS } from "@/lib/review";
 import { NO_FILTER, type FilterValues, type Group } from "@/lib/review-filter";
 import { usePlaceKeeper } from "@/lib/review-place";
@@ -224,7 +224,7 @@ export function Losses({
             {count(without.rows, "row")} {without.rows === 1 ? "is" : "are"}{" "}
             written without a category.
             {target.hints.without_category &&
-              ` ${target.hints.without_category}`}
+              ` ${hintOf(target, target.hints.without_category)}`}
           </li>
         )}
         {!isTested && (

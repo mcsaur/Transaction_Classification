@@ -16,7 +16,12 @@ function button(name: string) {
 }
 
 test("shows the saved colors", () => {
-  program.saved = { theme: "evergreen", color_mode: "dark", revision: 7 };
+  program.saved = {
+    theme: "evergreen",
+    color_mode: "dark",
+    preferred_target: null,
+    revision: 7,
+  };
   openPage(program, "#/settings");
 
   // At once, without waiting for the first answer.
@@ -32,7 +37,12 @@ test("changes the colors at once and saves only what was chosen", async () => {
   program.onChange = () =>
     new Promise((resolve) => {
       answer = () => {
-        program.saved = { theme: "plum", color_mode: "dark", revision: 2 };
+        program.saved = {
+          theme: "plum",
+          color_mode: "dark",
+          preferred_target: null,
+          revision: 2,
+        };
         resolve(Response.json(program.saved));
       };
     });
@@ -69,6 +79,7 @@ test("saves several quick choices one after the other", async () => {
     expect(program.saved).toEqual({
       theme: "evergreen",
       color_mode: "dark",
+      preferred_target: null,
       revision: 4,
     });
   });
@@ -207,7 +218,12 @@ test("shows what another tab saved, instead of overwriting it", async () => {
   await waitFor(() => {
     expect(program.fetch).toHaveBeenCalled();
   });
-  program.saved = { theme: "evergreen", color_mode: "light", revision: 2 };
+  program.saved = {
+    theme: "evergreen",
+    color_mode: "light",
+    preferred_target: null,
+    revision: 2,
+  };
 
   await userEvent.click(button("Plum"));
 
@@ -228,7 +244,12 @@ test("follows another tab when the user comes back, on every page", async () => 
   await waitFor(() => {
     expect(program.fetch).toHaveBeenCalled();
   });
-  program.saved = { theme: "plum", color_mode: "light", revision: 2 };
+  program.saved = {
+    theme: "plum",
+    color_mode: "light",
+    preferred_target: null,
+    revision: 2,
+  };
 
   window.dispatchEvent(new Event("visibilitychange"));
 

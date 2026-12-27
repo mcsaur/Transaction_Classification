@@ -333,7 +333,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | `/payee-defaults/{id}/bring-back` | POST | Saves a deleted choice again. Rules in §4.5 |
 | `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
 | `/bank-category-mappings` | GET, PUT | The user's categories for those of the banks. Rules in §4.4 |
-| `/preferences` | GET, PATCH | Theme and color mode (FR-045); the preferred target profile follows in M5-05. `PATCH` changes only what it contains. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
+| `/preferences` | GET, PATCH | Theme and color mode (FR-045), and `preferred_target`, the key of the target profile that the page Export starts with, or `null` (Export Design §2.3). `PATCH` changes only what it contains; `null` takes the preferred one back. A key that is unknown, switched off or not usable is refused with `404`. One that is switched off later stays in the answer, and the page asks for a budget program again. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
 
 After a change that can affect open rows, the session gets a new revision. A target profile cannot affect a row, so only the export checks its revision (§3.2). See "State and revision" in §3.

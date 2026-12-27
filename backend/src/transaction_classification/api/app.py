@@ -103,7 +103,7 @@ def create_api(
     api.include_router(layouts_routes(layouts))
     api.include_router(payees_routes(settings, session))
     api.include_router(payee_defaults_routes(settings, session))
-    api.include_router(preferences_routes(settings))
+    api.include_router(preferences_routes(settings, all_targets))
     api.include_router(session_routes(session))
     api.include_router(history_routes(session))
     api.include_router(review_routes(session))

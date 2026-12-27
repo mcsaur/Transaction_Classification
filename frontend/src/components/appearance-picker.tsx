@@ -2,14 +2,15 @@ import { Check } from "lucide-react";
 import { useId } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useAppearance, useChangeAppearance } from "@/lib/appearance";
+import { useAppearance } from "@/lib/appearance";
+import { useChangePreferences } from "@/lib/preferences";
 import { explain } from "@/lib/problems";
 import { MODES, THEMES } from "@/lib/theme";
 
 /** Lets the user choose the theme and light or dark (FR-045). Every choice is saved at once. */
 export function AppearancePicker() {
   const appearance = useAppearance();
-  const { mutate: change, error } = useChangeAppearance();
+  const { mutate: change, error } = useChangePreferences();
 
   return (
     <div className="flex flex-col gap-5">
@@ -34,7 +35,7 @@ export function AppearancePicker() {
           explain(
             error,
             "Your choice",
-            "the colors were changed in another tab. Choose again.",
+            "your settings were changed in another tab. Choose again.",
           )}
       </p>
     </div>
