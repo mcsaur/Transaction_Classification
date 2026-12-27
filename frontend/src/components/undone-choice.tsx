@@ -20,15 +20,20 @@ export function UndoneChoiceQuestion({
   return (
     <section
       aria-labelledby="undone-choice"
-      className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-sm"
+      className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border bg-card px-4 py-2 text-sm"
     >
-      <h2 id="undone-choice" className="text-base font-semibold">
-        {choice.replaced
-          ? "Bring back your former choice too?"
-          : "Remove your choice too?"}
-      </h2>
-      <p role="status">{describeUndoneChoice(choice)}</p>
-      {stays && <p className="text-muted-foreground">{stays}</p>}
+      {/* One paragraph, because the bar of the review must stay low. */}
+      <div className="min-w-0 flex-1 basis-80">
+        <h2 id="undone-choice" className="inline font-semibold">
+          {choice.replaced
+            ? "Bring back your former choice too?"
+            : "Remove your choice too?"}
+        </h2>{" "}
+        <p role="status" className="inline">
+          {describeUndoneChoice(choice)}
+        </p>
+        {stays && <p className="inline text-muted-foreground"> {stays}</p>}
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"

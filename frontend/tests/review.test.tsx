@@ -158,14 +158,14 @@ describe("the list", () => {
     });
     expect(screen.queryByText(/Won't be exported/)).toBeNull();
 
-    await userEvent.click(button("Confirmed, but won't be exported: 1"));
+    await userEvent.click(button("Confirmed, not exported: 1"));
     expect(
       await screen.findByText("Won't be exported: before the changeover date"),
     ).toBeVisible();
     expect(shownRows()).toEqual(["2"]);
 
     // Nothing can be decided about a row that is only too old.
-    await userEvent.click(button("Before the changeover date: 1"));
+    await userEvent.click(button("Before changeover: 1"));
     await screen.findByText("EXAMPLE STORE 3");
     expect(shownRows()).toEqual([]);
     expect(screen.queryByRole("button", { name: /STORE 3/ })).toBeNull();
@@ -377,7 +377,9 @@ describe("decisions", () => {
     );
     expect(row("3")).toBeChecked();
     expect(row("4")).not.toBeChecked();
-    expect(screen.getByText("3 rows selected")).toBeVisible();
+    expect(
+      screen.getByText("3 rows selected, 1 can't be confirmed"),
+    ).toBeVisible();
     expect(
       screen.getByText(/1 selected row cannot be confirmed/),
     ).toBeVisible();
@@ -618,7 +620,10 @@ describe("something changed", () => {
     await userEvent.click(button("Confirm: EXAMPLE STORE 1"));
     expect(await screen.findByText(text)).toHaveRole("alert");
     expect(screen.queryByText("1 row confirmed.")).toBeNull();
+    // It stays until the next action, or until the user closes it.
     await userEvent.click(button("All: 1"));
+    expect(screen.getByText(text)).toBeVisible();
+    await userEvent.click(button("Close message"));
     expect(screen.queryByText(text)).toBeNull();
   });
 });

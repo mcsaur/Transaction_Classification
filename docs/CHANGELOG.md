@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Fourth part of M5-06: the bar on the page Review. Tooltips follow.
+
+- New: the groups of rows, the number of selected rows and the buttons for them stay at the top while the rows scroll. What an action did, with "Undo", is visible there too. An error stays until the next action, or until you close it. In a narrow or low window, the bar scrolls away, so that rows stay visible.
+- New: the bar says how many of the selected rows a button leaves out, for example "5 rows selected, 2 can't be confirmed". Screen readers read the full explanation with the button.
+- Changed: another group starts at its first row, also if you are far down in the list.
+- Changed: two groups have shorter names, "Confirmed, not exported" and "Before changeover". The filter is above the groups.
+
 Third part of M5-06: the page Start. The bar on the page Review and tooltips follow.
 
 - New: a box names the next step, for example "Choose the account of example.csv" or "12 rows need you", with a link to it.

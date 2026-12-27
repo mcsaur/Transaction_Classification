@@ -1,6 +1,7 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useSpaceForBar } from "@/lib/keep-visible";
 
 /**
  * The end of a long form: the Save button, what it saves, and what came of it. It stays visible at
@@ -24,7 +25,7 @@ export function SaveBar({
   status?: RefObject<HTMLParagraphElement | null>;
 }) {
   const bar = useRef<HTMLDivElement>(null);
-  useEffect(() => (bar.current ? leaveSpaceFor(bar.current) : undefined), []);
+  useSpaceForBar(bar, "bottom", "form");
   return (
     <div
       ref={bar}
@@ -56,42 +57,4 @@ export function SaveBar({
       </p>
     </div>
   );
-}
-
-/** Keeps the space of the bar free whenever the page scrolls to something. */
-function leaveSpaceFor(bar: HTMLElement): () => void {
-  const page = document.documentElement;
-  const form = bar.closest("form");
-
-  function showRow() {
-    const focused = document.activeElement;
-    // A click with the mouse must not move the page away under the pointer.
-    if (!focused?.matches(":focus-visible") || bar.contains(focused)) return;
-    if (!form?.contains(focused)) return;
-    const row = focused.closest("li") ?? focused;
-    const free = window.innerHeight - bar.offsetHeight;
-    // Of a row that is higher than the window, at least what has the focus is shown.
-    const shown = row.getBoundingClientRect().height <= free ? row : focused;
-    shown.scrollIntoView({ block: "nearest" });
-  }
-
-  function measure() {
-    const isSticky = getComputedStyle(bar).position === "sticky";
-    page.style.scrollPaddingBottom = isSticky
-      ? `${String(bar.offsetHeight)}px`
-      : "";
-    showRow();
-  }
-
-  // The bar grows with its texts, for example after a choice in the row above it.
-  const observer = new ResizeObserver(measure);
-  observer.observe(bar);
-  window.addEventListener("resize", measure);
-  form?.addEventListener("focusin", showRow);
-  return () => {
-    observer.disconnect();
-    window.removeEventListener("resize", measure);
-    form?.removeEventListener("focusin", showRow);
-    page.style.scrollPaddingBottom = "";
-  };
 }

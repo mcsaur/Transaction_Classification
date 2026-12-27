@@ -431,6 +431,24 @@ export function showSigned({
   return `${isIn ? "+" : ""}${showAmount(amount, currency_code)}`;
 }
 
+/** Says how many rows are selected, and briefly which of them a button leaves out. */
+export function describeSelection(
+  rows: number,
+  missing: { confirm: number; leftOut: number; unknown: number },
+): string {
+  const facts = [`${count(rows, "row")} selected`];
+  if (missing.confirm > 0)
+    facts.push(`${missing.confirm.toLocaleString("en")} can't be confirmed`);
+  // If it is so for all of them, the group and the buttons say it already.
+  for (const [number, what] of [
+    [missing.leftOut, "already left out"],
+    [missing.unknown, "already unknown"],
+  ] as const)
+    if (number > 0 && number < rows)
+      facts.push(`${number.toLocaleString("en")} ${what}`);
+  return facts.join(", ");
+}
+
 export function whatWasDone(action: RowAction, rows: number): string {
   return `${count(rows, "row")} ${DONE[action]}.`;
 }
