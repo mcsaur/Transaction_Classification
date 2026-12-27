@@ -1,4 +1,5 @@
 import { LinkButton } from "@/components/ui/button";
+import { WideTable } from "@/components/wide-table";
 import type { ExportCheck, Session, Target } from "@/lib/api";
 import { accountsWith, hintOf, rowsIn, type Part } from "@/lib/export";
 import { MOST_ROWS } from "@/lib/review";
@@ -88,7 +89,7 @@ export function WhatIsWritten({
           `, among them ${count(transfers, "transfer")} between your accounts. A transfer is one entry, and counts in the totals of both accounts`}
         .
       </p>
-      <table className="w-full text-left text-sm">
+      <WideTable headingId="written" className="max-w-reading">
         <thead>
           <tr className="border-b">
             <th scope="col" className="py-2 pr-3 font-medium">
@@ -124,7 +125,7 @@ export function WhatIsWritten({
             </tr>
           ))}
         </tbody>
-      </table>
+      </WideTable>
       {others.length > 0 && (
         <p className="text-sm">
           You did not choose {names}. Transfers with your chosen accounts change{" "}

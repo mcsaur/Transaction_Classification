@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Field } from "@/components/field";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { WideTable } from "@/components/wide-table";
 import type { Account, FileRows, OpenFile } from "@/lib/api";
 import { layoutAddress } from "@/lib/navigation";
 import { describePayee } from "@/lib/row-payees";
@@ -288,12 +289,13 @@ export function Rows({
         </p>
       )}
       {shown.length > 0 && (
-        <table className="w-full text-left text-sm">
-          <caption className="pb-1 text-left font-medium">
-            {shown.length < transactions
+        <WideTable
+          title={
+            shown.length < transactions
               ? `The first ${String(shown.length)} of ${transactions.toLocaleString("en")} transactions`
-              : "All transactions"}
-          </caption>
+              : "All transactions"
+          }
+        >
           <thead>
             <tr className="border-b">
               <th scope="col" className="py-1 pr-3 font-medium">
@@ -339,7 +341,7 @@ export function Rows({
               </tr>
             ))}
           </tbody>
-        </table>
+        </WideTable>
       )}
     </>
   );

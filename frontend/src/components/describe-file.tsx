@@ -321,7 +321,7 @@ export function WordList({
   };
   return (
     <>
-      <div className="flex items-start gap-2">
+      <div className="flex max-w-reading items-start gap-2">
         <div className="grow">
           <Field label={label} hint={hint} error={undefined}>
             {(input) => (

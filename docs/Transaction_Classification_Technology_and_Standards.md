@@ -137,6 +137,7 @@ The values above were checked by calculation on 2026-12-16: text reaches at leas
 ### 9.2 Pages and the main menu
 
 - Addresses look like `/#/settings`. The part after `#` never reaches the program, so it does not have to know the pages, and no extra package is needed.
+- The page is up to 1200 px wide; paragraphs, forms and single fields up to 672 px. Both values are in `frontend/src/index.css` (M5-06).
 - After a change of page, the heading of the new page gets the focus, and the title of the tab names the page.
 - The page asks the program even if the computer has no internet connection, and it does not repeat a request by itself.
 

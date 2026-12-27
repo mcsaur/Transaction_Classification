@@ -38,7 +38,7 @@ export function AccountMatches({
       <h3 id={title} className="font-semibold break-words">
         {name}
       </h3>
-      <table className="w-full text-left text-sm">
+      <table className="w-full max-w-reading text-left text-sm">
         <thead>
           <tr className="border-b">
             <td className="py-1 pr-3" />

@@ -137,7 +137,7 @@ function Total({
         </p>
         {children}
       </div>
-      <table className="w-full text-left text-sm">
+      <table className="w-full max-w-reading text-left text-sm">
         <caption className="sr-only">All months together</caption>
         <thead>
           <tr className="border-b">
@@ -238,7 +238,7 @@ function ByMonth({ months }: { months: Replay["months"] }) {
       <p className="text-sm">
         At first, the program knows nothing, so most rows are left to you.
       </p>
-      <table className="w-full text-left text-sm">
+      <table className="w-full max-w-reading text-left text-sm">
         <caption className="sr-only">Rows by month</caption>
         {/* Two lines, so that it fits into a narrow window. */}
         <colgroup span={1} />
@@ -312,7 +312,7 @@ function NotCompared({ rows }: { rows: Replay["not_compared"] }) {
           ? "None of them would have been ready."
           : `${ready.toLocaleString("en")} of them would have been ready, so you would not have looked at them either.`}
       </p>
-      <table className="w-full text-left text-sm">
+      <table className="w-full max-w-reading text-left text-sm">
         <caption className="sr-only">Rows that are not compared</caption>
         <thead>
           <tr className="border-b">

@@ -14,6 +14,7 @@ import {
 import { AccountsNotFound, InvalidLines } from "@/components/history-notes";
 import { Fact } from "@/components/open-file-card";
 import { LinkButton } from "@/components/ui/button";
+import { WideTable } from "@/components/wide-table";
 import { useAccounts } from "@/lib/accounts";
 import {
   addHistoryLayout,
@@ -167,7 +168,7 @@ function Screen({ name }: { name: string }) {
   const reading = current?.reading ?? null;
   return (
     <form
-      className="flex flex-col gap-8"
+      className="flex max-w-none flex-col gap-8"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -383,10 +384,7 @@ function Totals({
 }) {
   if (totals.length === 0) return null;
   return (
-    <table className="w-full text-left text-sm">
-      <caption className="pb-1 text-left font-medium">
-        Accounts that were found
-      </caption>
+    <WideTable title="Accounts that were found" className="max-w-reading">
       <thead>
         <tr className="border-b">
           <th scope="col" className="py-1 pr-3 font-medium">
@@ -421,7 +419,7 @@ function Totals({
           </tr>
         ))}
       </tbody>
-    </table>
+    </WideTable>
   );
 }
 
@@ -435,12 +433,13 @@ function Entries({ reading, nameOf }: { reading: Reading; nameOf: NameOf }) {
   const { first_entries: shown, entries } = reading;
   if (shown.length === 0) return null;
   return (
-    <table className="w-full text-left text-sm">
-      <caption className="pb-1 text-left font-medium">
-        {shown.length < entries
+    <WideTable
+      title={
+        shown.length < entries
           ? `The first ${String(shown.length)} of ${entries.toLocaleString("en")} entries`
-          : "All entries"}
-      </caption>
+          : "All entries"
+      }
+    >
       <thead>
         <tr className="border-b">
           <th scope="col" className="py-1 pr-3 font-medium">
@@ -484,6 +483,6 @@ function Entries({ reading, nameOf }: { reading: Reading; nameOf: NameOf }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </WideTable>
   );
 }

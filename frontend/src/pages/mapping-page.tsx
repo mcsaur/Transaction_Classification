@@ -135,7 +135,7 @@ function MappingScreen({ file }: { file: OpenFile }) {
   const missing = whatIsMissing(values, statusValues);
   return (
     <form
-      className="flex flex-col gap-8"
+      className="flex max-w-none flex-col gap-8"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();

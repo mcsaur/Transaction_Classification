@@ -54,7 +54,7 @@ export function LinkButton({
     <a
       href={href}
       onClick={onClick}
-      className={cn(buttonVariants({ variant, size }))}
+      className={cn(buttonVariants({ variant, size }), "self-start")}
     >
       {children}
     </a>

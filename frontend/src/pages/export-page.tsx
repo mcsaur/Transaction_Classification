@@ -180,7 +180,7 @@ function Choices({
           </p>
         </fieldset>
       )}
-      <div className="grid gap-x-4 sm:grid-cols-2">
+      <div className="grid max-w-reading gap-x-4 sm:grid-cols-2">
         <Field
           label="From"
           hint="Empty: from the changeover date of each account, or from the first row."

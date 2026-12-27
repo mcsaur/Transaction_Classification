@@ -84,7 +84,7 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
 
   const Content = budgetPage ? BUDGET_CONTENT[budgetPage] : CONTENT[page];
   return (
-    <div className="mx-auto max-w-2xl px-6 py-8">
+    <div className="mx-auto max-w-page px-6 py-8">
       <header className="flex flex-col gap-4 border-b pb-2">
         <div className="flex items-start justify-between gap-6">
           <p className="py-2 text-lg font-semibold">
