@@ -205,8 +205,8 @@ def test_a_text_is_simplified_but_not_cleaned() -> None:
     ("match", "text", "problem"),
     [
         (PREFIX, "m", TextProblem.TOO_SHORT),
-        (CONTAINS, "lend", TextProblem.TOO_SHORT),
-        (CONTAINS, "  lend  ", TextProblem.TOO_SHORT),
+        (CONTAINS, "f", TextProblem.TOO_SHORT),
+        (CONTAINS, "  f  ", TextProblem.TOO_SHORT),
         (PREFIX, "  m  ", TextProblem.TOO_SHORT),  # counted after simplifying
         (PREFIX, " ", TextProblem.EMPTY),
         (EXACT, "", TextProblem.EMPTY),
@@ -348,6 +348,16 @@ def test_messages_do_not_name_a_person() -> None:
         ("lender", "lenders example lender", True),
         ("lender", "lenders lender12", False),
         ("aa aa", "aaa aa aa", True),
+        # Short texts too, at every length.
+        ("fuel", "fuel stop", True),
+        ("fuel", "main st fuel", True),
+        ("fuel", "paypal *fuel", True),
+        ("fuel", "fuels", False),
+        ("fuel", "refuel", False),
+        ("fuel", "fuel's", False),
+        ("fuel", "refuel fuel", True),
+        ("st", "main st fuel", True),
+        ("st", "store first", False),
         # Several words, with their signs and spaces.
         ("example lender", "eft example lender inc.", True),
         ("example lender", "example the lender", False),
@@ -415,10 +425,10 @@ def test_two_contained_texts_of_one_payee_are_no_conflict() -> None:
         assert [one.text for one in result.texts] == ["garden"]  # always the same reason
 
 
-@given(st.text("ab '.*1", max_size=12), st.text("ab '.*1", min_size=5, max_size=8))
+@given(st.text("ab '.*1", max_size=12), st.text("ab '.*1", min_size=2, max_size=6))
 def test_finding_and_fitting_a_contained_text_agree(row: str, words: str) -> None:
     name = " ".join(row.split())
-    if len(" ".join(words.split())) < 5:
+    if len(" ".join(words.split())) < 2:
         return
     text = IdentifyingText("store", CONTAINS, words)
 

@@ -99,11 +99,7 @@ from transaction_classification.application.transfers import (
     NotATransferError,
     TransferNotSettledError,
 )
-from transaction_classification.core.payees import (
-    SHORTEST_CONTAINED,
-    SHORTEST_PREFIX,
-    WrongIdentifyingTextError,
-)
+from transaction_classification.core.payees import SHORTEST_PART, WrongIdentifyingTextError
 
 API_PATH = "/api/v1"
 
@@ -241,10 +237,7 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
     WrongIdentifyingTextError: (
         422,
         Code.TEXT_TOO_SHORT,
-        (
-            f"The start of a name needs at least {SHORTEST_PREFIX} characters, and a text that it "
-            f"contains at least {SHORTEST_CONTAINED}."
-        ),
+        f"The start of a name, or a text it contains, needs at least {SHORTEST_PART} characters.",
     ),
     CategoryNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
     CategoryNameTakenError: (

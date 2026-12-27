@@ -308,10 +308,10 @@ def test_every_kind_of_text_can_be_saved_after_every_upgrade(tmp_path: Path, ver
     pets = next(one for one in settings.payees() if one.is_active)
 
     changed = settings.add_alias(pets.id, pets.revision, NewAlias(TextMatch.PREFIX, "mac"))
-    settings.add_alias(pets.id, changed.revision, NewAlias(TextMatch.CONTAINS, "lender"))
+    settings.add_alias(pets.id, changed.revision, NewAlias(TextMatch.CONTAINS, "st"))
 
     (saved,) = (one for one in settings.payees() if one.id == pets.id)
-    assert {("prefix", "mac"), ("contains", "lender")} <= {
+    assert {("prefix", "mac"), ("contains", "st")} <= {
         (one.match, one.text) for one in saved.aliases
     }
 

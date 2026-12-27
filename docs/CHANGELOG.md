@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Found while trying "Contains" with real files: a gas station with a name of four letters was refused.
+
+- Changed (owner decision, Engine Design §5.1): "Contains" needs two characters instead of five. It still matches whole words only: `fuel` matches `main st fuel` and `paypal *fuel`, but not `fuels` or `refuel`.
+- New: before saving a text, the page says how many different names fit if it cannot list all.
+- Changed in the settings: version `0013` of the tables accepts these short texts. The old file is kept as a copy.
+
 - New (owner decision, Engine Design §5.1): "Contains" compares a text with whole words anywhere in a name. `lender` matches `eft example lender inc.` and `paypal *lender`, but not `lenders`, `lender12` or `lender's`. It needs five characters and decides only if no whole name, no start and no cash pattern of the bank fits. If texts of two payees fit equally well, the row goes to review. The program never proposes it.
 - New: before saving, the page says how many rows stay cash, how many go to review, and that an "always" choice makes every new name with this text ready.
 - Changed in the settings: version `0012` of the tables accepts the new way to compare. The old file is kept as a copy.
