@@ -966,6 +966,16 @@ export interface components {
          */
         AccountNames: "exact" | "any_case_a_to_z";
         /**
+         * AccountRowsAnswer
+         * @description How many rows of an account it is about.
+         */
+        AccountRowsAnswer: {
+            /** Account Id */
+            account_id: string;
+            /** Rows */
+            rows: number;
+        };
+        /**
          * AccountToAdd
          * @description A new account. The reference key and the currency can never be changed.
          */
@@ -3226,6 +3236,14 @@ export interface components {
             undecided: number;
             /** Decided */
             decided: number;
+            /** Not Saved */
+            not_saved: components["schemas"]["AccountRowsAnswer"][];
+            /** Changed After Saving */
+            changed_after_saving: components["schemas"]["AccountRowsAnswer"][];
+            /** Left Out After Saving */
+            left_out_after_saving: components["schemas"]["AccountRowsAnswer"][];
+            /** Unknown After Saving */
+            unknown_after_saving: components["schemas"]["AccountRowsAnswer"][];
         };
         /**
          * RowPayeeAnswer

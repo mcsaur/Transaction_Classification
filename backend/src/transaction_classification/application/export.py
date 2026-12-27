@@ -18,6 +18,7 @@ from transaction_classification.application.export_names import (
     check_names,
 )
 from transaction_classification.application.review import Review, ReviewRow
+from transaction_classification.application.saved_rows import RowsNow, Saved, SavedRows
 from transaction_classification.application.settings import (
     Account,
     AccountNotFoundError,
@@ -135,6 +136,13 @@ class RowCounts:
     undecided: int
     # They would be written.
     decided: int
+    # Those of them that were never in a saved file, by account. Only accounts with some.
+    not_saved: Mapping[str, int] = field(default_factory=dict[str, int])
+    # Those that a saved file has, but not as they are now.
+    changed: Mapping[str, int] = field(default_factory=dict[str, int])
+    # Rows that would not be written any more, although a saved file has them.
+    left_out: Mapping[str, int] = field(default_factory=dict[str, int])
+    marked_unknown: Mapping[str, int] = field(default_factory=dict[str, int])
 
 
 @dataclass(frozen=True)
@@ -154,6 +162,8 @@ class ExportCheck:
     # All rows that wait for the other side of a transfer, whatever the user chose.
     waiting_ids: tuple[str, ...]
     waiting: tuple[Totals, ...]
+    # Rows of the chosen accounts and days, also those that are not written.
+    chosen_ids: tuple[str, ...]
     # Rows of other accounts or days.
     not_chosen: int
     losses: tuple[Loss, ...]
@@ -198,10 +208,33 @@ def check_export(
     return _Check(review, numbers, transfers, accounts, files, wanted, writer, budget).result()
 
 
-def count_rows(review: Review) -> RowCounts:
-    """Count the rows as an export of all accounts and days would, for any budget program."""
-    parts = Counter(_part(row) for row in review.rows)
-    return RowCounts(undecided=parts[_Part.UNDECIDED], decided=parts[_Part.WRITTEN])
+def count_rows(review: Review, now: RowsNow, saved: SavedRows) -> RowCounts:
+    """Count the rows as an export of all accounts and days would, for any budget program.
+
+    saved has the rows of the files that were written so far.
+    """
+    parts: defaultdict[_Part, list[ReviewRow]] = defaultdict(list)
+    for row in review.rows:
+        parts[_part(row)].append(row)
+    written = parts[_Part.WRITTEN]
+    by_saved = Counter((saved.of(now, one.id), one.account_id) for one in written)
+    too_much = Counter(
+        (one.state, one.account_id)
+        for one in (*parts[_Part.LEFT_OUT], *parts[_Part.UNDECIDED])
+        if saved.is_too_much(now, one.id)
+    )
+    return RowCounts(
+        undecided=len(parts[_Part.UNDECIDED]),
+        decided=len(written),
+        not_saved=_accounts_with(Saved.NEVER, by_saved),
+        changed=_accounts_with(Saved.CHANGED, by_saved),
+        left_out=_accounts_with(RowState.LEFT_OUT, too_much),
+        marked_unknown=_accounts_with(RowState.MARKED_UNKNOWN, too_much),
+    )
+
+
+def _accounts_with[Kind](kind: Kind, counts: Mapping[tuple[Kind, str], int]) -> dict[str, int]:
+    return {account_id: rows for (one, account_id), rows in counts.items() if one is kind}
 
 
 class _Check:
@@ -278,6 +311,12 @@ class _Check:
             ),
             waiting_ids=tuple(one.id for one in waiting),
             waiting=_by_currency(waiting),
+            chosen_ids=tuple(
+                one.id
+                for part, found in rows.items()
+                if part is not _Part.NOT_CHOSEN
+                for one in found
+            ),
             not_chosen=len(rows[_Part.NOT_CHOSEN]),
             losses=self._losses(entries),
             without_category=tuple(

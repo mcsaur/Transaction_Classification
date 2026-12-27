@@ -4,9 +4,9 @@
 
 Second part of M5-06: two menus. The page Start and tooltips follow.
 
-- New: the menu "Steps" shows Start, Review and Export as three cards. Each says what it still needs, for example "1 file needs an account", "12 rows need you" or "Ready to export". After saving the file, Export says "Saved" until something changes.
+- New: the menu "Steps" shows Start, Review and Export as three cards. Each says what it still needs, for example "1 file needs an account", "12 rows need you" or "Ready to export". After saving, Export says "Saved" if every decided row is in a saved file as it is now. Otherwise it says "Partly saved", and the page Export names the rows that were never saved, and those that were changed, left out or marked as unknown after saving.
 - Changed: Accounts, Payees, Categories and Settings are in the menu "Setup" at the top right, beside Quit.
-- New in the API: `rows` in `GET /session`, with the rows that would stop an export and those that would be written.
+- New in the API: `rows` in `GET /session`, with the rows that would stop an export and those that would be written, also how the saved files differ from the rows now.
 
 First part of M5-06: a wider page. The menus, the page Start and tooltips follow.
 

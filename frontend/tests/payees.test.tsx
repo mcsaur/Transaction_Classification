@@ -846,7 +846,14 @@ test("open rows are asked for again after a payee was changed", async () => {
       },
     ],
     accounts: [],
-    rows: { undecided: 0, decided: 0 },
+    rows: {
+      undecided: 0,
+      decided: 0,
+      not_saved: [],
+      changed_after_saving: [],
+      left_out_after_saving: [],
+      unknown_after_saving: [],
+    },
     history_name: null,
   };
   const reads = () =>

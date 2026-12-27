@@ -15,6 +15,12 @@ from transaction_classification.application.reading import MAX_FILE_BYTES, FileR
 
 PATH = "/api/v1/session"
 FILES = f"{PATH}/files"
+NOTHING_SAVED: dict[str, list[object]] = {
+    "not_saved": [],
+    "changed_after_saving": [],
+    "left_out_after_saving": [],
+    "unknown_after_saving": [],
+}
 CONTENT = (
     "Date,Transaction Details,Funds Out,Funds In\n"
     "10/05/2026, COFFEE,3.50,\n"
@@ -54,7 +60,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "revision": 1,
         "files": [],
         "accounts": [],
-        "rows": {"undecided": 0, "decided": 0},
+        "rows": {"undecided": 0, "decided": 0, **NOTHING_SAVED},
         "history_name": None,
     }
 
@@ -95,7 +101,11 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "revision": 3,
         "files": [{**file, "account_id": account_id, "reading": reading}],
         "accounts": [{"account_id": account_id, "totals": totals}],
-        "rows": {"undecided": totals["transactions"], "decided": 0},
+        "rows": {
+            "undecided": totals["transactions"],
+            "decided": 0,
+            **NOTHING_SAVED,
+        },
         "history_name": None,
     }
     assert page.get(PATH).json() == answer.json()
@@ -136,7 +146,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "revision": 4,
         "files": [],
         "accounts": [],
-        "rows": {"undecided": 0, "decided": 0},
+        "rows": {"undecided": 0, "decided": 0, **NOTHING_SAVED},
         "history_name": None,
     }
     assert page.get(path).status_code == 404
@@ -166,7 +176,7 @@ def test_finish_discards_everything(page: TestClient) -> None:
         "revision": state["revision"] + 1,
         "files": [],
         "accounts": [],
-        "rows": {"undecided": 0, "decided": 0},
+        "rows": {"undecided": 0, "decided": 0, **NOTHING_SAVED},
         "history_name": None,
     }
 

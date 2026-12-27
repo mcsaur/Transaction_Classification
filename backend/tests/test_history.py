@@ -21,7 +21,7 @@ from transaction_classification.application.reading import MAX_ROWS, ReadOptions
 from transaction_classification.application.settings import Account
 from transaction_classification.main import PACKS_FOLDER
 
-from .test_session_api import FILES, PATH, at, new_account, open_file
+from .test_session_api import FILES, NOTHING_SAVED, PATH, at, new_account, open_file
 
 EXPORTS = Path(__file__).parents[2] / "fixtures" / "synthetic" / "history-files"
 SHIPPED = load_history_layouts(PACKS_FOLDER)
@@ -399,7 +399,7 @@ def test_an_export_from_opening_to_closing(page: TestClient) -> None:
         "revision": 2,
         "files": [],
         "accounts": [],
-        "rows": {"undecided": 0, "decided": 0},
+        "rows": {"undecided": 0, "decided": 0, **NOTHING_SAVED},
         "history_name": "Budget 2026.csv",
     }
     assert page.post(f"{PATH}/rows", json={}).json()["rows"] == []
@@ -411,7 +411,7 @@ def test_an_export_from_opening_to_closing(page: TestClient) -> None:
         "revision": 3,
         "files": [],
         "accounts": [],
-        "rows": {"undecided": 0, "decided": 0},
+        "rows": {"undecided": 0, "decided": 0, **NOTHING_SAVED},
         "history_name": None,
     }
     assert page.get(HISTORY).status_code == 404

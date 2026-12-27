@@ -604,7 +604,7 @@ def test_the_open_files_say_how_many_rows_would_stop_the_export(
             answer = preview(page, target)
             undecided = sum(one["rows"] for one in answer["undecided"])
             written = answer["entries"] + answer["linked_transfers"]
-            assert state["rows"] == {"undecided": undecided, "decided": written}
+            assert (state["rows"]["undecided"], state["rows"]["decided"]) == (undecided, written)
         return state["rows"]["undecided"], state["rows"]["decided"]
 
     assert counts() == (0, 0)

@@ -25,6 +25,7 @@ import {
 } from "@/lib/export";
 import { useChangePreferences, usePreferences } from "@/lib/preferences";
 import { useTyped } from "@/lib/review";
+import { savedDifferences } from "@/lib/steps";
 import { count, showAmount, showDay, useSession } from "@/lib/session";
 
 type NameOf = (accountId: string) => string;
@@ -251,6 +252,15 @@ function Choices({
           )}
         </Result>
       )}
+      {/* Also after a visit to another page. */}
+      {savedDifferences(session, nameOf).map((text) => (
+        <p
+          key={text}
+          className="rounded-md bg-review-background p-3 text-sm break-words text-review"
+        >
+          {text}
+        </p>
+      ))}
       <SavedFile save={save} targets={targets} />
     </>
   );

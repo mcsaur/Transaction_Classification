@@ -300,7 +300,14 @@ describe("an open file", () => {
       revision: 2,
       files: [fileWithoutLayout("file-1", "unknown.csv")],
       accounts: [],
-      rows: { undecided: 0, decided: 0 },
+      rows: {
+        undecided: 0,
+        decided: 0,
+        not_saved: [],
+        changed_after_saving: [],
+        left_out_after_saving: [],
+        unknown_after_saving: [],
+      },
       history_name: null,
     };
     openPage(program);
@@ -334,7 +341,14 @@ describe("an open file", () => {
         ]),
       ],
       accounts: [],
-      rows: { undecided: 0, decided: 0 },
+      rows: {
+        undecided: 0,
+        decided: 0,
+        not_saved: [],
+        changed_after_saving: [],
+        left_out_after_saving: [],
+        unknown_after_saving: [],
+      },
       history_name: null,
     };
     openPage(program);
@@ -367,7 +381,14 @@ describe("an open file", () => {
         ]),
       ],
       accounts: [],
-      rows: { undecided: 0, decided: 0 },
+      rows: {
+        undecided: 0,
+        decided: 0,
+        not_saved: [],
+        changed_after_saving: [],
+        left_out_after_saving: [],
+        unknown_after_saving: [],
+      },
       history_name: null,
     };
     openPage(program);
@@ -562,7 +583,14 @@ describe("decisions of the review", () => {
         },
       ],
       accounts: [{ account_id: CHECKING.id, totals: program.reading.totals }],
-      rows: { undecided: 0, decided: 0 },
+      rows: {
+        undecided: 0,
+        decided: 0,
+        not_saved: [],
+        changed_after_saving: [],
+        left_out_after_saving: [],
+        unknown_after_saving: [],
+      },
       history_name: null,
     };
     openPage(program);
