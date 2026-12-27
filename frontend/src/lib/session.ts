@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { useState } from "react";
 
 import {
   ApiError,
@@ -23,12 +24,30 @@ import {
   type Session,
 } from "@/lib/api";
 import { forgetDescriptions } from "@/lib/kept-description";
+import { SESSION_CHANGE } from "@/lib/query-client";
 
-const session = queryOptions({ queryKey: ["session"], queryFn: getSession });
+const session = queryOptions({
+  queryKey: ["session"],
+  queryFn: getSession,
+});
 
 /** Returns the open files. They are in the program, so they survive a reload of the page. */
 export function useSession() {
   return useQuery(session);
+}
+
+/**
+ * Returns the open files, but never as they were before a change on the page before. Until the new
+ * state is there, there is none.
+ */
+export function useNewSession() {
+  const client = useQueryClient();
+  const [oldFrom] = useState(() => {
+    const before = client.getQueryState(session.queryKey);
+    return before?.isInvalidated ? before.dataUpdatedAt : -1;
+  });
+  const { data, isError, dataUpdatedAt } = useSession();
+  return { data: dataUpdatedAt > oldFrom ? data : undefined, isError };
 }
 
 /** Returns the rows to check. The browser forgets them as soon as they are not shown. */
@@ -46,13 +65,11 @@ export function useReloadSession() {
   return () => client.query({ ...session, staleTime: 0 });
 }
 
-/** Forgets the open files after decisions, so that the start page never uses an old revision. */
-export function forgetSession(client: QueryClient) {
-  client.removeQueries(session);
-}
-
-/** Changes run one after another, so that each is based on the state after the one before. */
-const ONE_AT_A_TIME = { scope: { id: "session" } };
+/**
+ * Changes run one after another, so that each is based on the state after the one before. They
+ * keep the new state themselves.
+ */
+const ONE_AT_A_TIME = { scope: { id: SESSION_CHANGE } };
 
 /**
  * Opens files one after another. Returns why files were not opened; the others are open.

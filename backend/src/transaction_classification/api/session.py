@@ -1,5 +1,6 @@
 """Opens, shows and closes bank files. Nothing from them is ever written or logged."""
 
+from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Any, Self
 from urllib.parse import unquote
@@ -115,12 +116,40 @@ class AccountAnswerTotals(BaseModel):
     totals: TotalsAnswer
 
 
+class AccountRowsAnswer(BaseModel):
+    """How many rows of an account it is about."""
+
+    account_id: str
+    rows: int
+
+
+class RowCountsAnswer(BaseModel):
+    """How far the user is with all open rows, each counted once. A transfer is two rows."""
+
+    # Rows that stop the export: they need review, are marked as unknown, or wait for the other
+    # side of a transfer.
+    undecided: int
+    # Rows that would be exported. Rows that are left out, or from before the changeover date of
+    # their account, are in neither count.
+    decided: int
+    # Those of the decided rows that were never in a saved file, for any budget program. Only
+    # accounts with such rows.
+    not_saved: list[AccountRowsAnswer]
+    # Those that are in a saved file, but were changed since.
+    changed_after_saving: list[AccountRowsAnswer]
+    # Rows in a saved file that were left out or marked as unknown since. A new file for their
+    # account and day ends this.
+    left_out_after_saving: list[AccountRowsAnswer]
+    unknown_after_saving: list[AccountRowsAnswer]
+
+
 class SessionAnswer(BaseModel):
     """Everything that is open. Every change answers with the new state."""
 
     revision: int
     files: list[FileAnswer]
     accounts: list[AccountAnswerTotals]
+    rows: RowCountsAnswer
     # The file name of the open export of a budget program. null: none is open.
     history_name: str | None
 
@@ -558,6 +587,10 @@ async def read_body(request: Request) -> bytes:
     return bytes(content)
 
 
+def _by_account(rows: Mapping[str, int]) -> list[AccountRowsAnswer]:
+    return [AccountRowsAnswer(account_id=one, rows=count) for one, count in rows.items()]
+
+
 def session_answer(state: SessionState, response: Response) -> SessionAnswer:
     """Return everything that is open, with its revision."""
     response.headers["ETag"] = revision_out(state.revision)
@@ -568,6 +601,14 @@ def session_answer(state: SessionState, response: Response) -> SessionAnswer:
             AccountAnswerTotals(account_id=account_id, totals=totals_answer(totals))
             for account_id, totals in state.accounts.items()
         ],
+        rows=RowCountsAnswer(
+            undecided=state.rows.undecided,
+            decided=state.rows.decided,
+            not_saved=_by_account(state.rows.not_saved),
+            changed_after_saving=_by_account(state.rows.changed),
+            left_out_after_saving=_by_account(state.rows.left_out),
+            unknown_after_saving=_by_account(state.rows.marked_unknown),
+        ),
         history_name=state.history_name,
     )
 

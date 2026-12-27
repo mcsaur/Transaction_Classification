@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-import { MainMenu } from "@/components/main-menu";
 import { QuitButton } from "@/components/quit-button";
+import { SetupMenu } from "@/components/setup-menu";
+import { StepsMenu } from "@/components/steps-menu";
 import { StoppedPage } from "@/components/stopped-page";
 import { useAppearance } from "@/lib/appearance";
 import { createExportKeeper, ExportKeeperContext } from "@/lib/export";
@@ -85,14 +86,15 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
   const Content = budgetPage ? BUDGET_CONTENT[budgetPage] : CONTENT[page];
   return (
     <div className="mx-auto max-w-page px-6 py-8">
-      <header className="flex flex-col gap-4 border-b pb-2">
-        <div className="flex items-start justify-between gap-6">
-          <p className="py-2 text-lg font-semibold">
+      <header className="flex flex-col gap-4 border-b pb-6">
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+          <p className="mr-auto py-2 text-lg font-semibold">
             Transaction Classification
           </p>
+          <SetupMenu current={page} />
           <QuitButton onStopped={onStopped} />
         </div>
-        <MainMenu current={page} />
+        <StepsMenu current={page} />
       </header>
       <main className="flex flex-col gap-6 py-8">
         <h1

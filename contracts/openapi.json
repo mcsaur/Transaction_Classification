@@ -3701,6 +3701,25 @@
         "title": "AccountNames",
         "description": "When the program takes two names for the same account. A code never changes its meaning."
       },
+      "AccountRowsAnswer": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "rows"
+        ],
+        "title": "AccountRowsAnswer",
+        "description": "How many rows of an account it is about."
+      },
       "AccountToAdd": {
         "properties": {
           "reference_key": {
@@ -9561,6 +9580,57 @@
         "title": "RowChoiceAnswer",
         "description": "What the user chose with \"always\" for the payee of a row, and what that does to it."
       },
+      "RowCountsAnswer": {
+        "properties": {
+          "undecided": {
+            "type": "integer",
+            "title": "Undecided"
+          },
+          "decided": {
+            "type": "integer",
+            "title": "Decided"
+          },
+          "not_saved": {
+            "items": {
+              "$ref": "#/components/schemas/AccountRowsAnswer"
+            },
+            "type": "array",
+            "title": "Not Saved"
+          },
+          "changed_after_saving": {
+            "items": {
+              "$ref": "#/components/schemas/AccountRowsAnswer"
+            },
+            "type": "array",
+            "title": "Changed After Saving"
+          },
+          "left_out_after_saving": {
+            "items": {
+              "$ref": "#/components/schemas/AccountRowsAnswer"
+            },
+            "type": "array",
+            "title": "Left Out After Saving"
+          },
+          "unknown_after_saving": {
+            "items": {
+              "$ref": "#/components/schemas/AccountRowsAnswer"
+            },
+            "type": "array",
+            "title": "Unknown After Saving"
+          }
+        },
+        "type": "object",
+        "required": [
+          "undecided",
+          "decided",
+          "not_saved",
+          "changed_after_saving",
+          "left_out_after_saving",
+          "unknown_after_saving"
+        ],
+        "title": "RowCountsAnswer",
+        "description": "How far the user is with all open rows, each counted once. A transfer is two rows."
+      },
       "RowPayeeAnswer": {
         "properties": {
           "reason": {
@@ -10105,6 +10175,9 @@
             "type": "array",
             "title": "Accounts"
           },
+          "rows": {
+            "$ref": "#/components/schemas/RowCountsAnswer"
+          },
           "history_name": {
             "anyOf": [
               {
@@ -10122,6 +10195,7 @@
           "revision",
           "files",
           "accounts",
+          "rows",
           "history_name"
         ],
         "title": "SessionAnswer",

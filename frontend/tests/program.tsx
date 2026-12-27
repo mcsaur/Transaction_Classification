@@ -145,6 +145,14 @@ export class FakeProgram {
     revision: 1,
     files: [],
     accounts: [],
+    rows: {
+      undecided: 0,
+      decided: 0,
+      not_saved: [],
+      changed_after_saving: [],
+      left_out_after_saving: [],
+      unknown_after_saving: [],
+    },
     history_name: null,
   };
   /** What the program finds in every export of a budget that the page opens. */

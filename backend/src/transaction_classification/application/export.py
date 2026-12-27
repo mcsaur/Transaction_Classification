@@ -3,7 +3,7 @@
 It writes nothing. What the budget program can do comes only from its target profile.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -18,6 +18,7 @@ from transaction_classification.application.export_names import (
     check_names,
 )
 from transaction_classification.application.review import Review, ReviewRow
+from transaction_classification.application.saved_rows import RowsNow, Saved, SavedRows
 from transaction_classification.application.settings import (
     Account,
     AccountNotFoundError,
@@ -128,6 +129,23 @@ class AccountExport:
 
 
 @dataclass(frozen=True)
+class RowCounts:
+    """How far the user is with all open rows. A transfer between own accounts is two rows."""
+
+    # They stop the export.
+    undecided: int
+    # They would be written.
+    decided: int
+    # Those of them that were never in a saved file, by account. Only accounts with some.
+    not_saved: Mapping[str, int] = field(default_factory=dict[str, int])
+    # Those that a saved file has, but not as they are now.
+    changed: Mapping[str, int] = field(default_factory=dict[str, int])
+    # Rows that would not be written any more, although a saved file has them.
+    left_out: Mapping[str, int] = field(default_factory=dict[str, int])
+    marked_unknown: Mapping[str, int] = field(default_factory=dict[str, int])
+
+
+@dataclass(frozen=True)
 class ExportCheck:
     """What would be written at one moment, and why it cannot be."""
 
@@ -144,6 +162,8 @@ class ExportCheck:
     # All rows that wait for the other side of a transfer, whatever the user chose.
     waiting_ids: tuple[str, ...]
     waiting: tuple[Totals, ...]
+    # Rows of the chosen accounts and days, also those that are not written.
+    chosen_ids: tuple[str, ...]
     # Rows of other accounts or days.
     not_chosen: int
     losses: tuple[Loss, ...]
@@ -188,6 +208,35 @@ def check_export(
     return _Check(review, numbers, transfers, accounts, files, wanted, writer, budget).result()
 
 
+def count_rows(review: Review, now: RowsNow, saved: SavedRows) -> RowCounts:
+    """Count the rows as an export of all accounts and days would, for any budget program.
+
+    saved has the rows of the files that were written so far.
+    """
+    parts: defaultdict[_Part, list[ReviewRow]] = defaultdict(list)
+    for row in review.rows:
+        parts[_part(row)].append(row)
+    written = parts[_Part.WRITTEN]
+    by_saved = Counter((saved.of(now, one.id), one.account_id) for one in written)
+    too_much = Counter(
+        (one.state, one.account_id)
+        for one in (*parts[_Part.LEFT_OUT], *parts[_Part.UNDECIDED])
+        if saved.is_too_much(now, one.id)
+    )
+    return RowCounts(
+        undecided=len(parts[_Part.UNDECIDED]),
+        decided=len(written),
+        not_saved=_accounts_with(Saved.NEVER, by_saved),
+        changed=_accounts_with(Saved.CHANGED, by_saved),
+        left_out=_accounts_with(RowState.LEFT_OUT, too_much),
+        marked_unknown=_accounts_with(RowState.MARKED_UNKNOWN, too_much),
+    )
+
+
+def _accounts_with[Kind](kind: Kind, counts: Mapping[tuple[Kind, str], int]) -> dict[str, int]:
+    return {account_id: rows for (one, account_id), rows in counts.items() if one is kind}
+
+
 class _Check:
     def __init__(
         self,
@@ -218,7 +267,7 @@ class _Check:
     def result(self) -> ExportCheck:
         rows: defaultdict[_Part, list[ReviewRow]] = defaultdict(list)
         for row in self._review.rows:
-            rows[self._part(row)].append(row)
+            rows[_part(row) if self._is_chosen(row) else _Part.NOT_CHOSEN].append(row)
         entries = self._entries(rows[_Part.WRITTEN])
         names = check_names(
             entries,
@@ -262,6 +311,12 @@ class _Check:
             ),
             waiting_ids=tuple(one.id for one in waiting),
             waiting=_by_currency(waiting),
+            chosen_ids=tuple(
+                one.id
+                for part, found in rows.items()
+                if part is not _Part.NOT_CHOSEN
+                for one in found
+            ),
             not_chosen=len(rows[_Part.NOT_CHOSEN]),
             losses=self._losses(entries),
             without_category=tuple(
@@ -272,15 +327,6 @@ class _Check:
         )
 
     # --- Which part a row belongs to
-
-    def _part(self, row: ReviewRow) -> _Part:
-        if not self._is_chosen(row):
-            return _Part.NOT_CHOSEN
-        if row.is_before_changeover:
-            return _Part.BEFORE_CHANGEOVER
-        if row.state is RowState.LEFT_OUT:
-            return _Part.LEFT_OUT
-        return _Part.UNDECIDED if _undecided(row) else _Part.WRITTEN
 
     def _is_chosen(self, row: ReviewRow) -> bool:
         """Say whether the row is in the chosen accounts and days, like the other side of a pair."""
@@ -416,6 +462,15 @@ class _Check:
             for one in self._accounts.values()
             if one.id in touched
         )
+
+
+def _part(row: ReviewRow) -> _Part:
+    """Return the part of a chosen row."""
+    if row.is_before_changeover:
+        return _Part.BEFORE_CHANGEOVER
+    if row.state is RowState.LEFT_OUT:
+        return _Part.LEFT_OUT
+    return _Part.UNDECIDED if _undecided(row) else _Part.WRITTEN
 
 
 def _transfer_state(row: ReviewRow) -> TransferState | None:

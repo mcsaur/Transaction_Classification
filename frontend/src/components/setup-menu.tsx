@@ -1,11 +1,12 @@
-import { PAGES, type PageName } from "@/lib/navigation";
+import { SETUP, type PageName } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-export function MainMenu({ current }: { current: PageName }) {
+/** The pages for what is saved. They are needed less often than the steps. */
+export function SetupMenu({ current }: { current: PageName }) {
   return (
-    <nav aria-label="Main menu">
-      <ul className="flex flex-wrap gap-2">
-        {PAGES.map(({ name, address }) => (
+    <nav aria-label="Setup">
+      <ul className="flex flex-wrap gap-1">
+        {SETUP.map(({ name, address }) => (
           <li key={name}>
             <a
               href={address}

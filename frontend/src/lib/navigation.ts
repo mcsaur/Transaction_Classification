@@ -1,17 +1,24 @@
 import { useSyncExternalStore } from "react";
 
-/** The pages in the main menu, in this order. The first one opens at the start. */
-export const PAGES = [
+/** The way of a file through the program, in this order. The first page opens at the start. */
+export const STEPS = [
   { name: "Start", address: "#/" },
   { name: "Review", address: "#/review" },
   { name: "Export", address: "#/export" },
+] as const;
+
+/** The pages for what is saved, in a menu of their own. */
+export const SETUP = [
   { name: "Accounts", address: "#/accounts" },
   { name: "Payees", address: "#/payees" },
   { name: "Categories", address: "#/categories" },
   { name: "Settings", address: "#/settings" },
 ] as const;
 
-export type PageName = (typeof PAGES)[number]["name"];
+export type StepName = (typeof STEPS)[number]["name"];
+export type PageName = StepName | (typeof SETUP)[number]["name"];
+
+const PAGES = [...STEPS, ...SETUP];
 
 /**
  * Returns the page that the address names, also after Back and Forward. The part after # never
@@ -23,7 +30,7 @@ export function useCurrentPage(): PageName {
 }
 
 /**
- * The pages that learn from a budget, in the order of the steps. They are not in the menu, because
+ * The pages that learn from a budget, in the order of their use. They are in no menu, because
  * they are needed only once.
  */
 export const BUDGET_PAGES = [

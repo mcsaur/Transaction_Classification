@@ -125,7 +125,7 @@ Also: unknown layout, broken file, conflict between rules, undo, friends, refund
 
 | ID | Check |
 |---|---|
-| UI-01 | In every theme, light and dark, each pair of text and background reaches 4.5:1, and borders of fields and buttons reach 3:1. Calculated from the theme file |
+| UI-01 | In every theme, light and dark, each pair of text and background reaches 4.5:1, also the color of "needs review" on the page, on cards and under the mouse, and borders of fields and buttons reach 3:1. Calculated from the theme file |
 | UI-02 | axe-core finds no problem on the review page in any of the six combinations |
 | UI-03 | No component contains a color value; only the theme file does |
 | UI-04 | The chosen theme survives a restart, and an unknown saved value falls back to Harbor |

@@ -32,7 +32,9 @@ from transaction_classification.application.export import (
     ExportChoice,
     ExportStoppedError,
     FileInExport,
+    RowCounts,
     check_export,
+    count_rows,
 )
 from transaction_classification.application.export_file import (
     ExportedFile,
@@ -108,8 +110,9 @@ from transaction_classification.application.row_payees import (
     names_without_payee,
     try_text,
 )
+from transaction_classification.application.saved_rows import RowsNow, SavedRows
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
-from transaction_classification.application.targets import FileFormat
+from transaction_classification.application.targets import FileFormat, LinkedTransfers
 from transaction_classification.application.transfers import (
     NumberedTransfer,
     SaidOtherSide,
@@ -191,6 +194,7 @@ class SessionState:
     files: tuple[FileState, ...]
     # By account, with each transaction once.
     accounts: dict[str, Totals]
+    rows: RowCounts
     # The name of the open export of a budget program, if there is one.
     history_name: str | None = field(repr=False)
 
@@ -337,6 +341,7 @@ class Session:
         # What the page calls each open row. Kept as long as an open file contains the row.
         self._row_ids: dict[Place, str] = {}
         self._decisions = Decisions()
+        self._saved = SavedRows()
         # By ID, until the program stops. The page can bring them back.
         self._deleted_choices: dict[str, PayeeDefault] = {}
         # Until something changes, because the page asks for one part after another.
@@ -346,6 +351,12 @@ class Session:
     def state(self) -> SessionState:
         """Return what is open."""
         with self._lock:
+            # Before the settings are read, as in review().
+            revision, counts = self._current(), RowCounts(undecided=0, decided=0)
+            if self._row_ids:  # otherwise nothing is kept in memory, also after finish()
+                found = self.review()
+                now = RowsNow(found, self.numbered_transfers())
+                revision, counts = found.revision, count_rows(found, now, self._saved)
             files = []
             own = self._own_decisions()
             once: dict[tuple[str, Currency], dict[RowKey, BankTransaction]] = {}
@@ -367,7 +378,7 @@ class Session:
                 for (account_id, currency), rows in once.items()
             }
             history_name = self._history.name if self._history else None
-            return SessionState(self._current(), tuple(files), accounts, history_name)
+            return SessionState(revision, tuple(files), accounts, counts, history_name)
 
     def numbered_rows(self) -> tuple[NumberedRow, ...]:
         """Return each transaction once, with its number, in the order of the files.
@@ -452,20 +463,23 @@ class Session:
         return BudgetExport(file.layout.name, account_names(file.source, file.layout))
 
     def export(self, wanted: ExportChoice, revision: int) -> ExportedFile:
-        """Check again and return the file. Nothing is kept or changed.
+        """Check again and return the file. Only which rows it has is kept, as they are now.
 
         Raise OldRevisionError, AccountNotFoundError or ExportStoppedError.
         """
         with self._lock:
             self._check(revision)
+            # As it is for this file, also if a setting changes in the meantime.
+            review = self.review()
             check = self.check_export(wanted)
             if check.stopped_by:
                 raise ExportStoppedError(check.stopping_rows())
             accounts = self._settings.accounts()
+            now = RowsNow(review, self.numbered_transfers())
             content = write_file(
                 check.entries,
                 accounts,
-                self.review().categories.values(),
+                review.categories.values(),
                 wanted.target,
                 self._writers,
             )
@@ -474,6 +488,8 @@ class Session:
             keys = {one.id: one.reference_key for one in accounts}
             chosen = [one.account_id for one in check.accounts if one.is_chosen]
             days = [one.date for one in check.entries]
+            links = wanted.target.capabilities.linked_transfers is LinkedTransfers.SAME_CURRENCY
+            self._saved.add(now, check.entries, check.chosen_ids, links=links)
             return ExportedFile(
                 file_name(
                     wanted.target,
@@ -1264,6 +1280,7 @@ class Session:
         rows = self._rows_once()
         self._row_ids = {place: self._row_ids.get(place) or str(uuid.uuid4()) for place in rows}
         self._decisions.keep_only(self._row_ids)
+        self._saved.keep_only(set(self._row_ids.values()))
         return self.state()
 
     def _currency_to_use(self, account_id: str) -> Currency:

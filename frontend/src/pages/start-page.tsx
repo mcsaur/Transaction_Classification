@@ -12,7 +12,7 @@ import {
   showAmount,
   useFinish,
   useOpenFiles,
-  useSession,
+  useNewSession,
   WHAT_IS_LOST,
   whatIsOpen,
   whyNothingChanged,
@@ -20,7 +20,7 @@ import {
 
 /** Opens bank files and shows what the program has read. */
 export function StartPage() {
-  const { data: session, isError } = useSession();
+  const { data: session, isError } = useNewSession();
   const { data: accounts, isError: noAccounts } = useAccounts();
   const openFiles = useOpenFiles();
   const picker = useRef<HTMLInputElement>(null);

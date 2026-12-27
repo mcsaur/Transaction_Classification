@@ -35,6 +35,14 @@ beforeEach(() => {
     revision: 2,
     files: [fileWithoutLayout("file-1", "unknown.csv")],
     accounts: [],
+    rows: {
+      undecided: 0,
+      decided: 0,
+      not_saved: [],
+      changed_after_saving: [],
+      left_out_after_saving: [],
+      unknown_after_saving: [],
+    },
     history_name: null,
   };
 });
