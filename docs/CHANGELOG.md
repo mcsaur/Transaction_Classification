@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+Found in the first import of real files: the form to correct rows could not confirm a transfer that waits for its other side, and did not say where to answer.
+
+- New: the form asks where the other side is, below the type, and saves the answer and the correction in one step. Before a category is chosen, it says that this question may come. The warning about an answer is next to the buttons, and screen readers announce it. If only some of the rows wait, or if a possible other side is open, it says so and refers to the list.
+- New: beside "Always for this payee", the form says if the other account will be asked about again each time.
+- Fixed: correcting a transfer that was confirmed with only one side removed its other account without a word, so it was exported as an ordinary entry. Now it stays, unless the row becomes something else.
+- New in the API: `other_side` in `POST /session/decisions`.
+
 Found in the first import of real files: a new store had no suggested payee name in the review.
 
 - Fixed: the form to correct rows starts with the bank's name for the payee, or with the cleaned text, as on the page Payees. Each word of the cleaned text gets a capital there, but not in the text to recognize the payee by. Several rows get a name only if all have the same. A cash row starts with "Cash".

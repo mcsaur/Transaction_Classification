@@ -8,6 +8,7 @@ import {
 } from "@/components/category-options";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
+import { OtherSideField } from "@/components/other-side-field";
 import { PurposeFields } from "@/components/purpose-fields";
 import { EarlierPurchases } from "@/components/earlier-purchases";
 import {
@@ -46,6 +47,15 @@ import {
   type CorrectionValues,
   refundOf,
 } from "@/lib/correction";
+import {
+  asOtherSide,
+  ELSEWHERE,
+  isAskedAgain,
+  mayBeAsked,
+  questionFor,
+  warningFor,
+  type OtherSideValues,
+} from "@/lib/other-side";
 import { usePayeeDefaults } from "@/lib/payee-defaults";
 import { asksEachTime, usePayees, whyNoText } from "@/lib/payees";
 import {
@@ -93,7 +103,7 @@ import { NOT_REMEMBERED } from "@/lib/transfers";
 /** The other rows are only counted, so that the form stays short. */
 const ROWS_LISTED = 5;
 
-type FormValues = CorrectionValues & RememberValues;
+type FormValues = CorrectionValues & RememberValues & OtherSideValues;
 
 interface CorrectFormProps {
   /** The rows as the user saw them. Keep the same ones while the form is open. */
@@ -155,6 +165,7 @@ export function CorrectForm({
       match: "exact",
       text: "",
       bank: "",
+      other_side: "",
     },
   });
   const {
@@ -198,6 +209,21 @@ export function CorrectForm({
   const isAlways = values.remember === "always" && !isPair;
   const owner = ownerOf(rows, values, payees);
   const types = result && "types" in result ? result.types : [];
+  const question = questionFor(
+    rows,
+    values,
+    types,
+    categories,
+    payees,
+    accounts,
+  );
+  const whyNotSaid =
+    question && "problem" in question ? question.problem : null;
+  const isAsked = question !== null && !whyNotSaid;
+  const warning = isAsked && warningFor(values.other_side, rows, accounts);
+  // It names the other account instead, but a choice is always for a payee.
+  const needsNoPayee =
+    isAsked && !isAlways && !["", ELSEWHERE].includes(values.other_side);
   const whyNotAlways =
     whyNotTogether(rows, values, types) ??
     (owner.saved && !owner.saved.is_active
@@ -255,11 +281,23 @@ export function CorrectForm({
     setValue("bank", start.bank);
   }
 
+  /** The correction, with what the user says about the other side. */
+  function asCorrection(entered: FormValues): Decision | null {
+    const decision = asDecision(rows, stillPossible(entered, rows));
+    if (!isAsked) return decision;
+    return {
+      row_ids: rows.map((row) => row.id),
+      action: "correct",
+      ...decision,
+      other_side: asOtherSide(entered.other_side),
+    };
+  }
+
   function asChoice(entered: FormValues): Decision {
     return {
       row_ids: rows.map((row) => row.id),
       action: "correct",
-      ...asDecision(rows, stillPossible(entered, rows)),
+      ...asCorrection(entered),
       remember: {
         kind: owner.saved ? null : entered.kind,
         ask_each_time: owner.saved ? null : entered.ask_each_time,
@@ -295,7 +333,7 @@ export function CorrectForm({
     // Rows that are right as they are only need to be confirmed.
     const decision =
       (isChoice ? asChoice(entered) : null) ??
-      asDecision(rows, stillPossible(entered, rows)) ??
+      asCorrection(entered) ??
       (rows.every((row) => row.can_be_confirmed)
         ? { row_ids: rows.map((row) => row.id), action: "confirm" as const }
         : null);
@@ -385,6 +423,7 @@ export function CorrectForm({
             {...register("payee", {
               // The value of now: right after a change, `values` is still the one before.
               validate: (payee) => {
+                if (payee === "" && needsNoPayee) return true;
                 if (payee === "" || (payee === KEEP && possible.payee !== KEEP))
                   return "Choose a payee.";
                 const now = { ...getValues(), payee };
@@ -408,9 +447,10 @@ export function CorrectForm({
               shown={only && payeeOf(only)?.name}
               label={
                 rows.every((row) => isPaired(row) && !payeeOf(row))
-                  ? "No payee: a transfer needs none"
+                  ? NO_PAYEE
                   : undefined
               }
+              withoutChoice={needsNoPayee ? NO_PAYEE : undefined}
             />
             <Deleted id={values.payee} known={[KEEP, OTHER, ...payees]} />
             <option value={OTHER}>
@@ -578,8 +618,10 @@ export function CorrectForm({
               <select
                 {...input}
                 value={values.type}
-                {...register("type", { validate: () => problem === null })}
-                aria-invalid={problem !== null}
+                {...register("type", {
+                  validate: () => problem === null && whyNotSaid === null,
+                })}
+                aria-invalid={problem !== null || whyNotSaid !== null}
                 aria-describedby={typeText}
               >
                 <KeepOption
@@ -611,6 +653,9 @@ export function CorrectForm({
               "types" in result &&
               describeTypes(result.types, rows, values.type !== KEEP)}
         </p>
+        <p role="status" className="text-sm font-medium text-error">
+          {whyNotSaid}
+        </p>
         {endsTransfer(rows, result) && (
           <p className="text-sm">
             These rows are one transfer now, and will not be one any more.{" "}
@@ -630,6 +675,25 @@ export function CorrectForm({
           </Button>
         )}
       </div>
+      {result === null && mayBeAsked(rows, values, categories, payees) && (
+        <p className="text-sm">
+          After you choose a category, the program may ask about the other
+          account.
+        </p>
+      )}
+      {question && "accounts" in question && (
+        <OtherSideField
+          rows={rows}
+          accounts={question.accounts}
+          chosen={values.other_side}
+          nameOf={(id) =>
+            accounts.find((one) => one.id === id)?.name ?? "another account"
+          }
+          onAnswer={() => {
+            clearErrors("payee"); // some transfers need none
+          }}
+        />
+      )}
       {isPair ? (
         <p className="text-sm">
           {endsTransfer(rows, result)
@@ -641,6 +705,7 @@ export function CorrectForm({
           isAlways={isAlways}
           isSeveral={rows.length !== 1}
           isDefault={isDefault}
+          isAskedAgain={isAskedAgain(rows, values, types, categories, payees)}
           layoutAsks={layoutAsks(rows)}
           layoutKind={layoutKind(rows)}
           owner={owner}
@@ -692,9 +757,15 @@ export function CorrectForm({
           </Button>
         </div>
       )}
+      {/* Close to the buttons, and always there, so that screen readers announce it. */}
+      <p role="status" className="text-sm font-medium break-words">
+        {warning && `About the other account: ${warning}`}
+      </p>
     </Form>
   );
 }
+
+const NO_PAYEE = "No payee: a transfer needs none";
 
 /** What the form starts with, also with the payee whose name the rows have already. */
 function firstValues(
@@ -797,6 +868,7 @@ function KeepOption({
   isChosen,
   shown,
   label,
+  withoutChoice = "Choose",
 }: {
   isPossible: boolean;
   /** Without a choice, the list must not look as if there were one. */
@@ -805,10 +877,12 @@ function KeepOption({
   shown: string | undefined;
   /** Says it in other words. */
   label?: string | undefined;
+  /** What it means to choose nothing. */
+  withoutChoice?: string | undefined;
 }) {
   return (
     <>
-      {(!isPossible || !isChosen) && <option value="">Choose</option>}
+      {(!isPossible || !isChosen) && <option value="">{withoutChoice}</option>}
       {isPossible && (
         <option value={KEEP}>
           {label ??

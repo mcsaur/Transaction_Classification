@@ -31,6 +31,8 @@ interface RememberFieldsProps {
   isSeveral: boolean;
   /** For a payee that is asked about each time, the choice is only filled in. */
   isDefault: boolean;
+  /** Whether later rows still need an answer about the other side of a transfer. */
+  isAskedAgain: boolean;
   owner: ChoiceOwner;
   /** Whether the bank's layout suggests to ask about a new payee each time. */
   layoutAsks: boolean;
@@ -54,6 +56,7 @@ export function RememberFields({
   isAlways,
   isSeveral,
   isDefault,
+  isAskedAgain,
   owner,
   layoutAsks,
   layoutKind,
@@ -99,7 +102,9 @@ export function RememberFields({
         hint={
           isDefault
             ? "Later rows of this payee are filled in, and you still check each one."
-            : "Later rows of this payee are ready without a review. If the store sells all kinds of things, one category may not fit."
+            : isAskedAgain
+              ? "The payee and category are remembered. Whether the other account is in this program is asked again each time."
+              : "Later rows of this payee are ready without a review. If the store sells all kinds of things, one category may not fit."
         }
       />
       {isAlways && (

@@ -472,7 +472,7 @@ export function whyNotDecided(
     case "NOTHING_TO_UNDO":
       return "There is nothing to undo.";
     case "TRANSFER_NOT_SETTLED":
-      return "Nothing was changed. This looks like a transfer between your accounts, and its other side is not known yet. Say in the list where it is, or choose a category that is not for transfers.";
+      return `Nothing was changed. This looks like a transfer between your accounts, and its other side is not known yet. ${where === "form" ? 'Say below "Type" where it is' : "Say in the list where it is"}, or choose a category that is not for transfers.`;
     case "NOT_A_TRANSFER":
       return `Nothing was changed. These rows cannot be one transfer, or a row that could be the other side is open already. ${KEPT[where]}`;
     default:

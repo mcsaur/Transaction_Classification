@@ -189,8 +189,9 @@ Rules approved by the owner on 2026-12-25. Two rows are **paired** when they are
 
 - **The review shows a pair as one line,** with both accounts, and with both dates if they differ. The numbers above the list still count the rows of the bank, so a pair counts as two.
 - **What the user says** (part 2 of M5-01): two rows are one transfer or not, the other account, or that it is not in this program. If a transfer was written with only one side and the other side turns up later, it is offered as its other side and never written a second time.
+- **The form to correct a row asks it too** (owner decision, 2026-12-26), if the row stays a possible transfer and waits. One answer counts for all rows of the form. If only some of them wait, or if a possible other side is open, the form says so and refers to the list. Waiting for a file can only be said in the list, because the form confirms the rows.
 - **A pair needs no payee.** It gets the category Transfer:Own Accounts, if the user has it, because programs that do not link transfers need a category. It is found by its fixed key (`transfer.own_accounts`), whatever its name.
-- **Decisions about transfers are not remembered.** If a row is exported as an ordinary entry and later opened again together with the other account, it can be paired. It then gets a transfer number, and the budget has it twice. The page warns about this when the user rejects a pair or writes one as ordinary rows.
+- **Decisions about transfers are not remembered.** If a row is exported as an ordinary entry and later opened again together with the other account, it can be paired. It then gets a transfer number, and the budget has it twice. The page warns about this when the user rejects a pair or writes one as ordinary rows. Beside "Always for this payee", the form says that the other account is asked about again each time, if the row can wait. Remembering the other account for a payee is planned (P1).
 
 In two files of the owner (counts only), 20 pairs were found, all on the same day. No day had the same amount twice, and no unrelated rows would pair by chance.
 

@@ -278,7 +278,8 @@ export function asDecision(
     row_ids: rows.map((row) => row.id),
     action: "correct",
     ...(payee === OTHER && { payee: { name: name.trim() } }),
-    ...(payee !== OTHER && payee !== KEEP && { payee: { id: payee } }),
+    // Without one, it is a transfer that needs none.
+    ...(payee && payee !== OTHER && payee !== KEEP && { payee: { id: payee } }),
     ...(category !== KEEP && { category_id: category }),
     ...(type !== KEEP && { type }),
   };

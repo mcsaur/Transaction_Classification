@@ -79,6 +79,15 @@ class TransferAction(StrEnum):
     SEARCH = "search"
 
 
+@dataclass(frozen=True)
+class SaidOtherSide:
+    """What the user says about it together with a correction: only WRITE or ORDINARY."""
+
+    action: TransferAction
+    # Only for WRITE.
+    other_account_id: str | None = None
+
+
 class Transfers:
     """Finds and decides transfers with the settings of one moment."""
 
@@ -212,19 +221,30 @@ class Transfers:
     # --- What the user decides
 
     def decide_rows(
-        self, review: Review, rows: Sequence[ReviewRow], action: Action, correction: Correction
+        self,
+        review: Review,
+        rows: Sequence[ReviewRow],
+        action: Action,
+        correction: Correction,
+        other_side: SaidOtherSide | None = None,
     ) -> dict[str, Decision]:
         """Return the decisions about the rows. Both sides of a pair are decided together.
 
-        Raise TransferNotSettledError or the errors of decisions.decide().
+        With other_side, all of them must wait for this answer. Raise TransferNotSettledError or the
+        errors of decisions.decide(), and with other_side also those of settle().
         """
+        said: Mapping[str, Decision] = {}
+        if other_side is not None:
+            if not all(one.transfer and one.transfer.must_be_settled for one in rows):
+                raise RowCannotBeDecidedError
+            said = self.settle(review, rows, other_side.action, other_side.other_account_id)
         of_id = {one.id: one for one in review.rows}
         selected = {one.id for one in rows}
         new: dict[str, Decision] = {}
         for row in rows:
             other = _other_side(row, of_id)
             if other is None:
-                new[row.id] = self._decide_alone(review, row, action, correction)
+                new[row.id] = self._decide_alone(review, row, action, correction, said.get(row.id))
                 continue
             check_action(row, action)
             decisions = {one.id: _of_pair(review, one, action) for one in (row, other)}
@@ -241,9 +261,23 @@ class Transfers:
         return _without_broken_pairs(new, of_id)
 
     def _decide_alone(
-        self, review: Review, row: ReviewRow, action: Action, correction: Correction
+        self,
+        review: Review,
+        row: ReviewRow,
+        action: Action,
+        correction: Correction,
+        said: Decision | None,
     ) -> Decision:
+        chosen = (said and said.transfer) or _chosen(row)
+        if action is Action.CORRECT and chosen.state is TransferState.WRITTEN:
+            corrected = confirmed(review, row, correction, needs_payee=False)
+            if self._role(review, row, corrected) is not Role.NONE:
+                return replace(corrected, transfer=chosen)
         decision = decide(review, row, action, correction)
+        if said is not None:
+            if self._role(review, row, decision) is Role.NONE:
+                raise RowCannotBeDecidedError  # the answer is only for a transfer
+            return replace(decision, transfer=chosen)
         is_confirmed = decision.state is RowState.CONFIRMED
         if (
             is_confirmed
@@ -252,7 +286,6 @@ class Transfers:
             and self._role(review, row, decision) is not Role.NONE
         ):
             raise TransferNotSettledError
-        chosen = _chosen(row)
         if chosen.state is TransferState.WRITTEN or (
             is_confirmed and chosen.state is TransferState.WAITING
         ):

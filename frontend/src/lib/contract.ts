@@ -2644,6 +2644,19 @@ export interface components {
             original_text: string;
         };
         /**
+         * OtherSideToSay
+         * @description Where the other side of the rows is, if they stay possible transfers.
+         */
+        OtherSideToSay: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "write" | "ordinary";
+            /** Other Account Id */
+            other_account_id?: string | null;
+        };
+        /**
          * PatternField
          * @description The text of a row that a pattern looks at.
          * @enum {string}
@@ -3279,6 +3292,7 @@ export interface components {
             /** Category Id */
             category_id?: string | null;
             remember?: components["schemas"]["ChoiceToRemember"] | null;
+            other_side?: components["schemas"]["OtherSideToSay"] | null;
         };
         /**
          * RowsToFind
