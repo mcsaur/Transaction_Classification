@@ -75,7 +75,7 @@ function next() {
 
 /** Goes to another page and comes back, as with the menu. */
 async function visit(page: string) {
-  const menu = within(screen.getByRole("navigation", { name: "Main menu" }));
+  const menu = within(screen.getByRole("banner"));
   await userEvent.click(menu.getByRole("link", { name: page }));
   await screen.findByRole("heading", { name: page });
   await userEvent.click(menu.getByRole("link", { name: "Review" }));

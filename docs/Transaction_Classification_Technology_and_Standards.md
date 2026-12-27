@@ -134,10 +134,11 @@ Rules:
 
 The values above were checked by calculation on 2026-12-16: text reaches at least 5.2:1 on every background it is used on (4.5:1 is required), borders of fields and buttons at least 3.2:1 (3:1 is required).
 
-### 9.2 Pages and the main menu
+### 9.2 Pages and menus
 
 - Addresses look like `/#/settings`. The part after `#` never reaches the program, so it does not have to know the pages, and no extra package is needed.
 - The page is up to 1200 px wide; paragraphs, forms and single fields up to 672 px. Both values are in `frontend/src/index.css` (M5-06).
+- Two menus (M5-06): "Steps" (Start, Review, Export) says what each step still needs, and "Setup" has the pages for what is saved. The counts come only from `GET /session`. After every change, the page asks for it again (`frontend/src/lib/query-client.ts`), because a changed setting can also concern open rows.
 - After a change of page, the heading of the new page gets the focus, and the title of the tab names the page.
 - The page asks the program even if the computer has no internet connection, and it does not repeat a request by itself.
 

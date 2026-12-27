@@ -32,7 +32,9 @@ from transaction_classification.application.export import (
     ExportChoice,
     ExportStoppedError,
     FileInExport,
+    RowCounts,
     check_export,
+    count_rows,
 )
 from transaction_classification.application.export_file import (
     ExportedFile,
@@ -191,6 +193,7 @@ class SessionState:
     files: tuple[FileState, ...]
     # By account, with each transaction once.
     accounts: dict[str, Totals]
+    rows: RowCounts
     # The name of the open export of a budget program, if there is one.
     history_name: str | None = field(repr=False)
 
@@ -346,6 +349,11 @@ class Session:
     def state(self) -> SessionState:
         """Return what is open."""
         with self._lock:
+            # Before the settings are read, as in review().
+            revision, counts = self._current(), RowCounts(undecided=0, decided=0)
+            if self._row_ids:  # otherwise nothing is kept in memory, also after finish()
+                found = self.review()
+                revision, counts = found.revision, count_rows(found)
             files = []
             own = self._own_decisions()
             once: dict[tuple[str, Currency], dict[RowKey, BankTransaction]] = {}
@@ -367,7 +375,7 @@ class Session:
                 for (account_id, currency), rows in once.items()
             }
             history_name = self._history.name if self._history else None
-            return SessionState(self._current(), tuple(files), accounts, history_name)
+            return SessionState(revision, tuple(files), accounts, counts, history_name)
 
     def numbered_rows(self) -> tuple[NumberedRow, ...]:
         """Return each transaction once, with its number, in the order of the files.

@@ -14,7 +14,7 @@ import {
 import { countChoices, whatRowsDid } from "@/lib/payee-defaults";
 import { asksEachTime } from "@/lib/payees";
 import { explain } from "@/lib/problems";
-import { count, forgetSession } from "@/lib/session";
+import { count } from "@/lib/session";
 
 type Text = Proposal["texts"][number];
 type Choice = Proposal["choices"][number];
@@ -63,7 +63,6 @@ export function useApprove() {
       revision: number;
     }) => approveProposals(payees, leftOut, revision),
     onSettled: () => {
-      forgetSession(client);
       return Promise.all(
         [
           "proposals",

@@ -3,7 +3,7 @@
 It writes nothing. What the budget program can do comes only from its target profile.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -128,6 +128,16 @@ class AccountExport:
 
 
 @dataclass(frozen=True)
+class RowCounts:
+    """How far the user is with all open rows. A transfer between own accounts is two rows."""
+
+    # They stop the export.
+    undecided: int
+    # They would be written.
+    decided: int
+
+
+@dataclass(frozen=True)
 class ExportCheck:
     """What would be written at one moment, and why it cannot be."""
 
@@ -188,6 +198,12 @@ def check_export(
     return _Check(review, numbers, transfers, accounts, files, wanted, writer, budget).result()
 
 
+def count_rows(review: Review) -> RowCounts:
+    """Count the rows as an export of all accounts and days would, for any budget program."""
+    parts = Counter(_part(row) for row in review.rows)
+    return RowCounts(undecided=parts[_Part.UNDECIDED], decided=parts[_Part.WRITTEN])
+
+
 class _Check:
     def __init__(
         self,
@@ -218,7 +234,7 @@ class _Check:
     def result(self) -> ExportCheck:
         rows: defaultdict[_Part, list[ReviewRow]] = defaultdict(list)
         for row in self._review.rows:
-            rows[self._part(row)].append(row)
+            rows[_part(row) if self._is_chosen(row) else _Part.NOT_CHOSEN].append(row)
         entries = self._entries(rows[_Part.WRITTEN])
         names = check_names(
             entries,
@@ -272,15 +288,6 @@ class _Check:
         )
 
     # --- Which part a row belongs to
-
-    def _part(self, row: ReviewRow) -> _Part:
-        if not self._is_chosen(row):
-            return _Part.NOT_CHOSEN
-        if row.is_before_changeover:
-            return _Part.BEFORE_CHANGEOVER
-        if row.state is RowState.LEFT_OUT:
-            return _Part.LEFT_OUT
-        return _Part.UNDECIDED if _undecided(row) else _Part.WRITTEN
 
     def _is_chosen(self, row: ReviewRow) -> bool:
         """Say whether the row is in the chosen accounts and days, like the other side of a pair."""
@@ -416,6 +423,15 @@ class _Check:
             for one in self._accounts.values()
             if one.id in touched
         )
+
+
+def _part(row: ReviewRow) -> _Part:
+    """Return the part of a chosen row."""
+    if row.is_before_changeover:
+        return _Part.BEFORE_CHANGEOVER
+    if row.state is RowState.LEFT_OUT:
+        return _Part.LEFT_OUT
+    return _Part.UNDECIDED if _undecided(row) else _Part.WRITTEN
 
 
 def _transfer_state(row: ReviewRow) -> TransferState | None:

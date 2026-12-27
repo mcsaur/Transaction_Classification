@@ -94,10 +94,6 @@ test("saves several quick choices one after the other", async () => {
 test("can be used with the keyboard only", async () => {
   openPage(program);
 
-  await userEvent.tab(); // Quit
-  await userEvent.tab(); // Start
-  await userEvent.tab(); // Review
-  await userEvent.tab(); // Export
   await userEvent.tab(); // Accounts
   await userEvent.tab(); // Payees
   await userEvent.tab(); // Categories

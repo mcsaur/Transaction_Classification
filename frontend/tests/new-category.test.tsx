@@ -207,10 +207,10 @@ describe("in the review", () => {
     await screen.findByText("example.csv");
     window.location.hash = "#/review";
     await press(/^Correct: /);
-    await add("Snacks");
-    await isClosed();
     const asked = vi.fn(() => new Promise<Response>(() => {}));
     program.onReadSession = asked;
+    await add("Snacks");
+    await isClosed();
     window.location.hash = "#/";
     await waitFor(() => {
       expect(asked).toHaveBeenCalled();

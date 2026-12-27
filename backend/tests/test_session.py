@@ -12,6 +12,7 @@ from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.file_writers import WRITERS
 from transaction_classification.adapters.profile_files import load_import_profiles
 from transaction_classification.adapters.settings_file import UserSettings
+from transaction_classification.application.bank_categories import BankCategoryMappings
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.mapping import Draft
 from transaction_classification.application.profiles import ImportProfile
@@ -61,8 +62,13 @@ class Accounts:
             dataclasses.replace(one, id="later-currency", currency_code="JPY"),
         ]
 
-    def layouts(self) -> list[object]:
+    def nothing(self) -> list[object]:
         return []
+
+    layouts = payees = categories = payee_defaults = nothing
+
+    def bank_categories(self) -> BankCategoryMappings:
+        return BankCategoryMappings(revision=0, mappings=())
 
     def row_changes(self) -> int:
         return 0

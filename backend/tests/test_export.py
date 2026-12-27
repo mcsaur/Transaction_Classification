@@ -592,6 +592,45 @@ def test_every_open_row_is_in_exactly_one_part(
                 assert (money, found.not_chosen) == (bank - late, 2)
 
 
+def test_the_open_files_say_how_many_rows_would_stop_the_export(
+    page: TestClient, accounts: Ids
+) -> None:
+    """Exactly those of the export check, whatever is undecided about them."""
+
+    def counts() -> tuple[int, int]:
+        state = page.get(SESSION).json()
+        assert state["revision"] == revision(page)
+        for target in ("mmex-qif", "general-csv"):
+            answer = preview(page, target)
+            undecided = sum(one["rows"] for one in answer["undecided"])
+            written = answer["entries"] + answer["linked_transfers"]
+            assert state["rows"] == {"undecided": undecided, "decided": written}
+        return state["rows"]["undecided"], state["rows"]["decided"]
+
+    assert counts() == (0, 0)
+    shop = (9, "SHOP", "-1.00")
+    others = [(day, f"SHOP {day}", f"-{day}.01") for day in (1, 2, 3)]
+    open_file(page, accounts["chequing"], shop, *others, (8, MOVE_OUT, "-200.00"))
+    assert counts() == (5, 0)
+    # The same row in another file of the account counts once.
+    open_file(page, accounts["chequing"], shop)
+    assert counts() == (5, 0)
+    confirm(page, "SHOP", "SHOP 1")
+    assert counts() == (3, 2)
+    decide(page, [row(page, "SHOP 2")], "unknown")
+    assert counts() == (3, 2)
+    decide(page, [row(page, "SHOP 3")], "leave_out")
+    assert counts() == (2, 2)
+    # A transfer that waits for its other side, and then both sides of it.
+    open_file(page, accounts["savings"], (10, MOVE_IN, "200.00"))
+    assert counts() == (3, 2)
+    settled(page, "pair", MOVE_OUT, MOVE_IN)
+    assert counts() == (1, 4)
+    # A changed setting too, without a decision.
+    set_changeover(page, accounts["chequing"], "2026-12-03")
+    assert counts() == (0, 3)
+
+
 # --- The address
 
 

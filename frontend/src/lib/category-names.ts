@@ -11,7 +11,7 @@ import {
 import { KINDS } from "@/lib/categories";
 import { simpleText } from "@/lib/payees";
 import { explain } from "@/lib/problems";
-import { count, forgetSession } from "@/lib/session";
+import { count } from "@/lib/session";
 
 /** What the user chose for a name: one of these, the ID of a category, or empty for nothing yet. */
 export const ADD = "add";
@@ -40,13 +40,11 @@ export function useChooseCategoryNames() {
       choices: NameToChoose[];
       revision: number;
     }) => chooseCategoryNames(choices, revision),
-    onSettled: () => {
-      forgetSession(client);
-      return Promise.all([
+    onSettled: () =>
+      Promise.all([
         client.invalidateQueries({ queryKey: ["category-names"] }),
         client.invalidateQueries({ queryKey: ["categories"] }),
-      ]);
-    },
+      ]),
   });
 }
 

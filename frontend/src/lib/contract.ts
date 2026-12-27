@@ -3218,6 +3218,16 @@ export interface components {
             effect: components["schemas"]["ChoiceEffect"];
         };
         /**
+         * RowCountsAnswer
+         * @description How far the user is with all open rows, each counted once. A transfer is two rows.
+         */
+        RowCountsAnswer: {
+            /** Undecided */
+            undecided: number;
+            /** Decided */
+            decided: number;
+        };
+        /**
          * RowPayeeAnswer
          * @description The payee of a row and why. The page writes the reason as a sentence.
          */
@@ -3379,6 +3389,7 @@ export interface components {
             files: components["schemas"]["FileAnswer"][];
             /** Accounts */
             accounts: components["schemas"]["AccountAnswerTotals"][];
+            rows: components["schemas"]["RowCountsAnswer"];
             /** History Name */
             history_name: string | null;
         };

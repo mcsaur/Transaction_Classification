@@ -115,12 +115,24 @@ class AccountAnswerTotals(BaseModel):
     totals: TotalsAnswer
 
 
+class RowCountsAnswer(BaseModel):
+    """How far the user is with all open rows, each counted once. A transfer is two rows."""
+
+    # Rows that stop the export: they need review, are marked as unknown, or wait for the other
+    # side of a transfer.
+    undecided: int
+    # Rows that would be exported. Rows that are left out, or from before the changeover date of
+    # their account, are in neither count.
+    decided: int
+
+
 class SessionAnswer(BaseModel):
     """Everything that is open. Every change answers with the new state."""
 
     revision: int
     files: list[FileAnswer]
     accounts: list[AccountAnswerTotals]
+    rows: RowCountsAnswer
     # The file name of the open export of a budget program. null: none is open.
     history_name: str | None
 
@@ -568,6 +580,7 @@ def session_answer(state: SessionState, response: Response) -> SessionAnswer:
             AccountAnswerTotals(account_id=account_id, totals=totals_answer(totals))
             for account_id, totals in state.accounts.items()
         ],
+        rows=RowCountsAnswer(undecided=state.rows.undecided, decided=state.rows.decided),
         history_name=state.history_name,
     )
 

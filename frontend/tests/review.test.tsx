@@ -54,7 +54,7 @@ function row(id: string) {
 }
 
 function openPageNamed(name: string) {
-  const menu = within(screen.getByRole("navigation", { name: "Main menu" }));
+  const menu = within(screen.getByRole("banner"));
   return userEvent.click(menu.getByRole("link", { name }));
 }
 

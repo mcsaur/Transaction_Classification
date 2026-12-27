@@ -20,7 +20,7 @@ import {
   type TransferToSettle,
   type UndoneChoice,
 } from "@/lib/api";
-import { count, forgetSession, showAmount, showDay } from "@/lib/session";
+import { count, showAmount, showDay } from "@/lib/session";
 import { TYPE_NAMES } from "@/lib/transaction-types";
 
 export type RowState = ReviewRow["state"];
@@ -77,7 +77,6 @@ export function useRows(wanted: RowsToFind) {
 export function useLoadRowsAgain() {
   const client = useQueryClient();
   return async () => {
-    forgetSession(client); // the start page needs the new revision too
     try {
       await client.invalidateQueries(
         { queryKey: ["rows"] },
@@ -203,7 +202,6 @@ function useRowChange<What, Answer>(
   return useMutation({
     mutationFn: change,
     onSettled: (_, error, what) => {
-      forgetSession(client); // the start page needs its new revision
       // After a refusal, another tab may have changed what the user can choose from.
       const changed = error
         ? ["rows", "payees", "categories", "payee-defaults"]

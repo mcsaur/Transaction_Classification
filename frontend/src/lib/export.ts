@@ -15,6 +15,7 @@ import {
   type ExportToCheck,
   type Target,
 } from "@/lib/api";
+import { rememberSaved } from "@/lib/steps";
 
 /** Returns the budget programs, those that keep the most first. */
 export function useTargets() {
@@ -79,6 +80,9 @@ export function useSaveExport() {
       return file;
     },
     gcTime: 0,
+    onSuccess: (_, { checked }) => {
+      rememberSaved(client, checked.revision);
+    },
     onError: async (error) => {
       if (!isOutdated(error)) return;
       // The budget program too, because it can be changed or switched off.

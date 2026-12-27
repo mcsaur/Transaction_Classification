@@ -399,6 +399,7 @@ def test_an_export_from_opening_to_closing(page: TestClient) -> None:
         "revision": 2,
         "files": [],
         "accounts": [],
+        "rows": {"undecided": 0, "decided": 0},
         "history_name": "Budget 2026.csv",
     }
     assert page.post(f"{PATH}/rows", json={}).json()["rows"] == []
@@ -406,7 +407,13 @@ def test_an_export_from_opening_to_closing(page: TestClient) -> None:
     assert page.delete(HISTORY).status_code == 428
     assert page.delete(HISTORY, headers=at(1)).status_code == 412
     closed = page.delete(HISTORY, headers=at(2))
-    assert closed.json() == {"revision": 3, "files": [], "accounts": [], "history_name": None}
+    assert closed.json() == {
+        "revision": 3,
+        "files": [],
+        "accounts": [],
+        "rows": {"undecided": 0, "decided": 0},
+        "history_name": None,
+    }
     assert page.get(HISTORY).status_code == 404
     assert page.delete(HISTORY, headers=at(3)).status_code == 404
 

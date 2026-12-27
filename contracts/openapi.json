@@ -9561,6 +9561,25 @@
         "title": "RowChoiceAnswer",
         "description": "What the user chose with \"always\" for the payee of a row, and what that does to it."
       },
+      "RowCountsAnswer": {
+        "properties": {
+          "undecided": {
+            "type": "integer",
+            "title": "Undecided"
+          },
+          "decided": {
+            "type": "integer",
+            "title": "Decided"
+          }
+        },
+        "type": "object",
+        "required": [
+          "undecided",
+          "decided"
+        ],
+        "title": "RowCountsAnswer",
+        "description": "How far the user is with all open rows, each counted once. A transfer is two rows."
+      },
       "RowPayeeAnswer": {
         "properties": {
           "reason": {
@@ -10105,6 +10124,9 @@
             "type": "array",
             "title": "Accounts"
           },
+          "rows": {
+            "$ref": "#/components/schemas/RowCountsAnswer"
+          },
           "history_name": {
             "anyOf": [
               {
@@ -10122,6 +10144,7 @@
           "revision",
           "files",
           "accounts",
+          "rows",
           "history_name"
         ],
         "title": "SessionAnswer",

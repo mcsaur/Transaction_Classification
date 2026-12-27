@@ -17,6 +17,10 @@ function quitButton() {
 test("stops the program and says so, with the keyboard only", async () => {
   openPage(program);
 
+  for (const name of ["Accounts", "Payees", "Categories", "Settings"]) {
+    await userEvent.tab();
+    expect(screen.getByRole("link", { name })).toHaveFocus();
+  }
   await userEvent.tab();
   expect(quitButton()).toHaveFocus();
   await userEvent.keyboard("{Enter}");
