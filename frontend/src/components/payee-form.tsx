@@ -35,7 +35,9 @@ import {
   whyNoCategory,
   whyNotSaved,
   whyNoText,
+  CASH,
   LONGEST_NAME,
+  suggestedName,
 } from "@/lib/payees";
 import { whyNotDone } from "@/lib/problems";
 
@@ -78,7 +80,13 @@ export function PayeeForm({
   const form = useForm<PayeeValues>({
     defaultValues: {
       ...(found ? valuesOfName(found) : NO_TEXT),
-      name: payee?.name ?? (isCash ? "Cash" : suggestedName(found)),
+      name:
+        payee?.name ??
+        (isCash
+          ? CASH
+          : found
+            ? suggestedName(found.suggested_payee, found.name)
+            : ""),
       kind: firstKind,
       ask_each_time:
         payee?.ask_each_time ?? asksEachTime(firstKind, layoutAsks),
@@ -188,12 +196,6 @@ export function PayeeForm({
       <CategoryChooser />
     </Form>
   );
-}
-
-/** The bank's own name for the payee is usually nicer than the cleaned text. */
-function suggestedName(found?: NameWithoutPayee): string {
-  const name = found?.bank_payee ?? found?.name ?? "";
-  return Array.from(name).slice(0, LONGEST_NAME).join("").trim();
 }
 
 /** Never used for a request: the form for a new payee does not change one. */

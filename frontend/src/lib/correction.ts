@@ -1,5 +1,5 @@
 import type { Category, Decision, Payee, ReviewRow } from "@/lib/api";
-import { simpleText } from "@/lib/payees";
+import { CASH, simpleText, suggestedName } from "@/lib/payees";
 import { filledInType, isPaired, whyOriginal } from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
@@ -41,11 +41,37 @@ export function typeOf(row: ReviewRow): TransactionType {
   return row.decision?.type ?? filledInType(row) ?? row.type;
 }
 
+/** The name for a new payee of these rows, or "" if they have one or would get different ones. */
+export function newNameOf(rows: ReviewRow[]): string {
+  const names = rows.map((row) => {
+    if (payeeOf(row)) return "";
+    // Such a text names a machine or a place, not the payee.
+    if (row.payee?.reason === "no_cash_payee") return CASH;
+    if (row.payee?.reason === "several_cash_payees") return "";
+    return suggestedName(row.suggested_payee, row.cleaned_text);
+  });
+  const [first = ""] = names;
+  return names.every((name) => simpleText(name) === simpleText(first))
+    ? first
+    : "";
+}
+
+/** The saved payee that has the name of these rows, if no text fits them yet. */
+export function suggestedPayee(
+  rows: ReviewRow[],
+  payees: Payee[],
+): Payee | null {
+  const areNew = rows.every(
+    (row) => !row.decision && row.payee?.reason === "no_match",
+  );
+  return areNew ? payeeNamed(newNameOf(rows), payees) : null;
+}
+
 /** What the form starts with: rows keep what they have, if all of them have it. */
 export function startValues(rows: ReviewRow[]): CorrectionValues {
   return {
     payee: rows.every((row) => payeeOf(row) ?? isPaired(row)) ? KEEP : "",
-    name: "",
+    name: newNameOf(rows),
     category: rows.every(categoryOf) ? KEEP : "",
     type: KEEP,
   };

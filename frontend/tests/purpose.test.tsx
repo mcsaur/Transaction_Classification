@@ -333,6 +333,7 @@ test("switched off for the person, it does not come up", async () => {
 test("a new payee that is saved as a person gets it too", async () => {
   await correct(payment("money_in", { payee: incompleteRow("1").payee }));
   await choose("Payee", "Another name, only for this");
+  await userEvent.clear(screen.getByLabelText("Name"));
   await userEvent.type(screen.getByLabelText("Name"), "New Friend");
   expect(screen.queryByRole("group", { name: QUESTION })).toBeNull();
   await userEvent.click(screen.getByLabelText("Always for this payee"));
@@ -355,6 +356,7 @@ test("a new payee that is saved as a person gets it too", async () => {
 test("a new person gets no question if 'ask each time' is turned off", async () => {
   await correct(payment("money_in", { payee: incompleteRow("1").payee }));
   await choose("Payee", "Another name, only for this");
+  await userEvent.clear(screen.getByLabelText("Name"));
   await userEvent.type(screen.getByLabelText("Name"), "New Friend");
   await userEvent.click(screen.getByLabelText("Always for this payee"));
   await choose("Kind", "Payment service");

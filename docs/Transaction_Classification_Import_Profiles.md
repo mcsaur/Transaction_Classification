@@ -35,7 +35,7 @@ A profile assigns each column one role. Unassigned columns are ignored.
 | `transaction_date` | Yes | With an explicit date format; never guessed |
 | `original_description` | Yes | Bank's unedited text; used for recognizing payees, type patterns and the transaction number |
 | `amount`, or `money_out` and `money_in` | Yes | Converted to one signed amount; money out is negative |
-| `bank_payee` | No | Bank's cleaned name; a suggestion when creating a payee |
+| `bank_payee` | No | Bank's cleaned name; a suggestion when creating a payee, without the city (§7) and not for people |
 | `bank_category` | No | Bank's category; a suggestion, and evidence for type where the profile says so |
 | `status` | No | Separates pending from posted rows |
 | `external_id`, `currency`, `value_date` | No | Used when the bank supplies them |
@@ -136,11 +136,11 @@ Details to handle:
 - Import only rows whose `Status` is `Posted`. Skip `Pending`. Any other value is an error the user sees.
 - `Original Description` is the matching text. `Description` is `bank_payee`.
 - Two kinds of rows use fixed positions. Split them before collapsing spaces:
-  - **Card rows**: merchant (25), city (13), region (2). The city position may hold a phone number or website instead. They are recognized by exactly 40 characters and two capital letters at the end. A row without a region is shorter and stays whole; the user corrects its payee by hand.
+  - **Card rows**: merchant (25), city (13), region (2). The city position may hold a phone number or website instead. `Description` often ends with the city, so it is removed there (§7). Counted by the owner on 2026-12-26: in 61 of 248 card rows, and no city was cut short. They are recognized by exactly 40 characters and two capital letters at the end. A row without a region is shorter and stays whole; the user corrects its payee by hand.
   - **Bank payments**, recognized by the 11 asterisks at position 29, not by their length of 43 or 39 characters: company (16), a space, purpose (10), a space, reference (15) that starts with `***********`. Only the company names the payee; the purpose is a word such as `PURCHASE` or `PAYROLL`.
   - All other rows are plain text.
 - Changing references are removed from the matching text: order numbers after `*`, masked numbers such as `***********0000`, and the code after `BILL` in card bills. An order number or code is one word at the end with at least five letters and digits, one of them a digit. So the store in `PAYPAL *EXAMPLE` stays. If a code is missed, the start of the name still matches.
-- Payments with Zelle start with `Zelle: `, which is removed, and then name the person.
+- Payments with Zelle start with `Zelle: `, which is removed, and then name the person. The bank's name is not suggested for them.
 - `Category Pending` and `Uncategorized` mean the bank has no category. A posted row can still say `Category Pending`.
 - The bank's categories are useful but sometimes wrong, so they only suggest.
 - Cash withdrawals have no keyword in the text. The bank's `Cash` category is the only signal.
@@ -205,7 +205,7 @@ Profiles are versioned data, not code. The shipped ones live in `packs/import-pr
   "type_fallback": {"money_out": "expense", "money_in": "unknown"},
   "text_cleanup": {
     "fixed_positions": [
-      {"name_length": 25, "length": 40, "capitals_at_end": 2},
+      {"name_length": 25, "length": 40, "capitals_at_end": 2, "city": {"position": 26, "length": 13}},
       {"name_length": 16, "marker": {"position": 29, "text": "***********"}}
     ],
     "remove_at_start": ["Zelle:"],
@@ -243,7 +243,7 @@ A bank with a column for each direction has `money_out` and `money_in` instead o
 
 | Field | Meaning |
 |---|---|
-| `fixed_positions` | Rows in which the name takes the first `name_length` characters. A row is one of these if everything given fits: its whole `length`, the number of `capitals_at_end`, and a `marker` with its `position`, counted from 1. A length or a marker is required. The first that fits is used; at most 10 |
+| `fixed_positions` | Rows in which the name takes the first `name_length` characters. A row is one of these if everything given fits: its whole `length`, the number of `capitals_at_end`, and a `marker` with its `position`, counted from 1. A length or a marker is required. `city` says where the city is, with its `position` and `length`; it is removed from the end of the bank's own name for the payee, also with the region after it, which is the `capitals_at_end` of the same row. It stays if the name of the store in the bank's text ends with it too, such as `HOTEL SAMPLEVILLE`, or if nothing would be left. The first that fits is used; at most 10 |
 | `remove_at_start` | Fixed words at the start. The longest that fits is removed; at most 100 |
 | `remove_at_end` | Fixed `words` at the end, only `after` one of the given beginnings, for example `{"words": "CHEQUE", "after": ["EFT DEBIT"]}` |
 | `references` | Which kinds of changing parts are removed: `foreign_amount` (`9.00 USD@1.40000000`), `store_number` (`@ - 4133`), `masked_number` (`***********0000`), `order_number` (`*2K4AB1CD3`), `bill_code` (`BILL 2K4AB1CD3`). There are no text patterns or other code |

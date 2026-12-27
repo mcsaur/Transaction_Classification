@@ -135,6 +135,7 @@ def test_a_row_comes_with_everything_that_was_found_out(page: TestClient) -> Non
         "state": "needs_review",
         "asks_each_time": True,
         "bank_payee": None,
+        "suggested_payee": None,
         "bank_category": None,
     }.items() <= row.items()
 

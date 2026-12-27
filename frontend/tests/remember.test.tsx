@@ -78,6 +78,12 @@ const always = (name = ALWAYS) => userEvent.click(field(name));
 const confirm = () => userEvent.click(button("Confirm"));
 const lastSent = () => program.decisions.at(-1)?.decision;
 
+/** Writes over the name that the form suggests. */
+async function enterName(name: string) {
+  await userEvent.clear(field("Name"));
+  await userEvent.type(field("Name"), name);
+}
+
 /** Opens the form for one row, or for all rows if there are several. */
 async function correct(...rows: ReviewRow[]) {
   program.review = rows;
@@ -98,7 +104,7 @@ async function correct(...rows: ReviewRow[]) {
 /** Fills in a new payee for rows without one. */
 async function newPayee(name = "Invented Shop") {
   await choose("Payee", "Another name, only for this");
-  await userEvent.type(field("Name"), name);
+  await enterName(name);
   await choose("Category", "Food");
 }
 

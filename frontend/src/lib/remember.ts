@@ -147,7 +147,7 @@ export function nameToRecognize(
       name: start ?? names[0] ?? "",
       rows: rows.length,
       institutions: banksOfRows(rows, accounts),
-      bank_payee: null,
+      suggested_payee: null, // the form has its own field for the name
       possible_transfers: 0,
       ask_each_time: layoutAsks(rows),
       suggested_kind: layoutKind(rows),

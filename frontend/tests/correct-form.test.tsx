@@ -136,6 +136,12 @@ function confirm() {
   return userEvent.click(button("Confirm"));
 }
 
+/** Writes over the name that the form suggests. */
+async function enterName(name: string) {
+  await userEvent.clear(field("Name"));
+  await userEvent.type(field("Name"), name);
+}
+
 /** Opens the form for one row, or for all rows if there are several. */
 async function correct(...rows: ReviewRow[]) {
   program.review = rows;
@@ -335,9 +341,10 @@ describe("a typed name", () => {
     expect(field("Name")).toHaveAttribute("maxlength", "80");
     expect(screen.getByText(/This name is not saved/)).toBeVisible();
     await choose("Category", "Fun");
+    await userEvent.clear(field("Name"));
     await confirm();
     expect(await screen.findByText("Enter a name.")).toBeVisible();
-    await userEvent.type(field("Name"), " Invented Shop ");
+    await enterName(" Invented Shop ");
     await confirm();
     await screen.findByText("1 row corrected and confirmed.");
     expect(sent()[0]?.payee).toEqual({ name: "Invented Shop" });
@@ -347,7 +354,7 @@ describe("a typed name", () => {
   test("of a saved payee is offered as this payee", async () => {
     await correct(incompleteRow("1"));
     await choose("Payee", "Another name, only for this");
-    await userEvent.type(field("Name"), "example  BOOKS");
+    await enterName("example  BOOKS");
     expect(
       screen.getByText("Example Books is one of your payees."),
     ).toBeVisible();
@@ -369,7 +376,7 @@ describe("a typed name", () => {
   test("says if that payee is switched off", async () => {
     await correct(incompleteRow("1"));
     await choose("Payee", "Another name, only for this");
-    await userEvent.type(field("Name"), "Example Closed");
+    await enterName("Example Closed");
     expect(screen.getByText(/but it is switched off/)).toBeVisible();
     await userEvent.click(button("Use Example Closed"));
     expect(chosen("Payee")).toBe("Example Closed (switched off)");
@@ -762,7 +769,7 @@ describe("something changed", () => {
   test("in another tab: everything that was entered stays, and nothing is repeated", async () => {
     await correct(incompleteRow("1"));
     await choose("Payee", "Another name, only for this");
-    await userEvent.type(field("Name"), "Invented Shop");
+    await enterName("Invented Shop");
     await choose("Category", "Fun");
     await choose("Type", "Fee");
 
@@ -888,7 +895,7 @@ describe("something changed", () => {
 test("axe-core finds no problem in the form", async () => {
   await correct(reviewRow("1"));
   await choose("Payee", "Another name, only for this");
-  await userEvent.type(field("Name"), "Example Closed");
+  await enterName("Example Closed");
   await choose("Category", "Friends");
   const { violations } = await axe.run(document, {
     rules: { "color-contrast": { enabled: false } }, // needs a real browser

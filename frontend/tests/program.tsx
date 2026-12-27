@@ -1740,6 +1740,7 @@ export function reviewRow(
     file_id: "file-1",
     account_id: "id-1",
     bank_payee: null,
+    suggested_payee: null,
     bank_category: null,
     state: "needs_review",
     category: {
@@ -1885,6 +1886,8 @@ export function pairedRows(other: Partial<ReviewRow> = {}): ReviewRow[] {
 /** A row that lacks a payee, so it cannot be confirmed yet. */
 export function incompleteRow(id: string): ReviewRow {
   return reviewRow(id, {
+    // None of the payees in the tests has this name.
+    suggested_payee: "Bank's Store",
     payee: { reason: "no_match", candidates: [], text: null },
     category: {
       reason: "no_payee",

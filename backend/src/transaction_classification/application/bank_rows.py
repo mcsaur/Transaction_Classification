@@ -12,9 +12,14 @@ from transaction_classification.application.reading import (
     SourceRow,
 )
 from transaction_classification.application.settings import Currency
-from transaction_classification.core.cleanup import TextCleanup, clean_text
+from transaction_classification.core.cleanup import TextCleanup, clean_text, without_city
 from transaction_classification.core.transactions import BankTransaction
-from transaction_classification.core.types import TypeFallback, TypePattern, decide_type
+from transaction_classification.core.types import (
+    SuggestedKind,
+    TypeFallback,
+    TypePattern,
+    decide_type,
+)
 from transaction_classification.core.values import (
     ValueProblem,
     WrongValueError,
@@ -117,6 +122,9 @@ class _Row:
             category = None
         amount = self._amount()
         original_text = self._source.values[self._profile.position(columns.original_description)]
+        decided = decide_type(amount, original_text, category, self._patterns, self._fallback)
+        bank_payee = self._optional(columns.bank_payee)
+        is_person = decided.suggested_kind is SuggestedKind.PERSON
         return BankTransaction(
             line=self._source.line,
             date=day,
@@ -124,11 +132,12 @@ class _Row:
             currency_code=self._currency.value,
             original_text=original_text,
             cleaned_text=clean_text(original_text, self._cleanup),
-            bank_payee=self._optional(columns.bank_payee),
+            bank_payee=bank_payee,
+            suggested_payee=without_city(bank_payee, original_text, self._cleanup)
+            if bank_payee and not is_person
+            else None,
             bank_category=category,
-            type_decision=decide_type(
-                amount, original_text, category, self._patterns, self._fallback
-            ),
+            type_decision=decided,
         )
 
     def _amount(self) -> Decimal:

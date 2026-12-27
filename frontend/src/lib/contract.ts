@@ -1405,6 +1405,16 @@ export interface components {
             ask_each_time?: boolean | null;
         };
         /**
+         * CityEntry
+         * @description Where the city of the store is, counted from 1. A phone number can be there instead.
+         */
+        CityEntry: {
+            /** Position */
+            position: number;
+            /** Length */
+            length: number;
+        };
+        /**
          * ColorMode
          * @description Light, dark or the same as the computer.
          * @enum {string}
@@ -1837,6 +1847,7 @@ export interface components {
             /** Capitals At End */
             capitals_at_end?: number | null;
             marker?: components["schemas"]["MarkerEntry"] | null;
+            city?: components["schemas"]["CityEntry"] | null;
         };
         /**
          * Hints
@@ -2522,8 +2533,8 @@ export interface components {
             rows: number;
             /** Institutions */
             institutions: (string | null)[];
-            /** Bank Payee */
-            bank_payee: string | null;
+            /** Suggested Payee */
+            suggested_payee: string | null;
             /** Possible Transfers */
             possible_transfers: number;
             /** Ask Each Time */
@@ -3111,6 +3122,8 @@ export interface components {
             account_id: string;
             /** Bank Payee */
             bank_payee: string | null;
+            /** Suggested Payee */
+            suggested_payee: string | null;
             /** Bank Category */
             bank_category: string | null;
             state: components["schemas"]["RowState"];

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Found in the first import of real files: a new store had no suggested payee name in the review.
+
+- Fixed: the form to correct rows starts with the bank's name for the payee, or with the cleaned text, as on the page Payees. Each word of the cleaned text gets a capital there, but not in the text to recognize the payee by. Several rows get a name only if all have the same. A cash row starts with "Cash".
+- New: a row without a payee says what the bank calls it, for example "No payee yet. The bank calls it Example Bakery.", with the button "Add Example Bakery". It only opens the form. A row without a name from the bank has the button too, a possible transfer does not. If a saved payee has that name, the row and the form suggest this payee instead.
+- New in bank layouts: `city` in `fixed_positions` says where the city is. It is removed from the end of the bank's name, also with the region after it. It stays if the name of the store ends with it, or if nothing would be left. The USAA layout uses it.
+- Changed: the bank's name is not suggested for rows that the layout takes for payments to people.
+- Changed in the API: rows have `suggested_payee`, and in `/session/names-without-payee` it replaces `bank_payee`.
+
 First part of M5-05: own target profiles are saved and used. There is no page for them yet; the preferred profile and that page follow in parts 2 and 3.
 
 - New: own target profiles in the settings, with two new tables and all their versions, and addresses to add, change and switch them off. The page Export lists those that are switched on.
