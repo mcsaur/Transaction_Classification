@@ -81,7 +81,7 @@ export function ReviewFilter({
         <summary className="w-fit cursor-pointer rounded-md py-2 text-sm font-medium text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring">
           More filters{inUse > 0 && ` (${String(inUse)} in use)`}
         </summary>
-        <div className="grid gap-x-4 pt-2 sm:grid-cols-2">
+        <div className="grid gap-x-4 pt-2 sm:grid-cols-2 lg:grid-cols-3">
           {choice(
             "account_id",
             "Account",

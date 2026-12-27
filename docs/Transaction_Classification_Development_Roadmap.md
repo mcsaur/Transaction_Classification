@@ -157,6 +157,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M5-03 | **Done.** QIF and CSV writers, and saving the file, in three parts: 1. the writers (**done**), 2. the export in the program and the API, with the names that change (**done**), 3. saving on the page (**done**). See the notes below | FIN-23, 25; SEC-07; TGT-02, TGT-04 and API-07 for the written files. The export check notices if two categories get the same name in the file, for example `A/B` and `A-B` when a slash becomes a hyphen, names both and stops the export |
 | M5-04 | Import steps in the page, and a recorded MMEX test of the real output, in three parts: 1. the import steps, and the accounts that the open budget does not have (**done**), 2. SEC-01 and SEC-09 for the running program, invented files for two overlapping months and [two checklists](First_Import_Checklists.md) (**done**), 3. the recorded imports: the invented one passed with MMEX 1.9.5 on 2026-12-26 ([MMEX Integration §7](Transaction_Classification_MMEX_Integration.md)), also the session with the network switched off; the real import into a copy follows. See the notes below. Afterwards, "It has not been tested with real imports yet" is removed from the README | Testing Strategy §8 |
 | M5-05 | Copy a target profile and change it, with a preview, and choose the preferred one (owner, 2026-12-25), in three parts: 1. saving and using own profiles, and safe texts for every separator (**done**), 2. the preferred profile, and where a hint comes from (**done**), 3. the page to copy and change, with the preview (Export Design §2.3). After M5-04, so that the first real import does not wait for it, but needed for version 1.0 | FR-043; the general CSV of FR-015; DB-03 for the new table. A profile with another separator than a comma is safe from formulas too, also if a spreadsheet splits its lines at commas, with a test. Until then, no such profile comes with the program. For a profile that did not come with the program, the page says where a hint comes from, for example "Note from this profile: …", with a test (owner, 2026-12-26) |
+| M5-06 | A clearer layout (owner, 2026-12-26), in four parts: 1. a wider page (**done**), 2. the menus "Steps" and "Setup", 3. the page Start, 4. tooltips. Part 3 of M5-05 comes afterwards, so that its page is built once. See the notes below | UI-05; UI-01 also for the color of "needs review" on the page, on cards and on hints; axe-core on Start (empty and with files), Review and Export; all six combinations of theme and mode |
 
 **Notes for M5-02** (owner, 2026-12-25). The rules are in Export Design §2.2.
 
@@ -199,6 +200,24 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **Nothing is deleted in the real database.** There, the changeover date is the day after the last entry by hand. Entries are deleted only in the copy, after checking that the copy is open (Export Design §5.1).
 - **`tested_versions`** gets the version after the invented import (**done**: 1.9.5 for `mmex-qif`). The sentence in the README is removed only after the real one. Only QIF is tested; `mmex-csv` stays "not tested yet".
 - The owner reports only counts, balances of invented accounts and the MMEX version, never real rows.
+
+**Notes for M5-06** (owner, 2026-12-26).
+
+- **The wider page** (part 1, **done**): the page is up to 1200 px wide. What is read or filled in stays at 672 px: paragraphs, forms and single fields. Lists, cards and tables of transactions use the whole width; tables with only totals do not. In a narrow window, or at 400% zoom, everything is in one column, and a table that does not fit scrolls by itself.
+- **Two menus** (part 2): "Steps" with Start, Review and Export as three cards, and "Setup" at the top right beside Quit. The counts come with the open files.
+- **What the steps say** (part 2). Start: "No files open", "3 files open" or "1 file needs an account". Review: "12 rows need you", or a check mark with "All checked". Export: "After the review", "Ready to export", or "Saved" after saving. If a row changes later, it is "Ready to export" or "After the review" again. "After the review" is only a hint: Export always opens, and exporting without the undecided rows stays possible.
+- **"Need you" counts exactly the rows that would stop the export,** also those marked as unknown and waiting transfers. A transfer is two rows. Yellow counts have the exclamation mark, "All ready" has a check mark.
+- **A row in two files** counts for both files, but once in the total. This is explained only when it happens, in one sentence below the list: "3 rows are in two files and count once in the total."
+- **The page Start** (part 3): a list of files with Details, a box with the next step, and dropping files onto the page. A file dropped on another page is ignored. "Finish" and the totals per account stay below the list. A problem is never hidden behind Details. The heading is "Open your bank files" or "Your bank files"; the menu says "Start".
+- **Tooltips** (part 4, with Base UI). Their text is connected to the button for screen readers too:
+  - Close: "Takes this file out of the program. Your download is not changed."
+  - Add files: "Rows that are in several files of an account count once."
+  - Quit: "Stops the program. It asks first if files are open."
+  - Leave out: "These rows are not exported. You can put them back."
+  - Mark as unknown: "For rows you can't decide about yet."
+  - Undo: "Takes back your last step, also if it was about several rows."
+  - Save and next: "Confirms this row and opens the next one that needs you."
+- Colors come only from `theme.css`.
 
 **Before real bank files are used:** SEC-01 to 07 and SEC-09 pass, and the first import goes into a copy of the database.
 
@@ -276,5 +295,5 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M5, next M5-04, then M5-05.
+1. M5: the real import of M5-04 as soon as the owner has its results; a problem found there comes first. Until then M5-06, then part 3 of M5-05 (owner, 2026-12-27).
 2. M4-05, right after M5 (owner, 2026-12-25).

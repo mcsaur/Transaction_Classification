@@ -129,6 +129,7 @@ Also: unknown layout, broken file, conflict between rules, undo, friends, refund
 | UI-02 | axe-core finds no problem on the review page in any of the six combinations |
 | UI-03 | No component contains a color value; only the theme file does |
 | UI-04 | The chosen theme survives a restart, and an unknown saved value falls back to Harbor |
+| UI-05 | No page scrolls sideways in a window of 320 px, which is the same as 400% zoom. By hand in a browser, with open files, because the page tests have no layout. A table that is too wide scrolls by itself, also with the keyboard, and screen readers say its name and that it can be scrolled (page test). Its focus ring has the main color, whose contrast UI-01 checks |
 
 ## 8. Budget programs by hand
 

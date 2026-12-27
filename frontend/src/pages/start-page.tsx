@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { OpenFileCard } from "@/components/open-file-card";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { WideTable } from "@/components/wide-table";
 import { canHaveFiles, useAccounts } from "@/lib/accounts";
 import type { Account, Session } from "@/lib/api";
 import { BUDGET_PAGES } from "@/lib/navigation";
@@ -187,7 +188,7 @@ function AccountTotals({ session, accounts }: OpenFilesProps) {
       <p className="text-sm text-muted-foreground">
         Transactions that are in several files of an account count once.
       </p>
-      <table className="w-full text-left text-sm">
+      <WideTable title="Totals per account" hideTitle className="max-w-reading">
         <thead>
           <tr className="border-b">
             <th scope="col" className="py-2 pr-3 font-medium">
@@ -222,7 +223,7 @@ function AccountTotals({ session, accounts }: OpenFilesProps) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </WideTable>
     </section>
   );
 }

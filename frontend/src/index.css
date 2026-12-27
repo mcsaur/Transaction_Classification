@@ -42,6 +42,10 @@
   --color-error: var(--error);
   --color-error-background: var(--error-background);
 
+  /* The whole page is 1200 px wide, and what is read or filled in 672 px (the same as 2xl). */
+  --container-page: 75rem;
+  --container-reading: 42rem;
+
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
@@ -53,5 +57,11 @@
 
   body {
     @apply bg-background font-sans text-foreground;
+  }
+
+  /* Long lines are hard to read, and wide fields say nothing about what fits into them. */
+  p,
+  form {
+    @apply max-w-reading;
   }
 }

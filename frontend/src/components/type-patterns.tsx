@@ -118,7 +118,7 @@ export function TypePatterns({
           Add a pattern
         </Button>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid max-w-reading gap-4 sm:grid-cols-2">
         {(
           [
             ["money_out", "If no pattern matches, money out is"],
@@ -228,7 +228,7 @@ function PatternLine({
             </Button>
           </div>
         </div>
-        <div className="grid gap-x-4 sm:grid-cols-2">
+        <div className="grid max-w-reading gap-x-4 sm:grid-cols-2">
           <Field label="If" error={undefined}>
             {(input) => (
               <select

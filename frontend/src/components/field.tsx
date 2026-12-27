@@ -29,7 +29,7 @@ export function Field({
   const ownId = useId();
   const id = givenId ?? ownId;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex max-w-reading flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>

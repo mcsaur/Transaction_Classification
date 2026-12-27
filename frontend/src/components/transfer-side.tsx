@@ -215,6 +215,7 @@ function OtherAccount({ row, accounts, isBusy, onSettle }: OtherAccountProps) {
         <Button
           size="sm"
           variant="outline"
+          className="h-auto min-h-9 max-w-full py-1 text-left whitespace-normal"
           disabled={isBusy}
           focusableWhenDisabled
           onClick={() => {
