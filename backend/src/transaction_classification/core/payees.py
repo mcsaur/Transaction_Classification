@@ -9,11 +9,10 @@ from enum import StrEnum
 from transaction_classification.core.cleanup import simple_text
 
 # A single character would match too many names. As a whole name, it is fine.
-SHORTEST_PREFIX = 2
+SHORTEST_PART = 2
 # From this length on, a start can end inside a word. A shorter one matches whole words only, and
 # only the user can enter it: the program never proposes it.
 SHORTEST_OPEN_PREFIX = 5
-SHORTEST_CONTAINED = 5
 # A number with the signs before it, for example the branch in "example store #1234".
 _NUMBER = re.compile(r"[\W_]*\d+")
 
@@ -47,10 +46,6 @@ class TextMatch(StrEnum):
     CONTAINS = "contains"
 
 
-# An exact text is never too short.
-_SHORTEST = {TextMatch.PREFIX: SHORTEST_PREFIX, TextMatch.CONTAINS: SHORTEST_CONTAINED}
-
-
 @dataclass(frozen=True)
 class IdentifyingText:
     """A text by which one payee is recognized.
@@ -70,7 +65,7 @@ class IdentifyingText:
         text = simple_text(self.text)
         if not text:
             raise WrongIdentifyingTextError(TextProblem.EMPTY)
-        if len(text) < _SHORTEST.get(self.match, 0):
+        if self.match is not TextMatch.EXACT and len(text) < SHORTEST_PART:
             raise WrongIdentifyingTextError(TextProblem.TOO_SHORT)
         if self.bank is not None and not _bank(self.bank):
             raise WrongIdentifyingTextError(TextProblem.NO_BANK)

@@ -217,7 +217,7 @@ def test_a_name_exists_once_also_in_other_capitals(settings: UserSettings, twin:
         "payee_aliases SET match = 'inside'",
         "payee_aliases SET text = ''",
         "payee_aliases SET text = 'm'",
-        "payee_aliases SET match = 'contains', text = 'four'",
+        "payee_aliases SET match = 'contains', text = 'f'",
         "payee_aliases SET match = 'other'",
         "payee_aliases SET institution = ' x'",
         "payee_aliases SET payee_id = 'nobody'",
@@ -263,7 +263,7 @@ def test_a_contained_text_is_saved_and_changed(settings: UserSettings) -> None:
     assert texts(lender) == [("contains", "example lender", None)]
     assert texts(shorter) == [("contains", "lender", None)]
     with pytest.raises(WrongIdentifyingTextError):
-        settings.change_alias(lender.id, 2, alias, {"text": "lend"})
+        settings.change_alias(lender.id, 2, alias, {"text": "l"})
     # The same words can be compared in another way too, but only once in each.
     other = settings.add_payee(NewPayee("Other", PayeeKind.OTHER, aliases=()))
     with pytest.raises(AliasTakenError):

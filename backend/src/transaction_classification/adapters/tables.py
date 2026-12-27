@@ -168,7 +168,7 @@ payee_aliases = sa.Table(
     sa.CheckConstraint("text <> '' AND text = trim(text)"),
     sa.CheckConstraint(
         "match = 'exact' OR (match = 'prefix' AND length(text) >= 2) "
-        "OR (match = 'contains' AND length(text) >= 5)"
+        "OR (match = 'contains' AND length(text) >= 2)"
     ),
     sqlite_strict=True,
 )

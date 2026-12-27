@@ -561,6 +561,20 @@ def test_a_contained_text_decides_the_rows_that_it_was_tried_with(page: TestClie
     ]
 
 
+def test_a_common_word_shows_the_most_frequent_names_and_how_many_there_are(
+    page: TestClient,
+) -> None:
+    letters = [a + b for a in "ABCDEFGHJK" for b in "LMNPQR"]
+    names = [f"THE {one}" if one[0] < "F" else f"{one} THE STORE" for one in letters]
+    open_rows(page, [*names, "THEN", names[-1]], add_account(page))
+
+    trial = tried(page, text("the", "contains"))
+
+    assert (len(trial["names"]), trial["names_not_shown"]) == (50, len(names) - 50)
+    assert (trial["fits"], trial["decides"]) == (len(names) + 1, len(names) + 1)
+    assert named(trial)[0] == (names[-1].lower(), 2)
+
+
 def test_a_start_takes_cash_rows_and_none_stays_cash(page: TestClient) -> None:
     open_rows(page, ["ABM WITHDRAWAL EXAMPLE"], add_account(page))
     add_payee(page, "Money", kind="cash")
@@ -623,7 +637,7 @@ def test_a_short_start_is_never_proposed(page: TestClient) -> None:
     ("body", "status", "code"),
     [
         (text("m"), 422, "TEXT_TOO_SHORT"),
-        (text("lend", "contains"), 422, "TEXT_TOO_SHORT"),
+        (text("f", "contains"), 422, "TEXT_TOO_SHORT"),
         (text("marked", bank=" "), 422, "INVALID_INPUT"),
         ({"match": "exact", "text": "marked"}, 422, "INVALID_INPUT"),
         ({**text("marked"), "payee_id": "unknown"}, 404, "NOT_FOUND"),

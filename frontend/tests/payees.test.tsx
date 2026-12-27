@@ -551,6 +551,9 @@ describe("trying a text", () => {
     );
     expect(names.textContent.match(/belongs/g)).toHaveLength(1);
     expect(names).toHaveTextContent("and 4 more names");
+    expect(
+      screen.getByText("They have 6 different names. The 2 most frequent are:"),
+    ).toBeVisible();
     expect(screen.getByText("It takes 1 row from Sam Sample.")).toBeVisible();
     expect(screen.getByText(/1 open file not counted/)).toBeVisible();
     expect(program.changes).toEqual([]);
@@ -652,17 +655,22 @@ describe("trying a text", () => {
   test("says how a text that a name contains works, and saves it", async () => {
     await openForm("Add text to Example Pets");
     await userEvent.selectOptions(field("Compare"), "Contains");
-    await enterText("lend", "Example Bank");
+    expect(
+      screen.getByText(
+        /"Contains" finds whole words anywhere in a name\. It is the last resort\.$/,
+      ),
+    ).toBeVisible();
+    await enterText("f", "Example Bank");
     expect(screen.queryByText(/matches whole words only/)).toBeNull();
     await userEvent.click(button("Save"));
     expect(
       await screen.findByText(
-        'A text for "Contains" needs at least 5 characters.',
+        'A text for "Contains" needs at least 2 characters.',
       ),
     ).toBeVisible();
     expect(program.changes).toEqual([]);
 
-    await userEvent.type(field("Text"), "er");
+    await userEvent.type(field("Text"), "uel");
     expect(
       screen.getByText(
         /matches whole words only.*always.*ready without review/,
@@ -674,13 +682,13 @@ describe("trying a text", () => {
       {
         change: {
           match: "contains",
-          text: "lender",
+          text: "fuel",
           institution: "example bank",
         },
         revision: '"4"',
       },
     ]);
-    expect(await screen.findByText(/Contains "lender" · /)).toBeVisible();
+    expect(await screen.findByText(/Contains "fuel" · /)).toBeVisible();
   });
 
   test("says which rows stay cash, go to review or have a better text", async () => {
@@ -711,6 +719,7 @@ describe("trying a text", () => {
       ),
     ).toBeVisible();
     expect(screen.getByText(/already belongs to Example Books/)).toBeVisible();
+    expect(screen.queryByText(/most frequent/)).toBeNull(); // all are listed
     // Not "It takes": this payee does not get those that go to review.
     expect(
       screen.getByText("2 rows no longer belong to Example Books."),
@@ -861,7 +870,7 @@ test("open rows are asked for again after a payee was changed", async () => {
 
 test.each([
   ["prefix", "m", "The start of a name needs at least 2 characters."],
-  ["contains", "lend", 'A text for "Contains" needs at least 5 characters.'],
+  ["contains", "f", 'A text for "Contains" needs at least 2 characters.'],
 ] as const)("says why the program refused a short %s", (match, text, why) => {
   const refused = new ApiError("TEXT_TOO_SHORT");
   expect(whyNoText(refused, { match, text, institution: null }, [])).toBe(why);

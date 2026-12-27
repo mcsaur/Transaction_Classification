@@ -28,14 +28,11 @@ import {
 } from "@/lib/api";
 import { explain } from "@/lib/problems";
 
-/** The program refuses a shorter start, because it would fit too many names. */
-export const SHORTEST_START = 2;
+/** The program refuses a shorter start or part of a name, because it would fit too many names. */
+const SHORTEST_PART = 2;
 
 /** From this length on, a start can end inside a word. The page never proposes a shorter one. */
 export const SHORTEST_OPEN_START = 5;
-
-/** The program refuses a shorter text that a name contains. */
-const SHORTEST_CONTAINED = 5;
 
 /** The program refuses a longer name. */
 export const LONGEST_NAME = 80;
@@ -302,10 +299,8 @@ export function whyTooShort({
 }: Pick<NewText, "match" | "text">): string | null {
   // Characters as the program counts them, not halves of rare ones.
   const { length } = Array.from(simpleText(text));
-  if (match === "prefix" && length < SHORTEST_START) return TOO_SHORT;
-  if (match === "contains" && length < SHORTEST_CONTAINED)
-    return `A text for "Contains" needs at least ${String(SHORTEST_CONTAINED)} characters.`;
-  return null;
+  if (match === "exact" || length >= SHORTEST_PART) return null;
+  return match === "contains" ? CONTAINED_TOO_SHORT : TOO_SHORT;
 }
 
 /** Whether this start matches whole words only. */
@@ -314,7 +309,7 @@ export function isShortStart({ match, text }: NewText): boolean {
   const { length } = Array.from(simpleText(text));
   return (
     match === "prefix" &&
-    length >= SHORTEST_START &&
+    length >= SHORTEST_PART &&
     length < SHORTEST_OPEN_START
   );
 }
@@ -393,7 +388,8 @@ export function whyNoCategory(error: unknown): string | null {
   }
 }
 
-const TOO_SHORT = `The start of a name needs at least ${String(SHORTEST_START)} characters.`;
+const TOO_SHORT = `The start of a name needs at least ${String(SHORTEST_PART)} characters.`;
+const CONTAINED_TOO_SHORT = `A text for "Contains" needs at least ${String(SHORTEST_PART)} characters.`;
 
 /** Says why a payee or a text was not saved. */
 export function whyNotSaved(error: unknown, what: string): string {

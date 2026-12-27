@@ -140,7 +140,7 @@ export function TextFields({
       </Field>
       <Field
         label="Compare"
-        hint='The start is useful if the bank adds changing numbers or cuts names short. With 2 to 4 characters, it must be a whole word. "Contains" is the last resort, for words in the middle of a name.'
+        hint='The start is useful if the bank adds changing numbers or cuts names short. With 2 to 4 characters, it must be a whole word. "Contains" finds whole words anywhere in a name. It is the last resort.'
         error={undefined}
       >
         {(input) => (
@@ -337,6 +337,13 @@ function TrialResult({
               {count(goes_to_review, "row")}{" "}
               {goes_to_review === 1 ? "goes" : "go"} to review, because a text
               of another payee fits equally well.
+            </p>
+          )}
+          {names_not_shown > 0 && (
+            <p>
+              They have{" "}
+              {count(names.length + names_not_shown, "different name")}. The{" "}
+              {names.length.toLocaleString("en")} most frequent are:
             </p>
           )}
           <ul

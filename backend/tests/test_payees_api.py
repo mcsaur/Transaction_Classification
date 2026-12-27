@@ -125,7 +125,7 @@ def test_the_reasons_can_be_told_apart(page: TestClient) -> None:
     assert "switched off" in off.json()["detail"]
     assert "\u00e9" not in short.text.lower()
     assert short.json()["detail"] == (
-        "The start of a name needs at least 2 characters, and a text that it contains at least 5."
+        "The start of a name, or a text it contains, needs at least 2 characters."
     )
 
 
