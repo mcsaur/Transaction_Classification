@@ -11,6 +11,7 @@ import {
   openPage,
   refuse,
   reviewRow,
+  menuLink,
 } from "./program";
 
 const STORE: Payee = {
@@ -75,10 +76,9 @@ function next() {
 
 /** Goes to another page and comes back, as with the menu. */
 async function visit(page: string) {
-  const menu = within(screen.getByRole("banner"));
-  await userEvent.click(menu.getByRole("link", { name: page }));
+  await userEvent.click(menuLink(page));
   await screen.findByRole("heading", { name: page });
-  await userEvent.click(menu.getByRole("link", { name: "Review" }));
+  await userEvent.click(menuLink("Review"));
   await screen.findByRole("heading", { name: "Review" });
 }
 
@@ -458,7 +458,7 @@ describe("the list keeps its place", () => {
     await userEvent.click(await rowBox("2"));
     await userEvent.click(screen.getByRole("link", { name: "Accounts" }));
     program.review = [reviewRow("9")];
-    await userEvent.click(screen.getByRole("link", { name: "Review" }));
+    await userEvent.click(menuLink("Review"));
     expect(await rowBox("9")).toBeVisible();
 
     program.review = [];

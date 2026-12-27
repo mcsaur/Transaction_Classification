@@ -11,7 +11,7 @@ import {
   WordList,
 } from "@/components/describe-file";
 import { Field } from "@/components/field";
-import { Fact, Rows } from "@/components/open-file-card";
+import { Fact, InvalidLines, Rows } from "@/components/open-file-card";
 import { TypePatterns } from "@/components/type-patterns";
 import { LinkButton } from "@/components/ui/button";
 import { canHaveFiles, useAccounts } from "@/lib/accounts";
@@ -409,11 +409,17 @@ function Result({
                 .join(", ") || "None"}
             </Fact>
           </dl>
+          {reading.invalid > 0 && (
+            <InvalidLines
+              lines={reading.invalid_rows}
+              number={reading.invalid}
+              showsAll
+            />
+          )}
           <Rows
             rows={{
               first_transactions: reading.first_transactions,
               skipped: [],
-              invalid: reading.invalid_rows,
             }}
             transactions={reading.totals.transactions}
           />

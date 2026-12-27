@@ -21,6 +21,7 @@ NOTHING_SAVED: dict[str, list[object]] = {
     "left_out_after_saving": [],
     "unknown_after_saving": [],
 }
+NO_ROWS = {"undecided": 0, "decided": 0, "in_several_files": 0, **NOTHING_SAVED}
 CONTENT = (
     "Date,Transaction Details,Funds Out,Funds In\n"
     "10/05/2026, COFFEE,3.50,\n"
@@ -60,7 +61,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "revision": 1,
         "files": [],
         "accounts": [],
-        "rows": {"undecided": 0, "decided": 0, **NOTHING_SAVED},
+        "rows": NO_ROWS,
         "history_name": None,
     }
 
@@ -92,6 +93,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
     reading = {
         "totals": totals,
         "already_open": 0,
+        "undecided": totals["transactions"],
         "skipped": 0,
         "invalid": 2,
         "first_date": "2026-10-02",
@@ -104,6 +106,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "rows": {
             "undecided": totals["transactions"],
             "decided": 0,
+            "in_several_files": 0,
             **NOTHING_SAVED,
         },
         "history_name": None,
@@ -146,7 +149,7 @@ def test_a_file_from_opening_to_closing(page: TestClient) -> None:
         "revision": 4,
         "files": [],
         "accounts": [],
-        "rows": {"undecided": 0, "decided": 0, **NOTHING_SAVED},
+        "rows": NO_ROWS,
         "history_name": None,
     }
     assert page.get(path).status_code == 404
@@ -176,7 +179,7 @@ def test_finish_discards_everything(page: TestClient) -> None:
         "revision": state["revision"] + 1,
         "files": [],
         "accounts": [],
-        "rows": {"undecided": 0, "decided": 0, **NOTHING_SAVED},
+        "rows": NO_ROWS,
         "history_name": None,
     }
 

@@ -592,6 +592,35 @@ def test_every_open_row_is_in_exactly_one_part(
                 assert (money, found.not_chosen) == (bank - late, 2)
 
 
+def test_each_file_says_how_many_of_its_rows_would_stop_the_export(
+    page: TestClient, accounts: Ids
+) -> None:
+    """A row in several files counts for each of them."""
+
+    def counts() -> tuple[list[int], int, int]:
+        state = page.get(SESSION).json()
+        files = [one["reading"]["undecided"] for one in state["files"]]
+        return files, state["rows"]["undecided"], state["rows"]["in_several_files"]
+
+    one, other = accounts["chequing"], accounts["savings"]
+    shops = [(day, f"SHOP {day}", f"-{day}.01") for day in (1, 2, 3)]
+    open_file(page, one, *shops)
+    assert counts() == ([3], 3, 0)
+    open_file(page, one, *shops[1:])
+    assert counts() == ([3, 2], 3, 2)
+    open_file(page, one, shops[2])
+    # The same content in another account is another row.
+    open_file(page, other, shops[2])
+    assert counts() == ([3, 2, 1, 1], 4, 2)
+
+    decide(page, find(page, account_id=one)["rows"][-1:], "leave_out")
+    assert counts()[2] == 2
+    assert sum(counts()[0]) < 7
+    others = [one for one in find(page)["rows"] if one["state"] != "left_out"]
+    decide(page, others, "leave_out")
+    assert counts() == ([0, 0, 0, 0], 0, 2)
+
+
 def test_the_open_files_say_how_many_rows_would_stop_the_export(
     page: TestClient, accounts: Ids
 ) -> None:

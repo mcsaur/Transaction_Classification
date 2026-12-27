@@ -44,6 +44,7 @@ beforeEach(() => {
       decided: 0,
       not_saved: [],
       changed_after_saving: [],
+      in_several_files: 0,
       left_out_after_saving: [],
       unknown_after_saving: [],
     },
@@ -160,7 +161,9 @@ describe("the types on the mapping screen", () => {
     });
     await userEvent.click(saveButton());
 
-    expect(await screen.findByRole("heading", { name: "Start" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Your bank files" }),
+    ).toBeVisible();
     expect(program.layouts).toHaveLength(1);
     expect(program.layouts[0]).toMatchObject({ type_patterns, type_fallback });
   });

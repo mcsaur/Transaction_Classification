@@ -1824,6 +1824,8 @@ export interface components {
             totals: components["schemas"]["TotalsAnswer"];
             /** Already Open */
             already_open: number;
+            /** Undecided */
+            undecided: number;
             /** Skipped */
             skipped: number;
             /** Invalid */
@@ -3236,6 +3238,8 @@ export interface components {
             undecided: number;
             /** Decided */
             decided: number;
+            /** In Several Files */
+            in_several_files: number;
             /** Not Saved */
             not_saved: components["schemas"]["AccountRowsAnswer"][];
             /** Changed After Saving */

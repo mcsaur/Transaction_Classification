@@ -1,5 +1,5 @@
 import type { Session } from "@/lib/api";
-import type { StepName } from "@/lib/navigation";
+import { layoutAddress, type StepName } from "@/lib/navigation";
 import { count, useSession } from "@/lib/session";
 
 export interface StepState {
@@ -48,6 +48,63 @@ function exportState(session: Session): StepState {
     return missing === 0 && isRead ? done("Saved") : open("Partly saved");
   if (!isRead || rows.undecided > 0) return plain("After the review");
   return plain(rows.decided > 0 ? "Ready to export" : "Nothing to export");
+}
+
+/** What to do next, with a link if it is on another page. */
+export interface NextStep {
+  text: string;
+  link?: { name: string; address: string };
+}
+
+/** Returns the first thing that is missing, in the order of the steps. */
+export function nextStep(
+  session: Session,
+  canChooseAccount: boolean,
+): NextStep {
+  const { files, rows, accounts } = session;
+  const unknown = files.find((one) => one.profile_key === null);
+  if (files.length === 0)
+    return {
+      text: "Open the CSV files that you downloaded from your bank. You can also drop them on this page.",
+    };
+  if (unknown && unknown.layout_choices.length > 0)
+    return { text: `Choose the bank layout of ${unknown.name}.` };
+  if (unknown)
+    return {
+      text: `Describe the layout of ${unknown.name}. The next file of this bank is then recognized.`,
+      link: { name: "Describe the layout", address: layoutAddress(unknown.id) },
+    };
+  const homeless = files.find((one) => one.account_id === null);
+  if (homeless && !canChooseAccount)
+    return {
+      text: "No account can have bank files yet. Add one first. Your files stay open.",
+      link: { name: "Add an account", address: "#/accounts" },
+    };
+  if (homeless) return { text: `Choose the account of ${homeless.name}.` };
+  if (rows.undecided > 0)
+    return {
+      text: `${needs(rows.undecided, "row", "you")}. Everything else is ready.`,
+      link: { name: "Review the rows", address: "#/review" },
+    };
+  if (accounts.every(({ totals }) => totals.transactions === 0))
+    return { text: "These files have no rows. Open other ones." };
+  if (rows.decided === 0)
+    return {
+      text: "There is nothing to export. All rows are left out or from before the changeover date.",
+      link: { name: "Look at the rows", address: "#/review" },
+    };
+  const missing = notSaved(session);
+  if (missing === 0)
+    return {
+      text: "Everything is saved. Import the file into your budget program. Then you can finish below.",
+    };
+  return {
+    text:
+      missing < rows.decided
+        ? "Only a part is saved as it is now. The page Export says what is missing."
+        : "All rows are checked. Save the file for your budget program.",
+    link: { name: "Go to Export", address: "#/export" },
+  };
 }
 
 type AccountRows = Session["rows"]["not_saved"];

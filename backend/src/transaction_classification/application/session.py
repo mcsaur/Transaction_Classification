@@ -180,6 +180,8 @@ class FileState:
     totals: Totals | None
     # How many of them an earlier open file of the same account contains already.
     already_open: int
+    # How many rows of the whole file stop an export.
+    undecided: int
     # Other accounts for which the same content is open. One of them is probably wrong (FIN-08).
     also_open_for: tuple[str, ...]
     # Of rows that no other open file contains. Closing the file or another account loses them.
@@ -195,6 +197,8 @@ class SessionState:
     # By account, with each transaction once.
     accounts: dict[str, Totals]
     rows: RowCounts
+    # Rows that two or more files of an account contain.
+    rows_in_several_files: int
     # The name of the open export of a budget program, if there is one.
     history_name: str | None = field(repr=False)
 
@@ -352,7 +356,7 @@ class Session:
         """Return what is open."""
         with self._lock:
             # Before the settings are read, as in review().
-            revision, counts = self._current(), RowCounts(undecided=0, decided=0)
+            revision, counts = self._current(), RowCounts(undecided_ids=frozenset(), decided=0)
             if self._row_ids:  # otherwise nothing is kept in memory, also after finish()
                 found = self.review()
                 now = RowsNow(found, self.numbered_transfers())
@@ -360,25 +364,39 @@ class Session:
             files = []
             own = self._own_decisions()
             once: dict[tuple[str, Currency], dict[RowKey, BankTransaction]] = {}
+            in_several: set[Place] = set()
             for file in self._files.values():
-                totals, already_open = None, 0
+                totals, already_open, undecided = None, 0, 0
                 if file.account_id and file.currency and file.content:
                     rows = file.content.transactions
                     known = once.setdefault((file.account_id, file.currency), {})
                     before = len(known)
                     for key, row in zip(file.keys, rows, strict=True):
+                        place = (file.account_id, key)
+                        if key in known:
+                            in_several.add(place)
                         known.setdefault(key, row)
+                        undecided += self._row_ids[place] in counts.undecided_ids
                     already_open = len(rows) - (len(known) - before)
                     totals = add_up(rows, file.currency)
                 files.append(
-                    FileState(file, totals, already_open, self._other_accounts(file), own[file.id])
+                    FileState(
+                        file,
+                        totals,
+                        already_open,
+                        undecided,
+                        self._other_accounts(file),
+                        own[file.id],
+                    )
                 )
             accounts = {
                 account_id: add_up(tuple(rows.values()), currency)
                 for (account_id, currency), rows in once.items()
             }
             history_name = self._history.name if self._history else None
-            return SessionState(revision, tuple(files), accounts, counts, history_name)
+            return SessionState(
+                revision, tuple(files), accounts, counts, len(in_several), history_name
+            )
 
     def numbered_rows(self) -> tuple[NumberedRow, ...]:
         """Return each transaction once, with its number, in the order of the files.

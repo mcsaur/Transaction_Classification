@@ -10,7 +10,7 @@ function heading() {
 
 test("the menu opens a page and marks it", async () => {
   openPage(new FakeProgram());
-  expect(heading()).toHaveTextContent("Start");
+  await screen.findByRole("heading", { name: "Open your bank files" });
   expect(heading()).not.toHaveFocus(); // nothing was chosen yet
 
   await userEvent.click(screen.getByRole("link", { name: "Settings" }));
@@ -37,12 +37,14 @@ test("Back returns to the page before", async () => {
   });
 
   await waitFor(() => {
-    expect(heading()).toHaveTextContent("Start");
+    expect(heading()).toHaveTextContent("Open your bank files");
   });
 });
 
-test("an unknown address shows the first page", () => {
+test("an unknown address shows the first page", async () => {
   openPage(new FakeProgram(), "#/unknown");
 
-  expect(heading()).toHaveTextContent("Start");
+  expect(
+    await screen.findByRole("heading", { name: "Open your bank files" }),
+  ).toBeVisible();
 });

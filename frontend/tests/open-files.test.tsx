@@ -73,6 +73,13 @@ async function openPageWith(...names: string[]) {
   await screen.findByRole("heading", { name: names[0] ?? "" });
 }
 
+/** Opens what the page does not show at once. */
+async function showDetails(name: string) {
+  await userEvent.click(
+    await screen.findByRole("button", { name: `Details of ${name}` }),
+  );
+}
+
 /** Something that another tab did. This page does not know it yet. */
 function changeElsewhere(...names: string[]) {
   program.session = {
@@ -86,7 +93,7 @@ describe("opening", () => {
   test("starts without files and says where they are kept", async () => {
     openPage(program);
 
-    expect(await screen.findByText("No files are open.")).toBeVisible();
+    expect(await screen.findByText("Open your bank files")).toBeVisible();
     expect(screen.getByText(/kept only in memory/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
   });
@@ -168,7 +175,7 @@ describe("opening", () => {
     openPage(program);
 
     expect(await alertWith("cannot be shown")).toBeVisible();
-    expect(screen.queryByText("No files are open.")).toBeNull();
+    expect(screen.queryByText("Open your bank files")).toBeNull();
   });
 });
 
@@ -208,6 +215,7 @@ describe("an open file", () => {
         money_out: "-1234567.89",
       },
       already_open: 12,
+      undecided: 0,
       skipped: 1,
       invalid: 2,
       first_date: "2026-10-02",
@@ -256,6 +264,7 @@ describe("an open file", () => {
       card("a.csv").getByLabelText("Account"),
       "Checking (CAD)",
     );
+    await showDetails("a.csv");
 
     const file = card("a.csv");
     expect(await file.findByText("2026-10-02 to 2026-11-05")).toBeVisible();
@@ -305,6 +314,7 @@ describe("an open file", () => {
         decided: 0,
         not_saved: [],
         changed_after_saving: [],
+        in_several_files: 0,
         left_out_after_saving: [],
         unknown_after_saving: [],
       },
@@ -346,6 +356,7 @@ describe("an open file", () => {
         decided: 0,
         not_saved: [],
         changed_after_saving: [],
+        in_several_files: 0,
         left_out_after_saving: [],
         unknown_after_saving: [],
       },
@@ -365,7 +376,8 @@ describe("an open file", () => {
       "Example Two",
     );
 
-    expect(await file.findByText("Layout: Example Two")).toBeVisible();
+    await showDetails("twin.csv");
+    expect(file.getByText("Layout: Example Two")).toBeVisible();
     expect(file.queryByLabelText("Bank layout")).toBeNull();
     expect(file.getByText("Period")).toBeVisible();
     expect(program.fileChanges.at(-1)).toEqual({ profile_key: "example-two" });
@@ -386,6 +398,7 @@ describe("an open file", () => {
         decided: 0,
         not_saved: [],
         changed_after_saving: [],
+        in_several_files: 0,
         left_out_after_saving: [],
         unknown_after_saving: [],
       },
@@ -414,6 +427,15 @@ describe("an open file", () => {
     await userEvent.selectOptions(card("a.csv").getByLabelText("Account"), [
       "id-1",
     ]);
+    // Also without the details.
+    expect(
+      await screen.findByText(/^150 invalid lines, not used\./),
+    ).toBeVisible();
+    expect(
+      await screen.findByText("and 147 more lines in the details"),
+    ).toBeVisible();
+    expect(screen.getAllByText(/^Line \d+:/)).toHaveLength(3);
+    await showDetails("a.csv");
 
     expect(await screen.findByText("and 50 more lines")).toBeVisible();
     expect(screen.getAllByText(/^Line \d+:/)).toHaveLength(100);
@@ -459,7 +481,7 @@ describe("an open file", () => {
     });
     expect(screen.getByRole("heading", { name: "b.csv" })).toBeVisible();
     await waitFor(() => {
-      expect(button("Open bank files")).toHaveFocus();
+      expect(button("Add files")).toHaveFocus();
     });
   });
 });
@@ -488,7 +510,7 @@ describe("Finish", () => {
     await screen.findByRole("alertdialog");
     await userEvent.click(button("Discard"));
 
-    expect(await screen.findByText("No files are open.")).toBeVisible();
+    expect(await screen.findByText("Open your bank files")).toBeVisible();
     expect(program.session.files).toEqual([]);
     await waitFor(() => {
       expect(button("Open bank files")).toHaveFocus();
@@ -588,6 +610,7 @@ describe("decisions of the review", () => {
         decided: 0,
         not_saved: [],
         changed_after_saving: [],
+        in_several_files: 0,
         left_out_after_saving: [],
         unknown_after_saving: [],
       },
@@ -608,11 +631,12 @@ describe("decisions of the review", () => {
 
     await userEvent.click(button("Close a.csv"));
     await userEvent.click(await screen.findByText("Discard and close"));
-    expect(await screen.findByText("No files are open.")).toBeVisible();
+    expect(await screen.findByText("Open your bank files")).toBeVisible();
   });
 
   test("are only discarded for another account if the user agrees", async () => {
     await openWithDecisions(1);
+    await showDetails("a.csv");
     const account = screen.getByLabelText("Account");
     await userEvent.selectOptions(account, SAVINGS.id);
     expect(
@@ -634,11 +658,13 @@ describe("decisions of the review", () => {
     async (what) => {
       await openWithDecisions(1);
       if (what === "close") await userEvent.click(button("Close a.csv"));
-      else
+      else {
+        await showDetails("a.csv");
         await userEvent.selectOptions(
           screen.getByLabelText("Account"),
           SAVINGS.id,
         );
+      }
       const agree = await screen.findByText(`Discard and ${what}`);
 
       // Another tab changes something, and this page reads it when the user comes back.
@@ -659,11 +685,8 @@ describe("decisions of the review", () => {
 
   test("a file without decisions is closed at once", async () => {
     await openWithDecisions(0);
-    expect(
-      screen.getByRole("link", { name: "Review the rows" }),
-    ).toHaveAttribute("href", "#/review");
     await userEvent.click(button("Close a.csv"));
-    expect(await screen.findByText("No files are open.")).toBeVisible();
+    expect(await screen.findByText("Open your bank files")).toBeVisible();
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

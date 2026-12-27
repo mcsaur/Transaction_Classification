@@ -5950,6 +5950,10 @@
             "type": "integer",
             "title": "Already Open"
           },
+          "undecided": {
+            "type": "integer",
+            "title": "Undecided"
+          },
           "skipped": {
             "type": "integer",
             "title": "Skipped"
@@ -5987,6 +5991,7 @@
         "required": [
           "totals",
           "already_open",
+          "undecided",
           "skipped",
           "invalid",
           "first_date",
@@ -9590,6 +9595,10 @@
             "type": "integer",
             "title": "Decided"
           },
+          "in_several_files": {
+            "type": "integer",
+            "title": "In Several Files"
+          },
           "not_saved": {
             "items": {
               "$ref": "#/components/schemas/AccountRowsAnswer"
@@ -9623,6 +9632,7 @@
         "required": [
           "undecided",
           "decided",
+          "in_several_files",
           "not_saved",
           "changed_after_saving",
           "left_out_after_saving",
