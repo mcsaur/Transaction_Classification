@@ -6,7 +6,7 @@ First part of M5-06: a wider page. The menus, the page Start and tooltips follow
 
 - Changed: the page uses up to 1200 px, so tables and lists have more room. Paragraphs, forms and fields stay at 672 px, because long lines are hard to read.
 - Changed: "More filters" in the review has three columns in a wide window, and links that look like buttons are only as wide as their text.
-- Fixed: at 400% zoom, the page Start scrolled sideways. Now only the table does, also with the keyboard.
+- Fixed: at 400% zoom, the page Start scrolled sideways. Now only the table does, also with the keyboard, and screen readers say that it can be scrolled.
 
 Second part of M5-05: the preferred budget program, and where a hint comes from. The page to copy and change profiles follows in part 3.
 

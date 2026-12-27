@@ -188,7 +188,7 @@ function AccountTotals({ session, accounts }: OpenFilesProps) {
       <p className="text-sm text-muted-foreground">
         Transactions that are in several files of an account count once.
       </p>
-      <WideTable headingId="totals" className="max-w-reading">
+      <WideTable title="Totals per account" hideTitle className="max-w-reading">
         <thead>
           <tr className="border-b">
             <th scope="col" className="py-2 pr-3 font-medium">

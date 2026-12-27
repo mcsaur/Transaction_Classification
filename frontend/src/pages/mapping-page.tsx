@@ -312,7 +312,7 @@ function StatusChoice({
         </p>
       )}
       {values && values.length <= MOST_VALUES && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid max-w-reading gap-4 sm:grid-cols-2">
           {values.map((value) => (
             <Field key={value} label={`Rows with "${value}"`} error={undefined}>
               {(input) => (

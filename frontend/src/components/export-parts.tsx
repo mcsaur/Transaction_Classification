@@ -89,7 +89,11 @@ export function WhatIsWritten({
           `, among them ${count(transfers, "transfer")} between your accounts. A transfer is one entry, and counts in the totals of both accounts`}
         .
       </p>
-      <WideTable headingId="written" className="max-w-reading">
+      <WideTable
+        title="What would be written"
+        hideTitle
+        className="max-w-reading"
+      >
         <thead>
           <tr className="border-b">
             <th scope="col" className="py-2 pr-3 font-medium">

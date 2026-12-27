@@ -3,6 +3,7 @@ import type { UseFormRegisterReturn } from "react-hook-form";
 
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
+import { WideTable } from "@/components/wide-table";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { DateFormat, FirstLook } from "@/lib/api";
 import {
@@ -53,7 +54,7 @@ export function HowItIsWritten({
 }) {
   return (
     <Section title="How the file is written">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid max-w-reading gap-4 sm:grid-cols-2">
         <Field label="Encoding" error={undefined}>
           {(input) => (
             <select {...input} {...encoding}>
@@ -163,68 +164,67 @@ function ColumnTable<AnyRole extends string>({
   const comparable = (name: string) => name.trim().toLowerCase();
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-x-auto rounded-md border">
-        <table className="text-left text-sm">
-          <caption className="sr-only">
-            The first {rows.length} rows of the file
-          </caption>
-          <thead>
-            <tr className="border-b align-bottom">
-              {header.map((name, position) => {
-                const label = name.trim() || `Column ${String(position + 1)}`;
-                const usable =
-                  name.trim() !== "" &&
-                  header.filter((one) => comparable(one) === comparable(name))
-                    .length === 1;
-                const role = (Object.keys(columns) as AnyRole[]).find(
-                  (one) => columns[one] === name,
-                );
-                return (
-                  <th
-                    key={position}
-                    scope="col"
-                    className="min-w-40 p-2 font-medium"
+      <WideTable
+        title={`The first ${String(rows.length)} rows of the file`}
+        hideTitle
+        className="rounded-md border"
+      >
+        <thead>
+          <tr className="border-b align-bottom">
+            {header.map((name, position) => {
+              const label = name.trim() || `Column ${String(position + 1)}`;
+              const usable =
+                name.trim() !== "" &&
+                header.filter((one) => comparable(one) === comparable(name))
+                  .length === 1;
+              const role = (Object.keys(columns) as AnyRole[]).find(
+                (one) => columns[one] === name,
+              );
+              return (
+                <th
+                  key={position}
+                  scope="col"
+                  className="min-w-40 p-2 font-medium"
+                >
+                  <div className="pb-1 break-words">{label}</div>
+                  <select
+                    aria-label={`Meaning of the column ${label}`}
+                    className="h-9 w-full rounded-md border border-input bg-background px-2 font-normal"
+                    value={usable ? (role ?? "") : ""}
+                    disabled={!usable}
+                    title={
+                      usable
+                        ? undefined
+                        : "A column without a name of its own can only be ignored."
+                    }
+                    onChange={(event) => {
+                      onChoose(name, event.target.value as AnyRole | "");
+                    }}
                   >
-                    <div className="pb-1 break-words">{label}</div>
-                    <select
-                      aria-label={`Meaning of the column ${label}`}
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 font-normal"
-                      value={usable ? (role ?? "") : ""}
-                      disabled={!usable}
-                      title={
-                        usable
-                          ? undefined
-                          : "A column without a name of its own can only be ignored."
-                      }
-                      onChange={(event) => {
-                        onChoose(name, event.target.value as AnyRole | "");
-                      }}
-                    >
-                      <option value="">Ignore</option>
-                      {(Object.keys(roles) as AnyRole[]).map((one) => (
-                        <option key={one} value={one}>
-                          {roles[one]}
-                        </option>
-                      ))}
-                    </select>
-                  </th>
-                );
-              })}
+                    <option value="">Ignore</option>
+                    {(Object.keys(roles) as AnyRole[]).map((one) => (
+                      <option key={one} value={one}>
+                        {roles[one]}
+                      </option>
+                    ))}
+                  </select>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.line} className="border-b align-top">
+              {row.values.map((value, position) => (
+                <td key={position} className="p-2 break-words">
+                  {value}
+                </td>
+              ))}
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.line} className="border-b align-top">
-                {row.values.map((value, position) => (
-                  <td key={position} className="p-2 break-words">
-                    {value}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </WideTable>
       <p className="text-sm text-muted-foreground">
         {count(preview.rows, "row")} in all
         {preview.unreadable > 0 &&
@@ -253,7 +253,7 @@ export function DatesAndAmounts({
     return null;
   return (
     <Section title="Dates and amounts">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid max-w-reading gap-4 sm:grid-cols-2">
         {columns.transaction_date !== undefined && (
           <Field
             label="Date format"
