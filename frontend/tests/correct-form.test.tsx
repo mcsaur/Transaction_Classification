@@ -764,7 +764,8 @@ describe("one type for several rows", () => {
 });
 
 describe("something changed", () => {
-  const CHANGED = /what you entered is kept\. Check it, and confirm again/;
+  const CHANGED =
+    /what you entered is kept\. Please check them and confirm once more/;
 
   test("in another tab: everything that was entered stays, and nothing is repeated", async () => {
     await correct(incompleteRow("1"));

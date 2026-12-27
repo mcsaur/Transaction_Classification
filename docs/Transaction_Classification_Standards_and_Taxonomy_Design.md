@@ -154,6 +154,7 @@ In P1, references can link `automobile.gas` with the relevant COICOP motor fuel 
 - A name exists once in the same place, ignoring case. Main categories share one place, whatever their kind. Names have no colon and no square brackets ([Export Design](Transaction_Classification_Export_Design.md) §7.1).
 - A category that is used, or has others below it, can be archived but not deleted. Archiving a main category also archives those below it. Restoring it does not restore them, because some may have been archived before.
 - Merging works within one kind, and only for a category without others below it. The other category must be in use; it can also be the main category above. Merging cannot be undone. Confirmed rows of the open session get the category that stays.
+- A category can also be added while a row is corrected or a payee is changed (owner, 2026-12-26). It is saved right away, also if the row or the payee is not, and "Undo" does not remove it. Its kind starts with "Income" only if money came in for all rows and none of them is a refund.
 - A description of up to 200 characters tells similar categories apart, for example which loans belong to `Automobile:Loan`. It is not exported.
 - After another name or place, the page reminds the user to change the budget program too. Otherwise the next import adds the category there a second time.
 - The list is in `packs/starter-categories/personal.json`. A stable key stays with its category, also with another name.

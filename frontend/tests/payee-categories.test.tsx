@@ -62,7 +62,7 @@ async function press(name: string) {
 
 async function choose(name: string) {
   await userEvent.selectOptions(field("Possible categories"), name);
-  await press("Add category");
+  await press("Add to list");
 }
 
 function options(name: string) {
@@ -133,12 +133,12 @@ describe("the possible categories of a payee", () => {
     await userEvent.selectOptions(field("Possible categories"), "Toys");
     await press("Save");
 
-    expect(await screen.findByText(/^Press "Add category"/)).toBeVisible();
+    expect(await screen.findByText(/^Press "Add to list"/)).toBeVisible();
     expect(field("Possible categories")).toHaveFocus();
     expect(program.changes).toEqual([]);
 
-    await press("Add category");
-    expect(screen.queryByText(/^Press "Add category"/)).toBeNull();
+    await press("Add to list");
+    expect(screen.queryByText(/^Press "Add to list"/)).toBeNull();
     await press("Save");
     await screen.findByText("Example Store was saved.");
     expect(program.payees[0]?.category_ids).toEqual(["snacks", "toys"]);
@@ -146,7 +146,7 @@ describe("the possible categories of a payee", () => {
 
   test("adding none does nothing", async () => {
     await openForm("Change Example Store");
-    await press("Add category");
+    await press("Add to list");
 
     expect(chosen()).toEqual(["Food: Snacks"]);
   });

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Found in the first import of real files: a category that was missing in the review could only be added on another page.
+
+- New: "New category" beside the category in the form to correct rows opens the form for a category in a dialog. Afterwards the new category is chosen, and everything entered in the form stays. The same button is on the page Payees beside "Possible categories".
+- New: if the name exists already in the same place, the dialog offers that category, or offers to use an archived one again.
+- New: a new category makes the open rows load again before the dialog closes. If a row looks different afterwards, the form says how, and the user confirms that they looked at it first. If the rows cannot be loaded, "Try again" does not save the category a second time.
+- Clearer: if "Confirm" is refused because the form had old rows, it says whether the rows were loaded again, and to check them and confirm once more.
+- Changed: the button that adds a possible category to a payee is called "Add to list". The form for a new category says that a refund belongs to a spending category.
+
 Found in the first import of real files: the form to correct rows could not confirm a transfer that waits for its other side, and did not say where to answer.
 
 - New: the form asks where the other side is, below the type, and saves the answer and the correction in one step. Before a category is chosen, it says that this question may come. The warning about an answer is next to the buttons, and screen readers announce it. If only some of the rows wait, or if a possible other side is open, it says so and refers to the list.

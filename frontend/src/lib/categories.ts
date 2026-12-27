@@ -17,6 +17,7 @@ import {
   type Category,
   type CategoryChange,
 } from "@/lib/api";
+import { simpleText } from "@/lib/payees";
 import { explain, whyNotDone } from "@/lib/problems";
 
 /** The kinds in the order of the page. A new kind without a name does not compile. */
@@ -54,6 +55,21 @@ export function useAddStarterCategories() {
 
 export function useAddCategory() {
   return useCategoryChange(addCategory);
+}
+
+/**
+ * Puts a category into the list right after it was saved, if loading the list again did not
+ * work. Otherwise a form could not show that it is chosen.
+ */
+export function useKeepListed() {
+  const client = useQueryClient();
+  return (category: Category) => {
+    client.setQueryData(categories.queryKey, (all = []) =>
+      all.some((one) => one.id === category.id && one.is_active)
+        ? all
+        : [...all.filter((one) => one.id !== category.id), category],
+    );
+  };
 }
 
 /** Changes a category, based on the state in which the user saw it. */
@@ -127,6 +143,23 @@ export function nameOf(all: Category[], id: string): string {
   const category = all.find((one) => one.id === id);
   if (!category) return "Not there any more";
   return `${pathOf(all, category)}${category.is_active ? "" : " (archived)"}`;
+}
+
+/**
+ * Returns the category that has this name in the same place already, as the program compares
+ * them. Main categories share their names across all kinds. Null as the place: a main one.
+ */
+export function categoryNamed(
+  all: Category[],
+  name: string,
+  parentId: string | null,
+): Category | null {
+  const simple = simpleText(name);
+  return (
+    all.find(
+      (one) => one.parent_id === parentId && simpleText(one.name) === simple,
+    ) ?? null
+  );
 }
 
 /** Says what is wrong with a name, or true. The program checks the same. */

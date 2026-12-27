@@ -49,6 +49,8 @@ export function Form<Values extends FieldValues>({
         aria-labelledby={titleId}
         className="flex flex-col gap-4 rounded-lg border bg-card p-6"
         onSubmit={(event) => {
+          // React also tells the form around a dialog, although it is elsewhere on the page.
+          event.stopPropagation();
           void form.handleSubmit(onSave)(event);
         }}
       >

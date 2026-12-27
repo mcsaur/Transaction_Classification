@@ -227,7 +227,7 @@ describe("Save and next", () => {
     );
     program.somethingChanged();
     await next();
-    expect(await screen.findByText(/confirm again/)).toBeVisible();
+    expect(await screen.findByText(/confirm once more/)).toBeVisible();
     expect(screen.getByLabelText("Payee")).toHaveDisplayValue("Example Store");
     expect(program.decisions).toHaveLength(1);
     await next();

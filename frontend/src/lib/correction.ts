@@ -1,6 +1,12 @@
 import type { Category, Decision, Payee, ReviewRow } from "@/lib/api";
 import { CASH, simpleText, suggestedName } from "@/lib/payees";
-import { filledInType, isPaired, whyOriginal } from "@/lib/review";
+import {
+  filledInType,
+  isPaired,
+  STATE_NAMES,
+  whyOriginal,
+  withParent,
+} from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
 
@@ -106,6 +112,55 @@ export function stillPossible(
     payee: values.payee === KEEP ? start.payee : values.payee,
     category: values.category === KEEP ? start.category : values.category,
   };
+}
+
+/** A row that is different from what the form showed before, and in which way. */
+export interface RowChange {
+  row: ReviewRow;
+  /** For example "Payee: now Example Store, before none." */
+  parts: string[];
+}
+
+/** Compares what the rows show with what they showed before. Rows that are gone are left out. */
+export function whatChanged(
+  before: ReviewRow[],
+  now: ReviewRow[],
+): RowChange[] {
+  return now.flatMap((row) => {
+    const old = before.find((one) => one.id === row.id);
+    if (!old) return [];
+    const was = whatIsShown(old);
+    const parts = whatIsShown(row).flatMap(([what, shown], place) => {
+      const earlier = was[place]?.[1] ?? "";
+      return shown === earlier
+        ? []
+        : [`${what}: now ${shown}, before ${earlier}.`];
+    });
+    return parts.length > 0 ? [{ row, parts }] : [];
+  });
+}
+
+function whatIsShown(row: ReviewRow): [what: string, shown: string][] {
+  const category = categoryOf(row);
+  return [
+    ["State", STATE_NAMES[row.state]],
+    ["Payee", payeeOf(row)?.name ?? "none"],
+    ["Category", category ? withParent(category) : "none"],
+    ["Type", TYPE_NAMES[typeOf(row)]],
+  ];
+}
+
+/** The kind that a new category for these rows starts with. A refund is never income. */
+export function kindToStartWith(
+  rows: ReviewRow[],
+  type: CorrectionValues["type"],
+): Category["kind"] {
+  const isIncome = rows.every(
+    (row) =>
+      !row.amount.startsWith("-") &&
+      (type === KEEP ? typeOf(row) : type) !== "refund",
+  );
+  return isIncome ? "income" : "expense";
 }
 
 /** What becomes of the types: the type of each row, or why they do not suit. */
