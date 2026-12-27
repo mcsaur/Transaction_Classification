@@ -63,14 +63,17 @@ def test_a_text_never_becomes_empty(original: str, cleanup: TextCleanup) -> None
         "INTERAC E-TRANSFER RECEIVE",
         "INTERAC E-TRANSFER SEND",
         "MISCELLANEOUS PAYMENTS",
+        "MISCELLANEOUS PAYMENTS EFT",
         "INTERNET BILL PAYMENT",
         "UTILITY BILL PAYMENT",
         "EFT DEBIT",
         "EFT CREDIT",
         "PERSONAL LOANS",
         "INSURANCE",
+        "INSURANCE EFT",
         "NSF FEE",
         "CURRENT CREDIT ADJUSTMENT",
+        "CURRENT CREDIT ADJUSTMENT EFT REVERSAL",
         "INTEREST",
     ],
 )
@@ -87,7 +90,11 @@ def test_the_words_of_simplii_are_removed(beginning: str) -> None:
         ("EFT DEBIT EXAMPLE PROPERTY MGMT CHEQUE", "example property mgmt"),
         ("INSURANCE EXAMPLE MUTUAL CHEQUE", "example mutual"),
         ("UTILITY BILL PAYMENT EXAMPLE POWER CHEQUE", "example power"),
-        # Only after these four beginnings.
+        # Also after the longer beginnings.
+        ("MISCELLANEOUS PAYMENTS EFT EXAMPLE LENDER INC. CHEQUE", "example lender inc."),
+        ("INSURANCE EFT EXAMPLE MUTUAL CHEQUE", "example mutual"),
+        ("CURRENT CREDIT ADJUSTMENT EFT REVERSAL EXAMPLE CHEQUE", "example cheque"),
+        # Only after these beginnings.
         ("POS MERCHANDISE EXAMPLE CHEQUE", "example cheque"),
         ("EXAMPLE CHEQUE", "example cheque"),
         # Only as a whole word, and only at the end.
@@ -97,6 +104,37 @@ def test_the_words_of_simplii_are_removed(beginning: str) -> None:
     ],
 )
 def test_cheque_is_removed_only_from_automatic_payments(original: str, expected: str) -> None:
+    assert clean_text(original, SIMPLII) == expected
+
+
+def test_one_payee_has_one_start_in_every_kind_of_payment_of_simplii() -> None:
+    texts = (
+        "MISCELLANEOUS PAYMENTS EXAMPLE LENDER INC.",
+        "MISCELLANEOUS PAYMENTS EFT EXAMPLE LENDER INC. CHEQUE",
+        "CURRENT CREDIT ADJUSTMENT EFT REVERSAL EXAMPLE LENDER",
+    )
+
+    assert [clean_text(one, SIMPLII) for one in texts] == [
+        "example lender inc.",
+        "example lender inc.",
+        "example lender",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("original", "expected"),
+    [
+        ("MISCELLANEOUS PAYMENTS EFTON BOOKS", "efton books"),
+        ("INSURANCE EFTON MUTUAL", "efton mutual"),
+        ("CURRENT CREDIT ADJUSTMENT EFT REVERSALS EXAMPLE", "eft reversals example"),
+        # Only what the bank was seen to write.
+        ("CURRENT CREDIT ADJUSTMENT EFT EXAMPLE", "eft example"),
+        ("POS PURCHASE EFT EXAMPLE", "eft example"),
+    ],
+)
+def test_eft_is_removed_only_as_whole_words_after_its_beginnings(
+    original: str, expected: str
+) -> None:
     assert clean_text(original, SIMPLII) == expected
 
 

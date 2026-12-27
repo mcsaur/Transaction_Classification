@@ -14,13 +14,15 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from transaction_classification.application import session as session_module
+from transaction_classification.application.bank_rows import to_transactions
 from transaction_classification.application.session import NumberedRow, Session
+from transaction_classification.application.settings import Currency
 from transaction_classification.core.numbers import row_number, shared_numbers, transfer_number
 from transaction_classification.core.same_rows import row_keys
 from transaction_classification.core.transactions import BankTransaction
 from transaction_classification.core.types import TypeFallback, decide_type
 
-from .test_profiles import SIGNED, rows, with_columns
+from .test_profiles import SHIPPED, SIGNED, read, rows, with_columns
 from .test_session import COFFEE, LUNCH, PAY, Accounts, new_session, opened
 
 GROCER = "POS MERCHANDISE EXAMPLE GROCER"
@@ -170,6 +172,25 @@ def test_the_cleanup_does_not_change_the_numbers() -> None:
 
 
 # --- FIN-07: identical purchases and overlapping downloads
+
+
+def test_eft_payments_keep_the_numbers_from_before_the_cleanup_removed_the_word() -> None:
+    (simplii,) = (one for one in SHIPPED if one.key == "simplii-bank-csv")
+    lines = (
+        ",".join(simplii.header),
+        "10/02/2026,MISCELLANEOUS PAYMENTS EFT EXAMPLE LENDER INC. CHEQUE,41.23,",
+        "10/02/2026,INSURANCE EFT EXAMPLE MUTUAL CHEQUE,41.23,",
+        "10/02/2026,CURRENT CREDIT ADJUSTMENT EFT REVERSAL EXAMPLE LENDER,,41.23",
+    )
+
+    found = to_transactions(read("\n".join(lines)), simplii, Currency.CAD).transactions
+
+    # Made with the layout before this change.
+    assert numbers(*found) == [
+        "TC1-BR5WXH6P2W6KQJTH",
+        "TC1-ABBHJMVPOXZQ4WSR",
+        "TC1-N42T3HNMLVFYNIFJ",
+    ]
 
 
 def test_an_open_transaction_has_one_number_also_from_two_files() -> None:

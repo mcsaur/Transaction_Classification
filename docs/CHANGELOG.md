@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Found in the first import of real files: one payee of Simplii arrived under three names, because the bank writes `EFT` or `EFT REVERSAL` before some of them.
+
+- Fixed: the layout of Simplii also removes `EFT` after `MISCELLANEOUS PAYMENTS` and `INSURANCE`, and `EFT REVERSAL` after `CURRENT CREDIT ADJUSTMENT`. Types and transaction numbers stay the same. A saved text that starts with `eft` no longer matches such a row, which then goes to review: change the text on the page Payees.
+
 Found in the first import of real files: a store with a name of three letters plus the location could not get one text for all its names.
 
 - Changed (owner decision, Engine Design §5.1): the start of a name needs two characters instead of five. With two to four characters, it matches whole words only: `mac` matches `mac windsor`, but not `macys` or `mac's convenience`. From five characters on, nothing changes. The program still never proposes a start with fewer than five characters.
