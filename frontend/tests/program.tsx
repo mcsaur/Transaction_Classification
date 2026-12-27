@@ -1075,6 +1075,18 @@ export class FakeProgram {
     if (refused) return refused;
     const parent = this.categories.find((one) => one.id === change.parent_id);
     if (!parent && !change.kind) return refuse(409, "WRONG_PARENT");
+    const same = this.categories.find(
+      (one) =>
+        one.parent_id === (parent?.id ?? null) &&
+        one.name.toLowerCase() === change.name?.toLowerCase(),
+    );
+    if (same)
+      return refuse(
+        409,
+        same.is_active
+          ? "CATEGORY_NAME_TAKEN"
+          : "CATEGORY_NAME_TAKEN_BY_ARCHIVED",
+      );
     const category: Category = {
       description: "",
       parent_id: null,
@@ -1086,6 +1098,7 @@ export class FakeProgram {
       revision: 1,
     };
     this.categories = [...this.categories, category];
+    this.somethingChanged(); // open rows can depend on the categories
     return Response.json(category, { status: 201 });
   }
 
@@ -1205,6 +1218,7 @@ export class FakeProgram {
           ? { ...one, is_active: false, revision: one.revision + 1 }
           : one,
     );
+    this.somethingChanged();
     return Response.json(category);
   }
 

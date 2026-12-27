@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -6,8 +6,10 @@ import {
   CategoriesByKind,
   CategoryOptions,
 } from "@/components/category-options";
+import { ChangedRows } from "@/components/changed-rows";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
+import { NewCategory, NO_CATEGORIES } from "@/components/new-category";
 import { OtherSideField } from "@/components/other-side-field";
 import { PurposeFields } from "@/components/purpose-fields";
 import { EarlierPurchases } from "@/components/earlier-purchases";
@@ -34,6 +36,7 @@ import {
   describeTypes,
   endsTransfer,
   KEEP,
+  kindToStartWith,
   lacksPayee,
   OTHER,
   payeeNamed,
@@ -44,6 +47,7 @@ import {
   typeOf,
   typesWith,
   whatBankSays,
+  whatChanged,
   type CorrectionValues,
   refundOf,
 } from "@/lib/correction";
@@ -90,7 +94,9 @@ import {
   MOST_ROWS,
   showSigned,
   useDecide,
+  useLoadRowsAgain,
   useRows,
+  whatNowWithRows,
   whatWentBack,
   whyNoPurchases,
   whyNotDecided,
@@ -143,6 +149,16 @@ export function CorrectForm({
   const { data: categories = [] } = useCategories();
   const decide = useDecide();
   const typeText = useId();
+  const categoryInput = useId();
+  const loadRowsAgain = useLoadRowsAgain();
+  // The rows as the user last saw them, from the first new category on: it loads them again.
+  const [seen, setSeen] = useState<ReviewRow[] | null>(null);
+  const changes = seen ? whatChanged(seen, rows) : [];
+  const mustLook =
+    rows.length > 0 &&
+    (changes.length > 0 ||
+      (seen?.some((old) => !rows.some((row) => row.id === old.id)) ?? false));
+  const seenButton = useRef<HTMLButtonElement>(null);
   // As soon as the user chooses a category, another payee does not change it.
   const [isCategoryChosen, setIsCategoryChosen] = useState(false);
   const [lastAnswer, setLastAnswer] = useState<Purpose | null>(null);
@@ -329,6 +345,14 @@ export function CorrectForm({
 
   async function save(entered: FormValues, isNext: boolean) {
     setRefused(null);
+    if (mustLook) {
+      setError("root", {
+        message:
+          'Something changed in the meantime. Look at the changes above, and press "I\'ve looked at it" first.',
+      });
+      seenButton.current?.focus();
+      return;
+    }
     const isChoice = entered.remember === "always" && !isPair;
     // Rows that are right as they are only need to be confirmed.
     const decision =
@@ -363,7 +387,12 @@ export function CorrectForm({
         showRefusal(error, entered, isNext)
       )
         return;
-      setError("root", { message: whyNotDecided(error, "form") });
+      const isOld = error instanceof ApiError && error.code === "OLD_REVISION";
+      setError("root", {
+        message: isOld
+          ? whatNowWithRows(await loadRowsAgain())
+          : whyNotDecided(error, "form"),
+      });
     }
   }
 
@@ -414,6 +443,18 @@ export function CorrectForm({
             ? "None of these rows can be corrected any more. They were closed or left out in another tab."
             : `${count(gone, "row")} cannot be corrected any more, because of a change in another tab. The others can.`}
         </p>
+      )}
+      {mustLook && (
+        <ChangedRows
+          isSeveral={before.length !== 1}
+          changes={changes}
+          button={seenButton}
+          onSeen={() => {
+            setSeen(rows);
+            clearErrors("root");
+            setFocus("payee"); // this button disappears
+          }}
+        />
       )}
       <Field label="Payee" error={errors.payee?.message}>
         {(input) => (
@@ -531,64 +572,79 @@ export function CorrectForm({
           onAnswer={answerWith}
         />
       )}
-      <Field
-        label="Category"
-        hint={
-          categories.length === 0
-            ? "There are no categories yet. Add them on the Categories page."
-            : whatBankSays(rows)
-        }
-        note={
-          archived &&
-          values.category === "" &&
-          suitableFor(values, rows, payees, categories).length === 0
-            ? describeArchived(archived)
-            : undefined
-        }
-        error={errors.category?.message}
-      >
-        {(input) => (
-          <select
-            {...input}
-            value={values.category}
-            {...register("category", {
-              validate: (category) => {
-                if (
-                  category === "" ||
-                  (category === KEEP && possible.category !== KEEP)
-                )
-                  return "Choose a category.";
-                return (
-                  category === KEEP ||
-                  categories.some(
-                    (one) => one.id === category && one.is_active,
-                  ) ||
-                  "This category was deleted or archived. Choose another one."
-                );
-              },
-              onChange: () => {
-                setIsCategoryChosen(true);
-              },
-            })}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+        <div className="min-w-0 grow">
+          <Field
+            id={categoryInput}
+            label="Category"
+            hint={categories.length === 0 ? NO_CATEGORIES : whatBankSays(rows)}
+            note={
+              archived &&
+              values.category === "" &&
+              suitableFor(values, rows, payees, categories).length === 0
+                ? describeArchived(archived)
+                : undefined
+            }
+            error={errors.category?.message}
           >
-            <KeepOption
-              isPossible={possible.category === KEEP}
-              isChosen={values.category !== ""}
-              shown={only && shownCategory(only)}
-            />
-            <Deleted
-              id={values.category}
-              known={[KEEP, ...categories.filter((one) => one.is_active)]}
-            />
-            <CategoryOptions
-              label="Possible categories of this payee"
-              some={ofPayee}
-              all={categories}
-            />
-            <CategoriesByKind all={categories} without={ofPayee} />
-          </select>
-        )}
-      </Field>
+            {(input) => (
+              <select
+                {...input}
+                value={values.category}
+                {...register("category", {
+                  validate: (category) => {
+                    if (
+                      category === "" ||
+                      (category === KEEP && possible.category !== KEEP)
+                    )
+                      return "Choose a category.";
+                    return (
+                      category === KEEP ||
+                      categories.some(
+                        (one) => one.id === category && one.is_active,
+                      ) ||
+                      "This category was deleted or archived. Choose another one."
+                    );
+                  },
+                  onChange: () => {
+                    setIsCategoryChosen(true);
+                  },
+                })}
+              >
+                <KeepOption
+                  isPossible={possible.category === KEEP}
+                  isChosen={values.category !== ""}
+                  shown={only && shownCategory(only)}
+                />
+                <Deleted
+                  id={values.category}
+                  known={[KEEP, ...categories.filter((one) => one.is_active)]}
+                />
+                <CategoryOptions
+                  label="Possible categories of this payee"
+                  some={ofPayee}
+                  all={categories}
+                />
+                <CategoriesByKind all={categories} without={ofPayee} />
+              </select>
+            )}
+          </Field>
+        </div>
+        <div className="flex shrink-0 flex-col sm:mt-6.5">
+          <NewCategory
+            kind={kindToStartWith(rows, values.type)}
+            note={`The category is saved right away, even if you do not confirm ${rows.length === 1 ? "the row" : "the rows"}. "Undo" does not remove it.`}
+            inputId={categoryInput}
+            onOpen={() => {
+              if (!mustLook) setSeen(rows);
+            }}
+            load={loadRowsAgain}
+            onChosen={({ id }) => {
+              chooseCategory(id);
+            }}
+          />
+        </div>
+      </div>
       {refund && (
         <div className="flex flex-col items-start gap-2 text-sm">
           {refund.why && <p>{refund.why}</p>}

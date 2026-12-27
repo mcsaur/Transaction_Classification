@@ -1,6 +1,8 @@
+import { useId } from "react";
 import { useController, useFormContext } from "react-hook-form";
 
 import { Field } from "@/components/field";
+import { NewCategory, NO_CATEGORIES } from "@/components/new-category";
 import { Button } from "@/components/ui/button";
 import { KIND_NAMES, KINDS, pathOf, useCategories } from "@/lib/categories";
 
@@ -12,7 +14,7 @@ export interface CategoryValues {
 }
 
 /** Says that a choice was not added, instead of losing it. */
-const NOT_ADDED = 'Press "Add category" for this one, or choose none.';
+const NOT_ADDED = 'Press "Add to list" for this one, or choose none.';
 
 /** Chooses the possible categories of a payee inside a form. */
 export function CategoryChooser() {
@@ -20,6 +22,7 @@ export function CategoryChooser() {
   const { control, formState, register, resetField, setFocus, getValues } =
     useFormContext<CategoryValues>();
   const { field } = useController({ control, name: "category_ids" });
+  const inputId = useId();
   const chosen = field.value;
   // One that was deleted in another tab stays visible, so that the user can remove it.
   const shown = [
@@ -40,10 +43,11 @@ export function CategoryChooser() {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <div className="min-w-0 grow">
           <Field
+            id={inputId}
             label="Possible categories"
             hint={
               all?.length === 0
-                ? "There are no categories yet. Add them on the Categories page."
+                ? NO_CATEGORIES
                 : "Optional. The program suggests them for this payee, but never chooses one by itself."
             }
             error={formState.errors.next_category?.message}
@@ -80,8 +84,18 @@ export function CategoryChooser() {
           </Field>
         </div>
         <Button variant="outline" className="shrink-0 sm:mt-6.5" onClick={add}>
-          Add category
+          Add to list
         </Button>
+        <div className="flex shrink-0 flex-col sm:mt-6.5">
+          <NewCategory
+            kind="expense"
+            note="The category is saved right away, even if you do not save the payee."
+            inputId={inputId}
+            onChosen={({ id }) => {
+              if (!chosen.includes(id)) field.onChange([...chosen, id]);
+            }}
+          />
+        </div>
       </div>
       {shown.length > 0 && (
         <ul aria-label="Chosen categories" className="flex flex-col gap-2">

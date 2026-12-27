@@ -71,6 +71,26 @@ export function useRows(wanted: RowsToFind) {
 }
 
 /**
+ * Loads the open rows again after a setting was changed, because decisions need their new
+ * revision. Says whether all of them were loaded.
+ */
+export function useLoadRowsAgain() {
+  const client = useQueryClient();
+  return async () => {
+    forgetSession(client); // the start page needs the new revision too
+    try {
+      await client.invalidateQueries(
+        { queryKey: ["rows"] },
+        { throwOnError: true },
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
  * Counts the open rows of an account that another changeover date takes out of the export:
  * those from its date so far, if it has one, to the day before the new one. An earlier date
  * takes out none.
@@ -455,6 +475,13 @@ const KEPT = {
   list: "The list shows the current state, and your selection is kept. Check it, and decide again.",
   form: "The form shows the current state, and what you entered is kept. Check it, and confirm again.",
 };
+
+/** Says what to do after the form was based on old rows, and whether the new ones are there. */
+export function whatNowWithRows(areLoaded: boolean): string {
+  return areLoaded
+    ? "Nothing was confirmed yet. The rows were loaded again, and what you entered is kept. Please check them and confirm once more."
+    : "Nothing was confirmed yet, because the rows could not be loaded again. The program may have stopped. What you entered is kept. Try to confirm again in a moment.";
+}
 
 /** Says why a decision was not taken over. Nothing was changed. */
 export function whyNotDecided(

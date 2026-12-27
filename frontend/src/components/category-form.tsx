@@ -4,14 +4,17 @@ import { useForm, useWatch } from "react-hook-form";
 import { Checkbox } from "@/components/checkbox";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { Category } from "@/lib/api";
 import {
+  categoryNamed,
   checkName,
   childrenOf,
   KIND_NAMES,
   KINDS,
   mainCategories,
+  pathOf,
   useAddCategory,
   useCategories,
   useChangeCategory,
@@ -24,7 +27,13 @@ interface CategoryFormProps {
   category?: Category;
   /** The main category below which a new one is added. */
   parent?: Category;
-  onSaved: (message: string) => void;
+  /** The kind that a new one starts with. The user can change it. */
+  startKind?: Category["kind"];
+  /** What the user should know before they save. */
+  note?: string;
+  /** Offers a category that has the name already, and gets it. An archived one is in use again. */
+  onUse?: (category: Category) => Promise<void> | void;
+  onSaved: (message: string, category: Category) => Promise<void> | void;
   onCancel: () => void;
 }
 
@@ -41,6 +50,9 @@ interface CategoryValues {
 export function CategoryForm({
   category,
   parent,
+  startKind = "expense",
+  note,
+  onUse,
   onSaved,
   onCancel,
 }: CategoryFormProps) {
@@ -48,17 +60,23 @@ export function CategoryForm({
   const { mutateAsync: add } = useAddCategory();
   const { mutateAsync: change } = useChangeCategory();
   const [isAsking, setIsAsking] = useState(false);
+  // Only after a refusal: while the user types a longer name, a shorter one is no mistake.
+  const [isRefused, setIsRefused] = useState(false);
+  const [isUsing, setIsUsing] = useState(false);
   const form = useForm<CategoryValues>({
     defaultValues: {
       name: category?.name ?? "",
       description: category?.description ?? "",
-      kind: category?.kind ?? parent?.kind ?? "expense",
+      kind: category?.kind ?? parent?.kind ?? startKind,
       parent_id: category?.parent_id ?? parent?.id ?? "",
       is_active: category?.is_active ?? true,
     },
   });
   const { register, setError, setValue } = form;
-  const kind = useWatch({ control: form.control, name: "kind" });
+  const [kind, name, parentId] = useWatch({
+    control: form.control,
+    name: ["kind", "name", "parent_id"],
+  });
   const { errors } = form.formState;
   const below = category ? childrenOf(all, category) : [];
   const activeBelow = below.filter((one) => one.is_active);
@@ -69,25 +87,30 @@ export function CategoryForm({
       (one.is_active || one.id === category?.parent_id),
   );
 
+  const existing =
+    onUse && isRefused ? categoryNamed(all, name, parentId || null) : null;
+
   async function save(values: CategoryValues) {
     const name = values.name.trim();
     const description = values.description.trim();
     const parent_id = values.parent_id === "" ? null : values.parent_id;
     const { kind, is_active } = values;
+    let saved: Category;
     try {
       if (category)
-        await change({
+        saved = await change({
           category,
           change: { name, description, parent_id, is_active },
         });
       else
-        await add({
+        saved = await add({
           name,
           description,
           ...(parent_id === null ? { kind } : { parent_id }),
         });
     } catch (error) {
       const { field, message } = whyNotSaved(error);
+      setIsRefused(true);
       setError(field, { message }, { shouldFocus: true });
       return;
     }
@@ -101,7 +124,23 @@ export function CategoryForm({
       notes.push(
         "If your budget program already has this category, change it there too. Otherwise the next import adds it a second time.",
       );
-    onSaved(notes.join(" "));
+    await onSaved(notes.join(" "), saved);
+  }
+
+  /** Takes the category that has the name already, instead of a new one. */
+  async function use(one: Category) {
+    setIsUsing(true);
+    try {
+      await onUse?.(
+        one.is_active
+          ? one
+          : await change({ category: one, change: { is_active: true } }),
+      );
+    } catch (error) {
+      setError("root", { message: whyNotSaved(error).message });
+    } finally {
+      setIsUsing(false);
+    }
   }
 
   async function askOrSave(values: CategoryValues) {
@@ -125,10 +164,13 @@ export function CategoryForm({
         onSave={askOrSave}
         onCancel={onCancel}
       >
+        {note && <p className="text-sm">{note}</p>}
         <Field
           label="Name"
           hint="Without a colon and square brackets, because they have a meaning in the files for budget programs."
-          error={errors.name?.message}
+          error={
+            existing ? describeExisting(all, existing) : errors.name?.message
+          }
         >
           {(input) => (
             <input
@@ -140,6 +182,22 @@ export function CategoryForm({
             />
           )}
         </Field>
+        {existing && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            disabled={isUsing}
+            focusableWhenDisabled
+            onClick={() => {
+              void use(existing);
+            }}
+          >
+            {existing.is_active
+              ? `Choose ${existing.name}`
+              : `Use ${existing.name} again`}
+          </Button>
+        )}
         <Field
           label="Description"
           hint="Optional. Helps to tell similar categories apart. It is not exported."
@@ -158,7 +216,7 @@ export function CategoryForm({
         {!category && !parent && (
           <Field
             label="Kind"
-            hint="The kind cannot be changed later."
+            hint="A refund belongs to a spending category. The kind cannot be changed later."
             error={undefined}
           >
             {(input) => (
@@ -231,4 +289,9 @@ export function CategoryForm({
       )}
     </>
   );
+}
+
+function describeExisting(all: Category[], one: Category): string {
+  const what = `You already have ${pathOf(all, one)}, of the kind "${KIND_NAMES[one.kind]}"`;
+  return one.is_active ? `${what}.` : `${what}, but it is archived.`;
 }
