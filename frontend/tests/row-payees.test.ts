@@ -26,6 +26,14 @@ describe("the payee of a row in words", () => {
       "Payee: Example Pets. The whole name fits.",
     ],
     [
+      {
+        reason: "text",
+        candidates: [PETS],
+        text: { ...START, match: "contains" },
+      },
+      'Payee: Example Pets. The name contains "example".',
+    ],
+    [
       { reason: "cash", candidates: [PETS], text: null },
       "Payee: Example Pets. The bank says that this is cash.",
     ],

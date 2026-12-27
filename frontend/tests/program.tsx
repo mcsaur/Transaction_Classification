@@ -1259,6 +1259,8 @@ export const NO_TEXTS: BankRename = {
 export const NO_ROWS: Trial = {
   fits: 0,
   decides: 0,
+  stays_cash: 0,
+  goes_to_review: 0,
   names: [],
   names_not_shown: 0,
   takes_from: [],

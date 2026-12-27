@@ -328,6 +328,8 @@ def test_trying_a_text_shows_what_it_would_change_and_saves_nothing(page: TestCl
     assert trial == {
         "fits": 3,
         "decides": 1,  # the exact text of the shop decides the others
+        "stays_cash": 0,
+        "goes_to_review": 0,
         "names": [
             {"name": "example pets shop", "rows": 2, "payees": ["Shop"]},
             {"name": "example pets", "rows": 1, "payees": ["Pets"]},
@@ -521,6 +523,95 @@ def test_a_short_start_decides_the_rows_that_it_was_tried_with(page: TestClient)
     ]
 
 
+def test_a_contained_text_decides_the_rows_that_it_was_tried_with(page: TestClient) -> None:
+    names = [
+        "EXAMPLE LENDER",
+        "PAYPAL *LENDER",
+        "LENDERS",
+        "LENDER NORTH",
+        "GARDEN LENDER",
+        "ABM WITHDRAWAL LENDER",
+    ]
+    path = open_rows(page, names, add_account(page))
+    north = add_payee(page, "North", text("lender north"))
+    add_payee(page, "Garden", text("garden", "contains"))
+    money = add_payee(page, "Money", kind="cash")
+
+    trial = tried(page, text("Lender", "contains"))
+    add_payee(page, "Lender", text("Lender", "contains"))
+
+    assert trial["names"] == [
+        {"name": "abm withdrawal lender", "rows": 1, "payees": ["Money"]},
+        {"name": "example lender", "rows": 1, "payees": []},
+        {"name": "garden lender", "rows": 1, "payees": ["Garden"]},
+        {"name": "lender north", "rows": 1, "payees": ["North"]},
+        {"name": "paypal *lender", "rows": 1, "payees": []},
+    ]
+    counts = {one: trial[one] for one in ("fits", "decides", "stays_cash", "goes_to_review")}
+    assert counts == {"fits": 5, "decides": 2, "stays_cash": 1, "goes_to_review": 1}
+    assert [one["payee_name"] for one in trial["takes_from"]] == ["Garden"]
+    # What was shown before is what happens afterwards.
+    assert [(reason, sorted(payees)) for reason, payees in shown(page, path)] == [
+        ("text", ["Lender"]),
+        ("text", ["Lender"]),
+        ("no_match", []),
+        ("text", [north["name"]]),
+        ("several_texts", ["Garden", "Lender"]),
+        ("cash", [money["name"]]),
+    ]
+
+
+def test_a_start_takes_cash_rows_and_none_stays_cash(page: TestClient) -> None:
+    open_rows(page, ["ABM WITHDRAWAL EXAMPLE"], add_account(page))
+    add_payee(page, "Money", kind="cash")
+
+    start = tried(page, text("abm withdrawal"))
+    contained = tried(page, text("withdrawal", "contains"))
+
+    assert (start["decides"], start["stays_cash"]) == (1, 0)
+    assert (contained["fits"], contained["decides"], contained["stays_cash"]) == (1, 0, 1)
+    assert contained["takes_from"] == []
+
+
+def test_only_the_rows_that_this_text_would_change_are_explained(page: TestClient) -> None:
+    open_rows(page, ["ABM WITHDRAWAL GARDEN", "LENDER NORTH GARDEN"], add_account(page))
+    add_payee(page, "Machine", text("abm withdrawal"))
+    add_payee(page, "Lender", text("lender north", "contains"))
+    add_payee(page, "North", text("north garden", "contains"))
+
+    trial = tried(page, text("garden", "contains"))
+
+    # A start decides the cash row. The other one is in review already, because of longer texts.
+    assert (trial["fits"], trial["decides"]) == (2, 0)
+    assert (trial["stays_cash"], trial["goes_to_review"]) == (0, 0)
+
+
+def test_without_a_payee_for_cash_the_rows_stay_cash_too(page: TestClient) -> None:
+    path = open_rows(page, ["ABM WITHDRAWAL EXAMPLE"], add_account(page))
+
+    trial = tried(page, text("withdrawal", "contains"))
+    add_payee(page, "Machine", text("withdrawal", "contains"))
+
+    assert (trial["decides"], trial["stays_cash"]) == (0, 1)
+    assert shown(page, path) == [("no_cash_payee", [])]
+
+
+def test_a_contained_text_is_never_proposed(page: TestClient) -> None:
+    open_rows(page, ["EFT LENDER", "OTHER LENDER", "LENDER"], add_account(page))
+
+    for name in ("eft lender", "lender"):
+        assert tried(page, text(name, "exact"))["shared_start"] is None
+
+
+def test_a_name_with_a_contained_text_is_not_among_the_names_without_a_payee(
+    page: TestClient,
+) -> None:
+    open_rows(page, ["EFT LENDER", "OTHER"], add_account(page))
+    add_payee(page, "Lender", text("lender", "contains"))
+
+    assert named(page.get(NAMES).json()) == [("other", 1)]
+
+
 def test_a_short_start_is_never_proposed(page: TestClient) -> None:
     open_rows(page, ["MAC", "MAC WINDSOR", "MAC 12", "MAC 34"], add_account(page))
 
@@ -532,6 +623,7 @@ def test_a_short_start_is_never_proposed(page: TestClient) -> None:
     ("body", "status", "code"),
     [
         (text("m"), 422, "TEXT_TOO_SHORT"),
+        (text("lend", "contains"), 422, "TEXT_TOO_SHORT"),
         (text("marked", bank=" "), 422, "INVALID_INPUT"),
         ({"match": "exact", "text": "marked"}, 422, "INVALID_INPUT"),
         ({**text("marked"), "payee_id": "unknown"}, 404, "NOT_FOUND"),

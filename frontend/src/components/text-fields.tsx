@@ -9,11 +9,10 @@ import {
   isShortStart,
   outrankedBy,
   type OutrankedText,
-  SHORTEST_START,
   simpleText,
-  TOO_SHORT,
   usePayees,
   useTrial,
+  whyTooShort,
 } from "@/lib/payees";
 import { count } from "@/lib/session";
 
@@ -141,13 +140,14 @@ export function TextFields({
       </Field>
       <Field
         label="Compare"
-        hint="The start is useful if the bank adds changing numbers or cuts names short. With 2 to 4 characters, it must be a whole word."
+        hint='The start is useful if the bank adds changing numbers or cuts names short. With 2 to 4 characters, it must be a whole word. "Contains" is the last resort, for words in the middle of a name.'
         error={undefined}
       >
         {(input) => (
           <select {...input} {...register("match", { deps: ["text"] })}>
             <option value="exact">The whole name</option>
             <option value="prefix">The start of the name</option>
+            <option value="contains">Contains</option>
           </select>
         )}
       </Field>
@@ -197,6 +197,14 @@ export function TextFields({
       )}
       <div role="status" className="flex flex-col items-start gap-2 text-sm">
         {isShort && <p>Short texts match whole words only.</p>}
+        {match === "contains" && isUsable && (
+          <p>
+            &quot;Contains&quot; matches whole words only. A whole name, a start
+            and what the bank marks as cash come first. With an
+            &quot;always&quot; choice, every new name with this text is ready
+            without review.
+          </p>
+        )}
         {outranked.length > 0 && (
           <Outranked start={simpleText(text)} texts={outranked} />
         )}
@@ -235,12 +243,8 @@ export function TextFields({
 
 /** Says why a text cannot be saved, or null if it can. */
 function whyNotUsable(match: NewText["match"], text: string): string | null {
-  const simple = simpleText(text);
-  if (simple === "") return "Enter a text.";
-  // Characters as the program counts them, not halves of rare ones.
-  if (match === "prefix" && Array.from(simple).length < SHORTEST_START)
-    return TOO_SHORT;
-  return null;
+  if (simpleText(text) === "") return "Enter a text.";
+  return whyTooShort({ match, text });
 }
 
 /** More are only counted, so that the note stays short. */
@@ -296,6 +300,8 @@ function TrialResult({
   chosen: number;
 }) {
   const { fits, decides, names, names_not_shown, takes_from } = trial;
+  const { stays_cash, goes_to_review } = trial;
+  const others = fits - decides - stays_cash - goes_to_review;
   const row = chosen > 0 ? "other open row" : "open row";
   return (
     <>
@@ -312,9 +318,27 @@ function TrialResult({
         <>
           <p>
             {count(fits, row)} {fits === 1 ? "fits" : "fit"}.
-            {decides < fits &&
+            {others > 0 &&
+              others < fits - decides &&
+              ` Another text fits ${others.toLocaleString("en")} of them as well or better.`}
+            {others > 0 &&
+              others === fits - decides &&
               ` ${decides === 0 ? "None" : decides.toLocaleString("en")} of them would get this payee by this text, because another text fits the others as well or better.`}
           </p>
+          {stays_cash > 0 && (
+            <p>
+              {count(stays_cash, "row")} {stays_cash === 1 ? "stays" : "stay"}{" "}
+              cash, because the bank marks {stays_cash === 1 ? "it" : "them"} as
+              cash.
+            </p>
+          )}
+          {goes_to_review > 0 && (
+            <p className="font-medium">
+              {count(goes_to_review, "row")}{" "}
+              {goes_to_review === 1 ? "goes" : "go"} to review, because a text
+              of another payee fits equally well.
+            </p>
+          )}
           <ul
             aria-label="Names that fit"
             className="max-h-48 max-w-full overflow-y-auto pl-5 break-words"
@@ -340,7 +364,10 @@ function TrialResult({
       )}
       {takes_from.map((one) => (
         <p key={one.payee_id} className="max-w-full font-medium break-words">
-          It takes {count(one.rows, "row")} from {one.payee_name}.
+          {goes_to_review === 0
+            ? `It takes ${count(one.rows, "row")} from ${one.payee_name}.`
+            : // Some of them do not get this payee either.
+              `${count(one.rows, "row")} no longer ${one.rows === 1 ? "belongs" : "belong"} to ${one.payee_name}.`}
         </p>
       ))}
       {trial.files_not_counted > 0 && (

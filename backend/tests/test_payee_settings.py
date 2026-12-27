@@ -29,7 +29,7 @@ from transaction_classification.application.payees import (
 from transaction_classification.application.settings import OldRevisionError
 from transaction_classification.core.payees import TextMatch, WrongIdentifyingTextError
 
-EXACT, PREFIX = TextMatch.EXACT, TextMatch.PREFIX
+EXACT, PREFIX, CONTAINS = TextMatch.EXACT, TextMatch.PREFIX, TextMatch.CONTAINS
 PETS = NewPayee("Example Pets", PayeeKind.MERCHANT, aliases=(NewAlias(PREFIX, "example pets"),))
 MARKER = "Marker-Payee-4402"
 
@@ -217,6 +217,8 @@ def test_a_name_exists_once_also_in_other_capitals(settings: UserSettings, twin:
         "payee_aliases SET match = 'inside'",
         "payee_aliases SET text = ''",
         "payee_aliases SET text = 'm'",
+        "payee_aliases SET match = 'contains', text = 'four'",
+        "payee_aliases SET match = 'other'",
         "payee_aliases SET institution = ' x'",
         "payee_aliases SET payee_id = 'nobody'",
     ],
@@ -248,6 +250,26 @@ def test_a_short_start_is_saved_and_changed(settings: UserSettings) -> None:
 
     assert texts(store) == [("prefix", "mac", None)]
     assert texts(shorter) == [("prefix", "ma", None)]
+
+
+def test_a_contained_text_is_saved_and_changed(settings: UserSettings) -> None:
+    lender = settings.add_payee(
+        NewPayee("Lender", PayeeKind.OTHER, aliases=(NewAlias(CONTAINS, " Example  LENDER"),))
+    )
+    alias = lender.aliases[0].id
+
+    shorter = settings.change_alias(lender.id, 1, alias, {"text": "Lender"})
+
+    assert texts(lender) == [("contains", "example lender", None)]
+    assert texts(shorter) == [("contains", "lender", None)]
+    with pytest.raises(WrongIdentifyingTextError):
+        settings.change_alias(lender.id, 2, alias, {"text": "lend"})
+    # The same words can be compared in another way too, but only once in each.
+    other = settings.add_payee(NewPayee("Other", PayeeKind.OTHER, aliases=()))
+    with pytest.raises(AliasTakenError):
+        settings.add_alias(other.id, 1, NewAlias(CONTAINS, "lender"))
+    both = settings.add_alias(other.id, 1, NewAlias(PREFIX, "lender"))
+    assert texts(both) == [("prefix", "lender", None)]
 
 
 def test_a_text_is_changed_in_one_step(settings: UserSettings) -> None:

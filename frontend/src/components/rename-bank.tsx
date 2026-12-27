@@ -5,6 +5,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { BankRename, LeftCategory, LeftText } from "@/lib/api";
 import { countBankCategories } from "@/lib/bank-categories";
 import { nameOf, useCategories } from "@/lib/categories";
+import { MATCH_NAMES } from "@/lib/payees";
 import { count } from "@/lib/session";
 
 interface RenameBankProps {
@@ -143,8 +144,8 @@ export function LeftTexts({
       <ul className="max-h-48 list-disc overflow-y-auto pl-5">
         {left.map((one) => (
           <li key={`${one.match} ${one.text}`}>
-            {one.match === "prefix" ? "Starts with" : "Is"} &quot;{one.text}
-            &quot; of {one.payee_name}. {one.owner_name}
+            {MATCH_NAMES[one.match]} &quot;{one.text}&quot; of {one.payee_name}.{" "}
+            {one.owner_name}
             {one.owner_is_active ? "" : " (switched off)"} has it at {newBank}{" "}
             already.
           </li>

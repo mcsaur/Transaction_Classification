@@ -10675,7 +10675,8 @@
         "type": "string",
         "enum": [
           "exact",
-          "prefix"
+          "prefix",
+          "contains"
         ],
         "title": "TextMatch",
         "description": "How a text is compared with the cleaned text of a row."
@@ -10991,6 +10992,14 @@
             "type": "integer",
             "title": "Decides"
           },
+          "stays_cash": {
+            "type": "integer",
+            "title": "Stays Cash"
+          },
+          "goes_to_review": {
+            "type": "integer",
+            "title": "Goes To Review"
+          },
           "names": {
             "items": {
               "$ref": "#/components/schemas/NameThatFitsAnswer"
@@ -11032,6 +11041,8 @@
         "required": [
           "fits",
           "decides",
+          "stays_cash",
+          "goes_to_review",
           "names",
           "names_not_shown",
           "takes_from",

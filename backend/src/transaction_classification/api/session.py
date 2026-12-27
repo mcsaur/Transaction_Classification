@@ -401,6 +401,10 @@ class TrialAnswer(BaseModel):
     fits: int
     # Of those that fit. Another text decides the others, because it is for this bank or longer.
     decides: int
+    # Of those that fit: rows that stay cash, because only the text "contains" fits them.
+    stays_cash: int
+    # Of those that fit: rows for which a text of another payee would fit equally well.
+    goes_to_review: int
     # The names of all rows that fit, the most frequent first.
     names: list[NameThatFitsAnswer]
     names_not_shown: int
@@ -515,6 +519,8 @@ def session_routes(session: Session) -> APIRouter:
         return TrialAnswer(
             fits=trial.fits,
             decides=trial.decides,
+            stays_cash=trial.stays_cash,
+            goes_to_review=trial.goes_to_review,
             names=[
                 NameThatFitsAnswer(name=one.name, rows=one.rows, payees=list(one.payees))
                 for one in trial.names

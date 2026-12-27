@@ -140,10 +140,13 @@ So a transfer never becomes spending by itself. A refund goes to the category of
 
 ### 5.1 By identifying text (P0)
 
-Each payee has texts that identify it. A text matches the whole cleaned name (`exact`) or its start (`prefix`), for one bank or for all.
+Each payee has texts that identify it. A text matches the whole cleaned name (`exact`), its start (`prefix`), or words anywhere in it (`contains`), for one bank or for all.
 
-- Three steps decide, in this order: a text for this bank beats one for all banks, then an exact match beats a prefix, then a longer prefix beats a shorter one. So a prefix for this bank beats an exact text for all banks.
-- If two payees still fit equally well, the row goes to review. This happens only if both have the same text for the same bank. The program refuses to save that (M3-02); the check stays as a second safeguard, for example for imported settings.
+- Three steps decide, in this order: a text for this bank beats one for all banks, then an exact match beats a prefix, then a longer prefix beats a shorter one. So a prefix for this bank beats an exact text for all banks. A `contains` text decides only if none of these fits.
+- **A `contains` text is the last resort** (owner decision, 2026-12-27). It decides only if no exact text and no prefix fits, for this bank or for all, and the bank's layout does not say cash. Among several, one for this bank beats one for all banks, then a longer one beats a shorter one.
+- It matches whole words only and needs at least five characters. Letters, digits and apostrophes (`'` and `’`) continue a word; spaces and signs begin and end it. So `lender` matches `eft example lender inc.`, `paypal *lender`, `lender.com` and `lender-12`, but not `lenders`, `lender12` or `lender's`. There are no wildcards.
+- Only the user can choose `contains`; the program never proposes it. Before saving, the page shows the same as for a prefix, and also how many rows stay cash and how many go to review because a text of another payee fits equally well. It says that with an "always" choice, every new name with these words is ready without review.
+- If two payees still fit equally well, the row goes to review. This can happen with two different `contains` texts of the same length. Otherwise it happens only if both have the same text for the same bank. The program refuses to save that (M3-02); the check stays as a second safeguard, for example for imported settings.
 - "This bank" is the bank name of the account, compared without case and extra spaces. An account without a bank name uses only the texts for all banks. Two accounts at one bank need the same name.
 - A text is simplified like the cleaned text (§4, step 2), but not cleaned: the fixed words of a bank stay in it. With `POS MERCHANDISE` in it, it would match nothing.
 - A prefix needs at least two characters, counted after simplifying, and the page shows what else it would match before it is saved. Names that already belong to another payee are marked. From five characters on, it can end inside a word, because banks cut names short. So `mobil` also matches `mobility shop`.
@@ -152,7 +155,7 @@ Each payee has texts that identify it. A text matches the whole cleaned name (`e
 - For a whole name, the page points out other open names without a payee that start the same way, because the names of one store often differ only in a branch number. The possible starts are the name itself and what comes before each number in it, with at least five characters. The longest one counts that another name continues with a whole word or number. So `example store 12` and `example store 34` share `example store`, but `example store 123` does not continue `example store 12`. The user can use this start; the program never does so by itself. Cash rows do not count.
 - If the cleanup of a layout later removes more words, a saved text that contains them no longer matches. The row then goes to review; it never gets a wrong payee because of this. When cleanup can be edited (M8), the page warns about such texts.
 - The same store usually needs one text per bank, because banks write it differently.
-- If no text matches, a profile pattern can say that the payee is cash, for example for every cash machine. The user's own texts come first. The payee is found by its kind `cash`, never by its name, so renaming it or using another language changes nothing. One active payee of that kind: use it. None: suggest creating one. More than one: the row goes to review. Nothing is created silently.
+- If no exact text and no prefix matches, a profile pattern can say that the payee is cash, for example for every cash machine. These texts of the user come first; a `contains` text comes after cash, also if there is no payee for cash yet. The payee is found by its kind `cash`, never by its name, so renaming it or using another language changes nothing. One active payee of that kind: use it. None: suggest creating one. More than one: the row goes to review. Nothing is created silently.
 - The texts of a payee that is switched off match no rows.
 - If nothing matches, show the bank's cleaned name, if there is one, as a suggestion for a new payee. If the bank gives several, the most frequent one counts, then the first by alphabet. Never create payees silently.
 
@@ -362,6 +365,7 @@ Never report one without the others, and always with the number of rows.
 | CE-26 | P0 | Learning proposes a choice for consistent payees, none for mixed ones and none for people; nothing is saved before approval |
 | CE-27 | P0 | Replay of history in date order, using earlier rows only; private data stays on the owner's computer, totals may be published |
 | CE-28 | P0 | A payee that is asked about each time: the default is filled in but the row stays in review; one step accepts it; another choice changes only this row; without a default nothing is filled in |
+| CE-29 | P0 | A `contains` text matches whole words and decides only after exact texts, prefixes and cash; two of the same length send the row to review |
 
 CE-08, CE-09, CE-13, CE-15 and CE-21 were withdrawn with stored decisions, background jobs and shared use, or moved to the Taxonomy Design.
 

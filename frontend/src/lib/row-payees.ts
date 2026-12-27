@@ -5,9 +5,14 @@ export function describePayee({ reason, candidates, text }: RowPayee): string {
   const names = candidates.map((payee) => payee.name).join(", ");
   switch (reason) {
     case "text":
-      return text?.match === "prefix"
-        ? `Payee: ${names}. The name starts with "${text.text}".`
-        : `Payee: ${names}. The whole name fits.`;
+      switch (text?.match) {
+        case "prefix":
+          return `Payee: ${names}. The name starts with "${text.text}".`;
+        case "contains":
+          return `Payee: ${names}. The name contains "${text.text}".`;
+        default:
+          return `Payee: ${names}. The whole name fits.`;
+      }
     case "cash":
       return `Payee: ${names}. The bank says that this is cash.`;
     case "no_match":

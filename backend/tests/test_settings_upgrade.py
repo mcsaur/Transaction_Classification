@@ -301,15 +301,19 @@ def test_an_upgraded_file_protects_the_same_as_a_new_one(tmp_path: Path, version
 @pytest.mark.parametrize(
     "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0004")
 )
-def test_a_short_start_can_be_saved_after_every_upgrade(tmp_path: Path, version: str) -> None:
+def test_every_kind_of_text_can_be_saved_after_every_upgrade(tmp_path: Path, version: str) -> None:
     load(tmp_path / FILE_NAME, version)
     opened = open_settings(tmp_path)
     settings = opened.for_user(opened.local_user_id)
     pets = next(one for one in settings.payees() if one.is_active)
 
-    settings.add_alias(pets.id, pets.revision, NewAlias(TextMatch.PREFIX, "mac"))
+    changed = settings.add_alias(pets.id, pets.revision, NewAlias(TextMatch.PREFIX, "mac"))
+    settings.add_alias(pets.id, changed.revision, NewAlias(TextMatch.CONTAINS, "lender"))
 
-    assert "mac" in [one.text for one in settings.payees()[1].aliases]
+    (saved,) = (one for one in settings.payees() if one.id == pets.id)
+    assert {("prefix", "mac"), ("contains", "lender")} <= {
+        (one.match, one.text) for one in saved.aliases
+    }
 
 
 def test_an_upgrade_keeps_every_setting_and_a_copy(folder: Path, add_version: AddVersion) -> None:

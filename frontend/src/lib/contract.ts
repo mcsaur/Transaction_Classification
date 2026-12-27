@@ -3619,7 +3619,7 @@ export interface components {
          * @description How a text is compared with the cleaned text of a row.
          * @enum {string}
          */
-        TextMatch: "exact" | "prefix";
+        TextMatch: "exact" | "prefix" | "contains";
         /**
          * TextToLearn
          * @description An identifying text. The approval sends it back as it is here.
@@ -3742,6 +3742,10 @@ export interface components {
             fits: number;
             /** Decides */
             decides: number;
+            /** Stays Cash */
+            stays_cash: number;
+            /** Goes To Review */
+            goes_to_review: number;
             /** Names */
             names: components["schemas"]["NameThatFitsAnswer"][];
             /** Names Not Shown */
