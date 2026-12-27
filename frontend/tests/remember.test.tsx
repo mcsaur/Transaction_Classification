@@ -196,6 +196,28 @@ describe("one row", () => {
     expect(field("Compare")).toHaveDisplayValue("The start of the name");
   });
 
+  test("can use a text that the name contains", async () => {
+    await correct({ ...incompleteRow("1"), cleaned_text: "paypal *lender" });
+    await newPayee("Lender");
+    await always();
+    expect(field("Compare")).toHaveDisplayValue("The whole name"); // never proposed
+    await choose("Compare", "Contains");
+    await userEvent.clear(field("Text"));
+    await userEvent.type(field("Text"), "lender");
+    expect(
+      screen.getByText(
+        /matches whole words only.*always.*ready without review/,
+      ),
+    ).toBeVisible();
+    await confirm();
+    await screen.findByText(/Your choice for Lender was saved/);
+    expect(lastSent()?.remember?.text).toEqual({
+      match: "contains",
+      text: "lender",
+      institution: "example bank",
+    });
+  });
+
   test("can use a short start, with the same notes as on the Payees page", async () => {
     program.payees = [
       {

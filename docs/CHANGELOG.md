@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New (owner decision, Engine Design §5.1): "Contains" compares a text with whole words anywhere in a name. `lender` matches `eft example lender inc.` and `paypal *lender`, but not `lenders`, `lender12` or `lender's`. It needs five characters and decides only if no whole name, no start and no cash pattern of the bank fits. If texts of two payees fit equally well, the row goes to review. The program never proposes it.
+- New: before saving, the page says how many rows stay cash, how many go to review, and that an "always" choice makes every new name with this text ready.
+- Changed in the settings: version `0012` of the tables accepts the new way to compare. The old file is kept as a copy.
+
 Found in the first import of real files: one payee of Simplii arrived under three names, because the bank writes `EFT` or `EFT REVERSAL` before some of them.
 
 - Fixed: the layout of Simplii also removes `EFT` after `MISCELLANEOUS PAYMENTS` and `INSURANCE`, and `EFT REVERSAL` after `CURRENT CREDIT ADJUSTMENT`. Types and transaction numbers stay the same. A saved text that starts with `eft` no longer matches such a row, which then goes to review: change the text on the page Payees.

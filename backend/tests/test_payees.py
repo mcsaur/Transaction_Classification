@@ -24,7 +24,7 @@ from transaction_classification.core.payees import (
 )
 from transaction_classification.main import PACKS_FOLDER
 
-EXACT, PREFIX = TextMatch.EXACT, TextMatch.PREFIX
+EXACT, PREFIX, CONTAINS = TextMatch.EXACT, TextMatch.PREFIX, TextMatch.CONTAINS
 BANK = "Example Bank"
 CLEANUPS = {profile.key: profile.cleanup for profile in load_import_profiles(PACKS_FOLDER)}
 
@@ -205,6 +205,8 @@ def test_a_text_is_simplified_but_not_cleaned() -> None:
     ("match", "text", "problem"),
     [
         (PREFIX, "m", TextProblem.TOO_SHORT),
+        (CONTAINS, "lend", TextProblem.TOO_SHORT),
+        (CONTAINS, "  lend  ", TextProblem.TOO_SHORT),
         (PREFIX, "  m  ", TextProblem.TOO_SHORT),  # counted after simplifying
         (PREFIX, " ", TextProblem.EMPTY),
         (EXACT, "", TextProblem.EMPTY),
@@ -314,6 +316,132 @@ def test_messages_do_not_name_a_person() -> None:
 
 
 # --- The payee of a row
+
+
+# --- Texts that a name contains
+
+
+@pytest.mark.parametrize(
+    ("words", "row", "fits"),
+    [
+        ("lender", "lender", True),
+        ("lender", "eft example lender inc.", True),
+        ("  LENDER ", "example lender", True),  # simplified first
+        # A sign begins and ends a word.
+        ("lender", "paypal *lender", True),
+        ("lender", "lender.com", True),
+        ("lender", "lender-12", True),
+        ("lender", "example_lender", True),
+        ("lender", "(lender)", True),
+        # Letters, digits and apostrophes continue it.
+        ("lender", "lenders", False),
+        ("lender", "example moneylender", False),
+        ("lender", "lender12", False),
+        ("lender", "7lender", False),
+        ("lender", "lender's", False),
+        ("lender", "lender\u2019s", False),
+        ("lender", "d'lender", False),
+        ("lender", "lender\u00e9", False),
+        ("lender", "lenderx\u0302", False),
+        ("lendex", "lendex\u0302", False),  # the accent belongs to the letter before it
+        # Every place counts, not only the first.
+        ("lender", "lenders example lender", True),
+        ("lender", "lenders lender12", False),
+        ("aa aa", "aaa aa aa", True),
+        # Several words, with their signs and spaces.
+        ("example lender", "eft example lender inc.", True),
+        ("example lender", "example the lender", False),
+        ("*lender", "paypal*lender", True),
+        ("lender.", "lender.com", True),
+        ("lender'", "lender's", False),
+        ("lende", "lender", False),
+    ],
+)
+def test_a_name_contains_whole_words(words: str, row: str, *, fits: bool) -> None:
+    text = IdentifyingText("store", CONTAINS, words)
+
+    assert text.fits(row, BANK) is fits
+    assert found(row, text) == ("store" if fits else None)
+
+
+# From the best to the worst.
+RANKED_CONTAINED = [
+    IdentifyingText("bank, whole", EXACT, "eft example lender", BANK),
+    IdentifyingText("bank, start", PREFIX, "eft", BANK),
+    IdentifyingText("all, whole", EXACT, "eft example lender"),
+    IdentifyingText("all, start", PREFIX, "eft"),
+    IdentifyingText("bank, long", CONTAINS, "example lender", BANK),
+    IdentifyingText("bank, short", CONTAINS, "lender", BANK),
+    IdentifyingText("all, long", CONTAINS, "example lender"),
+    IdentifyingText("all, short", CONTAINS, "lender"),
+]
+
+
+@pytest.mark.parametrize(("better", "worse"), list(itertools.combinations(RANKED_CONTAINED, 2)))
+def test_a_contained_text_is_the_last_resort(
+    better: IdentifyingText, worse: IdentifyingText
+) -> None:
+    assert found("eft example lender", better, worse) == better.payee_id
+    assert found("eft example lender", worse, better) == better.payee_id
+
+
+def test_a_contained_text_for_one_bank_is_not_used_for_another() -> None:
+    text = IdentifyingText("store", CONTAINS, "lender", BANK)
+
+    assert found("example lender", text, bank="Other Bank") is None
+    assert found("example lender", text, bank=None) is None
+
+
+def test_contained_texts_of_the_same_length_are_a_conflict_between_two_payees() -> None:
+    lender = IdentifyingText("lender", CONTAINS, "lender")
+    garden = IdentifyingText("garden", CONTAINS, "garden")
+    longer = IdentifyingText("longer", CONTAINS, "garden lender")
+
+    result = PayeeFinder([lender, garden]).find("garden lender", BANK)
+    row = decided("garden lender", lender, garden, is_cash=False, cash=[])
+
+    assert result.outcome is PayeeOutcome.CONFLICT
+    assert row == RowPayee(PayeeReason.SEVERAL_TEXTS, ("garden", "lender"), None)
+    assert found("garden lender", lender, garden, longer) == "longer"
+    assert found("garden", lender, garden) == "garden"
+
+
+def test_two_contained_texts_of_one_payee_are_no_conflict() -> None:
+    texts = [IdentifyingText("store", CONTAINS, one) for one in ("lender", "garden")]
+
+    for order in (texts, texts[::-1]):
+        result = PayeeFinder(order).find("lender garden", BANK)
+        assert result.payee_id == "store"
+        assert [one.text for one in result.texts] == ["garden"]  # always the same reason
+
+
+@given(st.text("ab '.*1", max_size=12), st.text("ab '.*1", min_size=5, max_size=8))
+def test_finding_and_fitting_a_contained_text_agree(row: str, words: str) -> None:
+    name = " ".join(row.split())
+    if len(" ".join(words.split())) < 5:
+        return
+    text = IdentifyingText("store", CONTAINS, words)
+
+    assert (found(name, text) == "store") is text.fits(name, BANK)
+
+
+@pytest.mark.parametrize(
+    ("cash", "reason"),
+    [
+        ([], PayeeReason.NO_CASH_PAYEE),
+        (["money"], PayeeReason.CASH),
+        (["money", "other"], PayeeReason.SEVERAL_CASH_PAYEES),
+    ],
+)
+def test_cash_comes_before_a_contained_text(cash: list[str], reason: PayeeReason) -> None:
+    contained = IdentifyingText("machine", CONTAINS, "withdrawal")
+    start = IdentifyingText("start", PREFIX, "abm withdrawal")
+    row = "abm withdrawal example"
+
+    assert decided(row, contained, is_cash=True, cash=cash).reason is reason
+    assert decided(row, contained, is_cash=False, cash=cash).payee_id == "machine"
+    # Whole names and starts still come before cash.
+    assert decided(row, contained, start, is_cash=True, cash=cash).payee_id == "start"
 
 
 def decided(text: str, *texts: IdentifyingText, is_cash: bool, cash: list[str]) -> RowPayee:

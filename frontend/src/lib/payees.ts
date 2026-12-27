@@ -34,6 +34,9 @@ export const SHORTEST_START = 2;
 /** From this length on, a start can end inside a word. The page never proposes a shorter one. */
 export const SHORTEST_OPEN_START = 5;
 
+/** The program refuses a shorter text that a name contains. */
+const SHORTEST_CONTAINED = 5;
+
 /** The program refuses a longer name. */
 export const LONGEST_NAME = 80;
 
@@ -241,8 +244,15 @@ export function describeText(
     institution === null
       ? "All banks"
       : (banks.get(simpleText(institution)) ?? institution);
-  return `${match === "prefix" ? "Starts with" : "Is"} "${text}" · ${bank}`;
+  return `${MATCH_NAMES[match]} "${text}" · ${bank}`;
 }
+
+/** How a text is compared, before the text itself. */
+export const MATCH_NAMES: Record<PayeeText["match"], string> = {
+  exact: "Is",
+  prefix: "Starts with",
+  contains: "Contains",
+};
 
 /** Returns the payees whose name or texts contain the words, whatever the case and accents. */
 export function searchPayees(all: Payee[], words: string): Payee[] {
@@ -279,10 +289,23 @@ export function whyNoText(
     case "TEXT_TAKEN_BY_SWITCHED_OFF":
       return `${owner ?? "Another payee"} has this text already, but is switched off. Switch it on, or remove the text there.`;
     case "TEXT_TOO_SHORT":
-      return TOO_SHORT;
+      return whyTooShort(tried) ?? TOO_SHORT;
     default:
       return null;
   }
+}
+
+/** Says that a text is too short for how it is compared, or null. */
+export function whyTooShort({
+  match,
+  text,
+}: Pick<NewText, "match" | "text">): string | null {
+  // Characters as the program counts them, not halves of rare ones.
+  const { length } = Array.from(simpleText(text));
+  if (match === "prefix" && length < SHORTEST_START) return TOO_SHORT;
+  if (match === "contains" && length < SHORTEST_CONTAINED)
+    return `A text for "Contains" needs at least ${String(SHORTEST_CONTAINED)} characters.`;
+  return null;
 }
 
 /** Whether this start matches whole words only. */
@@ -325,6 +348,8 @@ export function outrankedBy(
         .filter(
           (one) =>
             one.institution === null &&
+            // Any start wins over these, so a text for the bank would not keep them.
+            one.match !== "contains" &&
             `${one.text} `.startsWith(`${start} `) &&
             !payee.aliases.some(
               (own) =>
@@ -349,6 +374,7 @@ function keepsRowsOf(
 ): boolean {
   if (own.match === "exact")
     return general.match === "exact" && own.text === general.text;
+  if (own.match === "contains") return false; // any start wins
   if (own.text.length <= start.length) return false; // the longer start wins
   return isShortStart(own)
     ? `${general.text} `.startsWith(`${own.text} `)
@@ -367,7 +393,7 @@ export function whyNoCategory(error: unknown): string | null {
   }
 }
 
-export const TOO_SHORT = `The start of a name needs at least ${String(SHORTEST_START)} characters.`;
+const TOO_SHORT = `The start of a name needs at least ${String(SHORTEST_START)} characters.`;
 
 /** Says why a payee or a text was not saved. */
 export function whyNotSaved(error: unknown, what: string): string {

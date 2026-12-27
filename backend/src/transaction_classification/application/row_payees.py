@@ -24,6 +24,7 @@ NAMES_WITHOUT_PAYEE_SHOWN = 200
 MATCHED_NAMES_SHOWN = 50
 # Stands for a payee that is not saved yet. Saved ones have a UUID.
 NEW_PAYEE = "new"
+_BY_TEXT = (PayeeReason.TEXT, PayeeReason.SEVERAL_TEXTS)
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,11 @@ class TextTrial:
     # longer one can decide the others.
     fits: int
     decides: int
+    # Of those that fit: rows that stay cash, because the bank says so. Only for a text that the
+    # name contains; the others come before cash.
+    stays_cash: int
+    # Of those that fit: rows for which a text of another payee would fit equally well.
+    goes_to_review: int
     # The names of all rows that fit.
     names: tuple[NameThatFits, ...]
     names_not_shown: int
@@ -214,7 +220,7 @@ def try_text(
     names: Counter[str] = Counter()
     takes_from: Counter[str] = Counter()
     payees_of: dict[str, set[str]] = {}
-    decides = 0
+    decides = stays_cash = goes_to_review = 0
     chosen_not_recognized = 0
     for group, all_rows in groups.items():
         bank = banks[group.account_id]
@@ -229,6 +235,10 @@ def try_text(
         names[group.cleaned_text] += rows
         if then.payee_id == owner and then.text == text:
             decides += rows
+        elif then.reason is PayeeReason.SEVERAL_TEXTS and owner in then.candidates:
+            goes_to_review += rows
+        elif group.is_cash and then.reason not in _BY_TEXT:
+            stays_cash += rows
         before = now.of(group)
         payees_of.setdefault(group.cleaned_text, set()).update(
             now.names[one] for one in before.candidates if one != owner
@@ -247,6 +257,8 @@ def try_text(
     return TextTrial(
         fits=names.total(),
         decides=decides,
+        stays_cash=stays_cash,
+        goes_to_review=goes_to_review,
         names=tuple(
             NameThatFits(one.name, one.rows, tuple(sorted(payees_of[one.name]))) for one in shown
         ),

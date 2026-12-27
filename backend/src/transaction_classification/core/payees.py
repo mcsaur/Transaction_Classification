@@ -13,6 +13,7 @@ SHORTEST_PREFIX = 2
 # From this length on, a start can end inside a word. A shorter one matches whole words only, and
 # only the user can enter it: the program never proposes it.
 SHORTEST_OPEN_PREFIX = 5
+SHORTEST_CONTAINED = 5
 # A number with the signs before it, for example the branch in "example store #1234".
 _NUMBER = re.compile(r"[\W_]*\d+")
 
@@ -41,6 +42,13 @@ class TextMatch(StrEnum):
     EXACT = "exact"
     # The row starts with the text, see starts_with.
     PREFIX = "prefix"
+    # The row has the text somewhere as whole words, see contains_words. The last resort: any
+    # other text and the bank's cash pattern come first. Only the user can choose it.
+    CONTAINS = "contains"
+
+
+# An exact text is never too short.
+_SHORTEST = {TextMatch.PREFIX: SHORTEST_PREFIX, TextMatch.CONTAINS: SHORTEST_CONTAINED}
 
 
 @dataclass(frozen=True)
@@ -62,7 +70,7 @@ class IdentifyingText:
         text = simple_text(self.text)
         if not text:
             raise WrongIdentifyingTextError(TextProblem.EMPTY)
-        if self.match is TextMatch.PREFIX and len(text) < SHORTEST_PREFIX:
+        if len(text) < _SHORTEST.get(self.match, 0):
             raise WrongIdentifyingTextError(TextProblem.TOO_SHORT)
         if self.bank is not None and not _bank(self.bank):
             raise WrongIdentifyingTextError(TextProblem.NO_BANK)
@@ -75,6 +83,8 @@ class IdentifyingText:
             return False
         if self.match is TextMatch.PREFIX:
             return starts_with(cleaned_text, self.text)
+        if self.match is TextMatch.CONTAINS:
+            return contains_words(cleaned_text, self.text)
         return cleaned_text == self.text
 
 
@@ -87,6 +97,30 @@ def starts_with(name: str, start: str) -> bool:
     if not name.startswith(start):
         return False
     return len(start) >= SHORTEST_OPEN_PREFIX or name[len(start) : len(start) + 1] in ("", " ")
+
+
+def contains_words(name: str, words: str) -> bool:
+    """Say whether a name has these whole words somewhere. Both are simplified.
+
+    Letters, digits and apostrophes continue a word; spaces and signs end it. So "lender" is in
+    "paypal *lender" and "lender.com", but not in "lenders", "lender12" or "lender's".
+    """
+    at = name.find(words)
+    while at >= 0:
+        before, after = name[:at], name[at + len(words) :]
+        cuts_start = _continues_word(before[-1:]) and _continues_word(words[0])
+        cuts_end = _continues_word(words[-1]) and _continues_word(after[:1])
+        if not cuts_start and not cuts_end:
+            return True
+        at = name.find(words, at + 1)
+    return False
+
+
+def _continues_word(character: str) -> bool:
+    """Say whether this character is part of a word. No character is not."""
+    return bool(character) and (
+        _is_letter(character) or character.isnumeric() or character in "'\u2019"
+    )
 
 
 def possible_starts(name: str) -> tuple[str, ...]:
@@ -172,14 +206,30 @@ class PayeeFinder:
         for one in texts:
             self._texts.setdefault((one.bank, one.match, one.text), {})[one.payee_id] = one
         lengths: dict[str | None, set[int]] = {}
+        contained: dict[str | None, list[str]] = {}
         for bank, match, text in self._texts:
             if match is TextMatch.PREFIX:
                 lengths.setdefault(bank, set()).add(len(text))
+            elif match is TextMatch.CONTAINS:
+                contained.setdefault(bank, []).append(text)
         # The lengths of the starts for each bank, the longest first.
         self._lengths = {bank: sorted(found, reverse=True) for bank, found in lengths.items()}
+        # The texts that a name can contain for each bank, the longest first, then by alphabet.
+        self._contained = {
+            bank: sorted(found, key=lambda text: (-len(text), text))
+            for bank, found in contained.items()
+        }
 
     def find(self, cleaned_text: str, bank: str | None) -> PayeeResult:
         """Return the payee of a row with this cleaned text, from an account at this bank.
+
+        Whole names and starts come first, then texts that the name contains.
+        """
+        found = self.find_name(cleaned_text, bank)
+        return found if found.texts else self.find_contained(cleaned_text, bank)
+
+    def find_name(self, cleaned_text: str, bank: str | None) -> PayeeResult:
+        """Return the payee by its whole name or its start.
 
         A text for this bank beats one for all banks, then the whole text beats the start, and
         then a longer start beats a shorter one.
@@ -193,6 +243,26 @@ class PayeeFinder:
                 start = cleaned_text[:length]
                 if starts_with(cleaned_text, start):
                     found = self._texts.get((place, TextMatch.PREFIX, start))
+            if found:
+                return PayeeResult(tuple(found[payee_id] for payee_id in sorted(found)))
+        return PayeeResult()
+
+    def find_contained(self, cleaned_text: str, bank: str | None) -> PayeeResult:
+        """Return the payee by a text that the name contains.
+
+        A text for this bank beats one for all banks, then a longer text beats a shorter one. Texts
+        of the same length can belong to several payees. That is a conflict.
+        """
+        this_bank = _bank(bank)
+        for place in dict.fromkeys((this_bank, None)):
+            found: dict[str, IdentifyingText] = {}
+            length = 0
+            for text in self._contained.get(place, ()):
+                if len(text) < length:
+                    break
+                if contains_words(cleaned_text, text):
+                    length = len(text)
+                    found = self._texts[place, TextMatch.CONTAINS, text] | found
             if found:
                 return PayeeResult(tuple(found[payee_id] for payee_id in sorted(found)))
         return PayeeResult()
@@ -217,7 +287,7 @@ class RowPayee:
     reason: PayeeReason
     # The payees that fit. Only a single one is the payee; of several, the user chooses.
     candidates: tuple[str, ...] = ()
-    # The text that decided, or that several payees share.
+    # The text that decided, or that several payees share. None if they have different ones.
     text: IdentifyingText | None = None
 
     @property
@@ -234,16 +304,18 @@ def payee_of_row(
     finder: PayeeFinder,
     cash_payees: Sequence[str],
 ) -> RowPayee:
-    """Return the payee of a row. The user's own texts come before cash.
+    """Return the payee of a row. Whole names and starts, then cash, then texts it contains.
 
     is_cash is what the layout of the bank says. cash_payees are all payees of the kind cash that
     are in use: their names do not matter.
     """
-    found = finder.find(cleaned_text, bank)
+    # The bank knows cash better than a word somewhere in the name.
+    found = finder.find_name(cleaned_text, bank) if is_cash else finder.find(cleaned_text, bank)
     if found.texts:
         candidates = tuple(one.payee_id for one in found.texts)
         reason = PayeeReason.TEXT if found.payee_id else PayeeReason.SEVERAL_TEXTS
-        return RowPayee(reason, candidates, found.texts[0])
+        shared = len({one.text for one in found.texts}) == 1
+        return RowPayee(reason, candidates, found.texts[0] if shared else None)
     if not is_cash:
         return RowPayee(PayeeReason.NO_MATCH)
     if not cash_payees:

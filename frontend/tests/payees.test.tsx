@@ -2,8 +2,14 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import type { Account, Payee, TextToTry, Trial } from "@/lib/api";
-import { banksOf, outrankedBy, searchPayees } from "@/lib/payees";
+import {
+  ApiError,
+  type Account,
+  type Payee,
+  type TextToTry,
+  type Trial,
+} from "@/lib/api";
+import { banksOf, outrankedBy, searchPayees, whyNoText } from "@/lib/payees";
 
 import { FakeProgram, newFile, NO_ROWS, openPage, refuse } from "./program";
 
@@ -643,6 +649,96 @@ describe("trying a text", () => {
     ]);
   });
 
+  test("says how a text that a name contains works, and saves it", async () => {
+    await openForm("Add text to Example Pets");
+    await userEvent.selectOptions(field("Compare"), "Contains");
+    await enterText("lend", "Example Bank");
+    expect(screen.queryByText(/matches whole words only/)).toBeNull();
+    await userEvent.click(button("Save"));
+    expect(
+      await screen.findByText(
+        'A text for "Contains" needs at least 5 characters.',
+      ),
+    ).toBeVisible();
+    expect(program.changes).toEqual([]);
+
+    await userEvent.type(field("Text"), "er");
+    expect(
+      screen.getByText(
+        /matches whole words only.*always.*ready without review/,
+      ),
+    ).toBeVisible();
+    await userEvent.click(button("Save"));
+    await screen.findByText("The text of Example Pets was saved.");
+    expect(program.changes).toEqual([
+      {
+        change: {
+          match: "contains",
+          text: "lender",
+          institution: "example bank",
+        },
+        revision: '"4"',
+      },
+    ]);
+    expect(await screen.findByText(/Contains "lender" · /)).toBeVisible();
+  });
+
+  test("says which rows stay cash, go to review or have a better text", async () => {
+    const answer = {
+      ...NO_ROWS,
+      fits: 8,
+      decides: 2,
+      stays_cash: 1,
+      goes_to_review: 2,
+      names: [{ name: "example lender", rows: 8, payees: ["Example Books"] }],
+      takes_from: [{ payee_id: "books", payee_name: "Example Books", rows: 2 }],
+    };
+    program.onTry = () => Promise.resolve(Response.json(answer));
+    await openForm("Add text to Example Pets");
+    await userEvent.selectOptions(field("Compare"), "Contains");
+    await enterText("lender");
+    expect(
+      await screen.findByText(
+        "8 open rows fit. Another text fits 3 of them as well or better.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText("1 row stays cash, because the bank marks it as cash."),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "2 rows go to review, because a text of another payee fits equally well.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(/already belongs to Example Books/)).toBeVisible();
+    // Not "It takes": this payee does not get those that go to review.
+    expect(
+      screen.getByText("2 rows no longer belong to Example Books."),
+    ).toBeVisible();
+  });
+
+  test("does not blame another text if all other rows stay cash", async () => {
+    const answer = {
+      ...NO_ROWS,
+      fits: 3,
+      decides: 0,
+      stays_cash: 2,
+      goes_to_review: 1,
+      names: [{ name: "example lender", rows: 3, payees: [] }],
+    };
+    program.onTry = () => Promise.resolve(Response.json(answer));
+    await openForm("Add text to Example Pets");
+    await userEvent.selectOptions(field("Compare"), "Contains");
+    await enterText("lender");
+    expect(await screen.findByText("3 open rows fit.")).toBeVisible();
+    expect(
+      screen.getByText(
+        "2 rows stay cash, because the bank marks them as cash.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(/^1 row goes to review/)).toBeVisible();
+  });
+
   test("waits for a bank", async () => {
     await openForm("Add text to Example Pets");
     await userEvent.type(field("Text"), "pets");
@@ -763,6 +859,14 @@ test("open rows are asked for again after a payee was changed", async () => {
   });
 });
 
+test.each([
+  ["prefix", "m", "The start of a name needs at least 2 characters."],
+  ["contains", "lend", 'A text for "Contains" needs at least 5 characters.'],
+] as const)("says why the program refused a short %s", (match, text, why) => {
+  const refused = new ApiError("TEXT_TOO_SHORT");
+  expect(whyNoText(refused, { match, text, institution: null }, [])).toBe(why);
+});
+
 describe("the texts that a short start for one bank wins over", () => {
   const MINE = {
     match: "prefix",
@@ -804,6 +908,18 @@ describe("the texts that a short start for one bank wins over", () => {
     const own = hardware(general("m a b"), general("m a", here));
     expect(outrankedBy(long, "pets", [own])).toHaveLength(1);
     expect(lost(general("mac a"), general("mac", here))).toHaveLength(1);
+  });
+
+  test("are not those that a name contains, because any start wins over them", () => {
+    const contained = { match: "contains" as const };
+    expect(lost(general("mac hardware", contained))).toEqual([]);
+    // Nor does such a text for the bank keep the rows of a start.
+    expect(
+      lost(
+        general("mac hardware"),
+        general("mac hardware", { ...here, ...contained }),
+      ),
+    ).toHaveLength(1);
   });
 
   test("say whether both can be kept", () => {
