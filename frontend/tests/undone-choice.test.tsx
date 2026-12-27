@@ -65,7 +65,8 @@ describe("the choice of a step that was undone", () => {
     expect(await screen.findByText("Your choice was removed.")).toBeVisible();
     expect(program.choicesTakenBack).toHaveLength(1);
     expect(screen.queryByText("Remove your choice too?")).toBeNull();
-    expect(screen.getByRole("heading", { name: "2 rows" })).toHaveFocus();
+    // In the bar, so that the page does not scroll away.
+    expect(screen.getByRole("button", { pressed: true })).toHaveFocus();
     // The new revision is known, so the next decision is not refused.
     await userEvent.click(button("Confirm: EXAMPLE STORE 2"));
     expect(await screen.findByText("1 row confirmed.")).toBeVisible();
@@ -88,7 +89,8 @@ describe("the choice of a step that was undone", () => {
     await undoWith(CHOICE);
     await userEvent.click(button("Keep it as it is now"));
     expect(screen.queryByText("Remove your choice too?")).toBeNull();
-    expect(screen.getByRole("heading", { name: "2 rows" })).toHaveFocus();
+    // In the bar, so that the page does not scroll away.
+    expect(screen.getByRole("button", { pressed: true })).toHaveFocus();
     expect(program.choicesTakenBack).toEqual([]);
   });
 

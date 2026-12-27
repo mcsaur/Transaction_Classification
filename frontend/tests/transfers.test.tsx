@@ -525,7 +525,7 @@ describe("a possible other side", () => {
         state: "before_changeover",
       }),
     );
-    await press("Before the changeover date: 1");
+    await press("Before changeover: 1");
     expect(
       await screen.findByRole("button", { name: /^This is the other side/ }),
     ).toBeVisible();

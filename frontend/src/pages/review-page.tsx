@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CorrectForm } from "@/components/correct-form";
+import { ReviewBar } from "@/components/review-bar";
 import { ReviewFilter } from "@/components/review-filter";
 import { ReviewPairItem } from "@/components/review-pair";
 import { ReviewRowItem } from "@/components/review-row";
@@ -9,7 +10,6 @@ import { UndoneChoiceQuestion } from "@/components/undone-choice";
 import { useAccounts } from "@/lib/accounts";
 import {
   ApiError,
-  type FoundRows,
   type ReviewRow,
   type TransferToSettle,
   type UndoneChoice,
@@ -17,19 +17,13 @@ import {
 import { useCategories } from "@/lib/categories";
 import { usePayees } from "@/lib/payees";
 import {
-  ACTION_NAMES,
   canBeCorrected,
-  canBeDecided,
   canDo,
   findFrom,
   isOnePair,
-  isOtherPurchase,
-  isOtherType,
   isPaired,
-  needsOwnLook,
   PAGE_SIZE,
   placeOf,
-  STATE_NAMES,
   useDecide,
   useRows,
   useSettle,
@@ -42,7 +36,6 @@ import {
   whyNoNext,
   whyNotDecided,
   type RowAction,
-  type RowState,
 } from "@/lib/review";
 import {
   inWords,
@@ -54,7 +47,6 @@ import {
 import { usePlaceKeeper } from "@/lib/review-place";
 import { count } from "@/lib/session";
 import { describeWaiting, whatWasSettled } from "@/lib/transfers";
-import { cn } from "@/lib/utils";
 
 /** The rows in the form. Both sides of a transfer are there together. */
 interface Correcting {
@@ -108,7 +100,9 @@ export function ReviewPage() {
   const undoChoice = useUndoChoice();
   const list = useRef<HTMLUListElement>(null);
   const groups = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const section = useRef<HTMLElement>(null);
   const place = useRef(0);
   const reached = useRef<typeof goal>(null);
 
@@ -213,10 +207,24 @@ export function ReviewPage() {
     startAnew();
   }
 
+  /** Not in the middle of the new list, if the user is far down in the old one. */
+  function showFirstRow() {
+    const covered = bar.current?.getBoundingClientRect().bottom ?? 0;
+    const top = section.current?.getBoundingClientRect().top ?? 0;
+    if (top < covered) section.current?.scrollIntoView({ block: "start" });
+  }
+
   /** Only rows that are shown can be selected, so nobody confirms what they do not see. */
   function startAnew() {
     setSelection(new Set());
-    clearMessages();
+    // An error stays until the next action, or until the user closes it.
+    setMessage("");
+    setUndone(null);
+  }
+
+  /** After a button in the bar is gone. The page does not scroll away, as it would to the rows. */
+  function stayInBar() {
+    groups.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
   }
 
   function clearMessages() {
@@ -343,7 +351,7 @@ export function ReviewPage() {
             ? "Your former choice is back."
             : "Your choice was removed.",
         );
-        heading.current?.focus(); // the button is gone
+        stayInBar();
       },
       onError: (error) => {
         // It was removed in another tab, so there is nothing left to ask.
@@ -404,16 +412,7 @@ export function ReviewPage() {
         </a>
         . Your decisions are kept only in memory, until the files are closed.
       </p>
-      <Groups
-        ref={groups}
-        found={data}
-        current={group}
-        onChoose={(next) => {
-          show(() => {
-            setGroup(next);
-          });
-        }}
-      />
+
       {filter.row_ids.length > 0 && (
         <div className="flex flex-col items-start gap-2 rounded-lg border bg-card p-4 text-sm">
           <p>
@@ -448,55 +447,6 @@ export function ReviewPage() {
         payees={payees ?? []}
         categories={categories ?? []}
       />
-      <Selection
-        rows={data.rows}
-        selected={selected}
-        size={size}
-        isBusy={isBusy}
-        onSelect={select}
-        onDecide={(action) => {
-          decideAbout(selected, action);
-        }}
-        onCorrect={() => {
-          void correct(selected.filter(canBeCorrected));
-        }}
-      >
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={isBusy || data.undo_steps === 0}
-          focusableWhenDisabled
-          onClick={undoLast}
-        >
-          Undo
-        </Button>
-      </Selection>
-      <p role="status" className="text-sm font-medium">
-        {message}
-      </p>
-      {undone && (
-        <UndoneChoiceQuestion
-          choice={undone}
-          isBusy={isBusy}
-          onTakeBack={() => {
-            takeBackChoice(undone);
-          }}
-          onKeep={() => {
-            clearMessages();
-            heading.current?.focus();
-          }}
-        />
-      )}
-      {error && (
-        <p role="alert" className="text-sm font-medium text-error">
-          {whyNotDecided(error)}
-        </p>
-      )}
-      {isError && (
-        <p role="alert">
-          The list may be old, because the program does not answer.
-        </p>
-      )}
       {waitingSides > 0 && filter.transfer !== "waiting" && (
         <div className="flex flex-col items-start gap-2 rounded-lg border bg-card p-4 text-sm">
           <p>{describeWaiting(waitingSides)}</p>
@@ -515,7 +465,80 @@ export function ReviewPage() {
           </Button>
         </div>
       )}
-      <section aria-labelledby="rows" className="flex flex-col gap-3">
+      <ReviewBar
+        ref={bar}
+        groups={groups}
+        found={data}
+        group={group}
+        onChooseGroup={(next) => {
+          show(() => {
+            setGroup(next);
+          });
+          showFirstRow();
+        }}
+        selected={selected}
+        size={size}
+        isBusy={isBusy}
+        onSelect={(rows, isSelected) => {
+          setMessage("");
+          select(rows, isSelected);
+        }}
+        onDecide={(action) => {
+          decideAbout(selected, action);
+        }}
+        onCorrect={() => {
+          void correct(selected.filter(canBeCorrected));
+        }}
+        onUndo={undoLast}
+        message={message}
+      >
+        {undone && (
+          <UndoneChoiceQuestion
+            choice={undone}
+            isBusy={isBusy}
+            onTakeBack={() => {
+              takeBackChoice(undone);
+            }}
+            onKeep={() => {
+              clearMessages();
+              stayInBar();
+            }}
+          />
+        )}
+        {error && (
+          <div className="flex items-center gap-4">
+            <p
+              role="alert"
+              className="max-w-none text-sm font-medium text-error"
+            >
+              {whyNotDecided(error)}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="Close message"
+              onClick={() => {
+                clearMessages();
+                stayInBar();
+              }}
+            >
+              Close
+            </Button>
+          </div>
+        )}
+        {isError && (
+          <p role="alert" className="text-sm">
+            The list may be old, because the program does not answer.
+          </p>
+        )}
+      </ReviewBar>
+
+      {/* Whatever the page scrolls to is below the bar. */}
+      <section
+        ref={section}
+        aria-labelledby="rows"
+        className="flex scroll-mt-(--bar-space) flex-col gap-3 [&_*]:scroll-mt-[calc(var(--bar-space,0px)+1rem)] [&_li]:scroll-mt-[var(--bar-space,0px)]"
+      >
         <h2
           id="rows"
           ref={heading}
@@ -547,6 +570,7 @@ export function ReviewPage() {
               isSelected: selection.has(row.id),
               onSelect: (isSelected: boolean) => {
                 setLastRow(row.id);
+                setMessage("");
                 select([row], isSelected);
               },
               isBusy,
@@ -609,183 +633,4 @@ export function ReviewPage() {
 
 function without(ids: ReadonlySet<string>, gone: string[]) {
   return new Set([...ids].filter((one) => !gone.includes(one)));
-}
-
-interface GroupsProps {
-  ref: React.Ref<HTMLDivElement>;
-  found: FoundRows;
-  current: Group;
-  onChoose: (group: Group) => void;
-}
-
-/** The number of rows in each state, whatever the filter says. Each number shows its rows. */
-function Groups({ ref, found, current, onChoose }: GroupsProps) {
-  const rowsIn = (state: RowState) =>
-    found.states.find((one) => one.state === state)?.rows ?? 0;
-  const late = found.confirmed_before_changeover;
-  const groups: [Group, string, number][] = [
-    ["needs_review", STATE_NAMES.needs_review, rowsIn("needs_review")],
-    ["ready", STATE_NAMES.ready, rowsIn("ready")],
-    ["confirmed", STATE_NAMES.confirmed, rowsIn("confirmed") - late],
-    ["not_exported", "Confirmed, but won't be exported", late],
-    ["marked_unknown", STATE_NAMES.marked_unknown, rowsIn("marked_unknown")],
-    ["left_out", STATE_NAMES.left_out, rowsIn("left_out")],
-    [
-      "before_changeover",
-      STATE_NAMES.before_changeover,
-      rowsIn("before_changeover"),
-    ],
-    ["all", "All", found.states.reduce((sum, { rows }) => sum + rows, 0)],
-  ];
-  return (
-    <div
-      ref={ref}
-      role="group"
-      aria-label="Show rows"
-      className="flex flex-wrap gap-2"
-    >
-      {groups
-        .filter(
-          ([group, , rows]) =>
-            rows > 0 || group === current || group === "needs_review",
-        )
-        .map(([group, name, rows]) => (
-          <Button
-            key={group}
-            size="sm"
-            variant="outline"
-            aria-pressed={group === current}
-            className={cn(
-              // A thicker border as well, because color is never the only signal.
-              group === current && "border-2 border-primary text-primary",
-            )}
-            onClick={() => {
-              onChoose(group);
-            }}
-          >
-            {name}: {rows.toLocaleString("en")}
-          </Button>
-        ))}
-    </div>
-  );
-}
-
-interface SelectionProps {
-  rows: ReviewRow[];
-  selected: ReviewRow[];
-  /** How many rows of the bank these are. A transfer has two. */
-  size: (rows: ReviewRow[]) => number;
-  isBusy: boolean;
-  onSelect: (rows: ReviewRow[], isSelected: boolean) => void;
-  onDecide: (action: RowAction) => void;
-  onCorrect: () => void;
-  children: React.ReactNode;
-}
-
-/** Decides about several rows at once. This is one step for Undo. */
-function Selection({
-  rows,
-  selected,
-  size,
-  isBusy,
-  onSelect,
-  onDecide,
-  onCorrect,
-  children,
-}: SelectionProps) {
-  const possible = rows.filter(canBeDecided);
-  const toSelect = possible.filter((row) => !needsOwnLook(row));
-  const others = possible.filter(isOtherType).length;
-  const differ = possible.filter(isOtherPurchase).length;
-  const asked = possible.length - toSelect.length - others - differ;
-  const correctable = size(selected.filter(canBeCorrected));
-  const incomplete = size(selected.filter((row) => !canDo(row, "confirm")));
-  const actions = (Object.keys(ACTION_NAMES) as RowAction[]).filter(
-    (action) =>
-      action !== "put_back" || selected.some((row) => canDo(row, action)),
-  );
-  return (
-    <div
-      role="group"
-      aria-label="Selected rows"
-      className="flex flex-col gap-3 rounded-lg border bg-card p-4"
-    >
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <label className="flex items-center gap-3 font-medium">
-          <input
-            type="checkbox"
-            checked={
-              toSelect.length > 0 &&
-              toSelect.every((row) => selected.includes(row))
-            }
-            disabled={toSelect.length === 0}
-            onChange={(event) => {
-              const isSelected = event.currentTarget.checked;
-              onSelect(isSelected ? toSelect : rows, isSelected);
-            }}
-            className="size-5 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring"
-          />
-          Select all on this page
-        </label>
-        <p>{count(size(selected), "row")} selected</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {actions.map((action) => {
-          const concerned = size(selected.filter((row) => canDo(row, action)));
-          return (
-            <Button
-              key={action}
-              size="sm"
-              variant={action === "confirm" ? "default" : "outline"}
-              disabled={isBusy || concerned === 0}
-              focusableWhenDisabled
-              onClick={() => {
-                onDecide(action);
-              }}
-            >
-              {ACTION_NAMES[action]}
-              {concerned > 0 && ` (${concerned.toLocaleString("en")})`}
-            </Button>
-          );
-        })}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={isBusy || correctable === 0}
-          focusableWhenDisabled
-          onClick={onCorrect}
-        >
-          Correct
-          {correctable > 0 && ` (${correctable.toLocaleString("en")})`}
-        </Button>
-        {children}
-      </div>
-      {incomplete > 0 && (
-        <p className="text-sm">
-          {count(incomplete, "selected row")} cannot be confirmed: something is
-          missing, it waits for the other side of a transfer, or it is ready or
-          decided already.
-        </p>
-      )}
-      {others > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {count(others, "row")} with another type than you chose for the payee.
-          "Select all" leaves {others === 1 ? "it" : "them"} out.
-        </p>
-      )}
-      {differ > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {count(differ, "refund")} of a purchase with another category than you
-          chose for the payee. "Select all" leaves{" "}
-          {differ === 1 ? "it" : "them"} out.
-        </p>
-      )}
-      {asked > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {count(asked, "row")} with a payee that you are asked about each time.
-          "Select all" leaves {asked === 1 ? "it" : "them"} out.
-        </p>
-      )}
-    </div>
-  );
 }
