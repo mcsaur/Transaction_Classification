@@ -112,6 +112,7 @@ from transaction_classification.application.settings import Currency, OldRevisio
 from transaction_classification.application.targets import FileFormat
 from transaction_classification.application.transfers import (
     NumberedTransfer,
+    SaidOtherSide,
     TransferAction,
     Transfers,
 )
@@ -498,6 +499,7 @@ class Session:
         correction: Correction,
         revision: int,
         remember: Remember | None = None,
+        other_side: SaidOtherSide | None = None,
     ) -> Done:
         """Decide about rows as one step: all of them or none. Both sides of a pair go together.
 
@@ -509,7 +511,7 @@ class Session:
             review, chosen = self._rows_to_decide(row_ids, revision)
             rows: dict[str, ReviewRow] = {one.id: one for one in review.rows}
             places = {row_id: place for place, row_id in self._row_ids.items()}
-            decided = self._transfers().decide_rows(review, chosen, action, correction)
+            decided = self._transfers().decide_rows(review, chosen, action, correction, other_side)
             wanted = None
             if remember is not None:
                 if any((one := decided[i]).payee_id is one.payee_name is None for i in row_ids):

@@ -315,6 +315,152 @@ def test_a_transfer_can_be_written_with_one_side(
     assert shown(page, CARD) == [("needs_review", "waiting")]
 
 
+def test_a_correction_keeps_the_other_account(
+    page: TestClient, session: Session, accounts: dict[str, str], own: str
+) -> None:
+    open_file(page, accounts["chequing"], (8, CARD, "-75.00"))
+    settled(page, "write", CARD, other_account_id=accounts["card"])
+    number = numbers(session)
+    for values in ({"payee": {"name": "Example Card"}}, {"category_id": own}):
+        decide(page, [row(page, CARD)], "correct", **values)
+        assert shown(page, CARD) == [("confirmed", "written")]
+        assert row(page, CARD)["transfer"]["other_account_id"] == accounts["card"]
+        assert numbers(session) == number
+
+    # As something else, it is no transfer any more, and needs a payee.
+    food = add_category(page, "Meals")
+    decide(page, [row(page, CARD)], "correct", category_id=food)
+    assert shown(page, CARD) == [("confirmed", None)]
+    assert numbers(session) == []
+    undo(page)
+    undo(page)
+    assert refused(page, [row(page, CARD)], "correct", category_id=food) == "ROW_NOT_COMPLETE"
+    assert numbers(session) == number
+
+
+def written_to(account_id: str) -> dict[str, str]:
+    return {"action": "write", "other_account_id": account_id}
+
+
+def test_the_other_side_is_said_with_the_correction(
+    page: TestClient, session: Session, accounts: dict[str, str], own: str
+) -> None:
+    open_file(page, accounts["chequing"], (8, CARD, "-75.00"))
+    values = {"category_id": own, "payee": {"name": "Example Card"}}
+
+    done = decide(
+        page, [row(page, CARD)], "correct", other_side=written_to(accounts["card"]), **values
+    )
+    assert (done["rows"], done["undo_steps"]) == (1, 1)
+    assert shown(page, CARD) == [("confirmed", "written")]
+    decided = row(page, CARD)
+    assert decided["transfer"]["other_account_id"] == accounts["card"]
+    assert decided["decision"]["payee"]["name"] == "Example Card"
+    assert decided["decision"]["category"]["id"] == own
+    assert len(numbers(session)) == 1
+
+    undo(page)  # both at once
+    assert shown(page, CARD) == [("needs_review", "waiting")]
+    assert numbers(session) == []
+
+    decide(page, [row(page, CARD)], "correct", other_side={"action": "ordinary"}, **values)
+    assert shown(page, CARD) == [("confirmed", "ordinary")]
+    assert row(page, CARD)["decision"]["payee"]["name"] == "Example Card"
+    assert numbers(session) == []
+
+
+def test_only_a_transfer_to_an_own_account_needs_no_payee(
+    page: TestClient, accounts: dict[str, str], own: str
+) -> None:
+    open_file(page, accounts["chequing"], (8, CARD, "-75.00"))
+    ordinary = {"category_id": own, "other_side": {"action": "ordinary"}}
+    assert refused(page, [row(page, CARD)], "correct", **ordinary) == "ROW_NOT_COMPLETE"
+    values = {"category_id": own, "other_side": written_to(accounts["card"])}
+    # A choice is for a payee, so it needs one.
+    assert refused(page, [row(page, CARD)], "correct", remember={}, **values) == "ROW_NOT_COMPLETE"
+    decide(page, [row(page, CARD)], "correct", **values)
+    assert shown(page, CARD) == [("confirmed", "written")]
+    assert row(page, CARD)["decision"]["payee"] is None
+
+
+def test_one_answer_is_for_all_rows_or_none(
+    page: TestClient, accounts: dict[str, str], own: str
+) -> None:
+    second = f"{CARD} 2"
+    open_file(
+        page, accounts["chequing"], (8, CARD, "-75.00"), (9, second, "-80.00"), (10, "SHOP", "-1")
+    )
+    values = {
+        "category_id": own,
+        "payee": {"name": "Example Card"},
+        "other_side": written_to(accounts["card"]),
+    }
+    mixed = [row(page, CARD), row(page, "SHOP")]
+    assert refused(page, mixed, "correct", **values) == "ROW_CANNOT_BE_DECIDED"
+    decide(page, [row(page, CARD), row(page, second)], "correct", **values)
+    assert shown(page, CARD, second) == [("confirmed", "written")] * 2
+    # The answer is there already. Another one is given in the list.
+    third = f"{CARD} 3"
+    open_file(page, accounts["chequing"], (11, third, "-85.00"))
+    mixed = [row(page, third), row(page, CARD)]
+    assert refused(page, mixed, "correct", **values) == "ROW_CANNOT_BE_DECIDED"
+    assert refused(page, [row(page, CARD)], "correct", **values) == "ROW_CANNOT_BE_DECIDED"
+
+
+def test_the_other_side_is_only_for_a_row_that_stays_a_transfer(
+    page: TestClient, accounts: dict[str, str], own: str
+) -> None:
+    open_file(page, accounts["chequing"], (8, CARD, "-75.00"))
+    food = add_category(page, "Meals")
+    (friends,) = [
+        one["id"] for one in page.get("/api/v1/categories").json() if one["name"] == "Friends"
+    ]
+    payee = {"name": "Example Card"}
+    for side in ({"action": "ordinary"}, written_to(accounts["card"])):
+        for category in (food, friends):
+            values = {"category_id": category, "payee": payee, "other_side": side}
+            code = refused(page, [row(page, CARD)], "correct", **values)
+            assert code == "ROW_CANNOT_BE_DECIDED"
+    wrong = {"category_id": own, "payee": payee, "other_side": written_to(accounts["chequing"])}
+    assert refused(page, [row(page, CARD)], "correct", **wrong) == "NOT_A_TRANSFER"
+    for side in (
+        {"action": "wait", "other_account_id": accounts["savings"]},
+        {"action": "pair"},
+        {"action": "write"},
+        {"action": "ordinary", "other_account_id": accounts["card"]},
+    ):
+        values = {"category_id": own, "payee": payee, "other_side": side}
+        assert refused(page, [row(page, CARD)], "correct", **values) == "INVALID_INPUT"
+    said = {"other_side": written_to(accounts["card"])}
+    assert refused(page, [row(page, CARD)], "confirm", **said) == "INVALID_INPUT"
+
+
+def test_the_other_side_is_not_remembered(
+    page: TestClient, accounts: dict[str, str], own: str
+) -> None:
+    open_file(page, accounts["chequing"], (8, f"{CARD} A", "-75.00"), (9, f"{CARD} B", "-80.00"))
+    remember = {"kind": "own_account", "text": text("visa example", "prefix")}
+    decide(
+        page,
+        [row(page, f"{CARD} A")],
+        "correct",
+        category_id=own,
+        payee={"name": "Example Card"},
+        remember=remember,
+        other_side=written_to(accounts["card"]),
+    )
+    assert shown(page, f"{CARD} A", f"{CARD} B") == [
+        ("confirmed", "written"),
+        ("needs_review", "waiting"),
+    ]
+    later = row(page, f"{CARD} B")
+    assert later["choice"]["category"]["id"] == own
+    assert later["payee"]["candidates"][0]["name"] == "Example Card"
+    # The rest is known, so the answer alone is enough.
+    decide(page, [later], "correct", other_side={"action": "ordinary"})
+    assert shown(page, f"{CARD} B") == [("confirmed", "ordinary")]
+
+
 def test_a_transfer_is_never_written_from_both_sides(
     page: TestClient, accounts: dict[str, str]
 ) -> None:

@@ -1,7 +1,7 @@
 """The addresses for reviewing the open rows (API Specification, section 3)."""
 
 from datetime import date
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -31,7 +31,7 @@ from transaction_classification.application.review import (
     RowTransfer,
 )
 from transaction_classification.application.session import Session
-from transaction_classification.application.transfers import TransferAction
+from transaction_classification.application.transfers import SaidOtherSide, TransferAction
 from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.review import (
@@ -283,6 +283,23 @@ class ChoiceToRemember(BaseModel):
     ask_each_time: YesOrNo | None = None
 
 
+class OtherSideToSay(BaseModel):
+    """Where the other side of the rows is, if they stay possible transfers."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal[TransferAction.WRITE, TransferAction.ORDINARY]
+    # Only for "write".
+    other_account_id: Id | None = None
+
+    @model_validator(mode="after")
+    def _account_only_if_needed(self) -> Self:
+        if (self.action is TransferAction.WRITE) is (self.other_account_id is None):
+            message = "writing needs the other account, everything else has none"
+            raise ValueError(message)
+        return self
+
+
 class RowsToDecide(BaseModel):
     """What the user decided about one or more rows. Whatever is left out stays as shown."""
 
@@ -295,10 +312,12 @@ class RowsToDecide(BaseModel):
     type: TransactionType | None = None
     category_id: Id | None = None
     remember: ChoiceToRemember | None = None
+    # Only if all rows wait for this answer (`must_be_settled`).
+    other_side: OtherSideToSay | None = None
 
     @model_validator(mode="after")
     def _values_only_to_correct(self) -> Self:
-        has_values = any((self.payee, self.type, self.category_id, self.remember))
+        has_values = any((self.payee, self.type, self.category_id, self.remember, self.other_side))
         if has_values is not (self.action is Action.CORRECT):
             message = "only a correction has values, and it needs at least one"
             raise ValueError(message)
@@ -424,6 +443,7 @@ def review_routes(session: Session) -> APIRouter:
     ) -> DecidedRows:
         """Decide about all of these rows as one step, or about none."""
         payee = wanted.payee or PayeeChoice.model_construct()
+        side = wanted.other_side
         correction = Correction(payee.id, payee.name, wanted.type, wanted.category_id)
         done = session.decide(
             wanted.row_ids,
@@ -431,6 +451,7 @@ def review_routes(session: Session) -> APIRouter:
             correction,
             revision_in(if_match),
             _remember(wanted.remember),
+            None if side is None else SaidOtherSide(side.action, side.other_account_id),
         )
         response.headers["ETag"] = revision_out(done.revision)
         return DecidedRows(

@@ -7995,6 +7995,38 @@
         "title": "OtherSide",
         "description": "A row that is or could be the other side of a transfer. It has the same amount."
       },
+      "OtherSideToSay": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "write",
+              "ordinary"
+            ],
+            "title": "Action"
+          },
+          "other_account_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Account Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "OtherSideToSay",
+        "description": "Where the other side of the rows is, if they stay possible transfers."
+      },
       "PatternField": {
         "type": "string",
         "enum": [
@@ -9748,6 +9780,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ChoiceToRemember"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_side": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtherSideToSay"
               },
               {
                 "type": "null"
