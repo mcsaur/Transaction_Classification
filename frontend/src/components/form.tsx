@@ -7,6 +7,7 @@ import {
 } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { ButtonWithHint } from "@/components/ui/tooltip";
 
 /** The frame of a form on a page: title, inputs, what went wrong, Save and Cancel. */
 export function Form<Values extends FieldValues>({
@@ -29,6 +30,8 @@ export function Form<Values extends FieldValues>({
   /** Another button that sends the form. */
   other?: {
     name: string;
+    /** What it does. Shown next to it on demand. */
+    hint: string;
     onSave: (values: Values) => Promise<void> | void;
   } | null;
   onCancel: () => void;
@@ -66,7 +69,8 @@ export function Form<Values extends FieldValues>({
             {submit}
           </Button>
           {other && (
-            <Button
+            <ButtonWithHint
+              hint={other.hint}
               variant="outline"
               disabled={isSubmitting}
               focusableWhenDisabled
@@ -75,7 +79,7 @@ export function Form<Values extends FieldValues>({
               }}
             >
               {other.name}
-            </Button>
+            </ButtonWithHint>
           )}
           <Button variant="outline" onClick={onCancel}>
             Cancel

@@ -131,6 +131,7 @@ Also: unknown layout, broken file, conflict between rules, undo, friends, refund
 | UI-04 | The chosen theme survives a restart, and an unknown saved value falls back to Harbor |
 | UI-05 | No page scrolls sideways in a window of 320 px, which is the same as 400% zoom. By hand in a browser, with open files, because the page tests have no layout. A table that is too wide scrolls by itself, also with the keyboard, and screen readers say its name and that it can be scrolled (page test). Its focus ring has the main color, whose contrast UI-01 checks |
 | UI-06 | On the page Review, what has the keyboard focus is never behind the bar, also after the bar grew, and the bar is not frozen in a window under 1024 px width or 600 px height. The page tests use given sizes; the real sizes are checked by hand in a browser, with Tab in both directions |
+| UI-07 | Each tooltip opens with the mouse and with the keyboard, also on a greyed-out button, and closes with Escape, which does nothing else. Screen readers get its text with the button, also while it is closed. The position, the colors and the rules for the page's content are checked by hand in a browser |
 
 ## 8. Budget programs by hand
 

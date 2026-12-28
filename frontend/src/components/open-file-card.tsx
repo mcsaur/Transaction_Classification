@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Field } from "@/components/field";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ButtonWithHint } from "@/components/ui/tooltip";
 import { WideTable } from "@/components/wide-table";
 import type { Account, FileRows, OpenFile } from "@/lib/api";
 import { layoutAddress } from "@/lib/navigation";
@@ -144,7 +145,8 @@ export function OpenFileCard({
               Details
             </Button>
           )}
-          <Button
+          <ButtonWithHint
+            hint="Takes this file out of the program. Your download is not changed."
             variant="outline"
             size="sm"
             aria-label={`Close ${file.name}`}
@@ -157,7 +159,7 @@ export function OpenFileCard({
             }}
           >
             Close
-          </Button>
+          </ButtonWithHint>
         </div>
       </div>
       {file.profile_key === null && file.layout_choices.length === 0 && (
