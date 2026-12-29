@@ -396,6 +396,9 @@ export function CorrectForm({
     }
   }
 
+  // Only one row or one transfer can have a next one.
+  const thisRow = before.length === 1 ? "this row" : "both rows";
+
   return (
     <Form
       title={
@@ -411,7 +414,11 @@ export function CorrectForm({
       onSave={(values) => save(values, false)}
       other={
         hasNext
-          ? { name: "Save and next", onSave: (values) => save(values, true) }
+          ? {
+              name: "Save and next",
+              hint: `Confirms ${thisRow} and opens the next one that needs you.`,
+              onSave: (values) => save(values, true),
+            }
           : null
       }
       onCancel={onCancel}
@@ -812,6 +819,12 @@ export function CorrectForm({
               : "Confirm just these instead"}
           </Button>
         </div>
+      )}
+      {hasNext && (
+        // Not only in the tooltip, because it is good to know before the click.
+        <p className="text-sm text-muted-foreground">
+          "Save and next" confirms {thisRow} too.
+        </p>
       )}
       {/* Close to the buttons, and always there, so that screen readers announce it. */}
       <p role="status" className="text-sm font-medium break-words">

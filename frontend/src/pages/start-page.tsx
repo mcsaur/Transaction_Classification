@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { OpenFileCard } from "@/components/open-file-card";
 import { Button, LinkButton } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ButtonWithHint } from "@/components/ui/tooltip";
 import { WideTable } from "@/components/wide-table";
 import { canHaveFiles, useAccounts } from "@/lib/accounts";
 import type { Account, Session } from "@/lib/api";
@@ -71,7 +72,12 @@ export function StartPage() {
         />
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <Button
+        <ButtonWithHint
+          hint={
+            hasFiles
+              ? "Rows that are in several files of an account count once."
+              : null
+          }
           ref={openButton}
           variant={hasFiles ? "outline" : "default"}
           disabled={isOpening}
@@ -79,7 +85,7 @@ export function StartPage() {
           onClick={() => picker.current?.click()}
         >
           {hasFiles ? "Add files" : "Open bank files"}
-        </Button>
+        </ButtonWithHint>
         <input
           ref={picker}
           type="file"

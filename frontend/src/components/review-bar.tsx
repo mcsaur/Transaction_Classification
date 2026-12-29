@@ -1,6 +1,7 @@
 import { useId, type ReactNode, type Ref, type RefObject } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ButtonWithHint } from "@/components/ui/tooltip";
 import type { FoundRows, ReviewRow } from "@/lib/api";
 import { useSpaceForBar } from "@/lib/keep-visible";
 import {
@@ -125,6 +126,13 @@ export function ReviewBar({
     put_back: [],
   };
 
+  const HINTS: Record<RowAction, string | null> = {
+    confirm: null,
+    unknown: "For rows you can't decide about yet.",
+    leave_out: "These rows are not exported. You can put them back.",
+    put_back: null,
+  };
+
   const actions = (Object.keys(ACTION_NAMES) as RowAction[]).filter(
     (action) =>
       action !== "put_back" || selected.some((row) => canDo(row, action)),
@@ -186,8 +194,9 @@ export function ReviewBar({
               selected.filter((row) => canDo(row, action)),
             );
             return (
-              <Button
+              <ButtonWithHint
                 key={action}
+                hint={HINTS[action]}
                 size="sm"
                 variant={action === "confirm" ? "default" : "outline"}
                 disabled={isBusy || concerned === 0}
@@ -199,7 +208,7 @@ export function ReviewBar({
               >
                 {ACTION_NAMES[action]}
                 {concerned > 0 && ` (${concerned.toLocaleString("en")})`}
-              </Button>
+              </ButtonWithHint>
             );
           })}
           <Button
@@ -213,7 +222,8 @@ export function ReviewBar({
             Correct
             {correctable > 0 && ` (${correctable.toLocaleString("en")})`}
           </Button>
-          <Button
+          <ButtonWithHint
+            hint="Takes back your last step, also if it was about several rows."
             size="sm"
             variant="outline"
             disabled={isBusy || found.undo_steps === 0}
@@ -221,7 +231,7 @@ export function ReviewBar({
             onClick={onUndo}
           >
             Undo
-          </Button>
+          </ButtonWithHint>
         </div>
         {children}
       </div>

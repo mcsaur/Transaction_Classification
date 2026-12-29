@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Last part of M5-06: tooltips.
+
+- New: seven buttons say what they do when the mouse rests on them or the keyboard reaches them: Close, Add files, Quit, Leave out, Mark as unknown, Undo, and Save and next. Escape closes the text. Screen readers read it with the button.
+- New: the form with "Save and next" says that this button confirms the row too.
+
 Fourth part of M5-06: the bar on the page Review. Tooltips follow.
 
 - New: the groups of rows, the number of selected rows and the buttons for them stay at the top while the rows scroll. What an action did, with "Undo", is visible there too. An error stays until the next action, or until you close it. In a narrow or low window, the bar scrolls away, so that rows stay visible.

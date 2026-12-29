@@ -39,17 +39,22 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
+      readonly callback: () => void;
       constructor(callback: () => void) {
-        changeSize = callback;
+        this.callback = callback;
       }
-      observe() {
+      observe(element: Element) {
+        // Tooltips watch sizes too, but only the bar is tested here.
+        if (!element.querySelector(':scope > [aria-label="Selected rows"]'))
+          return;
+        changeSize = this.callback;
         changeSize();
       }
       unobserve() {
         // Not needed here.
       }
       disconnect() {
-        changeSize = () => undefined;
+        if (changeSize === this.callback) changeSize = () => undefined;
       }
     },
   );
@@ -157,9 +162,19 @@ describe("what is where", () => {
 
   test("an error stays in the bar until the next action or until it is closed", async () => {
     const program = await open(reviewRow("1"), reviewRow("2"));
+    /** While rows are loading, for example after a search, the buttons do nothing. */
+    const confirm = async (id: string) => {
+      await waitFor(() => {
+        expect(button(`Confirm: EXAMPLE STORE ${id}`)).not.toHaveAttribute(
+          "aria-disabled",
+          "true",
+        );
+      });
+      await userEvent.click(button(`Confirm: EXAMPLE STORE ${id}`));
+    };
     const refuseOnce = async () => {
       program.onDecide = () => refuse(412, "OLD_REVISION");
-      await userEvent.click(button("Confirm: EXAMPLE STORE 1"));
+      await confirm("1");
       await within(bar()).findByRole("alert");
       program.onDecide = undefined;
     };
@@ -180,13 +195,16 @@ describe("what is where", () => {
       "EXAMPLE",
     );
     expectError();
+    await waitFor(() => {
+      expect(program.searches.at(-1)?.text).toBe("EXAMPLE");
+    });
 
     await userEvent.click(button("Close message"));
     expect(within(bar()).queryByRole("alert")).toBeNull();
     expect(button("All: 2")).toHaveFocus();
 
     await refuseOnce();
-    await userEvent.click(button("Confirm: EXAMPLE STORE 2"));
+    await confirm("2");
     await within(bar()).findByText("1 row confirmed.");
     expect(within(bar()).queryByRole("alert")).toBeNull();
   });
@@ -239,10 +257,12 @@ describe("rows that a button leaves out", () => {
     );
     const leftOut =
       "1 selected row is left out already. Put it back first to correct or mark it.";
-    expect(button("Leave out (3)")).toHaveAccessibleDescription(leftOut);
+    expect(button("Leave out (3)")).toHaveAccessibleDescription(
+      `${leftOut} These rows are not exported. You can put them back.`,
+    );
     expect(button("Correct (3)")).toHaveAccessibleDescription(leftOut);
     expect(button("Mark as unknown (2)")).toHaveAccessibleDescription(
-      `${leftOut} 1 selected row is marked as unknown already.`,
+      `${leftOut} 1 selected row is marked as unknown already. For rows you can't decide about yet.`,
     );
     expect(button("Put back (1)")).toHaveAccessibleDescription("");
     expect((await axe.run(document.body)).violations).toEqual([]);

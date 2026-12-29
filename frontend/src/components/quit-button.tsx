@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ButtonWithHint } from "@/components/ui/tooltip";
 import { sendChange, type Session } from "@/lib/api";
 import { useReloadSession, WHAT_IS_LOST, whatIsOpen } from "@/lib/session";
 
@@ -48,7 +48,8 @@ export function QuitButton({ onStopped }: QuitButtonProps) {
 
   return (
     <div className="flex flex-col items-end gap-2">
-      <Button
+      <ButtonWithHint
+        hint="Stops the program. It asks first if files are open."
         variant="outline"
         disabled={stopping}
         focusableWhenDisabled
@@ -57,7 +58,7 @@ export function QuitButton({ onStopped }: QuitButtonProps) {
         }}
       >
         Quit
-      </Button>
+      </ButtonWithHint>
       <p role="alert" className="text-right text-sm">
         {problem}
       </p>

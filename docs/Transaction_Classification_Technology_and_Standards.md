@@ -141,6 +141,7 @@ The values above were checked by calculation on 2026-12-16: text reaches at leas
 - Two menus (M5-06): "Steps" (Start, Review, Export) says what each step still needs, and "Setup" has the pages for what is saved. The counts come only from `GET /session`. After every change, the page asks for it again (`frontend/src/lib/query-client.ts`), because a changed setting can also concern open rows.
 - Two kinds of bars stay visible: the one of the page Review at the top, and the Save bar of long forms at the bottom. `frontend/src/lib/keep-visible.ts` keeps their space free, so that they never cover what has the keyboard focus (M5-06).
 - Files are only taken by the page Start. Everywhere else, `frontend/src/lib/file-drop.ts` keeps the browser from leaving the program to show a dropped file (M5-06).
+- Tooltips come from one component, `frontend/src/components/ui/tooltip.tsx`. They only add to what a button says; what the user needs before a click is on the page (M5-06).
 - After a change of page, the heading of the new page gets the focus, and the title of the tab names the page.
 - The page asks the program even if the computer has no internet connection, and it does not repeat a request by itself.
 
