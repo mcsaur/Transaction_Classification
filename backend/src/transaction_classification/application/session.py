@@ -327,7 +327,7 @@ class Session:
         """Start without files."""
         self._settings = settings
         self._reader = reader
-        self._writers = writers
+        self.writers = writers
         self.layouts = layouts
         self._files: dict[str, OpenFile] = {}
         self._history: OpenHistory | None = None
@@ -469,7 +469,7 @@ class Session:
                 self._settings.accounts(),
                 files,
                 wanted,
-                self._writers[wanted.target.format],
+                self.writers[wanted.target.format],
                 self._budget_export(),
             )
 
@@ -499,7 +499,7 @@ class Session:
                 accounts,
                 review.categories.values(),
                 wanted.target,
-                self._writers,
+                self.writers,
             )
             # The settings have no lock. Another request could have changed a name in between.
             self._check(revision)

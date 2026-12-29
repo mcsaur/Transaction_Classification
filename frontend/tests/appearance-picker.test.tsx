@@ -184,7 +184,7 @@ test("ignores an older answer that arrives after a change", async () => {
     expect(program.fetch).toHaveBeenCalled();
   });
   const old = Response.json(program.saved);
-  let arrive: () => void = () => undefined;
+  let arrive: (() => void) | null = null;
   program.onRead = () =>
     new Promise((resolve) => {
       arrive = () => {
@@ -193,7 +193,7 @@ test("ignores an older answer that arrives after a change", async () => {
     });
   window.dispatchEvent(new Event("visibilitychange")); // asks again
   await waitFor(() => {
-    expect(program.fetch).toHaveBeenCalledTimes(2);
+    expect(arrive).not.toBeNull(); // the other parts of the page ask too
   });
 
   await userEvent.click(button("Plum"));
@@ -201,7 +201,7 @@ test("ignores an older answer that arrives after a change", async () => {
     expect(program.saved.theme).toBe("plum");
   });
   await act(async () => {
-    arrive();
+    arrive?.();
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 

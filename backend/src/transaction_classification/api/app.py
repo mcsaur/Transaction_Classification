@@ -107,7 +107,7 @@ def create_api(
     api.include_router(session_routes(session))
     api.include_router(history_routes(session))
     api.include_router(review_routes(session))
-    api.include_router(targets_routes(all_targets))
+    api.include_router(targets_routes(all_targets, session))
     api.include_router(export_routes(session, all_targets))
 
     @api.post("/quit", status_code=204)

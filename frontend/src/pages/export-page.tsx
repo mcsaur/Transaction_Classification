@@ -297,7 +297,12 @@ function Result({
             Nothing stops the export. See below what would be written.
           </p>
         )}
-        <Stops check={check} session={session} nameOf={nameOf} />
+        <Stops
+          check={check}
+          target={target}
+          session={session}
+          nameOf={nameOf}
+        />
         <Undecided
           check={check}
           nameOf={nameOf}
@@ -317,9 +322,12 @@ function Result({
 /** Everything that stops the export, except for undecided rows. */
 function Stops({
   check,
+  target,
   session,
   nameOf,
-}: Pick<ResultProps, "check" | "session" | "nameOf">) {
+}: Pick<ResultProps, "check" | "target" | "session" | "nameOf">) {
+  const ignoresCapitals =
+    target.capabilities.account_names === "any_case_a_to_z";
   const stops = check.stopped_by;
   return (
     <>
@@ -381,14 +389,19 @@ function Stops({
         <Problem key={ids.join()}>
           <p>
             These accounts are different here, but your budget program would
-            take them for one and mix their entries. Rename one of them, here
-            and in your budget program:
+            take them for one and mix their entries.
+            {ignoresCapitals &&
+              ` This comes from the profile ${targetName(target)}. It says that capitals in the names of accounts make no difference for this program.`}
           </p>
           <ul className="list-disc pl-5 break-words">
             {ids.map((id) => (
               <li key={id}>{nameOf(id)}</li>
             ))}
           </ul>
+          <p>
+            Give one of them a clearly different name, here and in your budget
+            program.{ignoresCapitals && " Other capitals are not enough."}
+          </p>
         </Problem>
       ))}
       {check.accounts_not_writable.length > 0 && (

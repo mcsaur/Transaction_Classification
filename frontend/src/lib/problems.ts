@@ -26,7 +26,7 @@ export function explain(error: Error, what: string, changed: string): string {
 export function whyNotDone(
   error: unknown,
   what: string,
-  changed: "payee" | "category" = "payee",
+  changed: "payee" | "category" | "budget program" = "payee",
 ): string {
   switch (error instanceof ApiError && error.code) {
     case "NO_ANSWER":

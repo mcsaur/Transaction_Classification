@@ -6,7 +6,10 @@ from fastapi import APIRouter, Header, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from transaction_classification.api.revisions import revision_in, revision_out
+from transaction_classification.api.session import LayoutProblemAnswer
 from transaction_classification.application.own_targets import Target, Targets
+from transaction_classification.application.session import Session
+from transaction_classification.application.target_preview import preview_target
 from transaction_classification.application.targets import TargetProfile
 
 
@@ -48,7 +51,24 @@ class TargetChange(BaseModel):
         return self
 
 
-def targets_routes(targets: Targets) -> APIRouter:
+class TargetToTry(BaseModel):
+    """A target profile that may be incomplete. Its key and name can be left out."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    definition: dict[str, object]
+
+
+class TargetPreviewAnswer(BaseModel):
+    """What the draft makes of invented entries. Nothing was saved."""
+
+    # Why the draft is not usable yet. Then there is no text.
+    problems: list[LayoutProblemAnswer]
+    # The whole file.
+    text: str | None
+
+
+def targets_routes(targets: Targets, session: Session) -> APIRouter:
     """Return the addresses for the target profiles of one user."""
     routes = APIRouter()
 
@@ -60,6 +80,18 @@ def targets_routes(targets: Targets) -> APIRouter:
     @routes.post("/target-profiles", status_code=201)
     def add_target_profile(target: TargetToAdd, response: Response) -> TargetAnswer:
         return _saved(targets.add(target.definition), response)
+
+    @routes.post("/target-profiles/preview")
+    def preview_target_profile(target: TargetToTry) -> TargetPreviewAnswer:
+        """Show the file that a draft makes of invented entries. Saves nothing."""
+        found = preview_target(target.definition, session.writers)
+        return TargetPreviewAnswer(
+            problems=[
+                LayoutProblemAnswer(field=one.field, code=one.code, message=one.message)
+                for one in found.problems
+            ],
+            text=found.text,
+        )
 
     @routes.patch("/target-profiles/{key}")
     def change_target_profile(
