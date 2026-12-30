@@ -10,6 +10,7 @@ from transaction_classification.application.settings import (
     SavedTarget,
     Settings,
     TargetKeyTakenError,
+    TargetNameTakenBySwitchedOffError,
     TargetNameTakenError,
     TargetNotFoundError,
 )
@@ -94,7 +95,8 @@ class Targets:
     def add(self, profile: TargetProfile) -> Target:
         """Save a new profile.
 
-        Raise NotTestedError, TargetKeyTakenError or TargetNameTakenError.
+        Raise NotTestedError, TargetKeyTakenError, TargetNameTakenError or
+        TargetNameTakenBySwitchedOffError.
         """
         _check_not_tested(profile)
         with self._lock:
@@ -118,7 +120,8 @@ class Targets:
         """Save a new version, or switch the profile on or off.
 
         Raise BuiltInTargetError, FixedInTargetError, NotTestedError, TargetNotFoundError,
-        TargetNameTakenError, or OldRevisionError if revision is not the current one.
+        TargetNameTakenError, TargetNameTakenBySwitchedOffError, or OldRevisionError if revision
+        is not the current one.
         """
         with self._lock:
             if key in {one.key for one in self._shipped}:
@@ -140,10 +143,14 @@ class Targets:
             )
 
     def _check_name(self, profile: TargetProfile) -> None:
-        """Refuse the name of a shipped profile. The settings refuse one of the user's own."""
-        shipped = {(simple_text(one.program), one.format) for one in self._shipped}
-        if (simple_text(profile.program), profile.format) in shipped:
-            raise TargetNameTakenError
+        """Refuse a name that another profile of this format has, and say if that one is off."""
+        for one in self.all():
+            if (
+                one.key != profile.key
+                and one.format == profile.format
+                and simple_text(one.program) == simple_text(profile.program)
+            ):
+                raise TargetNameTakenError if one.is_active else TargetNameTakenBySwitchedOffError
 
 
 def _check_not_tested(profile: TargetProfile) -> None:

@@ -10780,6 +10780,24 @@
               "import_steps": [],
               "import_notes": []
             }
+          },
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
+          "steps_to_check": {
+            "type": "boolean",
+            "title": "Steps To Check",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -11778,6 +11796,7 @@
           "LAYOUT_KEY_TAKEN",
           "BUILT_IN_LAYOUT",
           "TARGET_NAME_TAKEN",
+          "TARGET_NAME_TAKEN_BY_SWITCHED_OFF",
           "TARGET_KEY_TAKEN",
           "BUILT_IN_TARGET",
           "LAYOUT_ALREADY_CHOSEN",

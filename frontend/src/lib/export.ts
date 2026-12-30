@@ -8,7 +8,9 @@ import {
 import { createContext, useContext } from "react";
 
 import {
+  addTarget,
   ApiError,
+  changeTarget,
   exportFile,
   getTargets,
   previewExport,
@@ -17,6 +19,7 @@ import {
   type ExportToCheck,
   type SavedTarget,
   type Target,
+  type TargetToSave,
 } from "@/lib/api";
 
 const savedTargets = queryOptions({
@@ -48,6 +51,32 @@ export function useSwitchTarget() {
   return useMutation({
     mutationFn: ({ target, on }: { target: SavedTarget; on: boolean }) =>
       switchTarget(target, on),
+    // Also after a failure: another tab may have changed it.
+    onSettled: () => client.invalidateQueries(savedTargets),
+  });
+}
+
+/** Saves a new profile, or the next version of an own one, based on the revision given. */
+export function useSaveTarget() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      definition,
+      revision,
+    }: {
+      definition: TargetToSave;
+      revision: number | null;
+    }) =>
+      revision === null
+        ? addTarget(definition)
+        : changeTarget(definition, revision),
+    // At once, because the next page shows it.
+    onSuccess: (saved) => {
+      client.setQueryData(
+        savedTargets.queryKey,
+        (all) => all && [...all.filter((one) => one.key !== saved.key), saved],
+      );
+    },
     // Also after a failure: another tab may have changed it.
     onSettled: () => client.invalidateQueries(savedTargets),
   });

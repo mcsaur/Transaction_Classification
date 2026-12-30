@@ -771,6 +771,50 @@ describe("saving the file", () => {
     expect(screen.getByRole("region", { name })).toBeVisible();
   });
 
+  test.each([
+    [
+      "Simple Budget",
+      "This profile was copied from Simple Budget (QIF), and its import steps haven't been checked yet.",
+    ],
+    [null, "The import steps of this profile haven't been checked yet."],
+  ])(
+    "says above the steps that they are not checked yet (copied from %s)",
+    async (copied_from, text) => {
+      const own = (steps_to_check: boolean) => {
+        program.targets = program.targets.map((one) => ({
+          ...one,
+          is_builtin: false,
+          copied_from,
+          steps_to_check,
+        }));
+      };
+      own(true);
+      await open();
+      // It does not keep the user from saving.
+      await userEvent.click(button());
+      const link = await screen.findByRole("link", { name: /^Check them/ });
+      expect(link.closest("p")).toHaveTextContent(text);
+      expect(link).toHaveAttribute(
+        "href",
+        "#/settings/budget-programs/full-qif/change",
+      );
+      // This page would forget the saved file.
+      expect(link).toHaveAttribute("target", "_blank");
+
+      // The user says in the other tab that they are right, and comes back.
+      own(false);
+      act(() => {
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+      await waitFor(() => {
+        expect(screen.queryByText(/haven't been checked/)).toBeNull();
+      });
+      expect(
+        screen.getByRole("region", { name: /^Import into/ }),
+      ).toBeVisible();
+    },
+  );
+
   test("shows no steps if the profile has none", async () => {
     await open();
     await userEvent.selectOptions(

@@ -26,6 +26,8 @@ const PAGES = [...STEPS, ...SETUP];
  */
 export function useCurrentPage(): PageName {
   const address = useSyncExternalStore(subscribe, shownAddress);
+  // The pages of one budget program belong to the settings.
+  if (targetIn(address)) return "Settings";
   return PAGES.find((page) => page.address === address)?.name ?? "Start";
 }
 
@@ -61,6 +63,31 @@ export function useLayoutFileId(): string | null {
   if (!found?.[1]) return null;
   try {
     return decodeURIComponent(found[1]);
+  } catch {
+    return null; // not written by the page
+  }
+}
+
+const TARGET_PAGE = /^#\/settings\/budget-programs\/([^/]+)\/(copy|change)$/;
+
+/** The address of the form that copies or changes a budget program. */
+export function targetAddress(key: string, action: "copy" | "change"): string {
+  return `#/settings/budget-programs/${encodeURIComponent(key)}/${action}`;
+}
+
+/** Returns the budget program that the page copies or changes, or null on any other page. */
+export function useTargetPage() {
+  return targetIn(useSyncExternalStore(subscribe, shownAddress));
+}
+
+function targetIn(address: string) {
+  const found = TARGET_PAGE.exec(address);
+  if (!found?.[1]) return null;
+  try {
+    return {
+      key: decodeURIComponent(found[1]),
+      isCopy: found[2] === "copy",
+    };
   } catch {
     return null; // not written by the page
   }

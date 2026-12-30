@@ -21,6 +21,7 @@ from transaction_classification.application.own_targets import (
 from transaction_classification.application.settings import (
     OldRevisionError,
     TargetKeyTakenError,
+    TargetNameTakenBySwitchedOffError,
     TargetNameTakenError,
     TargetNotFoundError,
 )
@@ -214,6 +215,21 @@ def test_a_new_version_cannot_take_another_name(targets: Targets) -> None:
     assert targets.change("other", 1, profile=own(key="other", program="OTHER")).program == "OTHER"
 
 
+def test_a_name_taken_by_a_switched_off_profile_is_told_apart(targets: Targets) -> None:
+    """The user does not find that name among the programs of the page Export."""
+    targets.add(own())
+    targets.add(own(key="other", program="Other"))
+    targets.change("example-budget", 1, is_active=False)
+
+    with pytest.raises(TargetNameTakenBySwitchedOffError):
+        targets.add(own(key="another", program="EXAMPLE  budget"))
+    with pytest.raises(TargetNameTakenBySwitchedOffError):
+        targets.change("other", 1, profile=own(key="other"))
+    # The other format has names of its own, and a profile never stands in its own way.
+    targets.add(TargetProfile.model_validate(QIF))
+    assert targets.change("example-budget", 2, profile=own()).version == 2
+
+
 def test_what_is_fixed_cannot_be_changed(targets: Targets) -> None:
     targets.add(own())
 
@@ -257,6 +273,48 @@ def test_a_saved_profile_that_cannot_be_used_is_only_listed(local_settings: User
     for one in targets.all()[-4:]:
         with pytest.raises(TargetNotFoundError):
             targets.to_use(one.key)
+
+
+# --- Where a copy comes from, and whether its steps are still to be checked
+
+NOTES: dict[str, Any] = {"copied_from": "Example Original", "steps_to_check": True}
+
+
+def test_both_notes_are_optional_and_are_saved(
+    targets: Targets, local_settings: UserSettings
+) -> None:
+    local_settings.add_target("older", "Older", "csv", json.dumps({**OWN, "key": "older"}))
+
+    older = targets.to_use("older").profile
+    targets.add(own(**NOTES))
+    copy = targets.to_use("example-budget").profile
+
+    assert (older.copied_from, older.steps_to_check) == (None, False)
+    assert (copy.copied_from, copy.steps_to_check) == ("Example Original", True)
+
+
+@pytest.mark.parametrize("wrong", [{"copied_from": "A\u200bB"}, {"steps_to_check": "yes"}])
+def test_wrong_notes_are_refused(wrong: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="1 validation error"):
+        own(**wrong)
+
+
+@pytest.mark.parametrize("shipped", SHIPPED, ids=lambda one: one.key)
+def test_a_shipped_profile_has_neither_note(shipped: TargetProfile) -> None:
+    assert not {"copied_from", "steps_to_check"} & shipped.model_fields_set
+
+
+def test_the_notes_change_neither_the_file_nor_what_was_saved(
+    page: TestClient, ready: dict[str, Any]
+) -> None:
+    before = save(page, ready)
+    rows = page.get(SESSION).json()
+
+    switch(page, {"definition": {**OWN, **NOTES}})
+
+    after = page.get(SESSION).json()
+    assert after == rows
+    assert save(page, preview(page, OWN["key"])).content == before.content
 
 
 # --- The addresses
@@ -458,3 +516,13 @@ def test_a_shipped_profile_has_no_revision(page: TestClient, ready: dict[str, An
     assert save(page, checked, target_profile="mmex-qif").status_code == 200
     # The check of another profile is not enough.
     assert save(page, ready, target_profile="mmex-qif").status_code == 412
+
+
+def test_the_page_learns_that_the_name_belongs_to_a_switched_off_profile(page: TestClient) -> None:
+    page.post(PATH, json={"definition": OWN})
+    switch(page, {"is_active": False})
+
+    answer = page.post(PATH, json={"definition": {**OWN, "key": "other"}})
+
+    assert (answer.status_code, answer.json()["code"]) == (409, "TARGET_NAME_TAKEN_BY_SWITCHED_OFF")
+    assert "Example" not in answer.text

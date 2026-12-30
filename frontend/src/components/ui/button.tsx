@@ -42,10 +42,13 @@ export function LinkButton({
   href,
   variant,
   size,
+  label,
   onClick,
   children,
 }: {
   href: string;
+  /** What screen readers say, if the text alone is not clear. */
+  label?: string;
   /** Prepares the other page. */
   onClick?: () => void;
   children: React.ReactNode;
@@ -53,6 +56,7 @@ export function LinkButton({
   return (
     <a
       href={href}
+      aria-label={label}
       onClick={onClick}
       className={cn(buttonVariants({ variant, size }), "self-start")}
     >

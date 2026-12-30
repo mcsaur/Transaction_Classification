@@ -1,7 +1,8 @@
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import type { SavedTarget } from "@/lib/api";
+import { targetAddress } from "@/lib/navigation";
 import { targetName, useSavedTargets, useSwitchTarget } from "@/lib/export";
 import { usePreferences } from "@/lib/preferences";
 import { whyNotDone } from "@/lib/problems";
@@ -42,7 +43,8 @@ export function TargetList() {
         <a href="#/export" className="font-medium underline">
           Export
         </a>
-        .
+        . If yours is not here, copy the one that is most like it and change the
+        copy.
       </p>
       <p role="status" className="text-sm empty:hidden">
         {message}
@@ -60,26 +62,43 @@ export function TargetList() {
         {targets.map((target) => (
           <li
             key={target.key}
-            className="flex items-start justify-between gap-4 rounded-lg border bg-card p-4"
+            className="flex flex-wrap items-start justify-between gap-4 rounded-lg border bg-card p-4"
           >
             <Details
               target={target}
               isPreferred={preferences?.preferred_target === target.key}
             />
-            {!target.is_builtin && (
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label={`Switch ${target.is_active ? "off" : "on"} ${targetName(target)}`}
-                disabled={change.isPending}
-                focusableWhenDisabled
-                onClick={() => {
-                  switchTo(target, !target.is_active);
-                }}
-              >
-                Switch {target.is_active ? "off" : "on"}
-              </Button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {target.definition &&
+                (["copy", "change"] as const).map(
+                  (action) =>
+                    !(target.is_builtin && action === "change") && (
+                      <LinkButton
+                        key={action}
+                        variant="outline"
+                        size="sm"
+                        href={targetAddress(target.key, action)}
+                        label={`${action === "copy" ? "Copy" : "Change"} ${targetName(target)}`}
+                      >
+                        {action === "copy" ? "Copy" : "Change"}
+                      </LinkButton>
+                    ),
+                )}
+              {!target.is_builtin && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Switch ${target.is_active ? "off" : "on"} ${targetName(target)}`}
+                  disabled={change.isPending}
+                  focusableWhenDisabled
+                  onClick={() => {
+                    switchTo(target, !target.is_active);
+                  }}
+                >
+                  Switch {target.is_active ? "off" : "on"}
+                </Button>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -115,6 +134,11 @@ function Details({
           .join(" · ")}
       </p>
       {notes.length > 0 && <p className="text-sm">{notes.join(" · ")}</p>}
+      {definition?.steps_to_check && (
+        <p className="text-sm">
+          Its import steps are not checked yet. Change it to see them.
+        </p>
+      )}
       {isPreferred && !is_active && (
         <p className="text-sm">
           The page Export does not start with it until you switch it on again.
