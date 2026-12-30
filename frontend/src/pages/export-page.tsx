@@ -156,6 +156,13 @@ function Choices({
         saved={preferred}
         change={prefer}
       />
+      <p className="text-sm">
+        Is yours not in the list?{" "}
+        <a href="#/settings" className="font-medium underline">
+          Copy one and change it
+        </a>{" "}
+        on the page Settings.
+      </p>
       {open.length > 0 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">Accounts</legend>

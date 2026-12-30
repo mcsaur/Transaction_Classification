@@ -81,6 +81,10 @@ def test_the_page_gets_the_preview_and_nothing_is_saved(page: TestClient) -> Non
     assert page.get("/api/v1/target-profiles").json() == before
 
 
+def test_the_notes_of_a_copy_do_not_change_the_preview() -> None:
+    assert text_of({**QIF, "copied_from": "Example", "steps_to_check": True}) == text_of(QIF)
+
+
 def test_a_draft_that_does_not_fit_together_says_why(page: TestClient) -> None:
     wrong = changed(SECOND, options={"date_format": "PRIVATE"})
     no_payee = [one for one in SECOND["options"]["columns"] if one["content"] != "payee"]

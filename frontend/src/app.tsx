@@ -11,6 +11,7 @@ import {
   useBudgetPage,
   useCurrentPage,
   useLayoutFileId,
+  useTargetPage,
   type BudgetPageName,
   type PageName,
 } from "@/lib/navigation";
@@ -30,6 +31,7 @@ import { PayeesPage } from "@/pages/payees-page";
 import { ReviewPage } from "@/pages/review-page";
 import { SettingsPage } from "@/pages/settings-page";
 import { StartPage } from "@/pages/start-page";
+import { TargetPage } from "@/pages/target-page";
 
 const CONTENT: Record<PageName, () => React.ReactNode> = {
   Start: StartPage,
@@ -71,8 +73,12 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
   const page = useCurrentPage();
   const layoutOf = useLayoutFileId();
   const budgetPage = useBudgetPage();
-  const title =
-    layoutOf === null ? (budgetPage ?? page) : "Describe a bank layout";
+  const target = useTargetPage();
+  const title = target
+    ? `${target.isCopy ? "Copy" : "Change"} a budget program`
+    : layoutOf === null
+      ? (budgetPage ?? page)
+      : "Describe a bank layout";
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(title);
   const [keeper] = useState(createPlaceKeeper);
@@ -109,7 +115,9 @@ function OpenPage({ onStopped }: { onStopped: () => void }) {
         </h1>
         <PlaceKeeperContext value={keeper}>
           <ExportKeeperContext value={exportKeeper}>
-            {layoutOf === null ? (
+            {target ? (
+              <TargetPage target={target} />
+            ) : layoutOf === null ? (
               <Content />
             ) : (
               <MappingPage fileId={layoutOf} />

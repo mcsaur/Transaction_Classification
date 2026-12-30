@@ -14,6 +14,7 @@ export function SaveBar({
   message,
   problem,
   status,
+  children,
 }: {
   /** What the button says. Null: there is nothing to save, so there is no button. */
   label: string | null;
@@ -23,6 +24,8 @@ export function SaveBar({
   problem: string;
   /** To move the focus to the message. */
   status?: RefObject<HTMLParagraphElement | null>;
+  /** What else can be done about the problem. */
+  children?: React.ReactNode;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   useSpaceForBar(bar, "bottom", "form");
@@ -55,6 +58,7 @@ export function SaveBar({
       <p role="alert" className="text-sm font-medium text-error empty:-mt-2">
         {problem}
       </p>
+      {children}
     </div>
   );
 }

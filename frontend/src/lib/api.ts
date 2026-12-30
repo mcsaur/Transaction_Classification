@@ -66,11 +66,22 @@ export type ReviewRow = components["schemas"]["RowAnswer"];
 /** A budget program, as far as the page needs its profile. */
 export type Target = Pick<
   components["schemas"]["TargetProfile"],
-  "key" | "program" | "format" | "tested_versions" | "capabilities" | "hints"
+  | "key"
+  | "program"
+  | "format"
+  | "tested_versions"
+  | "capabilities"
+  | "hints"
+  | "copied_from"
+  | "steps_to_check"
 > &
   Pick<components["schemas"]["TargetAnswer"], "is_builtin">;
 /** A target profile as the list shows it. Also one that is off or cannot be used. */
 export type SavedTarget = components["schemas"]["TargetAnswer"];
+/** The profile itself, as it is saved. */
+export type TargetDefinition = components["schemas"]["TargetProfile"];
+export type TargetToSave = TargetDefinition;
+export type TargetPreview = components["schemas"]["TargetPreviewAnswer"];
 /** Whatever is left out has its usual value. */
 export type ExportToCheck = Partial<components["schemas"]["ExportToCheck"]> &
   Pick<components["schemas"]["ExportToCheck"], "target_profile">;
@@ -400,6 +411,38 @@ export async function switchTarget(
     asPatch({ is_active }, revision ?? 0),
   );
   return (await answer.json()) as SavedTarget;
+}
+
+/** Saves a new profile. */
+export async function addTarget(
+  definition: TargetToSave,
+): Promise<SavedTarget> {
+  const answer = await ask("/target-profiles", asPost({ definition }));
+  return (await answer.json()) as SavedTarget;
+}
+
+/** Saves a new version of a profile. The revision says which state it is based on. */
+export async function changeTarget(
+  definition: TargetToSave,
+  revision: number,
+): Promise<SavedTarget> {
+  const answer = await ask(
+    `/target-profiles/${encodeURIComponent(definition.key)}`,
+    asPatch({ definition }, revision),
+  );
+  return (await answer.json()) as SavedTarget;
+}
+
+/** Shows what a draft makes of invented entries. Saves nothing. */
+export async function previewTarget(
+  definition: object,
+  signal: AbortSignal,
+): Promise<TargetPreview> {
+  const answer = await ask("/target-profiles/preview", {
+    ...asPost({ definition }),
+    signal,
+  });
+  return (await answer.json()) as TargetPreview;
 }
 
 /** Says what an export would write, and what stops it. Changes nothing. */

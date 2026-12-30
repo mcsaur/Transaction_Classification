@@ -176,6 +176,10 @@ class TargetNameTakenError(Exception):
     """Another target profile of this format has this name already. Nothing was saved."""
 
 
+class TargetNameTakenBySwitchedOffError(Exception):
+    """A target profile that is switched off has this name already. Nothing was saved."""
+
+
 class TargetKeyTakenError(Exception):
     """Another target profile has this key already. Nothing was saved."""
 

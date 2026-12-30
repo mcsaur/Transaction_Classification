@@ -44,7 +44,8 @@ import type {
   RowsToFind,
   Session,
   StarterCategory,
-  Target,
+  TargetDefinition,
+  TargetPreview,
   TextToTry,
   TransferToSettle,
   Trial,
@@ -166,7 +167,7 @@ export class FakeProgram {
     wrong_payees: [],
     wrong_payees_not_shown: 0,
   };
-  targets: Target[] = exampleTargets();
+  targets: ExampleTarget[] = exampleTargets();
   /** The keys of those that are switched off. */
   targetsOff: string[] = [];
   /** The keys of those that break a newer rule. */
@@ -176,6 +177,20 @@ export class FakeProgram {
   /** Every switch of a profile that the page sent, in this order. */
   targetChanges: { key: string; change: unknown; revision: string | null }[] =
     [];
+  /** Every profile that the page saved, in this order. */
+  savedDefinitions: {
+    definition: TargetDefinition;
+    revision: string | null;
+  }[] = [];
+  /** Refuses the next profile with this code. */
+  refuseTarget: [number, string] | null = null;
+  /** What the preview of a draft shows. */
+  onTargetPreview: (draft: TargetDefinition) => TargetPreview = () => ({
+    problems: [],
+    text: "first line\r\nsecond line\r\n",
+  });
+  /** Every draft that the page tried, in this order. */
+  targetDrafts: TargetDefinition[] = [];
   /** What an export would write. It can depend on what the page asks for. */
   onExport: (
     wanted: ExportToCheck,
@@ -358,6 +373,18 @@ export class FakeProgram {
         return this.findRows(init);
       case "GET /api/v1/target-profiles":
         return Response.json(this.savedTargets());
+      case "POST /api/v1/target-profiles":
+        return this.saveTarget(init);
+      case "POST /api/v1/target-profiles/preview": {
+        const { definition } = JSON.parse(init?.body as string) as {
+          definition: TargetDefinition;
+        };
+        this.targetDrafts.push(definition);
+        return (
+          this.refused(new Headers(init?.headers)) ??
+          Response.json(this.onTargetPreview(definition))
+        );
+      }
       case "POST /api/v1/session/export-preview": {
         const wanted = JSON.parse(init?.body as string) as ExportToCheck;
         this.exports.push(wanted);
@@ -469,11 +496,41 @@ export class FakeProgram {
     }));
   }
 
+  /** Saves a new profile, or a new version if there is a revision. */
+  private saveTarget(init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    const { definition } = JSON.parse(init?.body as string) as {
+      definition: TargetDefinition;
+    };
+    const revision = headers.get("If-Match");
+    this.savedDefinitions.push({ definition, revision });
+    if (this.refuseTarget) {
+      const [status, code] = this.refuseTarget;
+      this.refuseTarget = null;
+      return refuse(status, code);
+    }
+    if (revision !== null) {
+      if (revision !== `"${String(this.targetRevision)}"`)
+        return refuse(412, "OLD_REVISION");
+      this.targetRevision += 1;
+    }
+    const saved = { ...definition, is_builtin: false };
+    this.targets = this.targets.some((one) => one.key === definition.key)
+      ? this.targets.map((one) => (one.key === definition.key ? saved : one))
+      : [...this.targets, saved];
+    return Response.json(
+      this.savedTargets().find((one) => one.key === definition.key),
+    );
+  }
+
   private switchTarget(key: string, init?: RequestInit): Response {
     const headers = new Headers(init?.headers);
     const refused = this.refused(headers);
     if (refused) return refused;
     const change = JSON.parse(init?.body as string) as { is_active: boolean };
+    if ("definition" in change) return this.saveTarget(init);
     const revision = headers.get("If-Match");
     this.targetChanges.push({ key, change, revision });
     if (revision !== `"${String(this.targetRevision)}"`)
@@ -1436,8 +1493,10 @@ export function categoryName(
   };
 }
 
+export type ExampleTarget = TargetDefinition & { is_builtin: boolean };
+
 /** A program that keeps everything, and one that keeps nothing. */
-export function exampleTargets(): Target[] {
+export function exampleTargets(): ExampleTarget[] {
   return [
     {
       is_builtin: true,
@@ -1445,6 +1504,24 @@ export function exampleTargets(): Target[] {
       program: "Simple Budget",
       format: "csv",
       tested_versions: [],
+      schema_version: 1,
+      copied_from: null,
+      steps_to_check: false,
+      options: {
+        date_format: "YYYY-MM-DD",
+        accounts_per_file: "one",
+        money_out: "negative",
+        decimal_character: ".",
+        category_style: null,
+        note: null,
+        account_currency: null,
+        delimiter: ",",
+        columns: [
+          { name: "Date", content: "date" },
+          { name: "Payee", content: "payee" },
+          { name: "Amount", content: "amount" },
+        ],
+      },
       capabilities: {
         categories: false,
         linked_transfers: "none",
@@ -1464,6 +1541,20 @@ export function exampleTargets(): Target[] {
       program: "Full Budget",
       format: "qif",
       tested_versions: ["1.0"],
+      schema_version: 1,
+      copied_from: null,
+      steps_to_check: false,
+      options: {
+        date_format: "YYYY-MM-DD",
+        accounts_per_file: "many",
+        money_out: "negative",
+        decimal_character: ".",
+        category_style: { separator: ":", replace: { "/": "-" } },
+        note: "original_text",
+        account_currency: "in_description",
+        delimiter: null,
+        columns: null,
+      },
       capabilities: {
         categories: true,
         linked_transfers: "same_currency",

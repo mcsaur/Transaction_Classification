@@ -92,6 +92,7 @@ from transaction_classification.application.settings import (
     OldRevisionError,
     ReferenceKeyTakenError,
     TargetKeyTakenError,
+    TargetNameTakenBySwitchedOffError,
     TargetNameTakenError,
     TargetNotFoundError,
 )
@@ -147,6 +148,7 @@ class Code(StrEnum):
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
     BUILT_IN_LAYOUT = "BUILT_IN_LAYOUT"
     TARGET_NAME_TAKEN = "TARGET_NAME_TAKEN"
+    TARGET_NAME_TAKEN_BY_SWITCHED_OFF = "TARGET_NAME_TAKEN_BY_SWITCHED_OFF"
     TARGET_KEY_TAKEN = "TARGET_KEY_TAKEN"
     BUILT_IN_TARGET = "BUILT_IN_TARGET"
     LAYOUT_ALREADY_CHOSEN = "LAYOUT_ALREADY_CHOSEN"
@@ -344,6 +346,11 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
         409,
         Code.TARGET_NAME_TAKEN,
         "Another budget program with this format has this name already.",
+    ),
+    TargetNameTakenBySwitchedOffError: (
+        409,
+        Code.TARGET_NAME_TAKEN_BY_SWITCHED_OFF,
+        "Another budget program with this format has this name already. It is switched off.",
     ),
     TargetKeyTakenError: (
         409,

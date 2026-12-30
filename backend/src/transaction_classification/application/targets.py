@@ -169,15 +169,18 @@ class Capabilities(Strict):
     account_names: AccountNames = AccountNames.EXACT
 
 
+# Without unseen characters, so that two names that look the same are the same.
+ProgramName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+    AfterValidator(_only_visible),
+]
+
+
 class TargetProfile(PackFile):
     """What one budget program expects of a file, and what it does with it."""
 
-    # Without unseen characters, so that two names that look the same are the same.
-    program: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
-        AfterValidator(_only_visible),
-    ]
+    program: ProgramName
     # Only versions with a recorded import. Empty: not tested yet.
     tested_versions: Annotated[
         tuple[
@@ -195,6 +198,11 @@ class TargetProfile(PackFile):
     options: TargetOptions
     capabilities: Capabilities
     hints: Hints = Hints()
+    # Only for the user's own profiles, and only shown. They never change a file.
+    # The name of the profile that this one was copied from. The user may have chosen it.
+    copied_from: ProgramName | None = None
+    # The import steps may still describe the original, or how the file was before a change.
+    steps_to_check: Annotated[bool, Field(strict=True)] = False
 
     @model_validator(mode="after")
     def _fits_together(self) -> Self:

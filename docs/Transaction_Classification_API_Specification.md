@@ -73,7 +73,7 @@ Codes so far. An existing code never changes its meaning.
 | `ROW_NOT_COMPLETE`, `ROW_CANNOT_BE_DECIDED`, `TRANSFER_NOT_SETTLED`, `NOT_A_TRANSFER`, `CATEGORY_DOES_NOT_SUIT`, `NOTHING_TO_UNDO`, `CONFIRMED_ROWS_USE_IT`, `CHOICE_EXISTS`, `ROWS_NOT_ALIKE`, `PAYEE_KIND_MISSING`, `PAYEE_NOT_RECOGNIZED` | 409 |
 | `EXPORT_STOPPED` | 409 |
 | `FILES_ARE_OPEN`, `HISTORY_ALREADY_OPEN`, `HISTORY_WITHOUT_LAYOUT` | 409 |
-| `TARGET_NAME_TAKEN`, `TARGET_KEY_TAKEN`, `BUILT_IN_TARGET` | 409 |
+| `TARGET_NAME_TAKEN`, `TARGET_NAME_TAKEN_BY_SWITCHED_OFF`, `TARGET_KEY_TAKEN`, `BUILT_IN_TARGET` | 409 |
 | `LAYOUT_NAME_TAKEN`, `LAYOUT_KEY_TAKEN`, `BUILT_IN_LAYOUT`, `LAYOUT_ALREADY_CHOSEN`, `LAYOUT_DOES_NOT_FIT` | 409 |
 | `OLD_REVISION` | 412 |
 | `FILE_TOO_LARGE`, `TOO_MANY_ROWS` | 413 |
@@ -323,7 +323,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | `/accounts/{id}/try-bank` | POST | Says what another bank name means for the texts of the old bank. Saves nothing (§4.1) |
 | `/import-profiles`, `/import-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_LAYOUT`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key never changes. `LAYOUT_NAME_TAKEN` and `LAYOUT_KEY_TAKEN` also count layouts that come with the program, and those of the other kind |
 | `/history-layouts`, `/history-layouts/{key}` | GET, POST, PATCH | The same for exports of budget programs (Import Profiles §7.1) |
-| `/target-profiles`, `/target-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_TARGET`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key and the format never change. `definition` is empty in the answer if a saved one breaks a newer rule. An own profile with `tested_versions` is refused (Export Design §2.3) |
+| `/target-profiles`, `/target-profiles/{key}` | GET, POST, PATCH | Those that come with the program first; they have no revision and cannot be changed (`BUILT_IN_TARGET`). `POST` saves `definition`. `PATCH` saves a new `definition` as the next version, or `is_active`; the key and the format never change. `definition` is empty in the answer if a saved one breaks a newer rule. An own profile with `tested_versions` is refused. A name that a switched-off profile has is refused with `TARGET_NAME_TAKEN_BY_SWITCHED_OFF`. `copied_from` and `steps_to_check` are optional (Export Design §2.3) |
 | `/target-profiles/preview` | POST | Tries a draft, `definition`, which can be incomplete; its key and name can be left out. Answers with `text`, the whole file with invented entries, or with `problems` that say why the draft is not usable yet. Saves nothing |
 | `/categories`, `/categories/{id}` | GET, POST, PATCH, DELETE | Rules in §4.3. `POST /categories/{id}/merge` gives everything that uses the category another one, and deletes it |
 | `/starter-categories` | GET, POST | The list that comes with the program. `POST` saves it, only if there are no categories (`CATEGORIES_EXIST`) |

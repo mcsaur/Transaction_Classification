@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Third part of M5-05, second half: the page to copy and change budget programs. M5-05 is done.
+
+- New: every budget program in the settings can be copied, and your own can be changed: the columns with their names and order, the separator, dates, amounts, categories, and what the budget program does with the file. The preview next to it shows a file with invented entries.
+- New: a copy says which one it was copied from. The page reminds you to check the import steps, on every new copy and after a change of the file, until you save other steps or say that they are right. The page Export says it too, above the steps.
+- New: if a budget program was changed in another tab, you can replace that version or load it.
+- New: if a name belongs to a profile that is switched off, the message says so.
+- New in the API: a target profile can have `copied_from` and `steps_to_check`. Both are optional and never change a file. New code `TARGET_NAME_TAKEN_BY_SWITCHED_OFF`.
+
 Third part of M5-05, first half: the list of budget programs. The page to copy and change them follows.
 
 - New: the page Settings lists the budget programs. It says which ones come with the program, which are your own, preferred or switched off, and which versions were tested. Your own can be switched off and on.

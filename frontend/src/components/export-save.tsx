@@ -6,6 +6,7 @@ import {
   targetName,
   type useSaveExport,
 } from "@/lib/export";
+import { targetAddress } from "@/lib/navigation";
 import { count } from "@/lib/session";
 
 /** The button that saves the file, with what to do before the import. */
@@ -129,6 +130,27 @@ export function SavedFile({
   );
 }
 
+/** Says that the steps may not fit. It goes away once the user has said that they are right. */
+function StepsToCheck({ target }: { target: Target }) {
+  const { copied_from, format } = target;
+  return (
+    <p className="font-medium">
+      {copied_from
+        ? `This profile was copied from ${targetName({ program: copied_from, format })}, and its import steps haven't been checked yet. `
+        : "The import steps of this profile haven't been checked yet. "}
+      <a
+        href={targetAddress(target.key, "change")}
+        // This page would forget the saved file and these steps.
+        target="_blank"
+        rel="noreferrer"
+        className="underline"
+      >
+        Check them (opens a new tab)
+      </a>
+    </p>
+  );
+}
+
 /** What to do in the budget program. Not read out with the message, because it is long. */
 function ImportSteps({ target }: { target: Target }) {
   const { import_steps: steps, import_notes: notes } = target.hints;
@@ -143,6 +165,9 @@ function ImportSteps({ target }: { target: Target }) {
           These {steps.length > 0 ? "steps" : "notes"} come from the profile{" "}
           {target.program}.
         </p>
+      )}
+      {target.steps_to_check && steps.length > 0 && (
+        <StepsToCheck target={target} />
       )}
       {steps.length > 0 && (
         <ol className="flex list-decimal flex-col gap-2 pl-5 break-words">
