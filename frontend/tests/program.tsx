@@ -169,6 +169,13 @@ export class FakeProgram {
   targets: Target[] = exampleTargets();
   /** The keys of those that are switched off. */
   targetsOff: string[] = [];
+  /** The keys of those that break a newer rule. */
+  brokenTargets: string[] = [];
+  /** It grows with every change of an own one. */
+  targetRevision = 1;
+  /** Every switch of a profile that the page sent, in this order. */
+  targetChanges: { key: string; change: unknown; revision: string | null }[] =
+    [];
   /** What an export would write. It can depend on what the page asks for. */
   onExport: (
     wanted: ExportToCheck,
@@ -350,18 +357,7 @@ export class FakeProgram {
       case "POST /api/v1/session/rows":
         return this.findRows(init);
       case "GET /api/v1/target-profiles":
-        return Response.json(
-          this.targets.map(({ is_builtin, ...definition }) => ({
-            key: definition.key,
-            program: definition.program,
-            format: definition.format,
-            version: 1,
-            is_builtin,
-            is_active: !this.targetsOff.includes(definition.key),
-            revision: null,
-            definition,
-          })),
-        );
+        return Response.json(this.savedTargets());
       case "POST /api/v1/session/export-preview": {
         const wanted = JSON.parse(init?.body as string) as ExportToCheck;
         this.exports.push(wanted);
@@ -442,6 +438,8 @@ export class FakeProgram {
           return this.mergeCategory(path.split("/").at(-2), init);
         if (path.startsWith("/api/v1/categories/"))
           return this.changeCategory(path.split("/").at(-1), init);
+        if (request.startsWith("PATCH /api/v1/target-profiles/"))
+          return this.switchTarget(path.split("/").at(-1) ?? "", init);
         if (path.startsWith("/api/v1/payee-defaults/"))
           return path.endsWith("/bring-back")
             ? this.bringBackChoice(path.split("/").at(-2), init)
@@ -455,6 +453,36 @@ export class FakeProgram {
         throw new Error(`The page must not ask for ${request}`);
     }
   });
+
+  private savedTargets() {
+    return this.targets.map(({ is_builtin, ...definition }) => ({
+      key: definition.key,
+      program: definition.program,
+      format: definition.format,
+      version: 1,
+      is_builtin,
+      is_active: !this.targetsOff.includes(definition.key),
+      revision: is_builtin ? null : this.targetRevision,
+      definition: this.brokenTargets.includes(definition.key)
+        ? null
+        : definition,
+    }));
+  }
+
+  private switchTarget(key: string, init?: RequestInit): Response {
+    const headers = new Headers(init?.headers);
+    const refused = this.refused(headers);
+    if (refused) return refused;
+    const change = JSON.parse(init?.body as string) as { is_active: boolean };
+    const revision = headers.get("If-Match");
+    this.targetChanges.push({ key, change, revision });
+    if (revision !== `"${String(this.targetRevision)}"`)
+      return refuse(412, "OLD_REVISION");
+    this.targetRevision += 1;
+    this.targetsOff = this.targetsOff.filter((one) => one !== key);
+    if (!change.is_active) this.targetsOff.push(key);
+    return Response.json(this.savedTargets().find((one) => one.key === key));
+  }
 
   private fileAccount(): string | null {
     return this.session.files[0]?.account_id ?? null;

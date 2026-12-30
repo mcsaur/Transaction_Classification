@@ -3253,6 +3253,55 @@
         }
       }
     },
+    "/target-profiles/preview": {
+      "post": {
+        "summary": "Preview Target Profile",
+        "description": "Show the file that a draft makes of invented entries. Saves nothing.",
+        "operationId": "preview_target_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TargetToTry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetPreviewAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/target-profiles/{key}": {
       "patch": {
         "summary": "Change Target Profile",
@@ -10657,6 +10706,35 @@
         "title": "TargetOptions",
         "description": "How the file is written."
       },
+      "TargetPreviewAnswer": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/LayoutProblemAnswer"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "problems",
+          "text"
+        ],
+        "title": "TargetPreviewAnswer",
+        "description": "What the draft makes of invented entries. Nothing was saved."
+      },
       "TargetProfile": {
         "properties": {
           "schema_version": {
@@ -10731,6 +10809,22 @@
         ],
         "title": "TargetToAdd",
         "description": "A new target profile of the user. It cannot name tested versions."
+      },
+      "TargetToTry": {
+        "properties": {
+          "definition": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Definition"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "definition"
+        ],
+        "title": "TargetToTry",
+        "description": "A target profile that may be incomplete. Its key and name can be left out."
       },
       "TextCleanupEntry": {
         "properties": {

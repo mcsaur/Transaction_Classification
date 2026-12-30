@@ -424,8 +424,12 @@ describe("what stops the export", () => {
       same_accounts: [["id-1", "id-2"]],
     });
     const problem = screen.getByText(/would take them for one and mix/);
+    // Where the rule comes from, and what helps.
     expect(problem).toHaveTextContent(
-      "Rename one of them, here and in your budget program:",
+      "This comes from the profile Full Budget (QIF). It says that capitals in the names of accounts make no difference for this program.",
+    );
+    expect(problem.parentElement).toHaveTextContent(
+      "Give one of them a clearly different name, here and in your budget program. Other capitals are not enough.",
     );
     expect(
       screen
@@ -434,6 +438,20 @@ describe("what stops the export", () => {
     ).toHaveLength(2);
     expect(problem.parentElement).toHaveTextContent("Example main");
     expect(screen.queryByRole("button", { name: "Save the file" })).toBe(null);
+  });
+
+  test("accounts that become one although capitals count", async () => {
+    program.targets = program.targets.map((one) => ({
+      ...one,
+      capabilities: { ...one.capabilities, account_names: "exact" },
+    }));
+    await open({
+      stopped_by: ["same_account"],
+      same_accounts: [["id-1", "id-2"]],
+    });
+
+    expect(screen.getByText(/Give one of them/)).toBeVisible();
+    expect(screen.queryByText(/capitals/)).toBeNull();
   });
 
   test("accounts that a transfer cannot name", async () => {

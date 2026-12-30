@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -11,17 +12,44 @@ import {
   exportFile,
   getTargets,
   previewExport,
+  switchTarget,
   type ExportCheck,
   type ExportToCheck,
+  type SavedTarget,
   type Target,
 } from "@/lib/api";
 
-/** Returns the budget programs, those that keep the most first. */
+const savedTargets = queryOptions({
+  queryKey: ["targets"],
+  queryFn: getTargets,
+});
+
+/** Returns every target profile, also those that are off or cannot be used. */
+export function useSavedTargets() {
+  return useQuery(savedTargets);
+}
+
+/** Returns the budget programs that can be chosen, those that keep the most first. */
 export function useTargets() {
-  return useQuery({
-    queryKey: ["targets"],
-    queryFn: getTargets,
-    select: (all) => [...all].sort((one, other) => kept(other) - kept(one)),
+  return useQuery({ ...savedTargets, select: usable });
+}
+
+function usable(all: SavedTarget[]): Target[] {
+  return all
+    .flatMap(({ is_active, is_builtin, definition }) =>
+      is_active && definition ? [{ ...definition, is_builtin }] : [],
+    )
+    .sort((one, other) => kept(other) - kept(one));
+}
+
+/** Switches a profile on or off, based on the state in which the user saw it. */
+export function useSwitchTarget() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ target, on }: { target: SavedTarget; on: boolean }) =>
+      switchTarget(target, on),
+    // Also after a failure: another tab may have changed it.
+    onSettled: () => client.invalidateQueries(savedTargets),
   });
 }
 
@@ -35,7 +63,10 @@ function kept({ capabilities: can }: Target): number {
 }
 
 /** What the page calls a program and its format, for example "Example Budget (QIF)". */
-export function targetName({ program, format }: Target): string {
+export function targetName({
+  program,
+  format,
+}: Pick<SavedTarget, "program" | "format">): string {
   return `${program} (${format.toUpperCase()})`;
 }
 

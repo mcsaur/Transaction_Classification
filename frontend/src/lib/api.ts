@@ -69,6 +69,8 @@ export type Target = Pick<
   "key" | "program" | "format" | "tested_versions" | "capabilities" | "hints"
 > &
   Pick<components["schemas"]["TargetAnswer"], "is_builtin">;
+/** A target profile as the list shows it. Also one that is off or cannot be used. */
+export type SavedTarget = components["schemas"]["TargetAnswer"];
 /** Whatever is left out has its usual value. */
 export type ExportToCheck = Partial<components["schemas"]["ExportToCheck"]> &
   Pick<components["schemas"]["ExportToCheck"], "target_profile">;
@@ -113,6 +115,7 @@ type Address =
   | `/payees/${string}`
   | `/payee-defaults/${string}`
   | `/categories/${string}`
+  | `/target-profiles/${string}`
   | `/session/files/${string}`;
 
 /** Sends a request and returns the answer. Throws an ApiError if it did not work. */
@@ -381,16 +384,22 @@ export async function findRows(
   return (await answer.json()) as FoundRows;
 }
 
-/** Returns the budget programs that files can be written for, without those that are off. */
-export async function getTargets(): Promise<Target[]> {
-  const all = (await (
-    await ask("/target-profiles")
-  ).json()) as components["schemas"]["TargetAnswer"][];
-  return all.flatMap((one) =>
-    one.is_active && one.definition
-      ? [{ ...one.definition, is_builtin: one.is_builtin }]
-      : [],
+/** Returns every target profile, also those that are off. The shipped ones come first. */
+export async function getTargets(): Promise<SavedTarget[]> {
+  return (await (await ask("/target-profiles")).json()) as SavedTarget[];
+}
+
+/** Switches a profile of the user on or off. */
+export async function switchTarget(
+  { key, revision }: SavedTarget,
+  is_active: boolean,
+): Promise<SavedTarget> {
+  const answer = await ask(
+    `/target-profiles/${encodeURIComponent(key)}`,
+    // Only a shipped one has no revision, and the program refuses to change it.
+    asPatch({ is_active }, revision ?? 0),
   );
+  return (await answer.json()) as SavedTarget;
 }
 
 /** Says what an export would write, and what stops it. Changes nothing. */

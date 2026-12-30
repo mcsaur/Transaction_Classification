@@ -800,6 +800,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/target-profiles/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Target Profile
+         * @description Show the file that a draft makes of invented entries. Saves nothing.
+         */
+        post: operations["preview_target_profile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/target-profiles/{key}": {
         parameters: {
             query?: never;
@@ -3592,6 +3612,16 @@ export interface components {
             columns?: components["schemas"]["TargetColumn"][] | null;
         };
         /**
+         * TargetPreviewAnswer
+         * @description What the draft makes of invented entries. Nothing was saved.
+         */
+        TargetPreviewAnswer: {
+            /** Problems */
+            problems: components["schemas"]["LayoutProblemAnswer"][];
+            /** Text */
+            text: string | null;
+        };
+        /**
          * TargetProfile
          * @description What one budget program expects of a file, and what it does with it.
          */
@@ -3624,6 +3654,16 @@ export interface components {
          */
         TargetToAdd: {
             definition: components["schemas"]["TargetProfile"];
+        };
+        /**
+         * TargetToTry
+         * @description A target profile that may be incomplete. Its key and name can be left out.
+         */
+        TargetToTry: {
+            /** Definition */
+            definition: {
+                [key: string]: unknown;
+            };
         };
         /**
          * TextCleanupEntry
@@ -6621,6 +6661,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TargetAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_target_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TargetToTry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TargetPreviewAnswer"];
                 };
             };
             /** @description The program refused the request */

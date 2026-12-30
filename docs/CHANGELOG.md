@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Third part of M5-05, first half: the list of budget programs. The page to copy and change them follows.
+
+- New: the page Settings lists the budget programs. It says which ones come with the program, which are your own, preferred or switched off, and which versions were tested. Your own can be switched off and on.
+- Changed: if two accounts would become one because the budget program ignores capitals, the page Export says that this rule comes from the profile, and that a clearly different name helps.
+- New in the API: `POST /target-profiles/preview` shows the file that a draft makes of invented entries.
+
 Last part of M5-06: tooltips.
 
 - New: seven buttons say what they do when the mouse rests on them or the keyboard reaches them: Close, Add files, Quit, Leave out, Mark as unknown, Undo, and Save and next. Escape closes the text. Screen readers read it with the button.
