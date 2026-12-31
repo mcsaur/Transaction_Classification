@@ -51,6 +51,11 @@ export function useBudgetPage(): BudgetPageName | null {
   return BUDGET_PAGES.find((page) => page.address === address)?.name ?? null;
 }
 
+/** Opens another page of the program. */
+export function goTo(address: string) {
+  window.location.hash = address;
+}
+
 /** The address of the screen that describes the layout of an open file. */
 export function layoutAddress(fileId: string): string {
   return `#/files/${encodeURIComponent(fileId)}/layout`;

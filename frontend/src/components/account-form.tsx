@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { Checkbox } from "@/components/checkbox";
 import { Field } from "@/components/field";
@@ -49,6 +49,8 @@ export interface SavedAccount {
   moved?: { oldBank: string; newBank: string; texts: BankRename };
   /** The changeover date, if it is new and the account can have bank files. */
   newDate?: string;
+  /** A new account for which the user wants to choose a bank file. */
+  wantsFile?: Account;
 }
 
 interface FormProps {
@@ -62,8 +64,9 @@ export function NewAccountForm(props: FormProps) {
     <AccountForm
       {...props}
       title="New account"
-      onSave={async (values) => {
-        await add({
+      canChooseFile
+      onSave={async (values, wantsFile) => {
+        const account = await add({
           name: values.name,
           institution: values.institution,
           currency_code: values.currency_code as NewAccount["currency_code"],
@@ -71,7 +74,11 @@ export function NewAccountForm(props: FormProps) {
           changeover_date: values.changeover_date || null,
           is_imported: !values.only_in_budget,
         });
-        return { name: values.name, ...newDateIn(values, null) };
+        return {
+          name: values.name,
+          ...newDateIn(values, null),
+          ...(wantsFile && { wantsFile: account }),
+        };
       }}
     />
   );
@@ -159,13 +166,16 @@ interface Question {
 interface AccountFormProps extends FormProps {
   title: string;
   account?: Account;
+  /** Offers to choose a bank file right after saving. */
+  canChooseFile?: boolean;
   /** Returns null if the user changed their mind. Then the form stays as it is. */
-  onSave: (values: Values) => Promise<SavedAccount | null>;
+  onSave: (values: Values, wantsFile: boolean) => Promise<SavedAccount | null>;
 }
 
 function AccountForm({
   title,
   account,
+  canChooseFile = false,
   onSave,
   onSaved,
   onCancel,
@@ -173,11 +183,13 @@ function AccountForm({
   const titleId = useId();
   const form = useRef<HTMLFormElement>(null);
   const banksId = useId();
+  const fileHint = useId();
   const { data: accounts } = useAccounts();
   const banks = banksOf(
     (accounts ?? []).filter((other) => other.id !== account?.id),
   );
   const {
+    control,
     register,
     handleSubmit,
     getValues,
@@ -197,6 +209,8 @@ function AccountForm({
     },
   });
 
+  const isOnlyInBudget = useWatch({ control, name: "only_in_budget" });
+
   useEffect(() => {
     setFocus("name");
   }, [setFocus]);
@@ -210,10 +224,10 @@ function AccountForm({
     });
   }
 
-  async function save(values: Values) {
+  async function save(values: Values, wantsFile: boolean) {
     let saved;
     try {
-      saved = await onSave({ ...values, name: values.name.trim() });
+      saved = await onSave({ ...values, name: values.name.trim() }, wantsFile);
     } catch (error) {
       const code = error instanceof ApiError && error.code;
       if (code === "NAME_TAKEN") {
@@ -243,7 +257,7 @@ function AccountForm({
       aria-labelledby={titleId}
       className="flex flex-col gap-4 rounded-lg border bg-card p-6"
       onSubmit={(event) => {
-        void handleSubmit(save)(event);
+        void handleSubmit((values) => save(values, false))(event);
       }}
     >
       <h2 id={titleId} className="text-xl font-semibold">
@@ -369,10 +383,30 @@ function AccountForm({
       <p role="alert" className="text-sm">
         {errors.root?.message}
       </p>
+      {canChooseFile && !isOnlyInBudget && (
+        <p id={fileHint} className="text-sm text-muted-foreground">
+          If you have a file from your bank, you can choose it right away. The
+          program reads the column names from the file. You describe a new bank
+          only once.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
           Save
         </Button>
+        {canChooseFile && !isOnlyInBudget && (
+          <Button
+            variant="outline"
+            aria-describedby={fileHint}
+            disabled={isSubmitting}
+            focusableWhenDisabled
+            onClick={() => {
+              void handleSubmit((values) => save(values, true))();
+            }}
+          >
+            Save and choose a bank file
+          </Button>
+        )}
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
