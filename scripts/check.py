@@ -4,17 +4,21 @@ uv run scripts/check.py          run all checks
 uv run scripts/check.py --fix    correct the format and renew the contract first
 """
 
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
+# At most four at a time: more made a laptop so slow that tests gave up waiting. The tests of one
+# file stay together, because they share what they prepare.
+AT_ONCE = min(4, os.cpu_count() or 1)
 CHECKS = [
     ("backend", "uv run --locked ruff format --check . ../scripts"),
     ("backend", "uv run --locked ruff check . ../scripts"),
     ("backend", "uv run --locked mypy"),
-    ("backend", "uv run --locked pytest"),
+    ("backend", f"uv run --locked pytest -n {AT_ONCE} --dist loadfile"),
     ("frontend", "npm run contract:check"),
     ("frontend", "npm run contract:lint"),
     ("frontend", "npm run format:check"),

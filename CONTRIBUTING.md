@@ -34,7 +34,7 @@ The last line should end with "All checks passed".
 | Start the program; Ctrl+C stops it | `uv run --project backend transaction-classification` | Main folder |
 | Try the program with invented files and settings of its own; `--new` begins again | `uv run --project backend scripts/try_program.py` | Main folder |
 | See the page while working on it | `npm run dev` | `frontend` |
-| Run only the Python tests | `uv run pytest` | `backend` |
+| Run only the Python tests | `uv run pytest -n 4 --dist loadfile` (four at a time) or `uv run pytest` | `backend` |
 | Run only the page tests | `npm run test` | `frontend` |
 | Add a ready-made page component | `npx shadcn@latest add dialog` | `frontend` |
 
