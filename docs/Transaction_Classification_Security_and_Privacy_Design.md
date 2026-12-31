@@ -75,15 +75,20 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 
 ### 5.1 Looking up a store
 
-The button "Look up" (M4-05) is the only place where something from a bank row can reach the internet, and only through the user's browser (OD-33, owner decision, 2026-12-25).
+The button "Look up" (M4-05, done) is the only place where something from a bank row can reach the internet, and only through the user's browser (OD-33, owner decision, 2026-12-25).
 
 - **Nothing is looked up automatically.** The program itself sends nothing to the internet. The browser opens the search only when the user asks for it.
-- **The user sees the search words first,** in a field, and can change them. They start as the cleaned name. The program never adds the amount, date, account, bank or original text of the bank.
-- **No button** for people, for payees that are asked about each time, or for rows whose layout suggests a person.
-- **The search opens in a new tab without a referrer,** so the search engine does not learn where it came from, and its page cannot reach the program's page.
-- **The address of the search engine is in one place** in the code. Choosing another one can follow in P2.
+- **The user sees the search words first,** in a field, and can change them. They start as the cleaned name. The program never adds the amount, date, account, bank or original text of the bank. Numbers with four or more digits, such as a reference or the end of a card number, and anything that looks like an amount are left out at the start; the user can type them (owner, 2026-12-30).
+- **No button** for people, for payees that are asked about each time, or for rows whose layout suggests a person. Also none for cash and possible transfers, which are often people or own accounts, for a row that has a payee or the name of a saved one, and for several rows with different names (owner, 2026-12-30).
+- **The search opens in a new tab without a referrer,** so the search engine does not learn where it came from, and its page cannot reach the program's page. It is a button and not a link, because a browser may contact the server of a link before a click.
+- **The address of the search engine is in one place** in the code. It is DuckDuckGo, which says that it does not track searches (owner, 2026-12-30). Choosing another one can follow in P2.
 
-The search engine still learns the search words and the internet address of the user, and the browser can keep the search in its history.
+The search engine still learns the search words and the internet address of the user, and the browser can keep the search in its history. The page says this about the words and the history before the search.
+
+**Two known limits.** In both cases the user sees the words before anything is sent:
+
+- If a layout does not recognize a payment to a person, the button is there too.
+- If a layout cleans nothing from a text, the cleaned name is the text of the bank, without the numbers above.
 
 ## 6. Threats
 

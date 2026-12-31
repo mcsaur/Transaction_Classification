@@ -9,6 +9,7 @@ import {
 import { ChangedRows } from "@/components/changed-rows";
 import { Field } from "@/components/field";
 import { Form } from "@/components/form";
+import { LookUp } from "@/components/look-up";
 import { NewCategory, NO_CATEGORIES } from "@/components/new-category";
 import { OtherSideField } from "@/components/other-side-field";
 import { PurposeFields } from "@/components/purpose-fields";
@@ -566,6 +567,13 @@ export function CorrectForm({
           )}
         </div>
       )}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        <LookUp
+          rows={rows}
+          payees={payees}
+          name={rows[0]?.cleaned_text ?? ""}
+        />
+      </div>
       {answers.length > 0 && (
         <PurposeFields
           answers={answers}
