@@ -8,6 +8,7 @@ import {
 
 import type { ReactNode } from "react";
 
+import { LookUp } from "@/components/look-up";
 import { TransferSide } from "@/components/transfer-side";
 import { Button } from "@/components/ui/button";
 import type { Account, Payee, ReviewRow, TransferToSettle } from "@/lib/api";
@@ -132,7 +133,7 @@ export function ReviewEntry({
         )}
         {children}
         {(actions.length > 0 || buttons) && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 empty:hidden">
             {actions.map((action) => (
               <Button
                 key={action}
@@ -215,19 +216,22 @@ export function ReviewRowItem({
         </p>
       }
       buttons={
-        isOffered && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-auto min-h-9 max-w-full py-1 text-left break-words whitespace-normal"
-            aria-label={`${offer}: ${row.original_text}`}
-            disabled={entry.isBusy}
-            focusableWhenDisabled
-            onClick={onAddPayee}
-          >
-            {offer}
-          </Button>
-        )
+        <>
+          {isOffered && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-auto min-h-9 max-w-full py-1 text-left break-words whitespace-normal"
+              aria-label={`${offer}: ${row.original_text}`}
+              disabled={entry.isBusy}
+              focusableWhenDisabled
+              onClick={onAddPayee}
+            >
+              {offer}
+            </Button>
+          )}
+          <LookUp rows={[row]} payees={payees} name={row.original_text} />
+        </>
       }
     >
       <ul className="flex flex-col gap-1">

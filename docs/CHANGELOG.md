@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+M4-05: look up a store.
+
+- New: a row with an unknown store has the button "Look up", also in the form to correct it. It shows the search words, which you can change, and opens the search with DuckDuckGo in a new tab. Nothing is sent before you press the button for the search, and the program itself sends nothing.
+- New: there is no such button for people, payees that you are asked about each time, cash and possible transfers. Longer numbers and amounts are left out of the words at the start.
+
 Third part of M5-05, second half: the page to copy and change budget programs. M5-05 is done.
 
 - New: every budget program in the settings can be copied, and your own can be changed: the columns with their names and order, the separator, dates, amounts, categories, and what the budget program does with the file. The preview next to it shows a file with invented entries.
