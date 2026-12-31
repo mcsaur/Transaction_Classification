@@ -31,13 +31,16 @@ CHECKLISTS = Path(__file__).parents[2] / "docs" / "First_Import_Checklists.md"
 # Runs in the program before anything else is loaded, so nothing can connect unseen.
 WATCH = """
 import os
+import re
 import sys
 
 seen = open(sys.argv[1], "a", buffering=1, encoding="utf-8")
 WITH_ADDRESS = {"socket.bind", "socket.connect", "socket.sendto", "socket.sendmsg"}
 WITH_NAME = {"socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"}
-PROGRAMS = {"subprocess.Popen", "os.system", "os.startfile", "os.exec", "os.posix_spawn",
-            "os.spawn", "webbrowser.open"}
+# Where the event has the command. The environment variables are never written down.
+PROGRAMS = {"subprocess.Popen": slice(0, 2), "os.system": slice(0, 1), "os.startfile": slice(0, 1),
+            "os.exec": slice(0, 2), "os.posix_spawn": slice(0, 2), "os.spawn": slice(1, 3),
+            "webbrowser.open": slice(0, 1)}
 
 def watch(event, args):
     if event in WITH_ADDRESS:
@@ -45,7 +48,9 @@ def watch(event, args):
     elif event in WITH_NAME:
         host = args[0]
     elif event in PROGRAMS:
-        seen.write(f"{event} another program\\n")
+        # An address can contain the start key.
+        command = re.sub("[^ '\\"]*://[^ '\\"]*", "(address)", ascii(args[PROGRAMS[event]]))
+        seen.write(f"{event} another program: {command}\\n")
         return
     else:
         return
@@ -264,7 +269,6 @@ def test_nothing_leaves_the_computer(sessions: Sessions) -> None:
         ),
         ("socket.gethostbyname('example.com')", "socket.gethostbyname example.com"),
         ("socket.socket().bind(('0.0.0.0', 0))", "socket.bind 0.0.0.0"),
-        ("subprocess.run([sys.executable, '-V'])", "subprocess.Popen another program"),
     ],
 )
 def test_the_watch_notices_it(tmp_path: Path, code: str, event: str) -> None:
@@ -275,6 +279,53 @@ def test_the_watch_notices_it(tmp_path: Path, code: str, event: str) -> None:
     assert event in seen.read_text(encoding="utf-8").splitlines()
     is_blocked = event.partition(" ")[2] in {"192.0.2.1", "example.com"}
     assert ("the network is switched off" in result.stderr) is is_blocked
+
+
+START = "http://127.0.0.1/start#example-key"
+VARIABLES = "{'EXAMPLE': 'example-secret'}"
+
+
+@pytest.mark.parametrize(
+    ("event", "code", "command"),
+    [
+        (
+            "subprocess.Popen",
+            f"subprocess.run([sys.executable, '-V', '{START}'], env=os.environ | {VARIABLES})",
+            "-V",
+        ),
+        ("os.system", f"os.system('echo hello {START}')", "('echo hello (address)',)"),
+        # Not every system has the others, so only their events are sent, as Python describes them.
+        ("os.startfile", f"sys.audit('os.startfile', '{START}', 'open')", "('(address)',)"),
+        (
+            "os.exec",
+            f"sys.audit('os.exec', 'run', ['-V', '{START}'], {VARIABLES})",
+            "('run', ['-V', '(address)'])",
+        ),
+        (
+            "os.posix_spawn",
+            f"sys.audit('os.posix_spawn', 'run', ['-V', '{START}'], {VARIABLES})",
+            "('run', ['-V', '(address)'])",
+        ),
+        (
+            "os.spawn",
+            f"sys.audit('os.spawn', 0, 'run', ['-V', '{START}'], {VARIABLES})",
+            "('run', ['-V', '(address)'])",
+        ),
+        ("webbrowser.open", f"sys.audit('webbrowser.open', '{START}')", "('(address)',)"),
+    ],
+)
+def test_the_watch_says_which_program_was_started(
+    tmp_path: Path, event: str, code: str, command: str
+) -> None:
+    """Otherwise nobody can find out later why the test above failed."""
+    seen = tmp_path / "seen"
+    program = [sys.executable, "-c", f"{WATCH}\nimport subprocess\n{code}", str(seen)]
+    subprocess.run(program, capture_output=True, check=True)  # noqa: S603
+    [line] = seen.read_text(encoding="utf-8").splitlines()
+    assert line.startswith(f"{event} another program: ")
+    assert command in line
+    assert "(address)" in line
+    assert "example-" not in line
 
 
 def test_the_page_loads_nothing_from_elsewhere() -> None:
