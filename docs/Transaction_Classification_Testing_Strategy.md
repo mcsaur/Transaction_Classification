@@ -26,6 +26,8 @@ These four come before everything else. A failure in one of them stops a release
 
 Core tests run without files, network or database. Clock, random values and folders are passed in, so that results repeat.
 
+**If a page test gives up waiting** (owner, 2026-12-31), here or in GitHub Actions: write down which test it was, and find the cause before a waiting time is raised. Check whether it waits for something that should be faster. If it is only the load, run fewer tests at the same time. There are no automatic retries, because they would hide the problem.
+
 ## 3. Test data
 
 **Everything in the repository is invented.** Not copied, not shortened, not "anonymized" from real files. Well-known store names may appear in invented rows.

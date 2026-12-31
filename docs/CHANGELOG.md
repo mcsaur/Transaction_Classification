@@ -10,7 +10,7 @@ Third part of M6-01: rules can be saved, for now only through the API. The revie
 - Fixed: after a merge, the page Categories counts the matched bank categories correctly at once, not only after a reload.
 - Changed in the settings: version `0015` of the tables. The old file is kept as a copy.
 
-The test that nothing leaves the computer (SEC-09) now says which program was started, if there was one. It is as strict as before.
+The test that nothing leaves the computer (SEC-09) now says which program was started, if there was one. It allows only one command, with which Python asks for the Windows version on a busy computer: `cmd.exe /c "ver"` from the Windows system folder.
 
 Second part of M6-01: the merchant type of a payee. Rules that use it follow.
 
