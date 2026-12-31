@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Last part of M5-04: the real import is recorded. M5 is done; next is M6, the rules.
+
+- New: real bank files were imported into a copy of a Money Manager Ex 1.9.5 database, with QIF. The balances matched the bank, and importing the same file again added nothing. The numbers of entries were not noted (MMEX Integration §7).
+- Changed: the README no longer says that real imports are untested.
+
 M5-07: choose a bank file on the page Accounts.
 
 - New: the form for a new account has the button "Save and choose a bank file". The file is opened for this account. If its layout is not known yet, the page to describe it follows. The normal "Save" stays.

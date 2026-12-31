@@ -4,7 +4,7 @@
 
 **Turn raw bank files into clean, categorized transactions that are ready for your budgeting app.**
 
-> **Status: in development, not released yet.** It opens bank files, recognizes payees, suggests categories, lets you review every row and writes a file for your budget program. It has not been tested with real imports yet, and there is no installer. The text below describes the first release; the [table of milestones](#roadmap) shows what is done.
+> **Status: in development, not released yet.** It opens bank files, recognizes payees, suggests categories, lets you review every row and writes a file for your budget program. Real bank files were imported into a copy of a Money Manager Ex 1.9.5 database (QIF). There is no installer yet. The text below describes the first release; the [table of milestones](#roadmap) shows what is done.
 
 ## Why this exists
 
@@ -105,7 +105,7 @@ There is no installer yet. To start the program from the source code and run the
 | M2 | Open bank files | Done |
 | M3 | Payees and categories | Done |
 | M4 | Review and remembered corrections | In progress |
-| M5 | Export: **first useful version** | In progress |
+| M5 | Export: **first useful version** | Done |
 | M6 | Rules based on amount, account and more | Planned |
 | M7 | First public release | Planned |
 | M8 | More formats and a second budget program | Planned |
