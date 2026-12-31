@@ -168,6 +168,7 @@ export class FakeProgram {
     files_not_counted: 0,
     wrong_payees: [],
     wrong_payees_not_shown: 0,
+    wrong_rules: [],
   };
   targets: ExampleTarget[] = exampleTargets();
   /** The keys of those that are switched off. */
@@ -1914,6 +1915,7 @@ export function reviewRow(
     earlier_purchases: [],
     purchases_in_review: null,
     choice: null,
+    rule: null,
     asks_each_time: false,
     is_before_changeover: false,
     decision: null,
@@ -1966,6 +1968,38 @@ export function chosenRow(
     category: {
       reason: effect === "archived" ? "one_possible" : "payee_default",
       candidates: [category],
+      archived_match: null,
+      day: null,
+    },
+    ...other,
+  });
+}
+
+/** A row with a rule. Without other rules, "Snacks" gives Food: Snacks. */
+export function ruledRow(
+  id: string,
+  effect: NonNullable<ReviewRow["rule"]>["effect"] = "ready",
+  other: Partial<ReviewRow> = {},
+  rules: [name: string, category: string][] = [["Snacks", "Snacks"]],
+): ReviewRow {
+  const found = rules.map(([name, category]) => ({
+    id: name,
+    name,
+    category: { id: category, name: category, parent_name: "Food" },
+  }));
+  const reasons = {
+    disagree: "several_rules",
+    archived: "rule_archived",
+    other_purchase: "same_purchase",
+  } as const;
+  return reviewRow(id, {
+    state: effect === "ready" ? "ready" : "needs_review",
+    can_be_confirmed: !["ready", "disagree", "archived"].includes(effect),
+    rule: { effect, rules: found },
+    category: {
+      reason:
+        effect in reasons ? reasons[effect as keyof typeof reasons] : "rule",
+      candidates: effect === "archived" ? [] : found.map((one) => one.category),
       archived_match: null,
       day: null,
     },

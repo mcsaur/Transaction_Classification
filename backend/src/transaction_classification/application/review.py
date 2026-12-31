@@ -21,6 +21,7 @@ from transaction_classification.application.payee_defaults import (
 )
 from transaction_classification.application.payees import Payee, PayeeKind
 from transaction_classification.application.row_payees import PayeesInUse, RowGroup
+from transaction_classification.application.rules import RowRules, RulesInUse, SavedRule
 from transaction_classification.application.settings import Account
 from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.choices import ChoiceEffect, effect_of_choice
@@ -37,6 +38,7 @@ from transaction_classification.core.review import (
     suits,
     type_with_category,
 )
+from transaction_classification.core.rules import RuleEffect
 from transaction_classification.core.transactions import BankTransaction
 from transaction_classification.core.transfers import ProposalReason, TransferState
 from transaction_classification.core.types import Direction, TransactionType
@@ -135,7 +137,9 @@ class ReviewRow(OpenRow):
     asks_each_time: bool
     # Never exported, even if the user confirmed it before the date was set.
     is_before_changeover: bool
+    # None too if a rule comes before it.
     choice: RowChoice | None
+    rule: RowRules | None = None
     # The category if the row turns out to be a refund. Only for money in of an unknown type.
     as_refund: RowCategory | None = None
     # Only for a refund, or what could be one, without a purchase of the same amount.
@@ -345,8 +349,14 @@ def review(
     categories: Sequence[Category],
     bank_categories: Sequence[BankCategoryMapping] = (),
     defaults: Sequence[PayeeDefault] = (),
+    rules: Sequence[SavedRule] = (),
+    payees_of_rules: Mapping[str, Payee] | None = None,
 ) -> Review:
-    """Find out everything about the rows. The same rows and settings give the same result."""
+    """Find out everything about the rows. The same rows and settings give the same result.
+
+    payees_of_rules are the payees that the rules know, by the ID that they have in payees. Without
+    it, these are the same.
+    """
     in_use = PayeesInUse(payees, accounts)
     category_of = {one.id: one for one in categories}
     # An unknown one was deleted a moment ago.
@@ -357,6 +367,9 @@ def review(
     }
     of_bank = BankCategoriesInUse(bank_categories, accounts)
     chosen = PayeeDefaultsInUse(defaults)
+    if payees_of_rules is None:
+        payees_of_rules = {one.id: one for one in payees}
+    ruled = RulesInUse(rules, usable, payees_of_rules)
     asks = {one.id for one in payees if one.ask_each_time}
     people = {one.id for one in payees if one.kind is PayeeKind.PERSON and one.ask_each_time}
     gifts = {one.id for one in categories if one.template_key == GIFTS}
@@ -398,11 +411,24 @@ def review(
                 asks_each_time=payee.payee_id in asks,
             )
             choice = RowChoice(default, effect)
-        if choice is not None and choice.effect is not ChoiceEffect.ARCHIVED:
+        rule = None
+        if not _is_something_else(found_type.type, choice):
+            rule = ruled.of(
+                row.account_id,
+                transaction,
+                payee.payee_id,
+                asks_each_time=payee.payee_id in asks,
+            )
+        if rule is not None:
+            choice = None
+            category = rule.category
+        elif choice is not None and choice.effect is not ChoiceEffect.ARCHIVED:
             category = RowCategory(CategoryReason.PAYEE_DEFAULT, (choice.default.category_id,))
         else:
             category = suggest(found_type.type, row, payee.payee_id)
-        is_ready = choice is not None and choice.effect is ChoiceEffect.READY
+        is_ready = (choice is not None and choice.effect is ChoiceEffect.READY) or (
+            rule is not None and rule.effect is RuleEffect.READY
+        )
         found.append(
             ReviewRow(
                 row.id,
@@ -416,12 +442,26 @@ def review(
                 asks_each_time=payee.payee_id in asks,
                 is_before_changeover=is_before,
                 choice=choice,
+                rule=rule,
             )
         )
     found = _with_refunds(found, usable, chosen, people, suggest)
     # Rows of one day stay in the order of the files.
     found.sort(key=lambda one: one.transaction.date)
     return Review(revision, tuple(found), in_use, category_of)
+
+
+def _is_something_else(found: TransactionType, choice: RowChoice | None) -> bool:
+    """Say whether the user chose for the payee that the row is a transfer or a refund.
+
+    The layout can take both for spending or income. A rule knows only what the layout found, and
+    must not make spending of a transfer or income of a refund, so it does not apply.
+    """
+    if choice is None or choice.effect is ChoiceEffect.ARCHIVED:
+        return False
+    chosen = choice.default.type
+    is_special = chosen in (TransactionType.TRANSFER_CANDIDATE, TransactionType.REFUND)
+    return is_special and chosen is not found
 
 
 def _with_refunds(
@@ -436,8 +476,9 @@ def _with_refunds(
     It never makes a row ready, and can keep one from being ready.
 
     For this, all other rows must be known. Only purchases that the user decided, or ordered with
-    an "always" choice, count. What went to people who are asked about each time says nothing: they
-    repay something from a store, not what the user sent them, such as a gift.
+    an "always" choice or an automatic rule, count. What went to people who are asked about each
+    time says nothing: they repay something from a store, not what the user sent them, such as a
+    gift.
     """
 
     def can_be_refunded(row_type: TransactionType, category_id: str | None) -> bool:
@@ -504,6 +545,19 @@ def _with_refunds(
             return row
         place = (payee_id, row.account_id, transaction.amount)
         paid_back = purchase_paid_back(transaction.date, purchases.get(place, ()))
+        if row.rule is not None:
+            is_refund = found.type is TransactionType.REFUND
+            # Without a category of its own, the rule never agrees with the purchase.
+            given = row.category.category_id
+            if not is_refund or not paid_back or (given and given == paid_back.category_id):
+                return row
+            # The purchase is stronger than the rule, but the user decides.
+            return replace(
+                row,
+                category=paid_back,
+                rule=replace(row.rule, effect=RuleEffect.OTHER_PURCHASE),
+                state=RowState.NEEDS_REVIEW if row.state is RowState.READY else row.state,
+            )
         if row.choice is not None and row.choice.effect is not ChoiceEffect.ARCHIVED:
             choice = row.choice.default
             is_refund = TransactionType.REFUND in (found.type, choice.type)
@@ -542,7 +596,7 @@ def _with_refunds(
 
 
 def _state(row: OpenRow, *, is_before_changeover: bool, is_ready: bool) -> RowState:
-    """Return what the user decided. Another changeover date or choice does not change that."""
+    """Return what the user decided. Another changeover date, choice or rule changes nothing."""
     if row.decision and row.decision.state is not RowState.NEEDS_REVIEW:
         return row.decision.state
     if is_before_changeover:

@@ -21,7 +21,8 @@ export function BudgetReplayPage() {
       <p className="text-muted-foreground">
         The test goes through your past day by day. Each day, the program knows
         only what the days before could teach it. Your saved payees and choices
-        do not count. Nothing is saved or changed.
+        do not count, but your rules do, as they are now. Nothing is saved or
+        changed.
       </p>
       {nothing !== null ? (
         <p>{nothing}</p>
@@ -68,6 +69,7 @@ function Result({ replay }: { replay: Replay }) {
         <>
           <Total months={months}>
             <WrongPayees replay={replay} />
+            <WrongRules rules={replay.wrong_rules} />
           </Total>
           <ByMonth months={months} />
         </>
@@ -178,6 +180,11 @@ function Total({
         once it is made, it stays, also when later rows have another category.
         So real use can be somewhat better.
       </p>
+      <p className="text-sm">
+        Rules count from the first day, although you may have made them because
+        of later rows. So for rows with a rule, the result can look better than
+        real use.
+      </p>
     </section>
   );
 }
@@ -208,6 +215,25 @@ function WrongPayees({ replay }: { replay: Replay }) {
         ))}
       </ul>
       {more > 0 && <p>and {count(more, "more payee")}</p>}
+    </details>
+  );
+}
+
+/** The rules that made rows ready with another category than the budget has. */
+function WrongRules({ rules }: { rules: Replay["wrong_rules"] }) {
+  if (rules.length === 0) return null;
+  return (
+    <details className="pt-3 text-sm">
+      <summary className="cursor-pointer font-medium">
+        {count(rules.length, "rule")} caused this
+      </summary>
+      <ul className="flex list-disc flex-col gap-1 pt-2 pl-5">
+        {rules.map((one) => (
+          <li key={one.id} className="break-words">
+            {one.name} ({count(one.rows, "row")})
+          </li>
+        ))}
+      </ul>
     </details>
   );
 }

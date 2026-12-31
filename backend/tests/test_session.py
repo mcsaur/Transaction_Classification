@@ -65,7 +65,7 @@ class Accounts:
     def nothing(self) -> list[object]:
         return []
 
-    layouts = payees = categories = payee_defaults = nothing
+    layouts = payees = categories = payee_defaults = rules = nothing
 
     def bank_categories(self) -> BankCategoryMappings:
         return BankCategoryMappings(revision=0, mappings=())

@@ -332,6 +332,8 @@ class RuleEffect(StrEnum):
     ASKS_EACH_TIME = "asks_each_time"
     # Rules of the same rank give different categories. The user chooses.
     DISAGREE = "disagree"
+    # What a refund pays back comes first (core/review.py), and the rules say something else.
+    OTHER_PURCHASE = "other_purchase"
     # The category of the rule was archived. Nothing after the rules may replace it.
     ARCHIVED = "archived"
 

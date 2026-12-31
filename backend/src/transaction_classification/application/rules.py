@@ -5,7 +5,7 @@ core/rules.py.
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -21,8 +21,9 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from transaction_classification.application.payees import Payee
 from transaction_classification.core.payees import TextMatch
-from transaction_classification.core.review import PossibleCategory
+from transaction_classification.core.review import CategoryReason, PossibleCategory, RowCategory
 from transaction_classification.core.rules import (
     AmountField,
     AmountIs,
@@ -32,13 +33,17 @@ from transaction_classification.core.rules import (
     DateTest,
     OneOf,
     Rule,
+    RuleEffect,
     RuleMode,
     RulePriority,
+    RuleRow,
     TextField,
     TextIs,
     ValueField,
     WrongRuleError,
+    apply_rules,
 )
+from transaction_classification.core.transactions import BankTransaction
 
 
 def _only_a_day(value: object) -> object:
@@ -242,6 +247,76 @@ class SavedRule(NewRule):
     id: str = ""
     # Grows with every change, so that an outdated page cannot overwrite a newer change.
     revision: int = 1
+
+
+@dataclass(frozen=True)
+class RowRules:
+    """The rules that win for a row, and what they do to it."""
+
+    # Several of the same rank can agree or disagree. By name.
+    rules: tuple[SavedRule, ...]
+    effect: RuleEffect
+
+    @property
+    def category(self) -> RowCategory:
+        """Return the category that they give the row, if a purchase does not come first."""
+        ids = tuple(dict.fromkeys(one.category_id for one in self.rules))
+        if self.effect is RuleEffect.ARCHIVED:
+            return RowCategory(CategoryReason.RULE_ARCHIVED)
+        if len(ids) > 1:
+            return RowCategory(CategoryReason.SEVERAL_RULES, ids)
+        return RowCategory(CategoryReason.RULE, ids)
+
+
+class RulesInUse:
+    """Finds the rules for a row."""
+
+    def __init__(
+        self,
+        rules: Iterable[SavedRule],
+        categories: Mapping[str, PossibleCategory],
+        payees: Mapping[str, Payee],
+    ) -> None:
+        """Ignore a rule whose category was deleted a moment ago.
+
+        payees are those that the rules know, by the ID that the rows have for them.
+        """
+        self._saved = {one.id: one for one in rules}
+        self._rules = [
+            one.checked(categories[one.category_id], one.id)
+            for one in self._saved.values()
+            if one.category_id in categories
+        ]
+        self._payees = payees
+
+    def of(
+        self,
+        account_id: str,
+        transaction: BankTransaction,
+        payee_id: str | None,
+        *,
+        asks_each_time: bool,
+    ) -> RowRules | None:
+        """Return the rules for a row, or None."""
+        if not self._rules:
+            return None
+        payee = self._payees.get(payee_id or "")
+        row = RuleRow(
+            account_id=account_id,
+            type=transaction.type_decision.type,
+            currency=transaction.currency_code,
+            amount=transaction.amount,
+            day=transaction.date,
+            original_text=transaction.original_text,
+            cleaned_text=transaction.cleaned_text,
+            payee_id=payee.id if payee else None,
+            merchant_type=payee.merchant_type if payee else None,
+            asks_each_time=asks_each_time,
+        )
+        if (found := apply_rules(self._rules, row)) is None:
+            return None
+        winners = sorted((self._saved[one.id] for one in found.rules), key=lambda one: one.name)
+        return RowRules(tuple(winners), found.effect)
 
 
 class RuleChange(TypedDict, total=False):

@@ -1328,7 +1328,7 @@ export interface components {
          * @description Why a row has a suggested category, or why it has none. A code never changes its meaning.
          * @enum {string}
          */
-        CategoryReason: "payee_default" | "one_possible" | "bank_category" | "same_purchase" | "purchase_choice" | "own_transfer" | "several_purchases" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
+        CategoryReason: "rule" | "payee_default" | "one_possible" | "bank_category" | "same_purchase" | "purchase_choice" | "own_transfer" | "several_rules" | "rule_archived" | "several_purchases" | "several_possible" | "no_payee" | "type_unknown" | "none_chosen" | "none_suitable";
         /**
          * CategoryStyle
          * @description How the two levels of a category are written, for example Food:Groceries.
@@ -3236,6 +3236,8 @@ export interface components {
             wrong_payees: components["schemas"]["WrongPayeeAnswer"][];
             /** Wrong Payees Not Shown */
             wrong_payees_not_shown: number;
+            /** Wrong Rules */
+            wrong_rules: components["schemas"]["WrongRuleAnswer"][];
         };
         /**
          * ReturnReason
@@ -3286,6 +3288,7 @@ export interface components {
             /** Purchases In Review */
             purchases_in_review: number | null;
             choice: components["schemas"]["RowChoiceAnswer"] | null;
+            rule: components["schemas"]["RowRulesAnswer"] | null;
             /** Asks Each Time */
             asks_each_time: boolean;
             /** Is Before Changeover */
@@ -3388,6 +3391,15 @@ export interface components {
          * @enum {string}
          */
         RowProblem: "broken_quotes" | "wrong_number_of_columns" | "value_too_long" | "no_text" | "not_one_amount" | "unexpected_sign" | "unknown_status";
+        /**
+         * RowRulesAnswer
+         * @description The rules that win for a row, and what they do to it.
+         */
+        RowRulesAnswer: {
+            /** Rules */
+            rules: components["schemas"]["RuleOfRow"][];
+            effect: components["schemas"]["RuleEffect"];
+        };
         /**
          * RowState
          * @description What happens to a row next. A code never changes its meaning.
@@ -3524,11 +3536,28 @@ export interface components {
             revision: number;
         };
         /**
+         * RuleEffect
+         * @description What the rules do to a row. A code never changes its meaning.
+         * @enum {string}
+         */
+        RuleEffect: "ready" | "suggested" | "asks_each_time" | "disagree" | "other_purchase" | "archived";
+        /**
          * RuleMode
          * @description What a rule does with a row.
          * @enum {string}
          */
         RuleMode: "suggest" | "automatic";
+        /**
+         * RuleOfRow
+         * @description One of the rules that win for a row.
+         */
+        RuleOfRow: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["CategoryCandidate"];
+        };
         /**
          * RulePriority
          * @description Which rule comes first among those for one account, or among the general ones.
@@ -4229,6 +4258,18 @@ export interface components {
             /** Rows */
             rows: number;
             place: components["schemas"]["PlaceNow"];
+        };
+        /**
+         * WrongRuleAnswer
+         * @description An automatic rule that made rows ready that have another category in the budget.
+         */
+        WrongRuleAnswer: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
         };
         /**
          * Code

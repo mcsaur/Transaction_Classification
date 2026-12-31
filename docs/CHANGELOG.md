@@ -4,6 +4,14 @@
 
 `scripts/check.py` needs less time: up to four Python tests run at the same time, with `pytest-xdist`. At most four page tests run at the same time, so that they do not give up waiting on a slow computer.
 
+Fourth and last part of M6-01: rules take effect. There is no page for them yet; it follows with M6-02.
+
+- New: an automatic rule makes rows ready, and one that only suggests fills in the category. Each row names the rule. A rule comes before an "always" choice.
+- New: if rules disagree, or the category of the rule is archived, the row stays in review and says why. If a refund pays back a purchase with another category, the row shows both.
+- New: "Test with your past" uses the rules as they are now, and names those that made rows ready and wrong. Before, nothing that was saved counted.
+- A rule never applies to a payee whose rows the user called a transfer or a refund, if the bank's layout found something else.
+- New in the API: `rule` of a row, three reasons for a category, and `wrong_rules` in `/session/history/replay`.
+
 Third part of M6-01: rules can be saved, for now only through the API. The review uses them with part 4, and the page for them follows with M6-02.
 
 - New in the API: `/rules`. A rule has a name, one account or all, conditions, a category, a priority and a mode. New rules only suggest.

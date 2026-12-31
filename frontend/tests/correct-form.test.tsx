@@ -545,7 +545,7 @@ test("the form says that refunds go back to review", async () => {
   await confirm();
   expect(
     await screen.findByText(
-      "1 row corrected and confirmed. 1 refund goes back to review, because its purchase now has another category than your choice.",
+      "1 row corrected and confirmed. 1 refund goes back to review, because its purchase now has another category than your choice or rule gives.",
     ),
   ).toBeVisible();
 });

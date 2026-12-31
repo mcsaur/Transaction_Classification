@@ -49,10 +49,14 @@ export function whyNotDone(
   }
 }
 
+/** Writes for example: "Snacks" and "Gas". */
+export function quoted(names: string[]): string {
+  return new Intl.ListFormat("en-GB").format(names.map((name) => `"${name}"`));
+}
+
 /** Writes for example: the rules "Snacks" and "Gas" use it. */
 function describeRules(names: string[]): string {
-  const quoted = names.map((name) => `"${name}"`);
-  const list = new Intl.ListFormat("en-GB").format(quoted);
+  const list = quoted(names);
   return names.length === 1
     ? `the rule ${list} uses it`
     : `the rules ${list} use it`;
