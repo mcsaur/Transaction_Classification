@@ -293,7 +293,7 @@ VARIABLES = "{'EXAMPLE': 'example-secret'}"
             f"subprocess.run([sys.executable, '-V', '{START}'], env=os.environ | {VARIABLES})",
             "-V",
         ),
-        ("os.system", f"os.system('echo hello {START}')", "('echo hello (address)',)"),
+        ("os.system", f"os.system('echo hello {START}')", "echo hello (address)"),
         # Not every system has the others, so only their events are sent, as Python describes them.
         ("os.startfile", f"sys.audit('os.startfile', '{START}', 'open')", "('(address)',)"),
         (
@@ -321,11 +321,13 @@ def test_the_watch_says_which_program_was_started(
     seen = tmp_path / "seen"
     program = [sys.executable, "-c", f"{WATCH}\nimport subprocess\n{code}", str(seen)]
     subprocess.run(program, capture_output=True, check=True)  # noqa: S603
-    [line] = seen.read_text(encoding="utf-8").splitlines()
-    assert line.startswith(f"{event} another program: ")
-    assert command in line
-    assert "(address)" in line
-    assert "example-" not in line
+    # Linux reports a second event for subprocess.Popen, because that calls os.posix_spawn.
+    lines = seen.read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith(f"{event} another program: ")
+    for line in lines:
+        assert command in line
+        assert "(address)" in line
+        assert "example-" not in line
 
 
 def test_the_page_loads_nothing_from_elsewhere() -> None:
