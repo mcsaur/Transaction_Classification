@@ -27,6 +27,7 @@ from transaction_classification.application.payees import (
     PayeeNotFoundError,
 )
 from transaction_classification.application.settings import OldRevisionError
+from transaction_classification.core.merchants import MerchantType
 from transaction_classification.core.payees import TextMatch, WrongIdentifyingTextError
 
 EXACT, PREFIX, CONTAINS = TextMatch.EXACT, TextMatch.PREFIX, TextMatch.CONTAINS
@@ -61,6 +62,46 @@ def texts(payee: Payee) -> list[tuple[str, str, str | None]]:
 
 
 # --- Saving
+
+
+NO_STORE = (PayeeKind.PERSON, PayeeKind.OWN_ACCOUNT, PayeeKind.CASH)
+
+
+@pytest.mark.parametrize("kind", list(PayeeKind))
+def test_only_who_sells_something_has_a_merchant_type(
+    tmp_path: Path, settings: UserSettings, kind: PayeeKind
+) -> None:
+    """A person, an own account and cash have none, whatever is sent and in whatever order."""
+    sent = MerchantType.PET_STORE
+    expected = None if kind in NO_STORE else sent
+
+    added = settings.add_payee(NewPayee("Example One", kind, merchant_type=sent))
+    other = settings.add_payee(NewPayee("Example Two", kind))
+    changed = settings.change_payee(other.id, other.revision, {"merchant_type": sent})
+    shop = settings.add_payee(NewPayee("Example Three", PayeeKind.MERCHANT, merchant_type=sent))
+    turned = settings.change_payee(shop.id, shop.revision, {"kind": kind})
+    both = settings.change_payee(
+        turned.id, turned.revision, {"kind": kind, "merchant_type": MerchantType.CAFE}
+    )
+
+    assert [one.merchant_type for one in (added, changed, turned)] == [expected] * 3
+    assert both.merchant_type == (None if kind in NO_STORE else MerchantType.CAFE)
+    again = open_settings(tmp_path)
+    saved = {one.name: one.merchant_type for one in again.for_user(again.local_user_id).payees()}
+    assert saved == {
+        "Example One": expected,
+        "Example Two": expected,
+        "Example Three": both.merchant_type,
+    }
+
+
+@pytest.mark.parametrize("change", ["merchant_type = ''", "merchant_type = 'cafe', kind = 'cash'"])
+def test_the_database_refuses_a_wrong_merchant_type(
+    database: sqlite3.Connection, change: str
+) -> None:
+    """Also without our code."""
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        database.execute(f"UPDATE payees SET {change}")  # noqa: S608 - fixed texts
 
 
 def test_a_payee_and_its_texts_survive_a_restart(tmp_path: Path, settings: UserSettings) -> None:
@@ -439,7 +480,7 @@ def test_texts_stay_with_their_user_even_if_two_payees_have_the_same_id(
     database.execute("INSERT INTO users (id) VALUES ('second-user')")
     database.execute(
         "INSERT INTO payees SELECT 'second-user', id, name, name_key, kind, ask_each_time, "
-        "is_active, revision FROM payees"
+        "is_active, revision, merchant_type FROM payees"
     )
 
     assert [payee.aliases for payee in opened.for_user("second-user").payees()] == [(), ()]

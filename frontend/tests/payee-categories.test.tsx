@@ -33,6 +33,7 @@ const STORE: Payee = {
   id: "store",
   name: "Example Store",
   kind: "merchant",
+  merchant_type: null,
   ask_each_time: false,
   is_active: true,
   aliases: [],
@@ -109,6 +110,7 @@ describe("the possible categories of a payee", () => {
         change: {
           name: "Example Store",
           kind: "merchant",
+          merchant_type: null,
           ask_each_time: false,
           is_active: true,
           category_ids: ["toys"],

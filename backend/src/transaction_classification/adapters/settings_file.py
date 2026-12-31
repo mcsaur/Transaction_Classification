@@ -89,6 +89,7 @@ from transaction_classification.application.settings import (
     Theme,
 )
 from transaction_classification.core.cleanup import simple_text
+from transaction_classification.core.merchants import MerchantType
 from transaction_classification.core.payees import IdentifyingText, TextMatch
 
 FILE_NAME = "settings.db"
@@ -549,6 +550,7 @@ class UserSettings:
             name=new.name,
             name_key=simple_text(new.name),
             kind=new.kind.value,
+            merchant_type=new.merchant_type if new.kind.can_have_merchant_type else None,
             ask_each_time=int(asks),
             is_active=1,
             revision=1,
@@ -569,6 +571,14 @@ class UserSettings:
         values.pop("category_ids", None)  # they have their own table
         if "name" in change:
             values["name_key"] = simple_text(change["name"])
+        if "kind" in change:
+            if not change["kind"].can_have_merchant_type:
+                values["merchant_type"] = None
+        elif "merchant_type" in change:
+            # The saved kind decides, in the same step as the change.
+            kinds = [one.value for one in PayeeKind if one.can_have_merchant_type]
+            chosen = sa.literal(change["merchant_type"], sa.Text)
+            values["merchant_type"] = sa.case((payees.c.kind.in_(kinds), chosen), else_=None)
         with _explained(), self._changing_rows() as connection:
             self._change_payee(connection, payee_id, revision, values)
             if "category_ids" in change:
@@ -711,6 +721,7 @@ class UserSettings:
                 id=row.id,
                 name=row.name,
                 kind=PayeeKind(row.kind),
+                merchant_type=row.merchant_type and MerchantType(row.merchant_type),
                 ask_each_time=bool(row.ask_each_time),
                 is_active=bool(row.is_active),
                 aliases=tuple(found.get(row.id, ())),

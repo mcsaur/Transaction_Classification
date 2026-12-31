@@ -38,6 +38,7 @@ const FRIEND: Payee = {
   id: "friend",
   name: "Example Friend",
   kind: "person",
+  merchant_type: null,
   ask_each_time: true,
   is_active: true,
   revision: 1,

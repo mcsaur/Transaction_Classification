@@ -178,6 +178,23 @@ def test_saved_payees_survive_every_upgrade(tmp_path: Path, version: str) -> Non
 
 
 @pytest.mark.parametrize(
+    "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0004")
+)
+def test_merchant_types_survive_every_upgrade(tmp_path: Path, version: str) -> None:
+    """Payees from before version 0014 have none."""
+    load(tmp_path / FILE_NAME, version)
+
+    opened = open_settings(tmp_path)
+    payees = opened.for_user(opened.local_user_id).payees()
+
+    pets = "pet_store" if version >= "0014" else None
+    assert [(one.name, one.merchant_type) for one in payees] == [
+        ("Alex Example", None),
+        ("Éxample Pets", pets),
+    ]
+
+
+@pytest.mark.parametrize(
     "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0005")
 )
 def test_saved_categories_survive_every_upgrade(tmp_path: Path, version: str) -> None:

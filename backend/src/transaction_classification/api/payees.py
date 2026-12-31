@@ -18,6 +18,7 @@ from transaction_classification.application.payees import (
 )
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
+from transaction_classification.core.merchants import MerchantType
 from transaction_classification.core.payees import TextMatch
 
 MAX_ALIASES = 100  # in one request
@@ -47,6 +48,8 @@ class PayeeAnswer(BaseModel):
     id: str
     name: str
     kind: PayeeKind
+    # What sort of store it is, for rules. null: not chosen.
+    merchant_type: MerchantType | None
     ask_each_time: bool
     is_active: bool
     aliases: list[AliasAnswer]
@@ -76,12 +79,16 @@ class AliasToChange(TypedDict, total=False):
 
 
 class PayeeToAdd(BaseModel):
-    """A new payee. Without ask_each_time, the kind decides."""
+    """A new payee. Without ask_each_time, the kind decides.
+
+    A person, an own account and cash have no merchant type. One that is sent is not saved.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     name: Name
     kind: PayeeKind
+    merchant_type: MerchantType | None = None
     ask_each_time: YesOrNo | None = None
     aliases: Annotated[list[AliasToAdd], Field(max_length=MAX_ALIASES)] = []
     category_ids: CategoryIds = []
@@ -93,7 +100,9 @@ class PayeeToChange(TypedDict, total=False):
     __pydantic_config__ = ConfigDict(extra="forbid")  # type: ignore[misc]
 
     name: Name
+    # A person, an own account and cash have no merchant type, so these kinds remove it.
     kind: PayeeKind
+    merchant_type: MerchantType | None
     ask_each_time: YesOrNo
     is_active: YesOrNo
     # Replaces all possible categories.
@@ -123,6 +132,7 @@ def payees_routes(settings: Settings, session: Session) -> APIRouter:
         new = NewPayee(
             name=payee.name,
             kind=payee.kind,
+            merchant_type=payee.merchant_type,
             ask_each_time=payee.ask_each_time,
             aliases=tuple(new_alias(alias) for alias in payee.aliases),
             category_ids=tuple(payee.category_ids),

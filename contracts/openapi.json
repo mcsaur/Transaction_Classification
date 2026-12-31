@@ -7495,6 +7495,42 @@
         "title": "MarkerEntry",
         "description": "A text that always stands at the same place, counted from 1."
       },
+      "MerchantType": {
+        "type": "string",
+        "enum": [
+          "groceries",
+          "convenience_store",
+          "restaurant",
+          "fast_food",
+          "cafe",
+          "liquor_store",
+          "cannabis_store",
+          "gas_station",
+          "car_service",
+          "parking_and_tolls",
+          "public_transport",
+          "drugstore",
+          "health_care",
+          "beauty_supplies",
+          "personal_care",
+          "clothing",
+          "hardware_store",
+          "furniture",
+          "electronics",
+          "books_and_hobbies",
+          "sports",
+          "pet_store",
+          "department_store",
+          "online_store",
+          "travel",
+          "entertainment",
+          "subscriptions",
+          "utilities",
+          "insurance_and_finance"
+        ],
+        "title": "MerchantType",
+        "description": "What sort of store or service a payee is. Optional, and only used by rules.\n\nThe key is saved and never changes its meaning. The page has the names."
+      },
       "MergeAnswer": {
         "properties": {
           "payees": {
@@ -8150,6 +8186,16 @@
           "kind": {
             "$ref": "#/components/schemas/PayeeKind"
           },
+          "merchant_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MerchantType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ask_each_time": {
             "type": "boolean",
             "title": "Ask Each Time"
@@ -8182,6 +8228,7 @@
           "id",
           "name",
           "kind",
+          "merchant_type",
           "ask_each_time",
           "is_active",
           "aliases",
@@ -8482,6 +8529,16 @@
           "kind": {
             "$ref": "#/components/schemas/PayeeKind"
           },
+          "merchant_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MerchantType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ask_each_time": {
             "anyOf": [
               {
@@ -8519,7 +8576,7 @@
           "kind"
         ],
         "title": "PayeeToAdd",
-        "description": "A new payee. Without ask_each_time, the kind decides."
+        "description": "A new payee. Without ask_each_time, the kind decides.\n\nA person, an own account and cash have no merchant type. One that is sent is not saved."
       },
       "PayeeToApprove": {
         "properties": {
@@ -8612,6 +8669,16 @@
           },
           "kind": {
             "$ref": "#/components/schemas/PayeeKind"
+          },
+          "merchant_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MerchantType"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ask_each_time": {
             "type": "boolean",

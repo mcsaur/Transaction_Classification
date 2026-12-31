@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TypedDict
 
+from transaction_classification.core.merchants import MerchantType
 from transaction_classification.core.payees import TextMatch
 
 
@@ -23,6 +24,11 @@ class PayeeKind(StrEnum):
     def asks_each_time(self) -> bool:
         """Say whether a new payee of this kind is asked about each time."""
         return self in (PayeeKind.PERSON, PayeeKind.PAYMENT_SERVICE)
+
+    @property
+    def can_have_merchant_type(self) -> bool:
+        """Say whether a payee of this kind sells something. An insurance company is OTHER."""
+        return self in (PayeeKind.MERCHANT, PayeeKind.PAYMENT_SERVICE, PayeeKind.OTHER)
 
 
 # repr() of all these shows no names, because they can name people.
@@ -55,6 +61,8 @@ class NewPayee:
     ask_each_time: bool | None = None
     aliases: tuple[NewAlias, ...] = ()
     category_ids: tuple[str, ...] = ()
+    # Not saved for a kind that cannot have one.
+    merchant_type: MerchantType | None = None
 
 
 @dataclass(frozen=True)
@@ -72,13 +80,17 @@ class Payee:
     category_ids: tuple[str, ...]
     # Grows with every change, also of its texts and possible categories.
     revision: int
+    # What sort of store it is, for rules. Optional.
+    merchant_type: MerchantType | None = None
 
 
 class PayeeChange(TypedDict, total=False):
     """What to change in a payee. Its texts are added and removed one by one."""
 
     name: str
+    # A kind that cannot have a merchant type removes it.
     kind: PayeeKind
+    merchant_type: MerchantType | None
     ask_each_time: bool
     is_active: bool
     # Replaces all possible categories.

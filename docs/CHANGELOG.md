@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Second part of M6-01: the merchant type of a payee. Rules that use it follow.
+
+- New: a payee can have a merchant type, such as "Gas station". It is optional. The page Payees shows it and has 29 types, sorted by name. People, own accounts and cash have none.
+- New merchant types: fast food, cannabis store, car repair, subscriptions, and insurance and finance.
+- New in the API: `merchant_type` of a payee.
+- Changed in the settings: version `0014` of the tables. The old file is kept as a copy.
+- Owner decisions: the built-in list of known brands moves from M9 to M6-04, and ADR-013 is approved for this list only.
+
 First part of M6-01: the calculation of rules. Nothing changes in the program yet; saving rules and using them in the review follow.
 
 - New: conditions about the payee, merchant type, account, type, currency, text, amount and date, and which rule wins. All conditions of a rule must be true, and each can have several values.

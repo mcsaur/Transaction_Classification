@@ -29,6 +29,7 @@ import type {
   PayeeDefault,
   PayeeText,
 } from "@/lib/api";
+import { MERCHANT_TYPE_NAMES } from "@/lib/merchant-types";
 import {
   banksOf,
   describeText,
@@ -459,6 +460,7 @@ function PayeeCard({
 }: PayeeCardProps) {
   const notes = [
     KIND_NAMES[payee.kind],
+    payee.merchant_type && MERCHANT_TYPE_NAMES[payee.merchant_type],
     payee.ask_each_time && "Ask each time",
     !payee.is_active && "Switched off",
   ].filter(Boolean);

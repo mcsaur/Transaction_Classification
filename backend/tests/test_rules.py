@@ -450,9 +450,11 @@ def test_no_text_or_amount_is_shown_in_a_message() -> None:
 def test_merchant_type_keys_never_change() -> None:
     """They are saved with payees and rules, so this list may only grow."""
     keys = (
-        "groceries convenience_store restaurant cafe liquor_store gas_station parking_and_tolls "
-        "public_transport drugstore health_care beauty_supplies personal_care clothing "
+        "groceries convenience_store restaurant fast_food cafe liquor_store cannabis_store "
+        "gas_station car_service parking_and_tolls public_transport drugstore "
+        "health_care beauty_supplies personal_care clothing "
         "hardware_store furniture electronics books_and_hobbies sports pet_store "
-        "department_store online_store travel entertainment utilities"
+        "department_store online_store travel entertainment subscriptions utilities "
+        "insurance_and_finance"
     )
     assert [one.value for one in MerchantType] == keys.split()

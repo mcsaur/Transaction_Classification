@@ -280,6 +280,7 @@ test("the Payees page shows the texts at their new bank", async () => {
     id: "p",
     name: "Example Pets",
     kind: "merchant" as const,
+    merchant_type: null,
     ask_each_time: false,
     category_ids: [],
     is_active: true,

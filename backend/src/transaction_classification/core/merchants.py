@@ -11,10 +11,14 @@ class MerchantType(StrEnum):
 
     GROCERIES = "groceries"
     CONVENIENCE_STORE = "convenience_store"
+    # To sit down in. Counters and drive-throughs are fast food.
     RESTAURANT = "restaurant"
+    FAST_FOOD = "fast_food"
     CAFE = "cafe"
     LIQUOR_STORE = "liquor_store"
+    CANNABIS_STORE = "cannabis_store"
     GAS_STATION = "gas_station"
+    CAR_SERVICE = "car_service"
     PARKING_AND_TOLLS = "parking_and_tolls"
     PUBLIC_TRANSPORT = "public_transport"
     DRUGSTORE = "drugstore"
@@ -32,4 +36,6 @@ class MerchantType(StrEnum):
     ONLINE_STORE = "online_store"
     TRAVEL = "travel"
     ENTERTAINMENT = "entertainment"
+    SUBSCRIPTIONS = "subscriptions"
     UTILITIES = "utilities"
+    INSURANCE_AND_FINANCE = "insurance_and_finance"

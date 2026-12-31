@@ -250,17 +250,30 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M6-01 | Rules, in four parts: 1. conditions, limits and which rule wins, as a calculation (**done**), 2. the merchant type of a payee, 3. saving rules, with the API, 4. rules in the review and in the replay of a budget. See the notes below | CE-03, 05 to 07, 10; TAX-05; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07). A rule wins over an "always" choice (the open part of CE-23) |
+| M6-01 | Rules, in four parts: 1. conditions, limits and which rule wins, as a calculation (**done**), 2. the merchant type of a payee (**done**), 3. saving rules, with the API, 4. rules in the review and in the replay of a budget. See the notes below | CE-03, 05 to 07, 10; TAX-05; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07). A rule wins over an "always" choice (the open part of CE-23) |
 | M6-02 | Rule editor, in three parts: 1. the trial run, 2. the page with the rules and the form, 3. the warning for gaps and overlaps | CE-11; drugstore example |
 | M6-03 | Edit the patterns and the fallback of a saved layout (P0). The mapping screen then also offers "Ask each time" and the suggested kind for a pattern. Warns when the change can move rows to or from `transfer_candidate`, because a linked transfer has another number and would be imported twice (Export Design §3). Columns, dates and amounts follow in M8 | FIN-35; the next file uses the new version |
+| M6-04 | Built-in list of known brands (from M9; owner, 2026-12-31), right after M6-01, in three parts: 1. the list and the search in it, 2. suggestions in the form of the review, 3. "Suggest merchant types" on the page Payees. See the notes below | FR-042 (P1 part); invented brands in the tests; names that a bank cut short |
 
 **Notes for M6** (owner, 2026-12-31). The rules are in Engine Design §7, the order in ADR-006.
 
 - **Simpler than the first design:** one list of conditions instead of nested groups, no text patterns, and a currency in every amount limit (part 1 of M6-01, **done**).
 - **The page says whether the number itself is included,** for example "less than 50.00" and "50.00 or more" (part 2 of M6-02).
-- **The merchant type is optional.** Its keys are in Taxonomy Design §3.1 (part 1 of M6-01, **done**), the choice on the page Payees follows in part 2 of M6-01. The page with the rules says how many payees have none (part 2 of M6-02).
+- **The merchant type is optional.** Its keys are in Taxonomy Design §3.1 (part 1 of M6-01, **done**), the choice on the page Payees too (part 2 of M6-01, **done**). The page with the rules says how many payees have none (part 2 of M6-02).
 - **The trial run counts the rows that would go back to review,** because a rule that only suggests also comes before an "always" choice (part 1 of M6-02).
+- **For which account?** The form for a rule asks this first, with "All accounts" or one account. The condition is called "Is one of these accounts" and is meant for several. If it has only one, a hint says that the rule for one account comes first, and offers to change it with one click (part 2 of M6-02; owner, 2026-12-31).
 - **Deleting a payee that a rule uses** is refused, and the message names the rule. Switching the payee off still works (part 3 of M6-01).
+
+**Notes for M6-04** (owner, 2026-12-31).
+
+- **The source** is the [Name Suggestion Index](https://github.com/osmlab/name-suggestion-index) of the OpenStreetMap community. [ADR-013](adr/ADR-013-reference-data-licensing-taxonomy-mappings.md) is approved only for this list: with a fixed version, source, license and checksum, and with the license text in the repository. Merchant codes and all other outside lists stay open.
+- **Only what is needed:** names for Canada, the US or everywhere, with a merchant type, in a compact file in `packs/`. A script makes it. It is run by hand before a release, and the changes are looked at in a pull request. The program never downloads anything.
+- **A small list of our own** for online stores and subscriptions, in a separate file, because the source has only physical places. It has only names that are generally known, never names from the owner's files or budget.
+- **Suggestions in the form:** up to five names with their merchant type, saved payees first. One click fills in both. Nothing is chosen or saved by itself, and a suggestion never makes a row ready. A saved payee is only chosen, never changed. None for people, payees that are asked about each time, cash and possible transfers, as for "Look up", which stays.
+- **A brand with several types** has one line for each. They stay together, with the name first, for example "Example Tire (gas station)".
+- **Short and common names:** a name of up to four letters must match a whole word, and single everyday words are left out of the list.
+- **"Suggest merchant types" on the page Payees** (part 3): shows saved payees without a type and the suggested one. The user can change or untick each line, and nothing is saved before a click. If a brand has several types, none is ticked. People and cash are left out.
+- **An online search for stores** as an option is only researched afterwards, as a document with a proposal. OD-33 stays as it is until the owner decides.
 
 ## 9. M7 — First release
 
@@ -275,7 +288,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | Idea | Phase | Requirements |
 |---|---|---|
 | **M8: other programs and formats.** Read OFX, QFX, QBO and QIF; write OFX; leave out what an earlier export contains; a second budget program, fully tested; Excel files; edit the columns, dates and amounts of a saved bank layout, with a warning when transaction numbers change (FIN-31; patterns and fallback: M6-03); text cleanup on the mapping screen, with a warning about saved texts that would no longer match; a default layout for an account; accept a fixed currency sign and thousands separators in amounts, if the layout names them | P1 | FR-021, 044 |
-| M9: better suggestions. Past choices from an existing budget; joining payees while learning from it (see below), similar spelling, recurring payments, balance per person, offline list of known brands | P1 | FR-016 to 020, 042 |
+| M9: better suggestions. Past choices from an existing budget; joining payees while learning from it (see below), similar spelling, recurring payments, balance per person | P1 | FR-016 to 020, 042 |
 | M10: sharing. Bank layouts, target profiles and rules as files to export and import; merchant codes; more languages. A hint in a shared target profile is plain text, and the page says that it comes from the profile (Export Design §2.1; owner, 2026-12-26). The file does not say which profile it was copied from, because that can be a name that the user chose (Export Design §2.3; owner, 2026-12-29) | P1 | FR-023, 029, 031; NFR-10, 11 |
 | When a bank needs it: skip rows at the end of a bank file | P1 | FR-001 |
 | Small improvement: a link to a payee opens its own entry on the page Payees, not just the page. First for "Test with your past"; other pages can use it too | P1 | FR-008 |
@@ -330,4 +343,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 1. M5 is done, also the real import into a copy. The owner starts with the real database as in step B7 of the [checklists](First_Import_Checklists.md); a problem found there comes first.
 2. M4 is done, except the replay with real files (M4-04, CE-27). It no longer has to wait, and the owner does it.
-3. M6, rules: part 1 of M6-01 is done, part 2 is next.
+3. M6, rules: parts 1 and 2 of M6-01 are done, part 3 is next. M6-04 comes right after M6-01.

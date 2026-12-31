@@ -36,6 +36,7 @@ const PETS: Payee = {
   id: "pets",
   name: "Example Pets",
   kind: "merchant",
+  merchant_type: null,
   ask_each_time: false,
   is_active: true,
   category_ids: [],
@@ -60,6 +61,7 @@ const SAM: Payee = {
   id: "sam",
   name: "Sam Sample",
   kind: "person",
+  merchant_type: null,
   ask_each_time: true,
   is_active: false,
   category_ids: [],
@@ -220,6 +222,8 @@ describe("a payee", () => {
     await userEvent.tab();
     expect(field("Kind")).toHaveFocus();
     await userEvent.tab();
+    expect(field("Merchant type")).toHaveFocus();
+    await userEvent.tab();
     expect(field("Ask each time")).toHaveFocus();
     await userEvent.tab();
     await userEvent.keyboard("EXAMPLE TOYS 12");
@@ -237,6 +241,7 @@ describe("a payee", () => {
         change: {
           name: "Example Toys",
           kind: "merchant",
+          merchant_type: null,
           ask_each_time: false,
           aliases: [
             {
@@ -289,6 +294,7 @@ describe("a payee", () => {
         change: {
           name: "Example Pets",
           kind: "person",
+          merchant_type: null,
           ask_each_time: false,
           is_active: false,
           category_ids: [],

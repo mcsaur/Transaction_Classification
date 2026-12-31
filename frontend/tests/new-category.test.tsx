@@ -31,6 +31,7 @@ function payee(id: string, name: string): Payee {
     id,
     name,
     kind: "merchant",
+    merchant_type: null,
     ask_each_time: false,
     is_active: true,
     aliases: [],

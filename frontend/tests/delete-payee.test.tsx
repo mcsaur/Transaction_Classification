@@ -10,6 +10,7 @@ const SAM: Payee = {
   id: "sam",
   name: "Sam Sample",
   kind: "person",
+  merchant_type: null,
   ask_each_time: true,
   is_active: true,
   category_ids: [],
