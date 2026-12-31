@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The test that nothing leaves the computer (SEC-09) now says which program was started, if there was one. It is as strict as before.
+
 Second part of M6-01: the merchant type of a payee. Rules that use it follow.
 
 - New: a payee can have a merchant type, such as "Gas station". It is optional. The page Payees shows it and has 29 types, sorted by name. People, own accounts and cash have none.
