@@ -66,7 +66,8 @@ Codes so far. An existing code never changes its meaning.
 | `NAME_TAKEN` | 409 |
 | `REFERENCE_KEY_TAKEN` | 409 |
 | `ACCOUNT_CANNOT_BE_USED` | 409 |
-| `PAYEE_NAME_TAKEN`, `TEXT_TAKEN`, `TEXT_TAKEN_BY_SWITCHED_OFF` | 409 |
+| `PAYEE_NAME_TAKEN`, `TEXT_TAKEN`, `TEXT_TAKEN_BY_SWITCHED_OFF`, `PAYEE_USED_BY_RULE`, `RULE_NAME_TAKEN` | 409 |
+| `WRONG_RULE` | 422 |
 | `CATEGORY_NAME_TAKEN`, `CATEGORY_NAME_TAKEN_BY_ARCHIVED`, `WRONG_PARENT`, `ARCHIVED_PARENT`, `CATEGORY_IN_USE`, `CATEGORIES_EXIST` | 409 |
 | `UNKNOWN_CATEGORY`, `ARCHIVED_CATEGORY`, `CANNOT_MERGE` | 409 |
 | `WRONG_BANK_CATEGORY` | 422 |
@@ -332,7 +333,7 @@ Opening, choosing the layout and closing give the session a new revision, so an 
 | `/settings-copies` | GET, DELETE | The names of the copies from before upgrades. `DELETE` deletes all of them and names those that are still there, because another program is using them |
 | `/payee-defaults`, `/payee-defaults/{id}` | GET, POST, PATCH, DELETE | The list of all "always" choices, and of the defaults for payees that are asked about each time. Rules in §4.5 |
 | `/payee-defaults/{id}/bring-back` | POST | Saves a deleted choice again. Rules in §4.5 |
-| `/rules` | GET, POST, PATCH, DELETE | `POST /rules/try` shows the effect on the open rows and saves nothing |
+| `/rules`, `/rules/{id}` | GET, POST, PATCH, DELETE | Rules in §4.6. `POST /rules/try` shows the effect on the open rows and saves nothing; it follows with M6-02 |
 | `/bank-category-mappings` | GET, PUT | The user's categories for those of the banks. Rules in §4.4 |
 | `/preferences` | GET, PATCH | Theme and color mode (FR-045), and `preferred_target`, the key of the target profile that the page Export starts with, or `null` (Export Design §2.3). `PATCH` changes only what it contains; `null` takes the preferred one back. A key that is unknown, switched off or not usable is refused with `404`. One that is switched off later stays in the answer, and the page asks for a budget program again. Saved in the settings file, never in a cookie or browser storage: the port changes at every start, and the browser would treat each start as a new website |
 | `/settings/export`, `/settings/import` | POST | Import has `preview: true` |
@@ -425,6 +426,29 @@ The same text for the same bank exists once. `TEXT_TAKEN_BY_SWITCHED_OFF` says t
 `PATCH`, `DELETE` and `POST …/bring-back` answer with `rows_back_to_review` and `became_ready`: how many open rows are not ready any more, and how many are now. `back_because` lists the effects (§3) that a choice has now on the rows that went back. `ready` among them means that the choice would make the row ready, but the user still has to say what the other side of the transfer is. Except for `DELETE`, the changed choice is in the answer too.
 
 `POST …/bring-back` saves the deleted choice again exactly as it was, with the same `id`. The program remembers deleted choices only in memory, until it stops or their payee is deleted. If their category was merged since then, they get the new one. No `If-Match` is needed, because nothing is ever replaced: `CHOICE_EXISTS` if there is another one for the same payee, direction and account, `UNKNOWN_CATEGORY` if the category was deleted, `NOT_FOUND` if the payee was deleted or the choice is back already.
+
+### 4.6 Rules
+
+`GET` returns the rules in the order in which they win (Engine Design §7), those of the same rank by name.
+
+| Field | Rule |
+|---|---|
+| `name` | Unique for a user, also in other capitals (`RULE_NAME_TAKEN`) |
+| `account_id` | One account that has bank files and is in use (`ACCOUNT_CANNOT_BE_USED`), or `null` for all. Always needed for a new rule, so that nobody forgets it by accident |
+| `conditions` | All must be true. `field` says which form a condition has, see below. A change replaces all of them |
+| `category_id` | `UNKNOWN_CATEGORY` if it does not exist; `ARCHIVED_CATEGORY` for a new one that is archived |
+| `priority`, `mode`, `is_active` | `normal`, `suggest` and `true` if they are left out |
+
+| `field` | Other fields of the condition |
+|---|---|
+| `payee`, `merchant_type`, `account`, `transaction_type`, `currency` | `values` |
+| `original_text`, `cleaned_text` | `op` (`exact`, `prefix` or `contains`) and `values`. The answer has them as they are compared |
+| `amount`, `expense_amount` | `op` (`eq`, `lt`, `lte`, `gt`, `gte` or `between`), `currency`, `value`, and `upper` only for `between`. Amounts are decimal text |
+| `date` | `op` (`eq`, `before`, `after` or `between`), `value`, and `upper` only for `between` |
+
+A rule that cannot be used is refused with `WRONG_RULE` (422). `errors` says why, with a code such as `text_too_short`, and `field` names the condition by its place, for example `body.conditions.1`. If a condition names a payee or account that does not exist, `field` is only `body.conditions`.
+
+`DELETE /payees/{id}` is refused with `PAYEE_USED_BY_RULE` if a rule has a condition about the payee, also if the rule is switched off. `rule_names` in the answer names the rules.
 
 ## 5. Outside the API path
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+Third part of M6-01: rules can be saved, for now only through the API. The review uses them with part 4, and the page for them follows with M6-02.
+
+- New in the API: `/rules`. A rule has a name, one account or all, conditions, a category, a priority and a mode. New rules only suggest.
+- New: the page Categories also counts rules, and merging a category moves them.
+- New: a payee that a rule uses cannot be deleted. The message names the rule. Switching the payee off still works.
+- Fixed: after a merge, the page Categories counts the matched bank categories correctly at once, not only after a reload.
+- Changed in the settings: version `0015` of the tables. The old file is kept as a copy.
+
 The test that nothing leaves the computer (SEC-09) now says which program was started, if there was one. It is as strict as before.
 
 Second part of M6-01: the merchant type of a payee. Rules that use it follow.

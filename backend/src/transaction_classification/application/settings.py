@@ -35,6 +35,11 @@ from transaction_classification.application.payees import (
     Payee,
     PayeeChange,
 )
+from transaction_classification.application.rules import (
+    NewRule,
+    RuleChange,
+    SavedRule,
+)
 
 
 @dataclass(frozen=True)
@@ -309,7 +314,7 @@ class Settings(Protocol):
     def delete_payee(self, payee_id: str, revision: int) -> None:
         """Remove a payee with its texts and choices completely.
 
-        Raise PayeeNotFoundError or OldRevisionError.
+        Raise PayeeNotFoundError, OldRevisionError or PayeeUsedByRuleError.
         """
 
     def add_alias(self, payee_id: str, revision: int, new: NewAlias) -> Payee:
@@ -372,6 +377,25 @@ class Settings(Protocol):
         Raise PayeeNotFoundError, UnknownCategoryError or PayeeDefaultExistsError.
         """
 
+    def rules(self) -> list[SavedRule]:
+        """Return the rules in the order in which they win, those of the same rank by name."""
+
+    def add_rule(self, new: NewRule) -> SavedRule:
+        """Save a new rule.
+
+        Raise RuleNameTakenError, WrongRuleError, AccountCannotBeUsedError, UnknownCategoryError
+        or ArchivedCategoryError.
+        """
+
+    def change_rule(self, rule_id: str, revision: int, change: RuleChange) -> SavedRule:
+        """Save what is in the change.
+
+        Raise RuleNotFoundError, OldRevisionError, or the same errors as add_rule.
+        """
+
+    def delete_rule(self, rule_id: str, revision: int) -> None:
+        """Remove a rule. Raise RuleNotFoundError or OldRevisionError."""
+
     def categories(self) -> list[Category]:
         """Return all categories by kind and name, each main one followed by those below it."""
 
@@ -425,8 +449,8 @@ class Settings(Protocol):
     def row_changes(self) -> int:
         """Return a number that grows with each saved change that can concern open rows.
 
-        These are changes of accounts, payees, categories and those of the banks. It starts again
-        with the program.
+        These are changes of accounts, payees, rules, categories and those of the banks. It starts
+        again with the program.
         """
 
     def copies(self) -> list[str]:

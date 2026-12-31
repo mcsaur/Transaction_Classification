@@ -432,6 +432,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rules
+         * @description Return them in the order in which they win.
+         */
+        get: operations["get_rules"];
+        put?: never;
+        /** Add Rule */
+        post: operations["add_rule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Rule */
+        delete: operations["delete_rule"];
+        options?: never;
+        head?: never;
+        /** Change Rule */
+        patch: operations["change_rule"];
+        trace?: never;
+    };
     "/preferences": {
         parameters: {
             query?: never;
@@ -1078,6 +1117,30 @@ export interface components {
             institution?: string | null;
         };
         /**
+         * AmountCondition
+         * @description The amount of the row is within a limit, which counts only in its own currency.
+         */
+        AmountCondition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            field: "amount" | "expense_amount";
+            op: components["schemas"]["AmountTest"];
+            /** Currency */
+            currency: string;
+            /** Value */
+            value: string;
+            /** Upper */
+            upper?: string | null;
+        };
+        /**
+         * AmountTest
+         * @description How an amount is compared. The names say whether the number itself is included.
+         * @enum {string}
+         */
+        AmountTest: "eq" | "lt" | "lte" | "gt" | "gte" | "between";
+        /**
          * Approval
          * @description The payees that the user approves. All others stay proposals.
          */
@@ -1502,6 +1565,25 @@ export interface components {
             format: components["schemas"]["DateFormat"];
         };
         /**
+         * DateCondition
+         * @description The date of the row.
+         */
+        DateCondition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            field: "date";
+            op: components["schemas"]["DateTest"];
+            /**
+             * Value
+             * Format: date
+             */
+            value: string;
+            /** Upper */
+            upper?: string | null;
+        };
+        /**
          * DateForAccounts
          * @description One changeover date for several accounts.
          */
@@ -1523,6 +1605,12 @@ export interface components {
          * @enum {string}
          */
         DateFormat: "YYYY-MM-DD" | "MM/DD/YYYY" | "DD/MM/YYYY" | "DD.MM.YYYY";
+        /**
+         * DateTest
+         * @description How the date is compared.
+         * @enum {string}
+         */
+        DateTest: "eq" | "before" | "after" | "between";
         /**
          * DecidedPayee
          * @description The payee of a confirmed row. Without an ID, the name is only for this row.
@@ -2455,6 +2543,8 @@ export interface components {
             bank_categories: number;
             /** Payee Defaults */
             payee_defaults: number;
+            /** Rules */
+            rules: number;
         };
         /**
          * MergeInto
@@ -3412,6 +3502,81 @@ export interface components {
             pairs_as_one: boolean;
         };
         /**
+         * RuleAnswer
+         * @description A saved rule.
+         */
+        RuleAnswer: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Account Id */
+            account_id: string | null;
+            /** Conditions */
+            conditions: components["schemas"]["WrittenCondition"][];
+            /** Category Id */
+            category_id: string;
+            priority: components["schemas"]["RulePriority"];
+            mode: components["schemas"]["RuleMode"];
+            /** Is Active */
+            is_active: boolean;
+            /** Revision */
+            revision: number;
+        };
+        /**
+         * RuleMode
+         * @description What a rule does with a row.
+         * @enum {string}
+         */
+        RuleMode: "suggest" | "automatic";
+        /**
+         * RulePriority
+         * @description Which rule comes first among those for one account, or among the general ones.
+         * @enum {string}
+         */
+        RulePriority: "high" | "normal" | "low";
+        /**
+         * RuleToAdd
+         * @description A new rule. It only suggests, unless it says something else.
+         */
+        RuleToAdd: {
+            /** Name */
+            name: string;
+            /** Account Id */
+            account_id: string | null;
+            /** Conditions */
+            conditions: components["schemas"]["WrittenCondition"][];
+            /** Category Id */
+            category_id: string;
+            /** @default normal */
+            priority: components["schemas"]["RulePriority"];
+            /** @default suggest */
+            mode: components["schemas"]["RuleMode"];
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+        };
+        /**
+         * RuleToChange
+         * @description What to change. Whatever is left out stays as it is.
+         */
+        RuleToChange: {
+            /** Name */
+            name?: string;
+            /** Account Id */
+            account_id?: string | null;
+            /** Conditions */
+            conditions?: components["schemas"]["WrittenCondition"][];
+            /** Category Id */
+            category_id?: string;
+            priority?: components["schemas"]["RulePriority"];
+            mode?: components["schemas"]["RuleMode"];
+            /** Is Active */
+            is_active?: boolean;
+        };
+        /**
          * SameCategoryAnswer
          * @description Different categories that would become one in the budget program.
          */
@@ -3710,6 +3875,20 @@ export interface components {
              * @default []
              */
             references: components["schemas"]["Reference"][];
+        };
+        /**
+         * TextCondition
+         * @description A text of the row fits one of these, compared as for payees.
+         */
+        TextCondition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            field: "cleaned_text" | "original_text";
+            op: components["schemas"]["TextMatch"];
+            /** Values */
+            values: string[];
         };
         /**
          * TextMatch
@@ -4013,6 +4192,19 @@ export interface components {
          */
         ValueProblem: "not_an_amount" | "too_many_decimals" | "amount_too_large" | "not_a_date";
         /**
+         * ValuesCondition
+         * @description The row has one of these values. Payees and accounts are given by their IDs.
+         */
+        ValuesCondition: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            field: "account" | "currency" | "merchant_type" | "payee" | "transaction_type";
+            /** Values */
+            values: string[];
+        };
+        /**
          * WaitingTransfers
          * @description All rows that wait for the other side of a transfer, whatever accounts and days.
          */
@@ -4024,6 +4216,7 @@ export interface components {
             /** Totals */
             totals: components["schemas"]["ExportTotals"][];
         };
+        WrittenCondition: components["schemas"]["ValuesCondition"] | components["schemas"]["TextCondition"] | components["schemas"]["AmountCondition"] | components["schemas"]["DateCondition"];
         /**
          * WrongPayeeAnswer
          * @description A payee whose "always" choice made rows ready that have another category in the budget.
@@ -4042,7 +4235,7 @@ export interface components {
          * @description The page decides by these codes, so an existing one never changes its meaning.
          * @enum {string}
          */
-        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "TRANSFER_NOT_SETTLED" | "NOT_A_TRANSFER" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "TARGET_NAME_TAKEN" | "TARGET_NAME_TAKEN_BY_SWITCHED_OFF" | "TARGET_KEY_TAKEN" | "BUILT_IN_TARGET" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "EXPORT_STOPPED" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
+        Code: "UNREADABLE_REQUEST" | "START_AGAIN" | "NOT_FROM_THE_PAGE" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NAME_TAKEN" | "REFERENCE_KEY_TAKEN" | "PAYEE_NAME_TAKEN" | "TEXT_TAKEN" | "TEXT_TAKEN_BY_SWITCHED_OFF" | "TEXT_TOO_SHORT" | "CATEGORY_NAME_TAKEN" | "CATEGORY_NAME_TAKEN_BY_ARCHIVED" | "WRONG_PARENT" | "ARCHIVED_PARENT" | "CATEGORY_IN_USE" | "CATEGORIES_EXIST" | "UNKNOWN_CATEGORY" | "ARCHIVED_CATEGORY" | "CANNOT_MERGE" | "WRONG_BANK_CATEGORY" | "ROW_NOT_COMPLETE" | "ROW_CANNOT_BE_DECIDED" | "TRANSFER_NOT_SETTLED" | "NOT_A_TRANSFER" | "CATEGORY_DOES_NOT_SUIT" | "NOTHING_TO_UNDO" | "CONFIRMED_ROWS_USE_IT" | "CHOICE_EXISTS" | "ROWS_NOT_ALIKE" | "PAYEE_KIND_MISSING" | "PAYEE_NOT_RECOGNIZED" | "ACCOUNT_CANNOT_BE_USED" | "RULE_NAME_TAKEN" | "WRONG_RULE" | "PAYEE_USED_BY_RULE" | "LAYOUT_NAME_TAKEN" | "LAYOUT_KEY_TAKEN" | "BUILT_IN_LAYOUT" | "TARGET_NAME_TAKEN" | "TARGET_NAME_TAKEN_BY_SWITCHED_OFF" | "TARGET_KEY_TAKEN" | "BUILT_IN_TARGET" | "LAYOUT_ALREADY_CHOSEN" | "LAYOUT_DOES_NOT_FIT" | "FILES_ARE_OPEN" | "HISTORY_ALREADY_OPEN" | "HISTORY_WITHOUT_LAYOUT" | "WRONG_CATEGORY_NAME" | "NAME_CANNOT_BE_ADDED" | "WRONG_PROPOSAL" | "OLD_REVISION" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "NOT_UTF8" | "WRONG_ENCODING" | "NOT_A_TEXT_FILE" | "EMPTY_FILE" | "BROKEN_HEADER" | "EXPORT_STOPPED" | "INVALID_INPUT" | "MISSING_REVISION" | "UNEXPECTED_ERROR";
         /**
          * FieldProblem
          * @description One wrong value. The value itself is never repeated.
@@ -4077,6 +4270,11 @@ export interface components {
              * @default []
              */
             row_ids: string[];
+            /**
+             * Rule Names
+             * @default []
+             */
+            rule_names: string[];
         };
     };
     responses: never;
@@ -5525,6 +5723,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangedChoiceAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleAnswer"][];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_rule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleToAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_rule: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_rule: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleToChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleAnswer"];
                 };
             };
             /** @description The program refused the request */

@@ -93,6 +93,7 @@ export type Decided = components["schemas"]["DecidedRows"];
 export type Undone = components["schemas"]["UndoneRows"];
 export type UndoneChoice = components["schemas"]["UndoneChoice"];
 type ChoiceTakenBack = components["schemas"]["ChoiceTakenBack"];
+export type Rule = components["schemas"]["RuleAnswer"];
 type Problem = components["schemas"]["Problem"];
 
 /** The program refuses changes without this header. Other websites cannot send it. */
@@ -106,16 +107,20 @@ export class ApiError extends Error {
   readonly rowIds: string[];
   /** The wrong values, for example "body.payees.3.new_name". */
   readonly fields: string[];
+  /** The names of the rules that are the reason. */
+  readonly ruleNames: string[];
 
   constructor(
     code: ApiError["code"],
     rowIds: string[] = [],
     fields: string[] = [],
+    ruleNames: string[] = [],
   ) {
     super(code);
     this.code = code;
     this.rowIds = rowIds;
     this.fields = fields;
+    this.ruleNames = ruleNames;
   }
 }
 
@@ -148,6 +153,7 @@ async function ask(path: Address, init?: RequestInit): Promise<Response> {
     problem.code ?? "UNEXPECTED_ERROR",
     problem.row_ids,
     problem.errors?.map(({ field }) => field),
+    problem.rule_names,
   );
 }
 
@@ -268,6 +274,10 @@ export async function mergeCategory(
 }
 
 /** Returns what the user chose with "always for this payee". */
+export async function getRules(): Promise<Rule[]> {
+  return (await (await ask("/rules")).json()) as Rule[];
+}
+
 export async function getPayeeDefaults(): Promise<PayeeDefault[]> {
   return (await (await ask("/payee-defaults")).json()) as PayeeDefault[];
 }

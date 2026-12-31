@@ -99,12 +99,14 @@ function useCategoryChange<What, Answer>(
   const client = useQueryClient();
   return useMutation({
     mutationFn: change,
-    // Payees and choices have categories, and a merge changes them.
+    // All of these have categories, and a merge changes them.
     onSettled: () =>
       Promise.all([
         client.invalidateQueries(categories),
         client.invalidateQueries({ queryKey: ["payees"] }),
         client.invalidateQueries({ queryKey: ["payee-defaults"] }),
+        client.invalidateQueries({ queryKey: ["bank-categories"] }),
+        client.invalidateQueries({ queryKey: ["rules"] }),
       ]),
   });
 }

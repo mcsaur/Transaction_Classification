@@ -71,6 +71,7 @@ class Merged:
     payees: int
     bank_categories: int
     payee_defaults: int
+    rules: int
 
 
 class CategoryNotFoundError(Exception):

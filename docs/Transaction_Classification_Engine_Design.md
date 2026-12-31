@@ -174,7 +174,7 @@ A rule is checked data: conditions, a category and a mode. The calculation is in
 ```json
 {
   "name": "Small purchase at a gas station",
-  "enabled": true,
+  "is_active": true,
   "priority": "normal",
   "account_id": null,
   "conditions": [
