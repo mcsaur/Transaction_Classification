@@ -68,7 +68,7 @@ Everything in a bank file, a shared profile or a shared rule file is data, never
 | Text that looks like HTML | Shown as plain text; never inserted as markup |
 | Text that starts a spreadsheet formula | Neutralized in every CSV file, without an exception for a budget program (owner, 2026-12-25). The export check names every name that this changes |
 | Text that breaks a QIF entry | Line breaks and control characters are removed from every field |
-| Text pattern that runs forever | A pattern engine with guaranteed running time, or no pattern support |
+| Text pattern that runs forever | No pattern support: rules compare plain texts only (OD-09) |
 | SQL injection | Bound parameters only |
 | File names | Shown as text, never used as a path |
 | Shared bank layouts, target profiles and rules | Checked against a schema, previewed, cannot contain code |
@@ -140,7 +140,7 @@ Off unless the user installs a local model. The program sends only the cleaned p
 | SEC-05 | Markers in text, amounts and file names; look at logs and errors | No marker in any log |
 | SEC-06 | Oversized, malformed and wrongly encoded files | Clear refusal, no crash, limited memory |
 | SEC-07 | HTML, formula and QIF control text in a row | Shown and exported safely; amounts unchanged |
-| SEC-08 | Slow text patterns and invalid rules | Refused or finished within the limit |
+| SEC-08 | Slow text patterns and invalid rules | Refused or finished within the limit. There are no text patterns (OD-09), so a text that looks like one is only text |
 | SEC-09 | Network switched off and outgoing traffic watched | Everything works; no request leaves the computer |
 | SEC-10 | Shared profile with unknown fields or code | Refused |
 | SEC-11 | Export settings for sharing | No payee or account unless chosen |

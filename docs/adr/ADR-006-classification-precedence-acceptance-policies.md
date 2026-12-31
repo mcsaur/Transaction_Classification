@@ -1,11 +1,11 @@
 # ADR-006: Classification precedence and acceptance policies
 
-- **Status:** Accepted by the owner, 2026-12-23, except for the order among rules (OD-09), which waits for M6
+- **Status:** Accepted by the owner, 2026-12-23; the order among rules (OD-09) on 2026-12-31
 - **Baseline:** v0.5
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
-- **Gate:** M4 approved; rule precedence M6
-- **Open decisions:** OD-09 ([register](../Open_Decisions.md))
+- **Gate:** M4 and the order among rules approved
+- **Open decisions:** none
 
 ## Context
 
@@ -22,16 +22,24 @@ A store can sell several kinds of goods, so one category per store is not enough
 **Order.** The type of a row is decided first (Engine Design §4.1). Then the first step that gives a result decides the category:
 
 1. the user's choice for this row,
-2. a rule for the account, then a general rule, each by priority,
-3. for a refund, the purchase with the same payee, account and amount (owner, 2026-12-24),
+2. for a refund, the purchase with the same payee, account and amount (owner, 2026-12-24; before rules since 2026-12-31),
+3. a rule for the account, then a general rule, each by priority,
 4. an "always" choice, for one account before all accounts. A default for a payee that is asked about each time has the same place, but only fills in the row,
 5. the possible categories of the payee,
 6. the bank's category, if the user matched it to one of their own,
 7. otherwise the row stays in review.
 
-Rules of equal rank with different results go to review. A condition about something that is missing is never true.
+A condition about something that is missing is never true.
 
-**What makes a row ready without a question.** Only what the user ordered: a rule marked as automatic, or an "always" choice. Everything else is a suggestion. With an "always" choice or a default, a payee that is asked about each time never makes a row ready. Whether an automatic rule may do so is left to M6, together with OD-09.
+**Among rules** (OD-09; owner, 2026-12-31):
+
+- A rule for one account comes before a general one, then the priority decides: high, normal or low. A lower rule is never tried.
+- If rules of equal rank give different categories, the row stays in review and shows them. If they give the same one, the row is ready only if all of them are automatic.
+- A rule chooses only the category, never the type. It does not apply to possible transfers and unknown types, or if its category does not suit the type.
+- If the category of the rule that wins was archived, the row stays in review and says why. No lower rule and no "always" choice makes it ready with another category.
+- A rule that only suggests comes before an "always" choice too. The trial run says how many rows would go back to review, before the user switches the rule on.
+
+**What makes a row ready without a question.** Only what the user ordered: a rule marked as automatic, or an "always" choice. Everything else is a suggestion. With an "always" choice or a default, a payee that is asked about each time never makes a row ready. Neither does an automatic rule, which then only fills in the row (owner, 2026-12-31). The user can turn the question off for a payee.
 
 **An "always" choice must not hide something else.** It remembers which type the bank's layout gave the row for which the user made it. If the layout gives a later row another type, which is not the type of the choice either, the choice is only filled in and the row stays in review. An assumed or unknown type does not count as another one. The row shows both types. "Select all" leaves such a row out, as for payees that are asked about each time; the user can still select it.
 
@@ -42,7 +50,7 @@ Rules of equal rank with different results go to review. A condition about somet
 - By itself, the match only fills in the row. An "always" choice for refunds makes the row ready only if it has the same category as the purchase, or if no purchase matches. If they differ, the row stays in review and shows both.
 - For a refund, the category of the "always" choice for purchases from the same payee comes before the payee's possible categories. It only fills in the row and never makes it ready. An "always" choice made for refunds comes before it.
 - **Exception for people who are asked about each time:** the purchase with the same payee and amount, and the "always" choice or default for money out, are left out. Both would suggest what the user sent to that person before, such as a gift, and not what the person repays. An "always" choice or default for money in still works. The gift category (key `gifts.gifts`) is never suggested for money in from such a person, whether it is a possible category or matched to the bank's. The user can still choose it.
-- The place of this step relative to rules is decided in M6, with OD-09.
+- This step comes before a rule (owner, 2026-12-31). A rule works here like an "always" choice for refunds: an automatic one makes the row ready if it has the same category as the purchase, or if no purchase matches. If they differ, the row stays in review and shows both.
 
 **What the program may suggest** depends on the type. A transfer never becomes spending by itself, and a refund never becomes income.
 
@@ -66,7 +74,7 @@ More rows need a look at the beginning, but no row is wrong without the user hav
 | M4-02 | "Always" choices, by direction and account (CE-23, CE-28); another type of the layout keeps the row in review, also with "Select all" and "Confirm many" |
 | M6-01 | Rules before "always" choices, equal rank, missing values, limits in one currency (CE-03, CE-05 to CE-07, CE-10) |
 
-Test results are recorded here before the gate counts as passed. The owner approves the order of rules (OD-09) with M6.
+Test results are recorded here before the gate counts as passed. The owner approved the order of rules (OD-09) on 2026-12-31.
 
 ## Related design documents
 
@@ -87,3 +95,4 @@ Test results are recorded here before the gate counts as passed. The owner appro
 - 2026-12-24: Approved by the owner: what a refund pays back. The purchase with the same payee, account and amount comes before an "always" choice for refunds. The "always" choice for purchases from the same payee comes before the payee's possible categories, and never makes a refund ready.
 - 2026-12-24: Exception for people who are asked about each time, approved by the owner: payments to that person are never used for a refund.
 - 2026-12-24: Owner decision: for the same people, the gift category is never suggested for money in. Their other possible categories still count.
+- 2026-12-31: Owner decision (OD-09): the order among rules, what an automatic rule does for a payee that is asked about each time, the purchase of a refund before a rule, and a rule whose category was archived. No part of this record is open any more.

@@ -33,6 +33,37 @@ P0 works without any code list, and none is shipped. Neither checked bank sends 
 
 Mixing these up causes most mistakes: a gas station also sells snacks, and a card payment is not a purchase. A payee can also be a person, an employer or a bank.
 
+### 3.1 Merchant types
+
+A fixed list (owner, 2026-12-31), because with free text "gas" and "gas station" would be two types. The merchant type is optional for a payee, and only rules use it. The key is saved and never changes its meaning; the name is only shown and can change. New types can be added.
+
+| Key | Name on the page |
+|---|---|
+| `groceries` | Groceries |
+| `convenience_store` | Convenience store |
+| `restaurant` | Restaurant |
+| `cafe` | Café |
+| `liquor_store` | Liquor store |
+| `gas_station` | Gas station |
+| `parking_and_tolls` | Parking and tolls |
+| `public_transport` | Public transport and taxi |
+| `drugstore` | Drugstore |
+| `health_care` | Health care |
+| `beauty_supplies` | Beauty supplies |
+| `personal_care` | Hair and personal care |
+| `clothing` | Clothing and shoes |
+| `hardware_store` | Hardware and garden |
+| `furniture` | Furniture and household |
+| `electronics` | Electronics |
+| `books_and_hobbies` | Books, toys and hobbies |
+| `sports` | Sports and fitness |
+| `pet_store` | Pet supplies |
+| `department_store` | Department store |
+| `online_store` | Online store |
+| `travel` | Hotels and travel |
+| `entertainment` | Entertainment |
+| `utilities` | Utilities, phone and internet |
+
 ## 4. Merchant codes (P1)
 
 A code says what the store does, not what was bought. Code 5541 is a service station and 5542 an automated fuel dispenser; the second is better evidence for fuel, and still no proof.
