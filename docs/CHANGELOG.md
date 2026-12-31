@@ -12,6 +12,8 @@ Third part of M6-01: rules can be saved, for now only through the API. The revie
 
 The test that nothing leaves the computer (SEC-09) now says which program was started, if there was one. It allows only one command, with which Python asks for the Windows version on a busy computer: `cmd.exe /c "ver"` from the Windows system folder.
 
+`minimatch`, which only development tools of the page use, is updated to 11.0.25 because of known problems. It was used one day before it was seven days old, as an exception (owner, 2026-12-31).
+
 Second part of M6-01: the merchant type of a payee. Rules that use it follow.
 
 - New: a payee can have a merchant type, such as "Gas station". It is optional. The page Payees shows it and has 29 types, sorted by name. People, own accounts and cash have none.
