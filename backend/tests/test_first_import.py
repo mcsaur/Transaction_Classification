@@ -8,6 +8,7 @@ the counts and balances that the checklist promises.
 import contextlib
 import json
 import os
+import platform
 import socket
 import subprocess
 import sys
@@ -252,10 +253,68 @@ def test_the_running_program_answers_only_on_this_computer(sessions: Sessions) -
     }
 
 
+def windows_version_command(windows_folder: str) -> str:
+    """Return what the watch writes if Python asks Windows for its version with a command.
+
+    Python does that if Windows does not answer in another way, for example on a busy computer.
+    The command only prints the version. SQLAlchemy wants to know it (owner, 2026-12-31).
+    """
+    shell = f"{windows_folder}\\system32\\cmd.exe"
+    command = ascii((shell, f'{shell} /c "ver"'))
+    return f"subprocess.Popen another program: {command}"
+
+
+def without_windows_version(seen: set[str], windows_folder: str | None) -> set[str]:
+    """Return what was seen without exactly this command. Windows ignores case in its paths."""
+    if windows_folder is None:  # not on Windows
+        return seen
+    allowed = windows_version_command(windows_folder).lower()
+    return {one for one in seen if one.lower() != allowed}
+
+
 def test_nothing_leaves_the_computer(sessions: Sessions) -> None:
     """SEC-09. Everything worked, and nothing looked for another computer or program."""
     assert len(sessions.files) == 2
-    assert {one.partition(" ")[2] for one in sessions.seen} == {"127.0.0.1"}
+    folder = os.environ["SYSTEMROOT"] if sys.platform == "win32" else None
+    seen = without_windows_version(sessions.seen, folder)
+    assert {one.partition(" ")[2] for one in seen} == {"127.0.0.1"}
+
+
+def test_only_the_question_for_the_windows_version_is_allowed() -> None:
+    """Every other command, shell or folder still makes the test above fail."""
+    allowed = windows_version_command("C:\\WINDOWS")
+    assert allowed == (
+        "subprocess.Popen another program: "
+        r"""('C:\\WINDOWS\\system32\\cmd.exe', 'C:\\WINDOWS\\system32\\cmd.exe /c "ver"')"""
+    )
+    assert without_windows_version({allowed}, "c:\\windows") == set()
+    others = {
+        allowed.replace("ver", "ver & example"),
+        allowed.replace("ver", "echo example"),
+        allowed.replace("cmd.exe", "example.exe"),
+        allowed.replace("WINDOWS", "Example"),
+        allowed.replace("'C:", "'D:", 1),
+        allowed.replace("subprocess.Popen", "os.system"),
+        f"{allowed} example",
+        "socket.connect 192.0.2.1",
+    }
+    assert without_windows_version(others, "C:\\WINDOWS") == others
+    assert without_windows_version({allowed}, None) == {allowed}
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows has this command")
+def test_python_asks_for_the_windows_version_like_this(tmp_path: Path) -> None:
+    """With the failure that a busy computer can cause. Otherwise the exception has no use."""
+    # Python asks Windows through platform._wmi first, and runs the command only if that fails.
+    # Nothing public can cause this failure, so the test switches the internal part off.
+    assert hasattr(platform, "_wmi"), "Python changed this internal part. Adjust the test."
+    seen = tmp_path / "seen"
+    code = "import platform\nplatform._wmi = None\nplatform.machine()"
+    command = [sys.executable, "-c", f"{WATCH}\n{code}", str(seen)]
+    subprocess.run(command, capture_output=True, check=True)  # noqa: S603
+    lines = set(seen.read_text(encoding="utf-8").splitlines())
+    assert len(lines) == 1
+    assert without_windows_version(lines, os.environ["SYSTEMROOT"]) == set()
 
 
 @pytest.mark.parametrize(
