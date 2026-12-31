@@ -19,6 +19,7 @@ import {
   getSession,
   openFile,
   openHistory,
+  type Account,
   type OpenFile,
   type RowProblem,
   type Session,
@@ -89,6 +90,55 @@ export function useOpenFiles() {
         }
       }
       return refused;
+    },
+    onSettled: () => client.invalidateQueries(session),
+  });
+}
+
+/** What became of a file that was opened for an account. */
+export interface OpenedForAccount {
+  name: string;
+  /** Null if it was not opened. */
+  file: OpenFile | null;
+  /** Why it was not opened, or why it did not get the account. */
+  problem: string | null;
+}
+
+/** Opens one file and gives it an account. It stays open if only the second step fails. */
+export function useOpenForAccount() {
+  const client = useQueryClient();
+  return useMutation({
+    ...ONE_AT_A_TIME,
+    mutationFn: async ({
+      file,
+      account,
+    }: {
+      file: File;
+      account: Account;
+    }): Promise<OpenedForAccount> => {
+      const { name } = file;
+      let opened;
+      try {
+        await checkReadable(file);
+        opened = await openFile(file);
+      } catch (error) {
+        return { name, file: null, problem: whyNotOpened(error) };
+      }
+      keep(client, opened);
+      const added = opened.files.at(-1); // the program adds a file at the end
+      if (!added) return { name, file: null, problem: whyNotOpened(null) };
+      try {
+        const state = await chooseAccount(
+          added.id,
+          account.id,
+          opened.revision,
+        );
+        keep(client, state);
+        const file = state.files.find((one) => one.id === added.id) ?? added;
+        return { name, file, problem: null };
+      } catch (error) {
+        return { name, file: added, problem: whyNothingChanged(error) };
+      }
     },
     onSettled: () => client.invalidateQueries(session),
   });

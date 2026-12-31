@@ -315,7 +315,7 @@ The number of decimals comes from the currency of the account in this program. R
 
 ## 8. Mapping screen
 
-The screen that creates profiles. It offers the same choices as the CSV import window in Money Manager Ex, which the owner already knows, with the file's own columns shown instead of an ordered field list. It opens from an open file that no layout fits, at its own address, so that Back returns to the open files.
+The screen that creates profiles. It offers the same choices as the CSV import window in Money Manager Ex, which the owner already knows, with the file's own columns shown instead of an ordered field list. It opens from an open file that no layout fits, or after choosing such a file for an account on the page Accounts (M5-07), at its own address. Back and Save lead to the open files.
 
 | Area | What the user does |
 |---|---|

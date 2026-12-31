@@ -158,6 +158,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M5-04 | Import steps in the page, and a recorded MMEX test of the real output, in three parts: 1. the import steps, and the accounts that the open budget does not have (**done**), 2. SEC-01 and SEC-09 for the running program, invented files for two overlapping months and [two checklists](First_Import_Checklists.md) (**done**), 3. the recorded imports: the invented one passed with MMEX 1.9.5 on 2026-12-26 ([MMEX Integration §7](Transaction_Classification_MMEX_Integration.md)), also the session with the network switched off; the real import into a copy follows. See the notes below. Afterwards, "It has not been tested with real imports yet" is removed from the README | Testing Strategy §8 |
 | M5-05 | Copy a target profile and change it, with a preview, and choose the preferred one (owner, 2026-12-25), in three parts: 1. saving and using own profiles, and safe texts for every separator (**done**), 2. the preferred profile, and where a hint comes from (**done**), 3. the page to copy and change, with the preview (Export Design §2.3) (**done**). After M5-04, so that the first real import does not wait for it, but needed for version 1.0 | FR-043; the general CSV of FR-015; DB-03 for the new table. A profile with another separator than a comma is safe from formulas too, also if a spreadsheet splits its lines at commas, with a test. Until then, no such profile comes with the program. For a profile that did not come with the program, the page says where a hint comes from, for example "Note from this profile: …", with a test (owner, 2026-12-26) |
 | M5-06 | A clearer layout (owner, 2026-12-26), in five parts: 1. a wider page (**done**), 2. the menus "Steps" and "Setup" (**done**), 3. the page Start (**done**), 4. a bar on the page Review that stays visible (**done**), 5. tooltips (**done**). Part 3 of M5-05 comes afterwards, so that its page is built once. See the notes below | UI-05; UI-01 also for the color of "needs review" on the page, on cards and on hints; axe-core on Start (empty and with files), Review and Export; all six combinations of theme and mode |
+| M5-07 | Choose a bank file right after adding an account, or later for a saved one (owner, 2026-12-30). See the notes below. **Done** | FR-001; a file for each case, also after a change in another tab |
 
 **Notes for M5-02** (owner, 2026-12-25). The rules are in Export Design §2.2.
 
@@ -235,6 +236,14 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
   - Save and next: "Confirms this row and opens the next one that needs you." For a transfer: "Confirms both rows and opens the next one that needs you." The form itself also says that this button confirms.
 - Colors come only from `theme.css`.
 
+**Notes for M5-07** (owner, 2026-12-30, **done**).
+
+- The form for a new account has "Save and choose a bank file" beside "Save", but not for an account that exists only in the budget program. The form is checked and the account is saved first. Then the browser's file window opens. The browser can block it, and no page can see that, so the page shows a button for the same right after saving. Every saved account that can have bank files has the button "Choose a bank file" too.
+- It is one file, and it gets this account. Whatever happens to the file, the account stays saved, and the page says so: no file was chosen, it was not opened and why, or it is open for this account, with the number of rows and its layout.
+- **A known layout:** the page Accounts stays, so that the next account can follow. **An unknown one:** the screen that describes it opens, with the account chosen, and leads to Start afterwards. It does not open by itself while the question about the same changeover date is open, because the question would be lost, or if the same content is open for another account. Then there is a link. If several layouts fit, the user chooses one on Start.
+- **The same content is open for another account:** the page names that account and offers to close the new file. Nothing is closed without a click. With decisions, closing is only possible on Start, which asks first.
+- A layout still belongs to the format of a bank and not to an account.
+
 **Before real bank files are used:** SEC-01 to 07 and SEC-09 pass, and the first import goes into a copy of the database.
 
 ## 8. M6 — Rules
@@ -311,5 +320,5 @@ These are options, not promises. Each starts only when the one before has shown 
 
 ## 14. Next
 
-1. M5: the real import of M5-04 as soon as the owner has its results; a problem found there comes first. M5-05 and M5-06 are done, so nothing else of M5 is open.
+1. M5: the real import of M5-04 as soon as the owner has its results; a problem found there comes first. M5-05 to M5-07 are done, so nothing else of M5 is open.
 2. M4-05 is done. M6 follows (rules).

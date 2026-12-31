@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+M5-07: choose a bank file on the page Accounts.
+
+- New: the form for a new account has the button "Save and choose a bank file". The file is opened for this account. If its layout is not known yet, the page to describe it follows. The normal "Save" stays.
+- New: every account that can have bank files has the button "Choose a bank file".
+- New: if the same content is already open for another account, the page names it and offers to close the new file.
+
 M4-05: look up a store.
 
 - New: a row with an unknown store has the button "Look up", also in the form to correct it. It shows the search words, which you can change, and opens the search with DuckDuckGo in a new tab. Nothing is sent before you press the button for the search, and the program itself sends nothing.
