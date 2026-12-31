@@ -20,6 +20,7 @@ from sqlalchemy.dialects.sqlite import insert
 from transaction_classification.adapters.bank_category_table import BankCategoryTable
 from transaction_classification.adapters.category_table import CategoryTable
 from transaction_classification.adapters.payee_default_table import PayeeDefaultTable
+from transaction_classification.adapters.rule_table import RuleTable
 from transaction_classification.adapters.tables import (
     accounts,
     app_settings,
@@ -66,6 +67,12 @@ from transaction_classification.application.payees import (
     PayeeKind,
     PayeeNameTakenError,
     PayeeNotFoundError,
+)
+from transaction_classification.application.rules import (
+    NewRule,
+    PayeeUsedByRuleError,
+    RuleChange,
+    SavedRule,
 )
 from transaction_classification.application.settings import (
     Account,
@@ -589,10 +596,13 @@ class UserSettings:
     def delete_payee(self, payee_id: str, revision: int) -> None:
         """Remove a payee with its texts and choices completely.
 
-        Raise PayeeNotFoundError or OldRevisionError.
+        Raise PayeeNotFoundError, OldRevisionError or PayeeUsedByRuleError.
         """
         with self._changing_rows() as connection:
             self._change_payee(connection, payee_id, revision, {})
+            # The database does not know which payees are in the conditions.
+            if names := RuleTable(connection, self._user_id).names_with_payee(payee_id):
+                raise PayeeUsedByRuleError(names)
             for table, column in (
                 (payee_aliases, "payee_id"),
                 (payee_categories, "payee_id"),
@@ -842,6 +852,33 @@ class UserSettings:
             table = PayeeDefaultTable(connection, self._user_id)
             table.bring_back(deleted)
             return table.find(deleted.id)
+
+    def rules(self) -> list[SavedRule]:
+        """Return the rules in the order in which they win, those of the same rank by name."""
+        with self._engine.begin() as connection:
+            return RuleTable(connection, self._user_id).all()
+
+    def add_rule(self, new: NewRule) -> SavedRule:
+        """Save a new rule.
+
+        Raise RuleNameTakenError, WrongRuleError, AccountCannotBeUsedError, UnknownCategoryError
+        or ArchivedCategoryError.
+        """
+        with self._changing_rows() as connection:
+            return RuleTable(connection, self._user_id).add(new)
+
+    def change_rule(self, rule_id: str, revision: int, change: RuleChange) -> SavedRule:
+        """Save what is in the change.
+
+        Raise RuleNotFoundError, OldRevisionError, or the same errors as add_rule.
+        """
+        with self._changing_rows() as connection:
+            return RuleTable(connection, self._user_id).change(rule_id, revision, change)
+
+    def delete_rule(self, rule_id: str, revision: int) -> None:
+        """Remove a rule. Raise RuleNotFoundError or OldRevisionError."""
+        with self._changing_rows() as connection:
+            RuleTable(connection, self._user_id).delete(rule_id, revision)
 
     def categories(self) -> list[Category]:
         """Return all categories by kind and name, each main one followed by those below it."""

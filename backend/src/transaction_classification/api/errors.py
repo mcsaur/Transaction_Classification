@@ -76,6 +76,11 @@ from transaction_classification.application.remember import (
     PayeeNotRecognizedError,
     RowsNotAlikeError,
 )
+from transaction_classification.application.rules import (
+    PayeeUsedByRuleError,
+    RuleNameTakenError,
+    RuleNotFoundError,
+)
 from transaction_classification.application.session import (
     AccountCannotBeUsedError,
     FileNotOpenError,
@@ -101,6 +106,7 @@ from transaction_classification.application.transfers import (
     TransferNotSettledError,
 )
 from transaction_classification.core.payees import SHORTEST_PART, WrongIdentifyingTextError
+from transaction_classification.core.rules import RuleProblem, WrongRuleError
 
 API_PATH = "/api/v1"
 
@@ -144,6 +150,9 @@ class Code(StrEnum):
     PAYEE_KIND_MISSING = "PAYEE_KIND_MISSING"
     PAYEE_NOT_RECOGNIZED = "PAYEE_NOT_RECOGNIZED"
     ACCOUNT_CANNOT_BE_USED = "ACCOUNT_CANNOT_BE_USED"
+    RULE_NAME_TAKEN = "RULE_NAME_TAKEN"
+    WRONG_RULE = "WRONG_RULE"
+    PAYEE_USED_BY_RULE = "PAYEE_USED_BY_RULE"
     LAYOUT_NAME_TAKEN = "LAYOUT_NAME_TAKEN"
     LAYOUT_KEY_TAKEN = "LAYOUT_KEY_TAKEN"
     BUILT_IN_LAYOUT = "BUILT_IN_LAYOUT"
@@ -191,6 +200,8 @@ class Problem(BaseModel):
     errors: list[FieldProblem] = []
     # The open rows that are the reason, if it is not about all of them.
     row_ids: list[str] = []
+    # The names of the user's rules that are the reason.
+    rule_names: list[str] = []
 
 
 _PROBLEM = {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
@@ -229,6 +240,8 @@ _OF_THE_PROGRAM: dict[type[Exception], tuple[int, Code, str]] = {
     ),
     PayeeDefaultNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
     PayeeNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
+    RuleNotFoundError: (404, Code.NOT_FOUND, "This does not exist."),
+    RuleNameTakenError: (409, Code.RULE_NAME_TAKEN, "Another rule has this name already."),
     PayeeNameTakenError: (409, Code.PAYEE_NAME_TAKEN, "Another payee has this name already."),
     AliasTakenError: (409, Code.TEXT_TAKEN, "A payee has this text already."),
     AliasTakenBySwitchedOffError: (
@@ -439,6 +452,7 @@ def problem(
     errors: Sequence[FieldProblem] = (),
     headers: Mapping[str, str] | None = None,
     row_ids: Sequence[str] = (),
+    rule_names: Sequence[str] = (),
 ) -> Response:
     """Return an error. detail is a fixed text for the user."""
     content = Problem(
@@ -449,6 +463,7 @@ def problem(
         detail=detail,
         errors=list(errors),
         row_ids=list(row_ids),
+        rule_names=list(rule_names),
     ).model_dump(mode="json", exclude_defaults=True)
     return JSONResponse(content, status, headers, media_type="application/problem+json")
 
@@ -466,6 +481,8 @@ def answer_errors(api: FastAPI) -> None:
         api.exception_handler(kind)(_not_done)
     api.exception_handler(NewNamesTakenError)(_names_taken)
     api.exception_handler(FileRefusedError)(_file_refused)
+    api.exception_handler(WrongRuleError)(_wrong_rule)
+    api.exception_handler(PayeeUsedByRuleError)(_used_by_rule)
     api.exception_handler(ClientDisconnect)(_gone)
     api.exception_handler(Exception)(_unexpected)
 
@@ -535,6 +552,22 @@ async def _names_taken(_: Request, error: NewNamesTakenError) -> Response:
 async def _file_refused(_: Request, error: FileRefusedError) -> Response:
     status, detail = _OF_A_FILE[error.problem]
     return problem(status, Code[error.problem.name], detail)
+
+
+async def _wrong_rule(_: Request, error: WrongRuleError) -> Response:
+    if error.place is not None:
+        field = f"body.conditions.{error.place}"
+    elif error.problem is RuleProblem.UNSUITABLE_CATEGORY:
+        field = "body.category_id"
+    else:
+        field = "body.conditions"
+    errors = [FieldProblem(field=field, code=error.problem.value)]
+    return problem(422, Code.WRONG_RULE, "This rule cannot be used. Nothing was saved.", errors)
+
+
+async def _used_by_rule(_: Request, error: PayeeUsedByRuleError) -> Response:
+    detail = "A rule uses this payee. Change or delete that rule first, or switch the payee off."
+    return problem(409, Code.PAYEE_USED_BY_RULE, detail, rule_names=error.names)
 
 
 async def _gone(_: Request, __: ClientDisconnect) -> Response:

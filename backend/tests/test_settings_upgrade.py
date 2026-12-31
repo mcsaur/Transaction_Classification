@@ -11,6 +11,7 @@ import sys
 from collections.abc import Callable
 from contextlib import closing
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,19 @@ from transaction_classification.application.own_targets import Targets
 from transaction_classification.application.payees import NewAlias
 from transaction_classification.application.settings import Account, Theme
 from transaction_classification.core.payees import TextMatch
+from transaction_classification.core.rules import (
+    AmountField,
+    AmountIs,
+    AmountTest,
+    DateIs,
+    DateTest,
+    OneOf,
+    RuleMode,
+    RulePriority,
+    TextField,
+    TextIs,
+    ValueField,
+)
 
 SAVED = Path(__file__).parents[2] / "fixtures" / "synthetic" / "settings"
 # Invented, and built on the newest real version. So nothing changes here when a real one is added.
@@ -192,6 +206,44 @@ def test_merchant_types_survive_every_upgrade(tmp_path: Path, version: str) -> N
         ("Alex Example", None),
         ("Éxample Pets", pets),
     ]
+
+
+@pytest.mark.parametrize(
+    "version", sorted(path.stem for path in SAVED.glob("*.sql") if path.stem >= "0015")
+)
+def test_saved_rules_survive_every_upgrade(tmp_path: Path, version: str) -> None:
+    load(tmp_path / FILE_NAME, version)
+
+    opened = open_settings(tmp_path)
+    settings = opened.for_user(opened.local_user_id)
+    pets = next(one.id for one in settings.payees() if one.name == "Éxample Pets")
+    account = next(one.id for one in settings.accounts() if one.is_active and one.is_imported)
+
+    old, small = settings.rules()
+    assert (old.name, old.account_id, old.priority, old.mode, old.is_active, old.revision) == (
+        "Example old rule",
+        account,
+        RulePriority.NORMAL,
+        RuleMode.SUGGEST,
+        False,
+        1,
+    )
+    assert old.conditions == (
+        TextIs(TextField.CLEANED_TEXT, TextMatch.CONTAINS, ("éxample", "pets")),
+        DateIs(DateTest.BETWEEN, date(2026, 1, 1), date(2026, 12, 31)),
+    )
+    assert (small.name, small.account_id, small.priority, small.mode, small.is_active) == (
+        "Éxample small purchases",
+        None,
+        RulePriority.HIGH,
+        RuleMode.AUTOMATIC,
+        True,
+    )
+    assert small.conditions == (
+        OneOf(ValueField.MERCHANT_TYPE, ("pet_store",)),
+        OneOf(ValueField.PAYEE, (pets,)),
+        AmountIs(AmountField.EXPENSE_AMOUNT, AmountTest.LESS_THAN, "CAD", Decimal("15.00")),
+    )
 
 
 @pytest.mark.parametrize(

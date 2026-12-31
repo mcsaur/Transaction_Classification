@@ -11,6 +11,8 @@ FILE = Path(__file__).parents[2] / "contracts" / "openapi.json"
 # What the contract uses of JSON Schema. A new word is fine if it is part of the standard.
 KEYWORDS = {
     *("$ref", "additionalProperties", "anyOf", "const", "default", "description", "enum"),
+    # "discriminator" is a word of OpenAPI, for the field that tells the forms apart.
+    *("discriminator", "oneOf"),
     *("format", "items", "maxItems", "maxLength", "maxProperties", "maximum"),
     *("minItems", "minLength", "minProperties", "minimum"),
     *("pattern", "properties", "propertyNames", "required", "title", "type", "uniqueItems"),
@@ -20,7 +22,8 @@ KEYWORDS = {
 def schemas(value: Any) -> Iterator[dict[str, Any]]:  # noqa: ANN401
     """Return this schema and all inside it."""
     yield value
-    inside = [*value.get("anyOf", ()), *value.get("properties", {}).values()]
+    inside = [*value.get("anyOf", ()), *value.get("oneOf", ())]
+    inside += value.get("properties", {}).values()
     inside += [
         value[one] for one in ("items", "additionalProperties", "propertyNames") if one in value
     ]

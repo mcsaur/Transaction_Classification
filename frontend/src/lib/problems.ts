@@ -40,9 +40,20 @@ export function whyNotDone(
       return `${what}, because there is a newer choice for the same payee, direction and account. The newer one was not changed.`;
     case "UNKNOWN_CATEGORY":
       return `${what}, because its category was deleted.`;
+    case "PAYEE_USED_BY_RULE":
+      return `${what}, because ${describeRules((error as ApiError).ruleNames)}. Change or delete that first, or switch the payee off instead.`;
     case "CONFIRMED_ROWS_USE_IT":
       return `${what}, because a row that you confirmed has it. Undo or change that decision on the page Review first.`;
     default:
       return `${what}. The window of the program shows where the problem is.`;
   }
+}
+
+/** Writes for example: the rules "Snacks" and "Gas" use it. */
+function describeRules(names: string[]): string {
+  const quoted = names.map((name) => `"${name}"`);
+  const list = new Intl.ListFormat("en-GB").format(quoted);
+  return names.length === 1
+    ? `the rule ${list} uses it`
+    : `the rules ${list} use it`;
 }

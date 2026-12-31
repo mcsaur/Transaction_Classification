@@ -362,7 +362,7 @@ def test_an_archived_category_lets_no_lower_rule_decide() -> None:
 
 def test_a_rule_that_is_switched_off_does_nothing() -> None:
     """Then the next one counts."""
-    off = replace(rule("a", priority=RulePriority.HIGH), is_enabled=False)
+    off = replace(rule("a", priority=RulePriority.HIGH), is_active=False)
     assert effect(off) is None
     assert winners(off, rule("b")) == ["b"]
 

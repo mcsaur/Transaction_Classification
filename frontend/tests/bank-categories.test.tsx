@@ -9,6 +9,7 @@ import { describeCategory } from "@/lib/review";
 
 import {
   FakeProgram,
+  gasRule,
   incompleteRow,
   NO_TEXTS,
   openPage,
@@ -369,6 +370,34 @@ describe("a matched category", () => {
     await userEvent.selectOptions(field("Zoo"), "None");
     await userEvent.click(button("Save"));
     await screen.findByText("The bank categories were saved.");
+  });
+
+  test("counts the rules, and moves them", async () => {
+    program.rules = [
+      gasRule("Snacks", "fun"),
+      gasRule("Small", "fun"),
+      gasRule("Other", "food"),
+    ];
+    openPage(program, "#/categories");
+    const uses = "1 bank category and 2 rules";
+    expect(await screen.findByText(`Used by ${uses}`)).toBeVisible();
+    expect(screen.getByText("Used by 1 rule")).toBeVisible();
+    // Only what nothing uses can be deleted.
+    expect(screen.queryByRole("button", { name: "Delete Food" })).toBeNull();
+    await userEvent.click(button("Merge Fun"));
+    await userEvent.selectOptions(field("Into"), "Food");
+    await userEvent.click(button("Merge"));
+    const question = await screen.findByRole("alertdialog");
+    expect(question).toHaveTextContent(`${uses} will have Food instead`);
+    await userEvent.click(
+      within(question).getByRole("button", { name: "Merge" }),
+    );
+    expect(
+      await screen.findByText(/1 bank category and 2 rules changed\./),
+    ).toBeVisible();
+    expect(
+      await screen.findByText(/Used by 1 bank category and 3 rules/),
+    ).toBeVisible();
   });
 
   test("counts together with payees and choices", async () => {

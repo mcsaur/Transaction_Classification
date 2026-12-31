@@ -63,6 +63,8 @@ class WrongRuleError(ValueError):
         """Keep the reason."""
         super().__init__(problem.value)
         self.problem = problem
+        # The place of the wrong condition in the list, from 0. None: it is not about a single one.
+        self.place: int | None = None
 
 
 @dataclass(frozen=True)
@@ -290,7 +292,7 @@ class Rule:
     account_id: str | None = None
     priority: RulePriority = RulePriority.NORMAL
     mode: RuleMode = RuleMode.SUGGEST
-    is_enabled: bool = True
+    is_active: bool = True
 
     def __post_init__(self) -> None:
         """Check the number of conditions and the category."""
@@ -313,7 +315,7 @@ class Rule:
     def applies_to(self, row: RuleRow) -> bool:
         """Say whether the rule is switched on, its category suits the type and all is met."""
         return (
-            self.is_enabled
+            self.is_active
             and self.account_id in (None, row.account_id)
             and _suits_row(self.category.kind, row)
             and all(one.fits(row) for one in self.conditions)

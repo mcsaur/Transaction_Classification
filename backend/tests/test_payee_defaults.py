@@ -318,7 +318,7 @@ def test_a_merge_moves_the_choices(
     settings.save_payee_default(1, always(choice_only, food))
     today[0] = "2026-12-16"
 
-    assert settings.merge_category(food.id, 1, fun.id) == Merged(1, 0, 3)
+    assert settings.merge_category(food.id, 1, fun.id) == Merged(1, 0, 3, 0)
 
     assert {one.category_id for one in settings.payee_defaults()} == {fun.id}
     assert {one.created_on.day for one in settings.payee_defaults()} == {15}
@@ -497,7 +497,7 @@ def test_the_page_saves_changes_and_deletes_a_choice(page: TestClient) -> None:
     for wrong in ({"is_active": 1}, {"direction": "money_in"}, {"account_id": None}):
         assert page.patch(path, json=wrong, headers=match(3)).status_code == 422
     merged = page.post(f"/api/v1/categories/{fun}/merge", json={"into_id": food}, headers=match(1))
-    assert merged.json() == {"payees": 0, "bank_categories": 0, "payee_defaults": 1}
+    assert merged.json() == {"payees": 0, "bank_categories": 0, "payee_defaults": 1, "rules": 0}
 
     deleted = page.delete(path, headers=match(4))
     assert (deleted.status_code, deleted.json()) == (200, NOTHING)

@@ -12,6 +12,7 @@ import sqlalchemy as sa
 
 from transaction_classification.adapters.bank_category_table import BankCategoryTable
 from transaction_classification.adapters.payee_default_table import PayeeDefaultTable
+from transaction_classification.adapters.rule_table import RuleTable
 from transaction_classification.adapters.tables import categories, payee_categories, payees
 from transaction_classification.application.categories import (
     ArchivedCategoryError,
@@ -177,11 +178,12 @@ class CategoryTable:
             .values(revision=payees.c.revision + 1)
         )
         of_banks = BankCategoryTable(self._connection, self._user_id).merge(category_id, into_id)
+        of_rules = RuleTable(self._connection, self._user_id).merge(category_id, into_id)
         try:
             self.delete(category_id, revision)
         except CategoryInUseError:  # there are others below it
             raise CannotMergeError from None
-        return Merged(len(concerned), of_banks, len(of_defaults))
+        return Merged(len(concerned), of_banks, len(of_defaults), of_rules)
 
     def of_payees(self) -> dict[str, tuple[str, ...]]:
         """Return the possible categories of each payee that has some, in the usual order."""

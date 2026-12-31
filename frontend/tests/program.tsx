@@ -50,6 +50,7 @@ import type {
   TransferToSettle,
   Trial,
   UndoneChoice,
+  Rule,
 } from "@/lib/api";
 import { createQueryClient } from "@/lib/query-client";
 
@@ -96,6 +97,7 @@ export class FakeProgram {
   categories: Category[] = [];
   /** The user's "always" choices. */
   payeeDefaults: PayeeDefault[] = [];
+  rules: Rule[] = [];
   /** The deleted ones, and what each change of a choice does to the open rows. */
   deletedChoices: PayeeDefault[] = [];
   refundsBack = 0;
@@ -334,6 +336,8 @@ export class FakeProgram {
         return this.addCategory(init);
       case "GET /api/v1/payee-defaults":
         return Response.json(this.payeeDefaults);
+      case "GET /api/v1/rules":
+        return Response.json(this.rules);
       case "GET /api/v1/bank-category-mappings":
         return Response.json(this.bankCategories);
       case "PUT /api/v1/bank-category-mappings":
@@ -1286,10 +1290,15 @@ export class FakeProgram {
         ? { ...one, category_id: change.into_id ?? "" }
         : one,
     );
+    const rules = this.rules.filter((one) => one.category_id === id);
+    this.rules = this.rules.map((one) =>
+      rules.includes(one) ? { ...one, category_id: change.into_id ?? "" } : one,
+    );
     return Response.json({
       payees: concerned.length,
       bank_categories: moved,
       payee_defaults: choices.length,
+      rules: rules.length,
     });
   }
 
@@ -2051,8 +2060,23 @@ export function incompleteRow(id: string): ReviewRow {
   });
 }
 
-export function refuse(status: number, code: string): Response {
-  return Response.json({ status, code }, { status });
+export function refuse(status: number, code: string, more = {}): Response {
+  return Response.json({ status, code, ...more }, { status });
+}
+
+/** A general rule for gas stations. */
+export function gasRule(name: string, categoryId: string): Rule {
+  return {
+    id: name,
+    name,
+    account_id: null,
+    conditions: [{ field: "merchant_type", values: ["gas_station"] }],
+    category_id: categoryId,
+    priority: "normal",
+    mode: "suggest",
+    is_active: true,
+    revision: 1,
+  };
 }
 
 /** A link in the menus. After its name, a step also says what it still needs. */

@@ -55,6 +55,7 @@ class MergeAnswer(BaseModel):
     bank_categories: int
     # "Always" choices that have the other category now.
     payee_defaults: int
+    rules: int
 
 
 class StarterCategoryAnswer(BaseModel):

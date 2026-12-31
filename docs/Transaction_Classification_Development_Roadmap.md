@@ -250,7 +250,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M6-01 | Rules, in four parts: 1. conditions, limits and which rule wins, as a calculation (**done**), 2. the merchant type of a payee (**done**), 3. saving rules, with the API, 4. rules in the review and in the replay of a budget. See the notes below | CE-03, 05 to 07, 10; TAX-05; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07). A rule wins over an "always" choice (the open part of CE-23) |
+| M6-01 | Rules, in four parts: 1. conditions, limits and which rule wins, as a calculation (**done**), 2. the merchant type of a payee (**done**), 3. saving rules, with the API (**done**), 4. rules in the review and in the replay of a budget. See the notes below | CE-03, 05 to 07, 10; TAX-05; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07). A rule wins over an "always" choice (the open part of CE-23) |
 | M6-02 | Rule editor, in three parts: 1. the trial run, 2. the page with the rules and the form, 3. the warning for gaps and overlaps | CE-11; drugstore example |
 | M6-03 | Edit the patterns and the fallback of a saved layout (P0). The mapping screen then also offers "Ask each time" and the suggested kind for a pattern. Warns when the change can move rows to or from `transfer_candidate`, because a linked transfer has another number and would be imported twice (Export Design §3). Columns, dates and amounts follow in M8 | FIN-35; the next file uses the new version |
 | M6-04 | Built-in list of known brands (from M9; owner, 2026-12-31), right after M6-01, in three parts: 1. the list and the search in it, 2. suggestions in the form of the review, 3. "Suggest merchant types" on the page Payees. See the notes below | FR-042 (P1 part); invented brands in the tests; names that a bank cut short |
@@ -262,7 +262,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **The merchant type is optional.** Its keys are in Taxonomy Design §3.1 (part 1 of M6-01, **done**), the choice on the page Payees too (part 2 of M6-01, **done**). The page with the rules says how many payees have none (part 2 of M6-02).
 - **The trial run counts the rows that would go back to review,** because a rule that only suggests also comes before an "always" choice (part 1 of M6-02).
 - **For which account?** The form for a rule asks this first, with "All accounts" or one account. The condition is called "Is one of these accounts" and is meant for several. If it has only one, a hint says that the rule for one account comes first, and offers to change it with one click (part 2 of M6-02; owner, 2026-12-31).
-- **Deleting a payee that a rule uses** is refused, and the message names the rule. Switching the payee off still works (part 3 of M6-01).
+- **Deleting a payee that a rule uses** is refused, and the message names the rule. Switching the payee off still works (part 3 of M6-01, **done**).
 
 **Notes for M6-04** (owner, 2026-12-31).
 
@@ -343,4 +343,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 1. M5 is done, also the real import into a copy. The owner starts with the real database as in step B7 of the [checklists](First_Import_Checklists.md); a problem found there comes first.
 2. M4 is done, except the replay with real files (M4-04, CE-27). It no longer has to wait, and the owner does it.
-3. M6, rules: parts 1 and 2 of M6-01 are done, part 3 is next. M6-04 comes right after M6-01.
+3. M6, rules: parts 1 to 3 of M6-01 are done, part 4 is next. M6-04 comes right after M6-01.

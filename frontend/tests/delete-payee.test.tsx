@@ -150,6 +150,23 @@ test("says that a confirmed row still has the payee", async () => {
   expect(program.payees).toHaveLength(2);
 });
 
+test.each([
+  [["Snacks"], 'because the rule "Snacks" uses it.'],
+  [["Snacks", "Gas"], 'because the rules "Snacks" and "Gas" use it.'],
+])("names the rules %j that use the payee", async (rule_names, why) => {
+  const question = await askToDelete();
+  program.onChange = () =>
+    Promise.resolve(refuse(409, "PAYEE_USED_BY_RULE", { rule_names }));
+  await userEvent.click(question.getByRole("button", { name: "Delete" }));
+
+  expect(
+    await screen.findByText(
+      `The payee was not deleted, ${why} Change or delete that first, or switch the payee off instead.`,
+    ),
+  ).toBeVisible();
+  expect(program.payees).toHaveLength(2);
+});
+
 test("a copy that is in use is named, and deleting it can be tried again", async () => {
   program.copiesInUse = COPIES.slice(1);
   const question = await askToDelete();

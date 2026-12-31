@@ -1855,6 +1855,212 @@
         }
       }
     },
+    "/rules": {
+      "get": {
+        "summary": "Get Rules",
+        "description": "Return them in the order in which they win.",
+        "operationId": "get_rules",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RuleAnswer"
+                  },
+                  "type": "array",
+                  "title": "Response Get Rules"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Rule",
+        "operationId": "add_rule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rules/{rule_id}": {
+      "patch": {
+        "summary": "Change Rule",
+        "operationId": "change_rule",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rule Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleToChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleAnswer"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Rule",
+        "operationId": "delete_rule",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rule Id"
+            }
+          },
+          {
+            "name": "if-match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/preferences": {
       "get": {
         "summary": "Get Preferences",
@@ -3986,6 +4192,66 @@
         "title": "AliasToChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "AmountCondition": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "amount",
+              "expense_amount"
+            ],
+            "title": "Field"
+          },
+          "op": {
+            "$ref": "#/components/schemas/AmountTest"
+          },
+          "currency": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Currency"
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$",
+            "title": "Value"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "op",
+          "currency",
+          "value"
+        ],
+        "title": "AmountCondition",
+        "description": "The amount of the row is within a limit, which counts only in its own currency."
+      },
+      "AmountTest": {
+        "type": "string",
+        "enum": [
+          "eq",
+          "lt",
+          "lte",
+          "gt",
+          "gte",
+          "between"
+        ],
+        "title": "AmountTest",
+        "description": "How an amount is compared. The names say whether the number itself is included."
+      },
       "Approval": {
         "properties": {
           "payees": {
@@ -5090,6 +5356,44 @@
         "title": "DateColumn",
         "description": "The column with the date of the transaction."
       },
+      "DateCondition": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "const": "date",
+            "title": "Field"
+          },
+          "op": {
+            "$ref": "#/components/schemas/DateTest"
+          },
+          "value": {
+            "type": "string",
+            "format": "date",
+            "title": "Value"
+          },
+          "upper": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "op",
+          "value"
+        ],
+        "title": "DateCondition",
+        "description": "The date of the row."
+      },
       "DateForAccounts": {
         "properties": {
           "changeover_date": {
@@ -5133,6 +5437,17 @@
         ],
         "title": "DateFormat",
         "description": "How a bank writes dates. Always chosen by a profile or the user, never guessed."
+      },
+      "DateTest": {
+        "type": "string",
+        "enum": [
+          "eq",
+          "before",
+          "after",
+          "between"
+        ],
+        "title": "DateTest",
+        "description": "How the date is compared."
       },
       "DecidedPayee": {
         "properties": {
@@ -7544,13 +7859,18 @@
           "payee_defaults": {
             "type": "integer",
             "title": "Payee Defaults"
+          },
+          "rules": {
+            "type": "integer",
+            "title": "Rules"
           }
         },
         "type": "object",
         "required": [
           "payees",
           "bank_categories",
-          "payee_defaults"
+          "payee_defaults",
+          "rules"
         ],
         "title": "MergeAnswer",
         "description": "What a merge did."
@@ -10235,6 +10555,190 @@
         "title": "RowsToFind",
         "description": "Which rows to send. Everything that is left out does not matter."
       },
+      "RuleAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/WrittenCondition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/RulePriority"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RuleMode"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "account_id",
+          "conditions",
+          "category_id",
+          "priority",
+          "mode",
+          "is_active",
+          "revision"
+        ],
+        "title": "RuleAnswer",
+        "description": "A saved rule."
+      },
+      "RuleMode": {
+        "type": "string",
+        "enum": [
+          "suggest",
+          "automatic"
+        ],
+        "title": "RuleMode",
+        "description": "What a rule does with a row."
+      },
+      "RulePriority": {
+        "type": "string",
+        "enum": [
+          "high",
+          "normal",
+          "low"
+        ],
+        "title": "RulePriority",
+        "description": "Which rule comes first among those for one account, or among the general ones."
+      },
+      "RuleToAdd": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/WrittenCondition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/RulePriority",
+            "default": "normal"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RuleMode",
+            "default": "suggest"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "account_id",
+          "conditions",
+          "category_id"
+        ],
+        "title": "RuleToAdd",
+        "description": "A new rule. It only suggests, unless it says something else."
+      },
+      "RuleToChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/WrittenCondition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/RulePriority"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RuleMode"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RuleToChange",
+        "description": "What to change. Whatever is left out stays as it is."
+      },
       "SameCategoryAnswer": {
         "properties": {
           "written": {
@@ -10956,6 +11460,38 @@
         "type": "object",
         "title": "TextCleanupEntry",
         "description": "What the bank adds to the name of a payee (Engine Design 4)."
+      },
+      "TextCondition": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "original_text",
+              "cleaned_text"
+            ],
+            "title": "Field"
+          },
+          "op": {
+            "$ref": "#/components/schemas/TextMatch"
+          },
+          "values": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "op",
+          "values"
+        ],
+        "title": "TextCondition",
+        "description": "A text of the row fits one of these, compared as for payees."
       },
       "TextMatch": {
         "type": "string",
@@ -11765,6 +12301,37 @@
         "title": "ValueProblem",
         "description": "Why a text is not a usable value. A code never changes its meaning."
       },
+      "ValuesCondition": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "payee",
+              "merchant_type",
+              "account",
+              "transaction_type",
+              "currency"
+            ],
+            "title": "Field"
+          },
+          "values": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "field",
+          "values"
+        ],
+        "title": "ValuesCondition",
+        "description": "The row has one of these values. Payees and accounts are given by their IDs."
+      },
       "WaitingTransfers": {
         "properties": {
           "rows": {
@@ -11794,6 +12361,37 @@
         ],
         "title": "WaitingTransfers",
         "description": "All rows that wait for the other side of a transfer, whatever accounts and days."
+      },
+      "WrittenCondition": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ValuesCondition"
+          },
+          {
+            "$ref": "#/components/schemas/TextCondition"
+          },
+          {
+            "$ref": "#/components/schemas/AmountCondition"
+          },
+          {
+            "$ref": "#/components/schemas/DateCondition"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "field",
+          "mapping": {
+            "account": "#/components/schemas/ValuesCondition",
+            "amount": "#/components/schemas/AmountCondition",
+            "cleaned_text": "#/components/schemas/TextCondition",
+            "currency": "#/components/schemas/ValuesCondition",
+            "date": "#/components/schemas/DateCondition",
+            "expense_amount": "#/components/schemas/AmountCondition",
+            "merchant_type": "#/components/schemas/ValuesCondition",
+            "original_text": "#/components/schemas/TextCondition",
+            "payee": "#/components/schemas/ValuesCondition",
+            "transaction_type": "#/components/schemas/ValuesCondition"
+          }
+        }
       },
       "WrongPayeeAnswer": {
         "properties": {
@@ -11859,6 +12457,9 @@
           "PAYEE_KIND_MISSING",
           "PAYEE_NOT_RECOGNIZED",
           "ACCOUNT_CANNOT_BE_USED",
+          "RULE_NAME_TAKEN",
+          "WRONG_RULE",
+          "PAYEE_USED_BY_RULE",
           "LAYOUT_NAME_TAKEN",
           "LAYOUT_KEY_TAKEN",
           "BUILT_IN_LAYOUT",
@@ -11945,6 +12546,14 @@
               "type": "string"
             },
             "title": "Row Ids",
+            "type": "array"
+          },
+          "rule_names": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Rule Names",
             "type": "array"
           }
         },
