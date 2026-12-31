@@ -16,7 +16,7 @@ Each record says what was decided, what else was considered and what it costs. A
 | [ADR-010: AI experiments](ADR-010-ai-model-selection-evaluation.md) | Proposed; P2 |
 | [ADR-011: Docker deployment](ADR-011-deployment-architecture-optional-sqlite-support.md) | Superseded by ADR-016 |
 | [ADR-012: Categories and standards](ADR-012-multi-dimensional-classification-industry-standards.md) | Proposed; M3 |
-| [ADR-013: Outside code lists](ADR-013-reference-data-licensing-taxonomy-mappings.md) | Proposed; P1 |
+| [ADR-013: Outside code lists](ADR-013-reference-data-licensing-taxonomy-mappings.md) | Proposed; approved only for the list of known brands (M6-04) |
 | [ADR-014: CSV first, more formats later](ADR-014-extensible-file-format-adapters-csv-first-implementation.md) | Scope accepted; details in M2 |
 | [ADR-015: Clean the data, do not store it](ADR-015-clean-do-not-store.md) | Accepted |
 | [ADR-016: One SQLite file for settings, no Docker](ADR-016-sqlite-settings-file.md) | Accepted |

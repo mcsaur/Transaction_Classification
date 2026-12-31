@@ -2437,6 +2437,14 @@ export interface components {
             text: string;
         };
         /**
+         * MerchantType
+         * @description What sort of store or service a payee is. Optional, and only used by rules.
+         *
+         *     The key is saved and never changes its meaning. The page has the names.
+         * @enum {string}
+         */
+        MerchantType: "groceries" | "convenience_store" | "restaurant" | "fast_food" | "cafe" | "liquor_store" | "cannabis_store" | "gas_station" | "car_service" | "parking_and_tolls" | "public_transport" | "drugstore" | "health_care" | "beauty_supplies" | "personal_care" | "clothing" | "hardware_store" | "furniture" | "electronics" | "books_and_hobbies" | "sports" | "pet_store" | "department_store" | "online_store" | "travel" | "entertainment" | "subscriptions" | "utilities" | "insurance_and_finance";
+        /**
          * MergeAnswer
          * @description What a merge did.
          */
@@ -2720,6 +2728,7 @@ export interface components {
             /** Name */
             name: string;
             kind: components["schemas"]["PayeeKind"];
+            merchant_type: components["schemas"]["MerchantType"] | null;
             /** Ask Each Time */
             ask_each_time: boolean;
             /** Is Active */
@@ -2846,11 +2855,14 @@ export interface components {
         /**
          * PayeeToAdd
          * @description A new payee. Without ask_each_time, the kind decides.
+         *
+         *     A person, an own account and cash have no merchant type. One that is sent is not saved.
          */
         PayeeToAdd: {
             /** Name */
             name: string;
             kind: components["schemas"]["PayeeKind"];
+            merchant_type?: components["schemas"]["MerchantType"] | null;
             /** Ask Each Time */
             ask_each_time?: boolean | null;
             /**
@@ -2900,6 +2912,7 @@ export interface components {
             /** Name */
             name?: string;
             kind?: components["schemas"]["PayeeKind"];
+            merchant_type?: components["schemas"]["MerchantType"] | null;
             /** Ask Each Time */
             ask_each_time?: boolean;
             /** Is Active */

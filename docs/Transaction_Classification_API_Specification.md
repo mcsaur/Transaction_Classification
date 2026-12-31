@@ -373,6 +373,7 @@ All of it is empty if the old name was empty or only case and spaces change. `ta
 |---|---|
 | `name` | 1 to 80 characters on one line. Unique, ignoring case |
 | `kind` | `merchant`, `person`, `payment_service`, `own_account`, `cash` or `other` |
+| `merchant_type` | Optional: a key of Taxonomy Design §3.1, or `null`. A person, an own account and cash have none: one that is sent is not saved, and a change to such a kind removes it |
 | `ask_each_time` | If it is left out for a new payee, it is `true` for a person and a payment service |
 | `is_active` | `false` if the payee is switched off. Only when changing |
 | `aliases[].match` | `exact`, `prefix` or `contains` |

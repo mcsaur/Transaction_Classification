@@ -138,6 +138,12 @@ payees = sa.Table(
     sa.Column("ask_each_time", sa.Integer, nullable=False),
     sa.Column("is_active", sa.Integer, nullable=False),
     sa.Column("revision", sa.Integer, nullable=False),
+    # The program checks the key, so that a new one needs no new table.
+    sa.Column("merchant_type", sa.Text),
+    sa.CheckConstraint(
+        "merchant_type IS NULL OR "
+        "(merchant_type <> '' AND kind IN ('merchant', 'payment_service', 'other'))"
+    ),
     sa.UniqueConstraint("user_id", "name_key"),
     sa.CheckConstraint("name <> '' AND name = trim(name)"),
     sa.CheckConstraint("name_key <> '' AND name_key = trim(name_key)"),

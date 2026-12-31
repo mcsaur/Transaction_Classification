@@ -1,6 +1,6 @@
 # ADR-013: Reference data licensing and taxonomy mappings
 
-- **Status:** Proposed, owner approval pending; not before P1
+- **Status:** Proposed. Approved by the owner only for the list of known brands (M6-04), 2026-12-31
 - **Baseline:** v0.4
 - **Date:** 2026-12-15
 - **Decision owner:** Project owner
@@ -16,6 +16,8 @@ Reference taxonomies evolve and have distinct licensing and meanings. Historical
 Overwrite current code lists: loses reproducibility. Treat mappings as exact equivalences: misleading. Ship unverified datasets: legal risk.
 
 ## Decision
+
+**For the list of known brands** (owner, 2026-12-31): a compact file made from the Name Suggestion Index, with a fixed version, source, license (BSD 3-Clause) and checksum, and with the license text in the repository. Updated only by hand, never by the program. The rest of this decision, with merchant codes and all other outside lists, stays open.
 
 Use versioned taxonomy registry, releases, codes, source metadata and scoped assertions with reported/inferred provenance distinct from validation. Pin release and checksum; preserve deprecated/unknown codes and previous decisions. Directional many-to-many crosswalks support exact, source_broader, source_narrower, related and conditional; distinguish unmapped/not applicable. Validate licensing and attribution before bundling; allow authorized local imports. Registry and mappings are both P1; P0 ships only original starter categories as a versioned file.
 
@@ -40,3 +42,4 @@ Evidence is pending. Record test results and owner approval before marking the a
 - 2026-12-15: Initial record derived from v0.3 baseline; no implementation validation claimed.
 - 2026-12-15 (v0.4): Registry moved from P0 to P1 with ADR-012.
 - 2026-12-16 (v0.8): Adjusted: code lists are files; no registry tables.
+- 2026-12-31: Approved by the owner for the list of known brands only. Merchant codes and other lists stay Proposed.

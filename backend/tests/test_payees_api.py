@@ -27,6 +27,7 @@ def test_the_page_manages_a_payee_and_its_texts(page: TestClient) -> None:
         "id": payee["id"],
         "name": "Example Pets",
         "kind": "merchant",
+        "merchant_type": None,
         "ask_each_time": False,
         "is_active": True,
         "aliases": [{**TEXT, "text": "example pets", "id": text["id"]}],
@@ -58,9 +59,29 @@ def test_the_page_manages_a_payee_and_its_texts(page: TestClient) -> None:
     assert page.get(PATH).json() == []
 
 
+def test_the_page_chooses_and_removes_a_merchant_type(page: TestClient) -> None:
+    """A change without it leaves it as it is, and null takes it away."""
+    payee = page.post(PATH, json={**NEW, "merchant_type": "pet_store"}).json()
+    path = f"{PATH}/{payee['id']}"
+    changes: list[dict[str, object]] = [
+        {"name": "Pet Shop"},
+        {"merchant_type": "online_store"},
+        {"merchant_type": None},
+    ]
+
+    answers = [
+        page.patch(path, json=one, headers=revision(number))
+        for number, one in enumerate(changes, start=1)
+    ]
+
+    assert payee["merchant_type"] == "pet_store"
+    assert [one.json()["merchant_type"] for one in answers] == ["pet_store", "online_store", None]
+
+
 WRONG = [
     *(({**NEW, "name": name}, "body.name") for name in ("", "  ", "a" * 81, "two\nlines", None)),
     *(({**NEW, "kind": kind}, "body.kind") for kind in ("bank", "", None)),
+    *(({**NEW, "merchant_type": one}, "body.merchant_type") for one in ("gas", "", "Pet supplies")),
     ({**NEW, "ask_each_time": "yes"}, "body.ask_each_time"),
     ({**NEW, "is_active": False}, "body"),  # an unknown name is not repeated
     ({**NEW, "aliases": [{**TEXT, "text": " "}]}, "body.aliases.0.text"),

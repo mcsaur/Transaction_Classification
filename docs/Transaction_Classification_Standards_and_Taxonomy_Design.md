@@ -35,16 +35,19 @@ Mixing these up causes most mistakes: a gas station also sells snacks, and a car
 
 ### 3.1 Merchant types
 
-A fixed list (owner, 2026-12-31), because with free text "gas" and "gas station" would be two types. The merchant type is optional for a payee, and only rules use it. The key is saved and never changes its meaning; the name is only shown and can change. New types can be added.
+A fixed list (owner, 2026-12-31), because with free text "gas" and "gas station" would be two types. The merchant type is optional for a payee, and only rules use it. A person, an own account and cash have none. The page sorts the types by name. The key is saved and never changes its meaning; the name is only shown and can change. New types can be added.
 
 | Key | Name on the page |
 |---|---|
 | `groceries` | Groceries |
 | `convenience_store` | Convenience store |
-| `restaurant` | Restaurant |
+| `restaurant` | Restaurant (sit-down) |
+| `fast_food` | Fast food |
 | `cafe` | Café |
 | `liquor_store` | Liquor store |
+| `cannabis_store` | Cannabis store |
 | `gas_station` | Gas station |
+| `car_service` | Car repair, parts and washing |
 | `parking_and_tolls` | Parking and tolls |
 | `public_transport` | Public transport and taxi |
 | `drugstore` | Drugstore |
@@ -62,7 +65,9 @@ A fixed list (owner, 2026-12-31), because with free text "gas" and "gas station"
 | `online_store` | Online store |
 | `travel` | Hotels and travel |
 | `entertainment` | Entertainment |
+| `subscriptions` | Software, streaming and other subscriptions |
 | `utilities` | Utilities, phone and internet |
+| `insurance_and_finance` | Insurance and finance |
 
 ## 4. Merchant codes (P1)
 

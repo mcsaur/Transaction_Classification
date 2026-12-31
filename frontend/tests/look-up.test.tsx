@@ -12,6 +12,7 @@ const BANKS_STORE: Payee = {
   id: "payee-9",
   name: "Bank's Store",
   kind: "merchant",
+  merchant_type: null,
   ask_each_time: false,
   is_active: true,
   revision: 1,

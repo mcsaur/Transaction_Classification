@@ -13,6 +13,7 @@ const FURNITURE: Payee = {
   id: "furniture",
   name: "Sample Furniture",
   kind: "merchant",
+  merchant_type: null,
   ask_each_time: false,
   is_active: true,
   revision: 1,

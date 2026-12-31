@@ -1,4 +1,4 @@
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import {
   CategoryChooser,
@@ -22,6 +22,11 @@ import {
   type Payee,
   type PayeeText,
 } from "@/lib/api";
+import {
+  canHaveMerchantType,
+  MERCHANT_TYPES,
+  type MerchantType,
+} from "@/lib/merchant-types";
 import {
   asksEachTime,
   whichKindSuggested,
@@ -50,6 +55,8 @@ interface FormProps {
 interface PayeeValues extends TextValues, CategoryValues {
   name: string;
   kind: Payee["kind"];
+  /** Empty: not chosen. */
+  merchant_type: MerchantType | "";
   ask_each_time: boolean;
   is_active: boolean;
 }
@@ -88,6 +95,7 @@ export function PayeeForm({
             ? suggestedName(found.suggested_payee, found.name)
             : ""),
       kind: firstKind,
+      merchant_type: payee?.merchant_type ?? "",
       ask_each_time:
         payee?.ask_each_time ?? asksEachTime(firstKind, layoutAsks),
       is_active: payee?.is_active ?? true,
@@ -97,6 +105,9 @@ export function PayeeForm({
   });
   const { register, getValues, setError, setValue } = form;
   const { dirtyFields, errors } = form.formState;
+  const hasMerchantType = canHaveMerchantType(
+    useWatch({ control: form.control, name: "kind" }),
+  );
 
   /** Follows the kind of a new payee until the user decides. */
   function suggest() {
@@ -106,6 +117,9 @@ export function PayeeForm({
 
   async function save(values: PayeeValues) {
     const { kind, ask_each_time, is_active, category_ids } = values;
+    // What was chosen before another kind stays in the form, but is not saved.
+    const merchant_type =
+      (canHaveMerchantType(kind) && values.merchant_type) || null;
     const name = values.name.trim();
     const text = values.text.trim() === "" ? null : textOf(values);
     try {
@@ -113,13 +127,21 @@ export function PayeeForm({
         await change.mutateAsync({
           name,
           kind,
+          merchant_type,
           ask_each_time,
           is_active,
           category_ids,
         });
       } else {
         const aliases = text ? [text] : [];
-        await add({ name, kind, ask_each_time, aliases, category_ids });
+        await add({
+          name,
+          kind,
+          merchant_type,
+          ask_each_time,
+          aliases,
+          category_ids,
+        });
       }
     } catch (error) {
       const wrongText = text && whyNoText(error, text, all);
@@ -179,6 +201,24 @@ export function PayeeForm({
           </select>
         )}
       </Field>
+      {hasMerchantType && (
+        <Field
+          label="Merchant type"
+          hint="Optional. For rules about all payees of one type, which follow in a later version."
+          error={undefined}
+        >
+          {(input) => (
+            <select {...input} {...register("merchant_type")}>
+              <option value="">Not chosen</option>
+              {MERCHANT_TYPES.map(([key, name]) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       <Checkbox
         label="Ask each time"
         hint={whyAskEachTime(!payee && layoutAsks)}
@@ -203,6 +243,7 @@ const NOT_SAVED: Payee = {
   id: "",
   name: "",
   kind: "other",
+  merchant_type: null,
   ask_each_time: false,
   is_active: true,
   aliases: [],
