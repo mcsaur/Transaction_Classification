@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -245,12 +245,10 @@ describe("looking up", () => {
 
   test("has no accessibility problems", async () => {
     await lookUp();
-    await waitFor(async () => {
-      const { violations } = await axe.run(document.body, {
-        rules: { "color-contrast": { enabled: false } },
-      });
-      expect(violations).toEqual([]);
+    const { violations } = await axe.run(document.body, {
+      rules: { "color-contrast": { enabled: false } },
     });
+    expect(violations).toEqual([]);
   });
 });
 

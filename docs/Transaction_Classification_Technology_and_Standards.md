@@ -25,7 +25,7 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 | Components and styling | shadcn/ui on Base UI, Tailwind CSS 4, TanStack Table, Lucide icons. | P0 | Accessible parts whose code lives in this repository; colors are plain CSS variables (OD-36) |
 | Fonts | IBM Plex Sans and IBM Plex Mono, included in the program | P0 | Even-width numbers; works offline |
 | File reading | Python `csv` and `decimal` | P0 | No table library needed |
-| Tests | pytest, Hypothesis, HTTPX2, Vitest, Testing Library, Playwright, axe-core | P0 | From single functions to the whole month |
+| Tests | pytest, pytest-xdist, Hypothesis, HTTPX2, Vitest, Testing Library, Playwright, axe-core | P0 | From single functions to the whole month |
 | Quality | Ruff, mypy, ESLint, Prettier | P0 | Same style everywhere |
 | Contract | OpenAPI 3.1, openapi-typescript, the rules of Redocly (`redocly.yaml`) | P0 | Page and program cannot drift apart, and the contract follows the standard |
 | CI | GitHub Actions, Gitleaks, pip-audit, npm audit, Dependabot | P0 | Every change is checked |

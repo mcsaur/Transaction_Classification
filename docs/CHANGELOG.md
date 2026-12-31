@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+`scripts/check.py` needs less time: up to four Python tests run at the same time, with `pytest-xdist`. At most four page tests run at the same time, so that they do not give up waiting on a slow computer.
+
 Third part of M6-01: rules can be saved, for now only through the API. The review uses them with part 4, and the page for them follows with M6-02.
 
 - New in the API: `/rules`. A rule has a name, one account or all, conditions, a category, a priority and a mode. New rules only suggest.

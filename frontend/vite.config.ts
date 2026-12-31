@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
@@ -15,5 +16,8 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     // Tests that type a lot take longer than the usual 5 seconds on a busy computer.
     testTimeout: 15_000,
+    // Seven at a time were hardly faster than four, but gave up waiting on a computer that had
+    // slowed down. One is left free for the rest, as usual.
+    maxWorkers: Math.min(4, Math.max(1, availableParallelism() - 1)),
   },
 });
