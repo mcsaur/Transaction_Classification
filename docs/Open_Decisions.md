@@ -1,6 +1,6 @@
 # Open decisions — v0.9.4
 
-Updated 2026-12-25. Numbers are permanent. Nothing is open for M5.
+Updated 2026-12-31. Numbers are permanent. Nothing is open for M6.
 
 ## 1. Before transaction numbers were coded (M2-05, done)
 
@@ -8,9 +8,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner ap
 
 ## 2. Soon after
 
-| ID | What is open | Needed at | Working answer |
-|---|---|---|---|
-| OD-09 | Order of rules and limits for conditions. Also whether an automatic rule may make a row ready for a payee that is asked about each time, and whether the purchase that a refund pays back comes before or after a rule | M6 | Account before general, then priority; a tie goes to review |
+Nothing is open. OD-09 was decided on 2026-12-31 (§5).
 
 ## 3. Before the first release
 
@@ -63,6 +61,7 @@ Nothing is open. Both banks repeat their texts exactly (OD-31), and the owner ap
 | OD-23 | Type when no pattern fits: money out is spending for both banks. Money in is income for Simplii and stays unknown for USAA. In six months of real rows the patterns covered all USAA money in except checks deposited by phone, which are asked about anyway (OD-37) | Owner, 2026-12-21 |
 | OD-33 | Looking up an unknown store: a button opens a web search with only the store name, and nothing is ever looked up automatically. The user sees the search words first and can change them. No button for people, for payees that are asked about each time, or for rows whose layout suggests a person. The search opens in a new tab without a referrer, and the program itself sends nothing to the internet (Engine Design §8.3, [Security](Transaction_Classification_Security_and_Privacy_Design.md) §5.1). An offline list of known brands stays planned for P1, and a choice of the search engine for P2 | Owner, 2026-12-25 |
 | OD-40 | Undecided rows are never written. They are rows that need review, rows marked as unknown, and transfers that wait or are only proposed. The user decides them, or exports without them after seeing their number and total per account, and that the balance in the budget differs from the bank until they are exported. Otherwise a program that skips known numbers would never take the category later, and a waiting transfer could arrive twice. A row that the user wants in the budget anyway gets a category, for example one under Unallocated. FR-015 changed with it; before, the user could also have such rows written | Owner, 2026-12-25 |
+| OD-09 | Rules (Engine Design §7, [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)). **Order:** a rule for one account first, then the priority; different categories at equal rank go to review. An automatic rule never makes a row ready for a payee that is asked about each time. The purchase that a refund pays back comes before a rule. An archived category stops at review. **Conditions, simpler than the first design:** one list of which all must be true, each with one or several values, instead of nested groups; "is", "starts with" and "contains", compared as for payees, instead of text patterns; an amount limit always has its currency | Owner, 2026-12-31 |
 
 ## 6. Final design review, 2026-12-16
 

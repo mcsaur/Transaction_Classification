@@ -169,20 +169,18 @@ Some banks send a merchant code (MCC) or an ISO 20022 transaction code. Neither 
 
 ## 7. Rules (P0)
 
-A rule is checked data: conditions, a category and a mode.
+A rule is checked data: conditions, a category and a mode. The calculation is in `core/rules.py`. Decided by the owner on 2026-12-31 (OD-09).
 
 ```json
 {
   "name": "Small purchase at a gas station",
   "enabled": true,
-  "priority": 100,
+  "priority": "normal",
   "account_id": null,
-  "conditions": {"all": [
-    {"field": "merchant_type", "op": "eq", "value": "gas_station"},
-    {"field": "transaction_type", "op": "eq", "value": "expense"},
-    {"field": "currency", "op": "eq", "value": "CAD"},
-    {"field": "expense_amount", "op": "lt", "value": "15.00"}
-  ]},
+  "conditions": [
+    {"field": "merchant_type", "values": ["gas_station"]},
+    {"field": "expense_amount", "op": "lt", "currency": "CAD", "value": "15.00"}
+  ],
   "mode": "suggest",
   "category_id": "<id of Food:Snacks>"
 }
@@ -190,20 +188,27 @@ A rule is checked data: conditions, a category and a mode.
 
 | Field | Tests |
 |---|---|
-| payee, merchant_type, account, transaction_type, currency | equals |
-| original_text, cleaned_text | equals, contains, pattern |
-| amount (signed), expense_amount (without sign, only for expenses) | equals, less, at most, more, at least, between |
-| date | equals, before, after, between |
+| payee, merchant_type, account, transaction_type, currency | is one of the values |
+| original_text, cleaned_text | is, starts with or contains one of the values |
+| amount (signed), expense_amount (without sign, only for the type `expense`) | equal to, less than, at most, more than, at least, between |
+| date | on, before, after, between |
 
-- `all` and `any` can be nested up to eight levels with at most 100 conditions. There is no "not" in P0.
-- "Between" includes both ends. Amounts are decimal text.
-- A condition about something that is missing is *unknown*, not false, and a rule applies only when the whole test is true.
-- A limit in CAD never applies to USD.
-- `automatic` makes the row ready. `suggest` shows it in the review. New rules start as `suggest`.
+- **All conditions must be true.** For "or", a condition has several values, or the user makes a second rule. There are no groups and there is no "not". A rule has 1 to 20 conditions with up to 100 values each.
+- **Texts are compared as for payees** (§5.1): "contains" and a start of 2 to 4 characters match whole words only, and a longer start can end inside a word. The original text is only simplified, so the bank's own words stay in it. There are no text patterns.
+- **An amount limit always has its currency.** A limit in CAD never applies to USD.
+- **The number itself** is not included in "less than" and "more than", and is included in "at most", "at least" and "between". The page says so in words, for example "less than 50.00" and "50.00 or more". A date is not included in "before" and "after". Amounts are decimal text.
+- A condition about something that is missing is *unknown*, and a rule applies only when all of its conditions are true. A payee without a merchant type meets no condition about it. The page with the rules says how many payees have none.
+- **A rule chooses only the category, never the type.** It applies only to `expense`, `fee`, `refund` and `income`, as the bank's layout found them, and only if its category suits the type (§4.1). So a possible transfer never becomes spending because of a rule.
+- `automatic` makes the row ready, but not for a payee that is asked about each time (§8.1). `suggest` shows it in the review. New rules start as `suggest`.
+- **Refused:** no or too many conditions or values, an unknown value, a text that is too short, a wrong currency or number, a range that ends before it starts, a limit that no purchase can meet, and a category that suits none of the types.
 
 **Two rules for one store.** At a drugstore, purchases under CAD 50 are mostly snacks and larger ones mostly beauty products: one rule with `expense_amount` less than 50.00, one with 50.00 or more. The editor warns about amounts that no rule or both rules would match.
 
-**Which rule wins:** a rule for one account before a general rule, then the higher priority. If rules of the same rank give different results, the row goes to review and shows both. A lower rule is not tried.
+**Which rule wins:** a rule for one account before a general rule, then the higher priority (high, normal, low). A condition about the account does not change the rank. A lower rule is not tried.
+
+- If rules of the same rank give different categories, the row goes to review and shows them. If they give the same one, it is ready only if all of them are automatic.
+- If the winning rule has an archived category, the row stays in review and says why. No lower rule and no "always" choice makes it ready with another category.
+- For a refund, the purchase that it pays back comes first (§8.2).
 
 **Trying a rule** shows its effect on the open rows and saves nothing.
 
@@ -258,7 +263,7 @@ The form asks "What was this for?" with the answers in Taxonomy Design §6.3, an
 1. The payee's possible categories that are in use and suit the type (§4.1). One is suggested; several are shown as a choice.
 2. The bank's category, if the user mapped it to one of their own, and if the payee gives none that suits. It has to suit the type too. If several of the payee suit, the user chooses among them. Good for confirming many rows at once, but never automatic, because banks are sometimes wrong.
 
-**For a refund,** the purchase that it pays back comes first, even before an "always" choice for refunds (owner decision, 2026-12-24, [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)):
+**For a refund,** the purchase that it pays back comes first, even before a rule (owner decision, 2026-12-31) and an "always" choice for refunds (owner decision, 2026-12-24, [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)):
 
 - It is a purchase in the open files with the same payee, account and amount, on the day of the refund or before, that is confirmed or ready. One that only has a suggestion does not count. Its category must be for spending and in use.
 - It only fills in the row. An "always" choice for refunds still makes the row ready if it has the same category, or if no purchase fits. If they differ, the row stays in review with the category of the purchase, and shows the choice too. "Select all" leaves it out. A row that was ready can go back to review this way, when the user confirms or corrects the purchase. The message then says how many refunds went back and why, also after undoing.
@@ -289,7 +294,9 @@ Once the user has chosen "always", the answer is saved with the payee, and nobod
 |---|---|
 | User confirmed or corrected | Confirmed; never changed automatically, except after a merge that the user started |
 | User marked it as unknown, or left it out | Marked as unknown, or left out; never changed automatically |
-| Automatic rule | Ready |
+| Automatic rule | Ready; for a payee that is asked about each time, needs review, filled in |
+| Rule whose category was archived | Needs review, and the row says why |
+| Automatic rule for a refund, but the purchase has another category (§8.2) | Needs review, with the category of the purchase; both are shown |
 | "Always" choice | Ready, unless undoing could not bring back what the user had decided about the row: then it needs review |
 | "Always" choice, but the layout gives another type (§8.1); default of a payee that is asked about each time | Needs review, filled in |
 | "Always" choice for refunds, but the purchase has another category (§8.2) | Needs review, with the category of the purchase; both are shown |
@@ -348,7 +355,7 @@ Never report one without the others, and always with the number of rows.
 | CE-04 | P0 | Transfers and refunds do not match expense rules; the order of §4.1 is followed and shown |
 | CE-05 | P0 | A rule for one account beats a general one; then priority decides |
 | CE-06 | P0 | Equal rank with different results goes to review; with the same result it does not |
-| CE-07 | P0 | Missing values are unknown; broken rules and patterns are refused |
+| CE-07 | P0 | Missing values are unknown; broken rules are refused |
 | CE-10 | P0 | Only automatic rules and "always" choices make a row ready |
 | CE-11 | P0 | Trying a rule changes nothing |
 | CE-12 | P0 | Changing a setting never changes a confirmed or left-out row |
@@ -371,6 +378,5 @@ CE-08, CE-09, CE-13, CE-15 and CE-21 were withdrawn with stored decisions, backg
 
 ## 15. Open points
 
-- The text pattern engine and its limits (M6).
 - Starting values in §5.2 and §11 are guesses until measured.
 - [Open Decisions](Open_Decisions.md) lists the rest.

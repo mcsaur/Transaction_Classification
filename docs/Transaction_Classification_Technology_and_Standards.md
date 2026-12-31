@@ -25,7 +25,6 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 | Components and styling | shadcn/ui on Base UI, Tailwind CSS 4, TanStack Table, Lucide icons. | P0 | Accessible parts whose code lives in this repository; colors are plain CSS variables (OD-36) |
 | Fonts | IBM Plex Sans and IBM Plex Mono, included in the program | P0 | Even-width numbers; works offline |
 | File reading | Python `csv` and `decimal` | P0 | No table library needed |
-| Text patterns | RE2 (`google-re2`), which has a guaranteed running time; confirmed in M6 | P0 | A bad pattern must not hang the program |
 | Tests | pytest, Hypothesis, HTTPX2, Vitest, Testing Library, Playwright, axe-core | P0 | From single functions to the whole month |
 | Quality | Ruff, mypy, ESLint, Prettier | P0 | Same style everywhere |
 | Contract | OpenAPI 3.1, openapi-typescript, the rules of Redocly (`redocly.yaml`) | P0 | Page and program cannot drift apart, and the contract follows the standard |
@@ -36,7 +35,7 @@ MUST, SHOULD and MAY have their usual meaning. P0, P1 and P2 follow the [Require
 
 Removed in v0.8: PostgreSQL, psycopg, pg_trgm, pgvector, Docker, Testcontainers, Argon2, OpenTelemetry, the job worker.
 
-**Checked on 2026-12-16:** for every Python package above that is used in P0, and for RapidFuzz, a ready-made version for Python 3.14 exists on Windows, macOS and Linux. They can be installed together, and a small test shows that FastAPI, Pydantic and SQLAlchemy work together. `google-re2` is added in M6. Exact versions are in the lock files.
+**Checked on 2026-12-16:** for every Python package above that is used in P0, and for RapidFuzz, a ready-made version for Python 3.14 exists on Windows, macOS and Linux. They can be installed together, and a small test shows that FastAPI, Pydantic and SQLAlchemy work together. `google-re2` was planned for M6 and is not needed: rules have no text patterns (OD-09). Exact versions are in the lock files.
 
 ## 3. Structure
 

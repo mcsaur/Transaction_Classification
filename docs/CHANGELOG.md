@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+First part of M6-01: the calculation of rules. Nothing changes in the program yet; saving rules and using them in the review follow.
+
+- New: conditions about the payee, merchant type, account, type, currency, text, amount and date, and which rule wins. All conditions of a rule must be true, and each can have several values.
+- New: the list of merchant types that a payee can have (Taxonomy Design §3.1).
+- Owner decisions: OD-09 is settled, so ADR-006 has no open part. Rules have no nested groups and no text patterns, and every amount limit has its currency. The package `google-re2` is not needed.
+
 Last part of M5-04: the real import is recorded. M5 is done; next is M6, the rules.
 
 - New: real bank files were imported into a copy of a Money Manager Ex 1.9.5 database, with QIF. The balances matched the bank, and importing the same file again added nothing. The numbers of entries were not noted (MMEX Integration §7).

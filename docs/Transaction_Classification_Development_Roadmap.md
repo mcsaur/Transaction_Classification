@@ -146,7 +146,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **The purchase comes before the "always" choice,** with the rules in ADR-006 and Engine Design §8.2 (**done**).
 - **The kind of a new payee** (part 4): a pattern of a layout can suggest it with its own field, `suggested_kind`, because `payee_kind` decides the payee. Simplii's `INTERAC E-TRANSFER RECEIVE` and `INTERAC E-TRANSFER SEND` and USAA's `Zelle` suggest "Person". The user sees it in the form and can change it, for example for a landlord. Phone deposits suggest no kind.
 
-**[ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)** is accepted by the owner, except for the order among rules (OD-09), which waits for M6.
+**[ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)** is accepted by the owner, since 2026-12-31 also the order among rules (OD-09).
 
 ## 7. M5 — Export: first useful version
 
@@ -250,9 +250,17 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 
 | Issue | What | Done when |
 |---|---|---|
-| M6-01 | Rule conditions, checks and order, with the merchant type of a payee | CE-03, 05 to 07, 10; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07). A rule wins over an "always" choice (the open part of CE-23). To decide with OD-09: may an automatic rule make a row ready for a payee that is asked about each time? |
-| M6-02 | Rule editor with trial run and warning for gaps and overlaps | CE-11; drugstore example |
+| M6-01 | Rules, in four parts: 1. conditions, limits and which rule wins, as a calculation (**done**), 2. the merchant type of a payee, 3. saving rules, with the API, 4. rules in the review and in the replay of a budget. See the notes below | CE-03, 05 to 07, 10; TAX-05; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07). A rule wins over an "always" choice (the open part of CE-23) |
+| M6-02 | Rule editor, in three parts: 1. the trial run, 2. the page with the rules and the form, 3. the warning for gaps and overlaps | CE-11; drugstore example |
 | M6-03 | Edit the patterns and the fallback of a saved layout (P0). The mapping screen then also offers "Ask each time" and the suggested kind for a pattern. Warns when the change can move rows to or from `transfer_candidate`, because a linked transfer has another number and would be imported twice (Export Design §3). Columns, dates and amounts follow in M8 | FIN-35; the next file uses the new version |
+
+**Notes for M6** (owner, 2026-12-31). The rules are in Engine Design §7, the order in ADR-006.
+
+- **Simpler than the first design:** one list of conditions instead of nested groups, no text patterns, and a currency in every amount limit (part 1 of M6-01, **done**).
+- **The page says whether the number itself is included,** for example "less than 50.00" and "50.00 or more" (part 2 of M6-02).
+- **The merchant type is optional.** Its keys are in Taxonomy Design §3.1 (part 1 of M6-01, **done**), the choice on the page Payees follows in part 2 of M6-01. The page with the rules says how many payees have none (part 2 of M6-02).
+- **The trial run counts the rows that would go back to review,** because a rule that only suggests also comes before an "always" choice (part 1 of M6-02).
+- **Deleting a payee that a rule uses** is refused, and the message names the rule. Switching the payee off still works (part 3 of M6-01).
 
 ## 9. M7 — First release
 
@@ -322,4 +330,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 1. M5 is done, also the real import into a copy. The owner starts with the real database as in step B7 of the [checklists](First_Import_Checklists.md); a problem found there comes first.
 2. M4 is done, except the replay with real files (M4-04, CE-27). It no longer has to wait, and the owner does it.
-3. M6 follows (rules).
+3. M6, rules: part 1 of M6-01 is done, part 2 is next.
