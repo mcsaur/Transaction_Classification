@@ -136,6 +136,8 @@ An address that starts with `blob:http://127.0.0.1` is the file that you save, a
 
 ## B. Real import, into a copy
 
+**Done with MMEX 1.9.5, reported on 2026-12-31.** The results are in [MMEX Integration §7](Transaction_Classification_MMEX_Integration.md). Step B7 is next.
+
 **Nothing is ever deleted in the real database.** Entries are deleted only in the copy, and only for this test. How the real database begins is in B7.
 
 Only after A had the right results and they are recorded, including the session with the network switched off (A4).

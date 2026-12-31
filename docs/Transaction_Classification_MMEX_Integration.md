@@ -1,6 +1,6 @@
 # Transaction Classification — Money Manager Ex Integration
 
-**Draft v0.9.4 | 2026-12-26 | Importer behavior read from the source code of release 1.9.5; QIF files of the program imported into 1.9.5 with invented data (§7)**
+**Draft v0.9.4 | 2026-12-31 | Importer behavior read from the source code of release 1.9.5; QIF files of the program imported into 1.9.5 with invented data and with real files (§7)**
 
 Money Manager Ex (MMEX) is the first supported budget program. This document covers only what is special about it. Transaction numbers, transfers, the changeover date and learning from an existing budget work the same for every program and are in [Export Design](Transaction_Classification_Export_Design.md).
 
@@ -149,12 +149,23 @@ All noted numbers are the expected ones. The checklist was changed in two points
 - **Not noted:** quotes in payees and notes, and the new category `Snacks-Drinks`.
 - **Without a network (SEC-09, step A4):** the imported files were made with the network on. On the same day, the owner repeated the December session with the network switched off, up to saving the file, and it worked.
 
+**Real import into a copy: passed.** The owner did [checklist B](First_Import_Checklists.md) with MMEX 1.9.5 and a QIF file of real bank rows, and reported it on 2026-12-31. Real names and amounts are never recorded.
+
+| Compared | Result |
+|---|---|
+| Total Imported of the first import, with the number of entries in the file | Matches. The numbers were not noted |
+| Total Imported of the same file again | 0 |
+| Balance of each account in MMEX, with the bank | Matches |
+| Date, sign, payee and category of a few entries | Right |
+| Quotes in payees and notes | Right |
+| Accounts and categories that were not expected | None |
+
 | Check | How |
 |---|---|
 | **Passed 2026-12-16:** the second import adds only what is new, skips identical purchases it already has, and skips the other side of a transfer when it comes later. Category names with `&` are read | Two small invented QIF files: 2 imported, 6 skipped, as expected |
 | **Passed 2026-12-26:** balances after two overlapping exports of the program, payees with accents, a refund, an account name with other capitals | Checklist A, see above |
-| Quotes in payees and notes | Look at a few entries in checklist B |
-| Real files | [Checklist B](First_Import_Checklists.md), into a copy |
+| **Passed, reported 2026-12-31:** quotes in payees and notes | Checklist B, see above |
+| **Passed, reported 2026-12-31:** real files | Checklist B, into a copy, see above |
 | Renamed categories in MMEX are found, not created again | Later |
 | **Passed 2026-12-17:** two real downloads of the same period have identical texts | Both banks (OD-31) |
 
