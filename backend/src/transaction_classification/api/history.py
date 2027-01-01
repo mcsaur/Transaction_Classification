@@ -405,6 +405,14 @@ class WrongPayeeAnswer(BaseModel):
     place: PlaceNow
 
 
+class WrongRuleAnswer(BaseModel):
+    """An automatic rule that made rows ready that have another category in the budget."""
+
+    id: str
+    name: str
+    rows: int
+
+
 class ReplayAnswer(BaseModel):
     """How good the program would have been. Every bank row is counted once."""
 
@@ -416,6 +424,8 @@ class ReplayAnswer(BaseModel):
     # Those with the most rows first. For the page only: names do not belong in logs or documents.
     wrong_payees: list[WrongPayeeAnswer]
     wrong_payees_not_shown: int
+    # If several rules made a row ready together, it counts for each.
+    wrong_rules: list[WrongRuleAnswer]
 
 
 class ChoiceToApprove(BaseModel):
@@ -559,6 +569,7 @@ def history_routes(session: Session) -> APIRouter:
             files_not_counted=state.files_not_counted,
             wrong_payees=[WrongPayeeAnswer(**vars(one)) for one in state.wrong_payees[:MOST_SHOWN]],
             wrong_payees_not_shown=max(0, len(state.wrong_payees) - MOST_SHOWN),
+            wrong_rules=[WrongRuleAnswer(**vars(one)) for one in state.content.wrong_rules],
         )
 
     @routes.post("/session/history/approval")

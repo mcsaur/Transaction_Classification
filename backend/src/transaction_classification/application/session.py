@@ -123,6 +123,7 @@ from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.numbers import row_number
 from transaction_classification.core.review import RowState
+from transaction_classification.core.rules import RuleEffect
 from transaction_classification.core.same_rows import RowKey, row_keys
 from transaction_classification.core.transactions import BankTransaction
 
@@ -437,6 +438,7 @@ class Session:
                     self._settings.categories(),
                     self._settings.bank_categories().mappings,
                     self._settings.payee_defaults(),
+                    self._settings.rules(),
                 )
                 self._review = Transfers(accounts, payees).add_to(found)
             return self._review
@@ -621,8 +623,10 @@ class Session:
         return sum(
             one.id in ready
             and one.state is RowState.NEEDS_REVIEW
-            and one.choice is not None
-            and one.choice.effect is ChoiceEffect.OTHER_PURCHASE
+            and (
+                (one.choice is not None and one.choice.effect is ChoiceEffect.OTHER_PURCHASE)
+                or (one.rule is not None and one.rule.effect is RuleEffect.OTHER_PURCHASE)
+            )
             for one in self.review().rows
         )
 
@@ -1129,15 +1133,20 @@ class Session:
             rows, names = self._open_rows(), self._name_choices
             accounts, categories = self._settings.accounts(), self._settings.categories()
             proposals = self.proposals().content
-            by_id = {one.id: one.name for one in self._settings.payees()}
-            saved = {simple_text(name): name for name in by_id.values()}
+            by_id = {one.id: one for one in self._settings.payees()}
+            saved = {simple_text(one.name): one for one in by_id.values()}
             saved |= {key: by_id[one] for key, one in self._became.items() if one in by_id}
-        content = replay(rows, state.content.entries, state.matches, names, accounts, categories)
+            rules = self._settings.rules()
+        content = replay(
+            rows, state.content.entries, state.matches, names, accounts, categories, rules, saved
+        )
         return ReplayState(
             state.revision,
             content,
             state.files_not_counted,
-            find_payees(content.wrong_payees, proposals, saved),
+            find_payees(
+                content.wrong_payees, proposals, {key: one.name for key, one in saved.items()}
+            ),
         )
 
     def approve(

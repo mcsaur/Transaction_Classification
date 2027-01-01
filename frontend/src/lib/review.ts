@@ -20,6 +20,7 @@ import {
   type TransferToSettle,
   type UndoneChoice,
 } from "@/lib/api";
+import { quoted } from "@/lib/problems";
 import { count, showAmount, showDay } from "@/lib/session";
 import { TYPE_NAMES } from "@/lib/transaction-types";
 
@@ -294,9 +295,38 @@ export function isOtherType({ choice }: ReviewRow): boolean {
   return choice?.effect === "other_type";
 }
 
-/** Whether the row pays back a purchase with another category than the user chose. */
-export function isOtherPurchase({ choice }: ReviewRow): boolean {
-  return choice?.effect === "other_purchase";
+/** Whether the row pays back a purchase with another category than the choice or rule gives. */
+export function isOtherPurchase({ choice, rule }: ReviewRow): boolean {
+  return [choice?.effect, rule?.effect].includes("other_purchase");
+}
+
+/** Says which rules decided about the category, and what they gave. */
+function describeRules(
+  { effect, rules }: NonNullable<ReviewRow["rule"]>,
+  found: ReviewRow["category"],
+): string {
+  const [first] = rules;
+  const names = quoted(rules.map(({ name }) => name));
+  const yours = `our ${rules.length === 1 ? "rule" : "rules"}`;
+  const gives = rules.length === 1 ? "gives" : "give";
+  const category = first ? withParent(first.category) : "";
+  const each = rules
+    .map((one) => `"${one.name}" gives ${withParent(one.category)}`)
+    .join(", ");
+  switch (effect) {
+    case "ready":
+      return `Category: ${category}. Y${yours} ${names} ${gives} it.`;
+    case "suggested":
+      return `Suggested category: ${category}. Y${yours} ${names} ${gives} it.`;
+    case "asks_each_time":
+      return `Filled in: ${category}. Y${yours} ${names} ${gives} it.`;
+    case "disagree":
+      return `No category yet: your rules disagree. ${each}.`;
+    case "archived":
+      return `No category yet: y${yours} ${names} ${gives} ${category}, but it is archived.`;
+    case "other_purchase":
+      return `${describeFound(found)} Y${yours} ${rules.length === 1 ? "is" : "are"} different: ${each}.`;
+  }
 }
 
 /** Says what the user chose for the payee and when. */
@@ -311,11 +341,12 @@ function describeChoice(
 
 /** Says which category a row has or could have, and why. */
 export function describeCategory(row: ReviewRow): string {
-  const { decision, category, choice } = row;
+  const { decision, category, choice, rule } = row;
   if (decision)
     return decision.category
       ? `Category: ${withParent(decision.category)}.`
       : "No category.";
+  if (rule) return describeRules(rule, category);
   if (choice?.effect === "archived")
     return `${describeFound(category)} You ${describeChoice(choice, row)}, but it is archived, so your choice is not used.`;
   if (choice && isOtherPurchase(row))
@@ -343,6 +374,7 @@ function describeFound(category: ReviewRow["category"]): string {
   switch (category.reason) {
     case "one_possible":
       return `Suggested category: ${names}. It is the only one of this payee that suits the type.`;
+    case "rule":
     case "payee_default":
       return `Category: ${names}.`;
     case "bank_category":
@@ -358,6 +390,10 @@ function describeFound(category: ReviewRow["category"]): string {
       return `No category yet: you bought something for the same amount here in several categories (${names}).`;
     case "several_possible":
       return `No category yet: several of this payee suit the type (${names}).`;
+    case "several_rules":
+      return `No category yet: your rules disagree (${names}).`;
+    case "rule_archived":
+      return "No category yet: the category of your rule is archived.";
     case "no_payee":
       return "No category yet, because the payee is not known.";
     case "type_unknown":
@@ -475,7 +511,7 @@ export function whatWentBack(refunds: number): string {
     refunds === 1
       ? ["goes", "its purchase now has"]
       : ["go", "their purchases now have"];
-  return ` ${count(refunds, "refund")} ${go} back to review, because ${purchase} another category than your choice.`;
+  return ` ${count(refunds, "refund")} ${go} back to review, because ${purchase} another category than your choice or rule gives.`;
 }
 
 /** Says what undoing did, also for rows that could not get their decision back. */

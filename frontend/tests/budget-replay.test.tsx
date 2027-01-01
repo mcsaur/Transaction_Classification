@@ -176,6 +176,37 @@ describe("the payees that caused it", () => {
   });
 });
 
+describe("rules", () => {
+  test("that caused wrong rows are named, apart from the payees", async () => {
+    open({
+      months: [month("2026-10", 4)],
+      wrong_rules: [
+        { id: "1", name: "Large amounts", rows: 3 },
+        { id: "2", name: "Snacks", rows: 1 },
+      ],
+    });
+    const title = await screen.findByText("2 rules caused this");
+    expect(title.closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(title);
+    const place = within(screen.getByRole("region", { name: "All months" }));
+    expect(
+      place.getAllByRole("listitem").map((one) => one.textContent),
+    ).toEqual(["Large amounts (3 rows)", "Snacks (1 row)"]);
+    expect(screen.queryByText(/payees? caused this/)).toBeNull();
+  });
+
+  test("count as they are now, and the page says what that means", async () => {
+    open({ months: [month("2026-10", 0)] });
+    expect(
+      await screen.findByText(/but your rules do, as they are now/),
+    ).toBeVisible();
+    expect(
+      await screen.findByText(/can look better than real use/),
+    ).toBeVisible();
+    expect(screen.queryByText(/caused this/)).toBeNull();
+  });
+});
+
 describe("when the test runs", () => {
   test("each time the page opens, not when the user comes back to the tab", async () => {
     open({ months: [month("2026-10", 1)] });

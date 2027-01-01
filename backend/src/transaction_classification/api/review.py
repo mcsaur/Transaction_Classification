@@ -41,6 +41,7 @@ from transaction_classification.core.review import (
     fitting_type,
     suitable_types,
 )
+from transaction_classification.core.rules import RuleEffect
 from transaction_classification.core.transfers import ProposalReason, TransferState
 from transaction_classification.core.types import TransactionType
 
@@ -112,6 +113,22 @@ class RowChoiceAnswer(BaseModel):
     is_for_account: bool
     created_on: date
     effect: ChoiceEffect
+
+
+class RuleOfRow(BaseModel):
+    """One of the rules that win for a row."""
+
+    id: str
+    name: str
+    category: CategoryCandidate
+
+
+class RowRulesAnswer(BaseModel):
+    """The rules that win for a row, and what they do to it."""
+
+    # Several of the same rank can agree or disagree. By name.
+    rules: list[RuleOfRow]
+    effect: RuleEffect
 
 
 class DecidedPayee(BaseModel):
@@ -191,8 +208,10 @@ class RowAnswer(TransactionAnswer):
     # null: the question does not come up.
     purchases_in_review: int | None
     # The type and category are filled in, unless the effect says that the choice does nothing.
-    # "type" is still what the bank's layout gave the row.
+    # "type" is still what the bank's layout gave the row. null too if a rule comes first.
     choice: RowChoiceAnswer | None
+    # null: no rule applies to the row.
+    rule: RowRulesAnswer | None
     # Never confirmed together with others unless the user selected it.
     asks_each_time: bool
     # Older than the changeover date of its account, so it is never exported.
@@ -561,6 +580,7 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         earlier_purchases=[_purchase(review, one) for one in row.earlier_purchases],
         purchases_in_review=row.purchases_in_review,
         choice=_choice(review, row),
+        rule=_rules(review, row),
         asks_each_time=row.asks_each_time,
         is_before_changeover=row.is_before_changeover,
         decision=_decision(review, row) if row.state is RowState.CONFIRMED else None,
@@ -627,6 +647,18 @@ def _choice(review: Review, row: ReviewRow) -> RowChoiceAnswer | None:
         is_for_account=default.account_id is not None,
         created_on=default.created_on,
         effect=row.choice.effect,
+    )
+
+
+def _rules(review: Review, row: ReviewRow) -> RowRulesAnswer | None:
+    if row.rule is None:
+        return None
+    return RowRulesAnswer(
+        rules=[
+            RuleOfRow(id=one.id, name=one.name, category=_category(review, one.category_id))
+            for one in row.rule.rules
+        ],
+        effect=row.rule.effect,
     )
 
 

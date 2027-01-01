@@ -104,7 +104,7 @@ export function ReviewBar({
     [
       "differ",
       differ > 0 &&
-        `${count(differ, "refund")} of a purchase with another category than you chose for the payee. "Select all" leaves ${differ === 1 ? "it" : "them"} out.`,
+        `${count(differ, "refund")} of a purchase with another category than your choice or rule gives. "Select all" leaves ${differ === 1 ? "it" : "them"} out.`,
     ],
     [
       "asked",

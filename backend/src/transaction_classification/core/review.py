@@ -1,7 +1,7 @@
 """Which category an open row could have, and what choosing one means (Engine Design, 4.1, 8.2).
 
 Nothing here makes a row ready: a possible category is only suggested. For "always" choices see
-core/choices.py. Rules follow (M6).
+core/choices.py, for rules core/rules.py.
 """
 
 from collections.abc import Iterable, Sequence
@@ -28,7 +28,7 @@ class RowState(StrEnum):
     """What happens to a row next. A code never changes its meaning."""
 
     NEEDS_REVIEW = "needs_review"
-    # Complete without a question, because the user chose "always" for its payee.
+    # Complete without a question, because of an automatic rule or an "always" choice.
     READY = "ready"
     # Older than the changeover date of its account: shown, but never exported.
     BEFORE_CHANGEOVER = "before_changeover"
@@ -41,6 +41,8 @@ class RowState(StrEnum):
 class CategoryReason(StrEnum):
     """Why a row has a suggested category, or why it has none. A code never changes its meaning."""
 
+    # A rule of the user gives it.
+    RULE = "rule"
     # The user chose it for this payee, so it is filled in.
     PAYEE_DEFAULT = "payee_default"
     ONE_POSSIBLE = "one_possible"
@@ -53,6 +55,8 @@ class CategoryReason(StrEnum):
     # The other side of the row is in another own account.
     OWN_TRANSFER = "own_transfer"
     # The rows with these reasons have no suggested category.
+    SEVERAL_RULES = "several_rules"
+    RULE_ARCHIVED = "rule_archived"
     SEVERAL_PURCHASES = "several_purchases"
     SEVERAL_POSSIBLE = "several_possible"
     NO_PAYEE = "no_payee"

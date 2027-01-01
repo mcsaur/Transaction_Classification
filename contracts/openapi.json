@@ -4717,12 +4717,15 @@
       "CategoryReason": {
         "type": "string",
         "enum": [
+          "rule",
           "payee_default",
           "one_possible",
           "bank_category",
           "same_purchase",
           "purchase_choice",
           "own_transfer",
+          "several_rules",
+          "rule_archived",
           "several_purchases",
           "several_possible",
           "no_payee",
@@ -9626,6 +9629,13 @@
           "wrong_payees_not_shown": {
             "type": "integer",
             "title": "Wrong Payees Not Shown"
+          },
+          "wrong_rules": {
+            "items": {
+              "$ref": "#/components/schemas/WrongRuleAnswer"
+            },
+            "type": "array",
+            "title": "Wrong Rules"
           }
         },
         "type": "object",
@@ -9635,7 +9645,8 @@
           "not_compared",
           "files_not_counted",
           "wrong_payees",
-          "wrong_payees_not_shown"
+          "wrong_payees_not_shown",
+          "wrong_rules"
         ],
         "title": "ReplayAnswer",
         "description": "How good the program would have been. Every bank row is counted once."
@@ -9781,6 +9792,16 @@
               }
             ]
           },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowRulesAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "asks_each_time": {
             "type": "boolean",
             "title": "Asks Each Time"
@@ -9898,6 +9919,7 @@
           "earlier_purchases",
           "purchases_in_review",
           "choice",
+          "rule",
           "asks_each_time",
           "is_before_changeover",
           "decision",
@@ -10122,6 +10144,27 @@
         ],
         "title": "RowProblem",
         "description": "Why a row cannot be read. A code never changes its meaning."
+      },
+      "RowRulesAnswer": {
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleOfRow"
+            },
+            "type": "array",
+            "title": "Rules"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/RuleEffect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rules",
+          "effect"
+        ],
+        "title": "RowRulesAnswer",
+        "description": "The rules that win for a row, and what they do to it."
       },
       "RowState": {
         "type": "string",
@@ -10617,6 +10660,19 @@
         "title": "RuleAnswer",
         "description": "A saved rule."
       },
+      "RuleEffect": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "suggested",
+          "asks_each_time",
+          "disagree",
+          "other_purchase",
+          "archived"
+        ],
+        "title": "RuleEffect",
+        "description": "What the rules do to a row. A code never changes its meaning."
+      },
       "RuleMode": {
         "type": "string",
         "enum": [
@@ -10625,6 +10681,29 @@
         ],
         "title": "RuleMode",
         "description": "What a rule does with a row."
+      },
+      "RuleOfRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryCandidate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "category"
+        ],
+        "title": "RuleOfRow",
+        "description": "One of the rules that win for a row."
       },
       "RulePriority": {
         "type": "string",
@@ -12420,6 +12499,30 @@
         ],
         "title": "WrongPayeeAnswer",
         "description": "A payee whose \"always\" choice made rows ready that have another category in the budget."
+      },
+      "WrongRuleAnswer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "rows"
+        ],
+        "title": "WrongRuleAnswer",
+        "description": "An automatic rule that made rows ready that have another category in the budget."
       },
       "Code": {
         "description": "The page decides by these codes, so an existing one never changes its meaning.",

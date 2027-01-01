@@ -198,7 +198,7 @@ A rule is checked data: conditions, a category and a mode. The calculation is in
 - **An amount limit always has its currency.** A limit in CAD never applies to USD.
 - **The number itself** is not included in "less than" and "more than", and is included in "at most", "at least" and "between". The page says so in words, for example "less than 50.00" and "50.00 or more". A date is not included in "before" and "after". Amounts are decimal text.
 - A condition about something that is missing is *unknown*, and a rule applies only when all of its conditions are true. A payee without a merchant type meets no condition about it. The page with the rules says how many payees have none.
-- **A rule chooses only the category, never the type.** It applies only to `expense`, `fee`, `refund` and `income`, as the bank's layout found them, and only if its category suits the type (§4.1). So a possible transfer never becomes spending because of a rule.
+- **A rule chooses only the category, never the type.** It applies only to `expense`, `fee`, `refund` and `income`, as the bank's layout found them, and only if its category suits the type (§4.1). So a possible transfer never becomes spending because of a rule. For the same reason, no rule applies to a row if the user's "always" choice or default for its payee says that it is a transfer or a refund, and the layout found something else, for example only assumed spending.
 - `automatic` makes the row ready, but not for a payee that is asked about each time (§8.1). `suggest` shows it in the review. New rules start as `suggest`.
 - **Refused:** no or too many conditions or values, an unknown value, a text that is too short, a wrong currency or number, a range that ends before it starts, a limit that no purchase can meet, and a category that suits none of the types.
 
@@ -266,11 +266,11 @@ The form asks "What was this for?" with the answers in Taxonomy Design §6.3, an
 **For a refund,** the purchase that it pays back comes first, even before a rule (owner decision, 2026-12-31) and an "always" choice for refunds (owner decision, 2026-12-24, [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)):
 
 - It is a purchase in the open files with the same payee, account and amount, on the day of the refund or before, that is confirmed or ready. One that only has a suggestion does not count. Its category must be for spending and in use.
-- It only fills in the row. An "always" choice for refunds still makes the row ready if it has the same category, or if no purchase fits. If they differ, the row stays in review with the category of the purchase, and shows the choice too. "Select all" leaves it out. A row that was ready can go back to review this way, when the user confirms or corrects the purchase. The message then says how many refunds went back and why, also after undoing.
+- It only fills in the row. The same as below goes for a rule: with the same category, the rule decides; otherwise the row stays in review and shows both. This is also so if the rules disagree, or if the category of the rule is archived. An "always" choice for refunds still makes the row ready if it has the same category, or if no purchase fits. If they differ, the row stays in review with the category of the purchase, and shows the choice too. "Select all" leaves it out. A row that was ready can go back to review this way, when the user confirms or corrects the purchase. The message then says how many refunds went back and why, also after undoing.
 - If there are several such purchases with different categories, nothing is suggested, and the user chooses, also with an "always" choice.
 - Another amount gives no suggestion, because a store can sell everything. The form then shows up to three earlier purchases from the same payee in the open files, the newest first, with date, amount and category. They are confirmed or ready too, but can be from another account, because a refund can arrive on another card; the form names that account. One click takes over the category, and the user still confirms the row. If there are none to choose from, the form says how many earlier purchases from the payee still need review, or that the open files have none. The form shows this for one row at a time, and also if money comes in and the type is unknown. Then it starts with "If this is a refund:", and says nothing if the open files have none, because the row can be anything, such as wages (owner decision, 2026-12-24).
 
-If no purchase fits and there is no choice for refunds, the "always" choice or default for purchases from the payee, which is for money out, comes before the two sources above (ADR-006). It never makes a refund ready.
+If no purchase fits, no rule applies and there is no choice for refunds, the "always" choice or default for purchases from the payee, which is for money out, comes before the two sources above (ADR-006). It never makes a refund ready.
 
 **Exception for people who are asked about each time** (§8.1; owner decision, 2026-12-24, ADR-006): neither the purchase with the same payee and amount nor the "always" choice or default for money out is used for a refund. They would suggest what the user sent to that person before, such as a gift, and not what the person repays. The form then also shows no earlier purchases and no sentence about them. An "always" choice or default for money in still works. The person's possible categories still count, and one is suggested if exactly one fits. Only the gift category (key `gifts.gifts`) is never suggested for money in, also not from the bank's category; the user can still choose it. If the question is turned off for the person, the exception does not apply.
 
@@ -311,7 +311,7 @@ Confirming is for this session. Only "always" choices and rules are remembered.
 
 Each row can answer "why?" in one sentence, for example:
 
-- "Your rule *Small purchase at a gas station* suggests Food:Snacks."
+- "Suggested category: Food: Snacks. Your rule "Small purchase at a gas station" gives it."
 - "You chose Pets for Example Pets on 2 November." With the year if it is not the current one.
 - "The bank calls this *Pet Food & Supplies*, which you mapped to Pets."
 - "Assumed to be spending, because money went out."

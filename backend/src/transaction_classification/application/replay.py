@@ -1,8 +1,9 @@
 """How good the program would have been in the months of a budget: CE-27 (Export Design, section 6).
 
 It goes through the past day by day. The rows of a day are tested with what could be learned from
-the days before, never from the same day or later. Nothing is saved or logged. The result has only
-counts, and the names of the payees that caused rows that are ready and wrong.
+the days before, never from the same day or later. Only the rules of the user count as they are
+today. Nothing is saved or logged. The result has only counts, and the names of the payees and
+rules that caused rows that are ready and wrong.
 """
 
 from collections import Counter
@@ -41,6 +42,7 @@ from transaction_classification.application.review import (
     review,
 )
 from transaction_classification.application.row_payees import RowGroup
+from transaction_classification.application.rules import SavedRule
 from transaction_classification.application.settings import Account
 from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.review import RowState, type_with_category
@@ -108,6 +110,15 @@ class WrongPayee:
 
 
 @dataclass(frozen=True)
+class WrongRule:
+    """An automatic rule that made rows ready that have another category in the budget."""
+
+    id: str
+    name: str = field(repr=False)
+    rows: int
+
+
+@dataclass(frozen=True)
 class Replay:
     """The result. Every bank row is counted in exactly one place."""
 
@@ -116,6 +127,8 @@ class Replay:
     not_compared: tuple[RowsNotCompared, ...]
     # Those with the most rows first.
     wrong_payees: tuple[WrongPayee, ...]
+    # The same for rules. If several made a row ready together, it counts for each.
+    wrong_rules: tuple[WrongRule, ...] = ()
 
 
 class PlaceNow(StrEnum):
@@ -170,19 +183,26 @@ def replay(
     names: Mapping[NameKey, NameChoice],
     accounts: Sequence[Account],
     categories: Sequence[Category],
+    rules: Sequence[SavedRule] = (),
+    saved: Mapping[str, Payee] | None = None,
 ) -> Replay:
     """Test each bank row with what the days before it teach.
 
-    The settings of the user are left out on purpose, except for the categories: they can come from
-    later rows. The categories and the choices for their names only say what is right.
+    The settings of the user are left out on purpose, except for the categories and rules: they can
+    come from later rows. The categories and the choices for their names only say what is right.
+    Rules count as they are today, so that the user sees what they would have done.
+
+    saved are the payees of the user, by their name in the budget as compared. A rule about a payee
+    or its merchant type means those. It applies only once the days before taught the payee.
     """
-    past = _Past(rows, entries, matches, names, accounts, categories)
+    past = _Past(rows, entries, matches, names, accounts, categories, rules, saved or {})
     # In order, because the rows are.
     outcomes: dict[date, Counter[Outcome]] = {}
     not_compared: Counter[NotCompared] = Counter()
     ready: Counter[NotCompared] = Counter()
     # By the ID of the payee.
     wrong: dict[str, list[Direction | None]] = {}
+    wrong_rules: Counter[str] = Counter()
     for row in past.tested():
         right = past.what_is_right(row)
         if not isinstance(right, NotCompared) and row.payee_id is None and _is_cash(row):
@@ -194,7 +214,9 @@ def replay(
             month = row.transaction.date.replace(day=1)
             outcome = _outcome(row, right)
             outcomes.setdefault(month, Counter())[outcome] += 1
-            if outcome is Outcome.READY_WRONG and row.payee_id is not None:
+            if outcome is Outcome.READY_WRONG and row.rule is not None:
+                wrong_rules.update(one.id for one in row.rule.rules)
+            elif outcome is Outcome.READY_WRONG and row.payee_id is not None:
                 direction = row.transaction.type_decision.direction
                 wrong.setdefault(row.payee_id, []).append(direction)
     return Replay(
@@ -209,6 +231,16 @@ def replay(
                 (
                     WrongPayee(past.name_of(payee_id), len(some), frozenset(some))
                     for payee_id, some in wrong.items()
+                ),
+                key=lambda one: (-one.rows, simple_text(one.name)),
+            )
+        ),
+        tuple(
+            sorted(
+                (
+                    WrongRule(one.id, one.name, wrong_rules[one.id])
+                    for one in rules
+                    if one.id in wrong_rules
                 ),
                 key=lambda one: (-one.rows, simple_text(one.name)),
             )
@@ -241,6 +273,8 @@ class _Past:
         names: Mapping[NameKey, NameChoice],
         accounts: Sequence[Account],
         categories: Sequence[Category],
+        rules: Sequence[SavedRule] = (),
+        saved: Mapping[str, Payee] | None = None,
     ) -> None:
         # What the user decided about the open rows can come from later ones too.
         self._rows = sorted(
@@ -257,7 +291,8 @@ class _Past:
         self._in_use = {one.id: one for one in categories if one.is_active}
         # Rows before this date are never ready, and all these can be before it.
         self._accounts = [replace(one, changeover_date=None) for one in accounts]
-        self._learned = _Learned()
+        self._rules = rules
+        self._learned = _Learned(saved or {})
         institutions = {one.id: one.institution for one in accounts}
         self._history = _History(institutions, names, self._learned)
 
@@ -286,6 +321,8 @@ class _Past:
                 self._accounts,
                 self._categories,
                 defaults=self._learned.defaults,
+                rules=self._rules,
+                payees_of_rules=self._learned.saved_as,
             )
             yield from (one for one in seen.rows if one.id not in purchases)
             for row in today:
@@ -369,10 +406,14 @@ class _Past:
 class _Learned:
     """What the user would have saved so far. As in real use, nothing is ever replaced."""
 
+    # The payees of today, by their name in the budget as compared.
+    saved: Mapping[str, Payee]
     payees: dict[str, Payee] = field(default_factory=dict)
     defaults: list[PayeeDefault] = field(default_factory=list)
     # The ID of the payee, by its name in the budget as names are compared.
     became: dict[str, str] = field(default_factory=dict)
+    # The payee of today, by the ID that it has here.
+    saved_as: dict[str, Payee] = field(default_factory=dict)
 
     # The ID and direction of each choice.
     _chosen: set[tuple[str, Direction]] = field(default_factory=set)
@@ -407,6 +448,8 @@ class _Learned:
             )
         self.payees[payee.id] = payee
         self.became[name] = payee.id
+        if name in self.saved:
+            self.saved_as[payee.id] = self.saved[name]
         self._chosen |= {(payee.id, choice.direction) for choice in new.choices}
         self.defaults += [
             PayeeDefault(

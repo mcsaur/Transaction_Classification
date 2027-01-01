@@ -130,7 +130,7 @@ Opening a file with more than 20 MiB, or a session with more than 50,000 rows, i
 | `state` | Meaning |
 |---|---|
 | `needs_review` | The user decides |
-| `ready` | An "always" choice filled in the row, and nothing is left to ask. The user can still correct it, leave it out or mark it as unknown |
+| `ready` | An "always" choice or an automatic rule filled in the row, and nothing is left to ask. The user can still correct it, leave it out or mark it as unknown |
 | `before_changeover` | Older than the changeover date of the account; never exported |
 | `confirmed`, `marked_unknown`, `left_out` | The user decided (§3.1) |
 
@@ -138,6 +138,9 @@ The category has one of these reasons:
 
 | `reason` | Meaning |
 |---|---|
+| `rule` | A rule gives it. `rule` of the row says which one, and whether it only suggests |
+| `several_rules` | Rules of the same rank give different categories. `candidates` lists them, and the user chooses |
+| `rule_archived` | The category of the rule is archived. There is no suggestion |
 | `payee_default` | The user chose it for this payee with "always" or as default. `choice` says more |
 | `one_possible` | One possible category of the payee suits the type. It is suggested |
 | `bank_category` | The payee gives no category, but the user mapped the category of the bank. It is suggested |
@@ -156,7 +159,18 @@ The category has one of these reasons:
 
 `earlier_purchases` has up to three purchases that the user can choose from, the newest first, each with `row_id`, `account_id`, `date`, `amount`, `currency_code` and `category` (Engine Design §8.2). It is empty if a purchase has the same amount, or if the row cannot be a refund. If there is none to choose from, `purchases_in_review` says how many earlier purchases from the payee still need a review; otherwise it is null. For a person who is asked about each time, both stay empty (Engine Design §8.2).
 
-`choice` is the "always" choice or default for the payee, the direction and the account of the row, or null. One for the account is stronger than one for all. It has `id`, `type`, `category`, `is_for_account`, `created_on` and its `effect` (Engine Design §8.1):
+`rule` says which rules win for the row (Engine Design §7), or is null. `rules` has each with `id`, `name` and `category`, by name; several can have the same rank. They give only the category, never the type. `effect` says what they do:
+
+| `effect` | Meaning |
+|---|---|
+| `ready` | The category is decided. The row is ready if nothing else is missing, such as the payee |
+| `suggested` | At least one of the rules only suggests |
+| `asks_each_time` | Filled in, because the payee is asked about each time |
+| `disagree` | They give different categories |
+| `other_purchase` | The row is a refund, and what it pays back has another category, or several have. `category` has the purchase. "Select all" leaves the row out |
+| `archived` | The category is archived. No lower rule and no "always" choice takes its place |
+
+`choice` is the "always" choice or default for the payee, the direction and the account of the row, or null. It is also null if a rule comes first. One for the account is stronger than one for all. It has `id`, `type`, `category`, `is_for_account`, `created_on` and its `effect` (Engine Design §8.1):
 
 | `effect` | Meaning |
 |---|---|
@@ -308,7 +322,7 @@ Lists of rows have the number of `rows` and the first 200 `row_ids`, as many as 
 | `DELETE /session/history` | Close it, with `If-Match`. Answers with the session. The bank files stay open |
 | `GET`, `PUT /session/history/category-map` | The category names of the export, the most frequent first, each with its rows, the `choice` so far and a `suggested` one. `cannot_add` says why a name cannot become a new category: `exists`, `archived`, `misplaced_colon`, `too_many_levels`, `forbidden_character` or `too_long`. `kind` is the probable kind of a new one, or the only possible one if `kind_is_fixed`, or `null` if the rows do not say it. `also_adds` names a missing category above it. `PUT` with `If-Match` replaces all choices: `use` with `category_id`, `add` with `kind`, `ignore` or `per_payee`. It also saves the new categories, all or nothing; afterwards their choice is `use`. Errors: `WRONG_CATEGORY_NAME`, `NAME_CANNOT_BE_ADDED` and those of new categories |
 | `GET /session/history/proposals` | What could be learned, the payees with the most rows first (at most 1000). Each has its `budget_name`, by which an approval names it, the `name` and `payee_id` of the saved payee (`null` for a new one), `kind`, `ask_each_time`, `texts` with the names that they are for, and `choices` for each direction. A choice has `type` and `category_id`, or the `reason` why none is proposed; with `decide`, the user can choose a category. `suitable_kinds` are the kinds of categories that can be approved for it. `is_recognized` says whether saved texts find the payee already; if not, it needs one of the proposed texts. `categories` are possible categories to add, each with its `entries`. `is_ticked_at_first` says whether the page selects the payee before the user changes anything. `is_left_out` marks payees, texts, choices and categories that the user left out before. `renamed` lists the payees that got another name here. `names_not_used` lists names of the bank without a proposal and why. Also `cash_rows`, `cash_payee_missing` and `category_names_not_decided`. Saves nothing |
-| `GET /session/history/replay` | How good the program would have been with the past rows, tested only with earlier days (CE-27). `months` has for each `month` (such as `2026-10`) the counts `ready_right`, `ready_wrong`, `suggested_right`, `suggested_wrong` and `left_to_user`. `not_compared` has for each `reason` the number of `rows` and how many of them would have been `ready`. `wrong_payees` has the payees that caused `ready_wrong`, most rows first and at most 100, with `budget_name`, `name`, `rows` and `place`: `always` (still proposed with an "always" choice), `proposed` (without one), `saved` or `nowhere`. `wrong_payees_not_shown` counts the others. Contains no dates, amounts or texts of the bank. Saves nothing |
+| `GET /session/history/replay` | How good the program would have been with the past rows, tested only with earlier days (CE-27). `months` has for each `month` (such as `2026-10`) the counts `ready_right`, `ready_wrong`, `suggested_right`, `suggested_wrong` and `left_to_user`. `not_compared` has for each `reason` the number of `rows` and how many of them would have been `ready`. `wrong_payees` has the payees that caused `ready_wrong`, most rows first and at most 100, with `budget_name`, `name`, `rows` and `place`: `always` (still proposed with an "always" choice), `proposed` (without one), `saved` or `nowhere`. `wrong_payees_not_shown` counts the others. Rows that a rule made ready are in `wrong_rules` instead, with `id`, `name` and `rows`; if several rules agreed, the row counts for each. Contains no dates, amounts or texts of the bank. Saves nothing |
 | `POST /session/history/approval` | Save the approved proposals, all or nothing, with `If-Match`. For each payee: `name` as in the budget, for a new one `kind`, perhaps `new_name` and perhaps `ask_each_time`, the `texts` exactly as proposed, `choices` with `direction` and `category_id`, and the possible categories to add as `category_ids`. Answers with what was saved and how many open rows became ready or went back to review. `left_out` replaces what is remembered in memory as left out, for the payees in it. For all others, and for what is not proposed at the moment, it stays. `payees` can be empty if `left_out` is not. What was not proposed is refused (`WRONG_PROPOSAL`). New names that other payees have are refused together (`PAYEE_NAME_TAKEN`), and `errors` names each place, for example `body.payees.3.new_name` |
 
 Without a layout, all counts of `GET /session/history` are zero, and the addresses for category names, proposals, replay and approval answer `HISTORY_WITHOUT_LAYOUT`.
