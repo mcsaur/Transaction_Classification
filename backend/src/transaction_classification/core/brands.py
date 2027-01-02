@@ -85,6 +85,7 @@ class BrandFinder:
 
     def __init__(self, brands: Iterable[Brand], words: BrandWords) -> None:
         """Prepare the search."""
+        self._words = words
         self._by_key = {brand_key(one.name): one for one in brands}
         self._keys = sorted(self._by_key)
         self._after_names = tuple(brand_key(one) for one in words.after_names)
@@ -92,6 +93,14 @@ class BrandFinder:
             kind: tuple(brand_key(one) for one in several)
             for kind, several in words.of_types.items()
         }
+
+    def for_names(self, names: Iterable[str]) -> BrandFinder:
+        """Return the same search for other names, such as those of saved payees.
+
+        Their keys must be different. A name that is a brand here stands alone if the brand does.
+        """
+        brands = [Brand(one, (), self._stands_alone(brand_key(one))) for one in names]
+        return BrandFinder(brands, BrandWords(after_names=self._words.after_names))
 
     def find(self, cleaned_text: str) -> tuple[Brand, ...]:
         """Return the brands that the text may mean, the best first, each with its types.

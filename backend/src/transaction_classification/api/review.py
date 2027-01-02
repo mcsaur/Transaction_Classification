@@ -34,6 +34,7 @@ from transaction_classification.application.session import Session
 from transaction_classification.application.transfers import SaidOtherSide, TransferAction
 from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.choices import ChoiceEffect
+from transaction_classification.core.merchants import MerchantType
 from transaction_classification.core.review import (
     CategoryReason,
     RowCategory,
@@ -185,6 +186,16 @@ class EarlierPurchase(BaseModel):
     category: CategoryCandidate
 
 
+class PayeeSuggestionAnswer(BaseModel):
+    """A store that a row may be about. The user chooses, and nothing is saved by it."""
+
+    # null: a known brand that is not a payee yet.
+    payee_id: str | None
+    name: str
+    # Of a brand, the best first. A saved payee has only its own, or none.
+    merchant_types: list[MerchantType]
+
+
 class RowAnswer(TransactionAnswer):
     """An open row with everything that the program found out about it."""
 
@@ -196,6 +207,8 @@ class RowAnswer(TransactionAnswer):
     bank_payee: str | None
     # The same without the city, as a name for a new payee. null for people.
     suggested_payee: str | None
+    # Up to five, saved payees first. Only for a store without a payee that needs a review.
+    suggestions: list[PayeeSuggestionAnswer]
     bank_category: str | None
     state: RowState
     category: RowCategoryAnswer
@@ -269,6 +282,8 @@ class RowsAnswer(BaseModel):
     confirmed_before_changeover: int
     # How many steps can be taken back.
     undo_steps: int
+    # false: the list of known brands is damaged, so only saved payees are suggested.
+    has_brands: bool
 
 
 class PayeeChoice(BaseModel):
@@ -300,6 +315,9 @@ class ChoiceToRemember(BaseModel):
     only_this_account: YesOrNo = False
     # For a payee that is not saved yet. Otherwise its kind or the layout of the bank decides.
     ask_each_time: YesOrNo | None = None
+    # For a payee that is not saved yet, and ignored for others. A person, an own account and cash
+    # have none, so it is not saved for them.
+    merchant_type: MerchantType | None = None
 
 
 class OtherSideToSay(BaseModel):
@@ -454,6 +472,7 @@ def review_routes(session: Session) -> APIRouter:
             ],
             confirmed_before_changeover=review.confirmed_before_changeover(),
             undo_steps=session.undo_steps,
+            has_brands=review.suggestions is not None and review.suggestions.has_brands,
         )
 
     @routes.post("/session/decisions")
@@ -525,7 +544,7 @@ def _remember(wish: ChoiceToRemember | None) -> Remember | None:
     if wish is None:
         return None
     text = None if wish.text is None else new_alias(wish.text)
-    return Remember(wish.kind, text, wish.only_this_account, wish.ask_each_time)
+    return Remember(wish.kind, text, wish.only_this_account, wish.ask_each_time, wish.merchant_type)
 
 
 def _undone_choice(review: Review, saved: SavedChoice) -> UndoneChoice:
@@ -573,6 +592,12 @@ def _row(review: Review, row: ReviewRow) -> RowAnswer:
         account_id=row.account_id,
         bank_payee=transaction.bank_payee,
         suggested_payee=transaction.suggested_payee,
+        suggestions=[
+            PayeeSuggestionAnswer(
+                payee_id=one.payee_id, name=one.name, merchant_types=list(one.merchant_types)
+            )
+            for one in review.suggestions_for(row)
+        ],
         bank_category=transaction.bank_category,
         state=row.state,
         category=_row_category(review, row.category),

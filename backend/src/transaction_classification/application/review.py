@@ -23,10 +23,11 @@ from transaction_classification.application.payees import Payee, PayeeKind
 from transaction_classification.application.row_payees import PayeesInUse, RowGroup
 from transaction_classification.application.rules import RowRules, RulesInUse, SavedRule
 from transaction_classification.application.settings import Account
+from transaction_classification.application.suggestions import PayeeSuggestion, PayeeSuggestions
 from transaction_classification.core.categories import CategoryKind
 from transaction_classification.core.choices import ChoiceEffect, effect_of_choice
 from transaction_classification.core.cleanup import simple_text
-from transaction_classification.core.payees import RowPayee
+from transaction_classification.core.payees import PayeeReason, RowPayee
 from transaction_classification.core.review import (
     CategoryReason,
     PossibleCategory,
@@ -41,7 +42,7 @@ from transaction_classification.core.review import (
 from transaction_classification.core.rules import RuleEffect
 from transaction_classification.core.transactions import BankTransaction
 from transaction_classification.core.transfers import ProposalReason, TransferState
-from transaction_classification.core.types import Direction, TransactionType
+from transaction_classification.core.types import Direction, SuggestedKind, TransactionType
 
 
 class ReturnReason(StrEnum):
@@ -208,6 +209,21 @@ class ReviewRow(OpenRow):
         """Say whether the payee is known, perhaps only by its name."""
         return self.payee_id is not None or self.payee_name is not None
 
+    @property
+    def is_unknown_store(self) -> bool:
+        """Say whether a store can be suggested as the payee.
+
+        Not for people, payees that are asked about each time, cash and possible transfers.
+        """
+        found = self.transaction.type_decision
+        return (
+            self.state in (RowState.NEEDS_REVIEW, RowState.MARKED_UNKNOWN)
+            and self.payee.reason is PayeeReason.NO_MATCH
+            and found.type is not TransactionType.TRANSFER_CANDIDATE
+            and not found.asks_each_time
+            and found.suggested_kind is not SuggestedKind.PERSON
+        )
+
 
 @dataclass(frozen=True)
 class RowFilter:
@@ -241,6 +257,14 @@ class Review:
     rows: tuple[ReviewRow, ...]
     payees: PayeesInUse = field(repr=False)
     categories: Mapping[str, Category] = field(repr=False)
+    # None: nobody asks for them, as in a replay.
+    suggestions: PayeeSuggestions | None = field(default=None, repr=False)
+
+    def suggestions_for(self, row: ReviewRow) -> tuple[PayeeSuggestion, ...]:
+        """Return the stores that the row may be about. The user chooses."""
+        if self.suggestions is None or not row.is_unknown_store:
+            return ()
+        return self.suggestions.of(row.transaction.cleaned_text)
 
     @cached_property
     def _by_id(self) -> dict[str, ReviewRow]:

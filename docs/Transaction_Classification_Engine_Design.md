@@ -290,7 +290,7 @@ Once the user has chosen "always", the answer is saved with the payee, and nobod
 
 ### 8.4 The search for known brands
 
-The data is in `packs/brands/`: about 3,600 names from the Name Suggestion Index, our own short list for online stores and subscriptions, and a file with the words that the search uses. The search takes the cleaned text of a row and returns up to five brands, each with its merchant types. It only suggests. The form that shows the result follows in part 2 of M6-04. If one of these files is damaged, the program starts without brand suggestions and says so.
+The data is in `packs/brands/`: about 3,600 names from the Name Suggestion Index, our own short list for online stores and subscriptions, and a file with the words that the search uses. The search takes the cleaned text of a row and returns up to five brands, each with its merchant types. It only suggests. If one of these files is damaged, the program starts without brand suggestions and says so.
 
 **What does not count:** case, accents, apostrophes, signs, and "The" at the start.
 
@@ -310,7 +310,14 @@ The data is in `packs/brands/`: about 3,600 names from the Name Suggestion Index
 
 So "example x12345", "example canada inc" and "example of canada 12" match the brand "Example", and "example cleaners" and "example canada pizza" do not. Names with up to three letters or digits always stand alone. A few words that say nothing, such as "pizza", are not in the list. The script that makes the list has both lists of everyday words.
 
-**The type that fits comes first** (owner, 2027-01-01). If the rest of the text has a word for a type, this type is the first, even if the list does not have it for this brand. "example club gas 123" offers "Example Club (gas station)" first. The last word can be cut short too, from 4 letters. Nothing is chosen by it. The words are English and French.
+**The type that fits comes first** (owner, 2027-01-01). If the rest of the text has a word for a type, this type is the first, even if the list does not have it for this brand. "example club gas 123" offers "Example Club: Gas station" first. The last word can be cut short too, from 4 letters. Nothing is chosen by it. The words are English and French.
+
+**In the review** (owner, 2027-01-02). A row comes with up to five suggestions if it needs a review or is marked as unknown and no text finds a payee. There are none for rows whose layout suggests a person or to ask each time, for cash and for possible transfers. The page shows them in the second half of part 2 of M6-04.
+
+- **Saved payees come first.** Their names are searched in the same way, so "EXAMPLE TIRE #12" finds the saved payee "Example Tire" even if none of its texts fits. Payees that are switched off, people, own accounts and cash are left out: a store can have a first name or a surname in its name.
+- **A saved payee has only its own merchant type,** or none. It is only chosen, never changed.
+- **A brand whose name a payee has already** is not offered again, whatever that payee is, because two payees cannot have the same name.
+- **With "always",** the merchant type of a new payee is saved in the same step. "Just this one" saves no payee, so no type either.
 
 ## 9. Results
 

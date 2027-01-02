@@ -6,6 +6,7 @@ import signal
 import socket
 import threading
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx2
@@ -27,6 +28,7 @@ from transaction_classification.adapters.settings_file import (
 )
 from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
+from transaction_classification.application.session import Session
 from transaction_classification.main import listen_on_free_port, run
 
 from .conftest import new_session
@@ -368,10 +370,20 @@ def test_it_starts_without_a_damaged_list_of_brands(
     shutil.copytree(main.PACKS_FOLDER, packs)
     (packs / "brands" / "words.json").write_text("{", encoding="utf-8")
     monkeypatch.setattr(main, "PACKS_FOLDER", packs)
+    sessions: list[Session] = []
+
+    def kept(*parts: Any) -> Session:  # noqa: ANN401
+        sessions.append(Session(*parts))
+        return sessions[-1]
+
+    monkeypatch.setattr(main, "Session", kept)
     opened: list[str] = []
 
     def no_browser(url: str) -> bool:
         opened.append(url)
+        suggestions = sessions[0].review().suggestions
+        assert suggestions is not None
+        assert not suggestions.has_brands  # the page says so too
         return False  # so that it stops at once
 
     run(page_folder, own_folder, no_browser)
