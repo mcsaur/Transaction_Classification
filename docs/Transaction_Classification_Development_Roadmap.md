@@ -253,7 +253,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M6-01 | Rules, in four parts: 1. conditions, limits and which rule wins, as a calculation (**done**), 2. the merchant type of a payee (**done**), 3. saving rules, with the API (**done**), 4. rules in the review and in the replay of a budget (**done**). **Done.** See the notes below | CE-03, 05 to 07, 10; TAX-05; SEC-08. Merging a category also moves the rules, and the question before it counts them (DB-04, TAX-07). A rule wins over an "always" choice (the open part of CE-23) |
 | M6-02 | Rule editor, in three parts: 1. the trial run, 2. the page with the rules and the form, 3. the warning for gaps and overlaps | CE-11; drugstore example |
 | M6-03 | Edit the patterns and the fallback of a saved layout (P0). The mapping screen then also offers "Ask each time" and the suggested kind for a pattern. Warns when the change can move rows to or from `transfer_candidate`, because a linked transfer has another number and would be imported twice (Export Design §3). Columns, dates and amounts follow in M8 | FIN-35; the next file uses the new version |
-| M6-04 | Built-in list of known brands (from M9; owner, 2026-12-31), right after M6-01, in three parts: 1. the list and the search in it, 2. suggestions in the form of the review, 3. "Suggest merchant types" on the page Payees. See the notes below | FR-042 (P1 part); invented brands in the tests; names that a bank cut short |
+| M6-04 | Built-in list of known brands (from M9; owner, 2026-12-31), right after M6-01, in three parts: 1. the list and the search in it (**done**), 2. suggestions in the form of the review, 3. "Suggest merchant types" on the page Payees. See the notes below | FR-042 (P1 part); invented brands in the tests; names that a bank cut short |
 
 **Notes for M6** (owner, 2026-12-31). The rules are in Engine Design §7, the order in ADR-006.
 
@@ -270,8 +270,8 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **Only what is needed:** names for Canada, the US or everywhere, with a merchant type, in a compact file in `packs/`. A script makes it. It is run by hand before a release, and the changes are looked at in a pull request. The program never downloads anything.
 - **A small list of our own** for online stores and subscriptions, in a separate file, because the source has only physical places. It has only names that are generally known, never names from the owner's files or budget.
 - **Suggestions in the form:** up to five names with their merchant type, saved payees first. One click fills in both. Nothing is chosen or saved by itself, and a suggestion never makes a row ready. A saved payee is only chosen, never changed. None for people, payees that are asked about each time, cash and possible transfers, as for "Look up", which stays.
-- **A brand with several types** has one line for each. They stay together, with the name first, for example "Example Tire (gas station)".
-- **Short and common names:** a name of up to four letters must match a whole word, and single everyday words are left out of the list.
+- **A brand with several types** has one line for each. They stay together, with the name first, for example "Example Tire (gas station)". A brand counts once of the five, also with several lines. A type that the rest of the text names comes first, even if the list does not have it for this brand (owner, 2027-01-01).
+- **Short and common names:** a name of up to four letters must match a whole word, and single everyday words are left out of the list. Changed (owner, 2027-01-01): well-known brands that are an everyday word stay, but only up to two country or company words and one group with a digit can follow them. Names with up to three letters or digits always follow this rule (Engine Design §8.4).
 - **"Suggest merchant types" on the page Payees** (part 3): shows saved payees without a type and the suggested one. The user can change or untick each line, and nothing is saved before a click. If a brand has several types, none is ticked. People and cash are left out.
 - **An online search for stores** as an option is only researched afterwards, as a document with a proposal. OD-33 stays as it is until the owner decides.
 
@@ -296,6 +296,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M12: splits, command line, more formats, industry codes | P2 | FR-021, 027, 028, 032 |
 | Remember the other account for a payee, so that a monthly card payment does not wait each time. A setting of its own, saved only if the user chooses it (owner, 2026-12-25) | P1 | FR-015 |
 | Small improvement: choose the search engine for "Look up" (OD-33) | P2 | FR-042 |
+| After version 1.0: your own brands and words on a page, saved in the settings. They come before the shipped ones, and an update never overwrites them (owner, 2027-01-01) | P2 | FR-042 |
 | M13: public demo. Invented files only, no login, nothing kept; opening other files is switched off | P2 | Only after OD-39 |
 | M14: hosted mode for several people. Login through an identity provider, PostgreSQL, HTTPS, privacy duties, sessions across several processes | P2 | Only after OD-39; new requirements, because FR-022, NFR-09 and NFR-12 stay withdrawn |
 
@@ -343,4 +344,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 1. M5 is done, also the real import into a copy. The owner starts with the real database as in step B7 of the [checklists](First_Import_Checklists.md); a problem found there comes first.
 2. M4 is done, except the replay with real files (M4-04, CE-27). It no longer has to wait, and the owner does it.
-3. M6, rules: M6-01 is done, and M6-04 is next.
+3. M6, rules: M6-01 is done. Of M6-04, part 1 is done, and part 2 is next.

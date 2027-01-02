@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "words_of_types": {
+    "groceries": ["grocery", "groceries", "supermarket", "supercenter", "supercentre", "épicerie", "boulangerie"],
+    "convenience_store": ["convenience", "dépanneur"],
+    "restaurant": ["restaurant"],
+    "cafe": ["cafe", "coffee"],
+    "liquor_store": ["liquor", "wine", "beer"],
+    "gas_station": ["gas", "gasoline", "fuel", "petrol", "essence"],
+    "car_service": ["auto", "automotive", "tire", "tires", "carwash", "lube"],
+    "drugstore": ["pharmacy", "drug", "drugs", "drugstore", "pharmacie"],
+    "health_care": ["optical", "clinic", "dental"],
+    "personal_care": ["salon"],
+    "hardware_store": ["hardware", "quincaillerie"],
+    "furniture": ["furniture"],
+    "electronics": ["electronics"],
+    "department_store": ["wholesale"],
+    "travel": ["hotel"]
+  },
+  "after_everyday_names": ["canada", "of canada", "ca", "usa", "us", "inc", "store", "stores"]
+}

@@ -1,6 +1,7 @@
 """Starts and stops the real program, with an invented page and a stand-in for the browser."""
 
 import mimetypes
+import shutil
 import signal
 import socket
 import threading
@@ -354,3 +355,36 @@ def test_a_damaged_bank_layout_is_explained(
 
     assert "broken.json" in capsys.readouterr().err
     assert not (tmp_path / "own").exists()
+
+
+def test_it_starts_without_a_damaged_list_of_brands(
+    page_folder: Path,
+    own_folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    packs = tmp_path / "packs"
+    shutil.copytree(main.PACKS_FOLDER, packs)
+    (packs / "brands" / "words.json").write_text("{", encoding="utf-8")
+    monkeypatch.setattr(main, "PACKS_FOLDER", packs)
+    opened: list[str] = []
+
+    def no_browser(url: str) -> bool:
+        opened.append(url)
+        return False  # so that it stops at once
+
+    run(page_folder, own_folder, no_browser)
+
+    assert opened  # everything was ready
+    said = capsys.readouterr().out
+    assert "list of known brands cannot be used" in said
+    assert "words.json" in said
+
+
+def test_the_shipped_list_of_brands_needs_no_message(
+    page_folder: Path, own_folder: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(page_folder, own_folder, lambda _: False)
+
+    assert "brands" not in "".join(capsys.readouterr())

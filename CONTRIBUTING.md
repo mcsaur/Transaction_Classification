@@ -36,6 +36,7 @@ The last line should end with "All checks passed".
 | See the page while working on it | `npm run dev` | `frontend` |
 | Run only the Python tests | `uv run pytest -n 4 --dist loadfile` (four at a time) or `uv run pytest` | `backend` |
 | Run only the page tests | `npm run test` | `frontend` |
+| Renew the list of known brands, by hand before a release; needs the internet | `uv run --locked python ../scripts/make_brand_list.py` | `backend` |
 | Add a ready-made page component | `npx shadcn@latest add dialog` | `frontend` |
 
 After adding a component, read it and remove what is not needed. It is now part of this project.

@@ -281,12 +281,36 @@ If money comes in and the type is unknown, the row stays as it is, but it says w
 A name does not always say what a store sells: something that sounds like a restaurant can be another kind of shop. Three ways to find out, in this order:
 
 1. **Button "Look up" (P0).** On the row and in the form to correct it. Opens a web search for the store name in a new browser tab. Before it opens, the user sees the search words in a field and can change them. They start as the cleaned name, and never contain the amount, date, account, bank or original text. There is no button for people, for payees that are asked about each time, for rows whose layout suggests a person, for cash or for possible transfers (OD-33; [Security](Transaction_Classification_Security_and_Privacy_Design.md) §5.1). The user reads the answer and chooses. No account, key or cost, and it finds small local stores too.
-2. **Offline list of known brands (P1, planned as M6-04).** The open [Name Suggestion Index](https://github.com/osmlab/name-suggestion-index) of the OpenStreetMap community, which links brand names to kinds of shops. In a check against a real history it knew 82 of 171 cleaned store names, about 70 of them usefully. It misses small and local stores, says "parcel locker" for an online marketplace, and can match a wrong name. So it only suggests a merchant type.
+2. **Offline list of known brands (P1, M6-04; the list and the search are done, §8.4).** The open [Name Suggestion Index](https://github.com/osmlab/name-suggestion-index) of the OpenStreetMap community, which links brand names to kinds of shops. In a check against a real history it knew 82 of 171 cleaned store names, about 70 of them usefully. It misses small and local stores, says "parcel locker" for an online marketplace, and can match a wrong name. So it only suggests a merchant type.
 3. **Local AI model (P2).** Compared with the two above before it is used.
 
 Once the user has chosen "always", the answer is saved with the payee, and nobody has to look again.
 
 **Automatic lookup over the internet is not planned.** It would send the user's stores to another company every month, need an account or key, and still need a person to check. Names of people are never offered for lookup.
+
+### 8.4 The search for known brands
+
+The data is in `packs/brands/`: about 3,600 names from the Name Suggestion Index, our own short list for online stores and subscriptions, and a file with the words that the search uses. The search takes the cleaned text of a row and returns up to five brands, each with its merchant types. It only suggests. The form that shows the result follows in part 2 of M6-04. If one of these files is damaged, the program starts without brand suggestions and says so.
+
+**What does not count:** case, accents, apostrophes, signs, and "The" at the start.
+
+**Order:**
+
+1. The same name, also if one group with a digit follows it, such as the number of a store.
+2. Names that the bank cut short: they start with the whole text, which needs at least 5 letters. The shortest comes first.
+3. Names that stand alone, followed by country or company words (see below).
+4. Other names at the start of the text, as whole words. The longest comes first.
+
+**After a star.** Services for payments write "PAYBRAND *EXAMPLE ONE". If nothing matches the whole text, the part after its first star is searched in the same way. A code there, with at least five letters and digits and one of them a digit, matches nothing.
+
+**Names that stand alone** (owner, 2027-01-01). Some brands are a single everyday word, which other stores have in their names too. After such a name, only these can follow:
+
+- up to two country or company words from the file, such as "canada", "inc" or "stores". "Of canada" counts as one word. At the end of the text the bank can have cut the last one short, from 3 characters: "of can", "of canada sto";
+- then one group with at least one digit, also after "#" or "@".
+
+So "example x12345", "example canada inc" and "example of canada 12" match the brand "Example", and "example cleaners" and "example canada pizza" do not. Names with up to three letters or digits always stand alone. A few words that say nothing, such as "pizza", are not in the list. The script that makes the list has both lists of everyday words.
+
+**The type that fits comes first** (owner, 2027-01-01). If the rest of the text has a word for a type, this type is the first, even if the list does not have it for this brand. "example club gas 123" offers "Example Club (gas station)" first. The last word can be cut short too, from 4 letters. Nothing is chosen by it. The words are English and French.
 
 ## 9. Results
 

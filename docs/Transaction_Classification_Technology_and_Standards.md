@@ -53,8 +53,10 @@ frontend/
   package.json  package-lock.json  src/  tests/
 packs/
   import-profiles/   history-layouts/   target-profiles/   starter-categories/
+  brands/
 contracts/openapi.json
 scripts/check.py     all checks with one command
+scripts/make_brand_list.py   makes the list of known brands, by hand
 fixtures/synthetic/  invented files and expected results
 docs/
 ```
