@@ -16,6 +16,7 @@ from transaction_classification.application.payees import (
 from transaction_classification.application.review import Decision, ReviewRow
 from transaction_classification.application.row_payees import NEW_PAYEE, PayeesInUse, RowGroup
 from transaction_classification.application.settings import Account
+from transaction_classification.core.merchants import MerchantType
 from transaction_classification.core.payees import PayeeReason
 from transaction_classification.core.types import TransactionType, TypeDecision
 
@@ -48,6 +49,8 @@ class Remember:
     only_this_account: bool = False
     # Only for a payee that is not saved yet. None: as usual for the kind, or as the layout says.
     ask_each_time: bool | None = None
+    # Only for a payee that is not saved yet, and only for a kind that can have one.
+    merchant_type: MerchantType | None = None
 
 
 def choice_to_save(
@@ -80,7 +83,13 @@ def choice_to_save(
     new = None
     if payee.id == NEW_PAYEE:
         texts = () if wish.text is None else (wish.text,)
-        new = NewPayee(payee.name, payee.kind, payee.ask_each_time, aliases=texts)
+        new = NewPayee(
+            payee.name,
+            payee.kind,
+            payee.ask_each_time,
+            aliases=texts,
+            merchant_type=wish.merchant_type,
+        )
     return ChoiceToSave(
         choice=NewPayeeDefault(
             payee_id=payee.id,

@@ -1496,6 +1496,7 @@ export interface components {
             only_this_account: boolean;
             /** Ask Each Time */
             ask_each_time?: boolean | null;
+            merchant_type?: components["schemas"]["MerchantType"] | null;
         };
         /**
          * CityEntry
@@ -2932,6 +2933,18 @@ export interface components {
          */
         PayeeReason: "text" | "cash" | "no_match" | "several_texts" | "no_cash_payee" | "several_cash_payees";
         /**
+         * PayeeSuggestionAnswer
+         * @description A store that a row may be about. The user chooses, and nothing is saved by it.
+         */
+        PayeeSuggestionAnswer: {
+            /** Payee Id */
+            payee_id: string | null;
+            /** Name */
+            name: string;
+            /** Merchant Types */
+            merchant_types: components["schemas"]["MerchantType"][];
+        };
+        /**
          * PayeeTextAnswer
          * @description The text of the user that decided. Without a bank, it is for all banks.
          */
@@ -3278,6 +3291,8 @@ export interface components {
             bank_payee: string | null;
             /** Suggested Payee */
             suggested_payee: string | null;
+            /** Suggestions */
+            suggestions: components["schemas"]["PayeeSuggestionAnswer"][];
             /** Bank Category */
             bank_category: string | null;
             state: components["schemas"]["RowState"];
@@ -3449,6 +3464,8 @@ export interface components {
             confirmed_before_changeover: number;
             /** Undo Steps */
             undo_steps: number;
+            /** Has Brands */
+            has_brands: boolean;
         };
         /**
          * RowsToDecide

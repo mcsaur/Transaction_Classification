@@ -650,6 +650,7 @@ export class FakeProgram {
             (row) => row.is_before_changeover && row.state === "confirmed",
           ).length,
           undo_steps: this.steps.length,
+          has_brands: true,
         }),
       )
     );
@@ -1903,6 +1904,7 @@ export function reviewRow(
     account_id: "id-1",
     bank_payee: null,
     suggested_payee: null,
+    suggestions: [],
     bank_category: null,
     state: "needs_review",
     category: {

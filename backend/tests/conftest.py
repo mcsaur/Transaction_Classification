@@ -1,11 +1,13 @@
 """Shared by several test files."""
 
+from functools import cache
 from pathlib import Path
 from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
 
+from transaction_classification.adapters.brand_files import load_brand_finder
 from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.file_writers import WRITERS
 from transaction_classification.adapters.profile_files import (
@@ -19,13 +21,21 @@ from transaction_classification.api.access import Access
 from transaction_classification.api.app import create_app
 from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.session import Session
+from transaction_classification.core.brands import BrandFinder
 from transaction_classification.main import PACKS_FOLDER
+
+
+@cache
+def shipped_brands() -> BrandFinder:
+    """Return the brands of the program, which never change. Loading them takes a moment."""
+    return load_brand_finder(PACKS_FOLDER)
 
 
 def new_session(settings: UserSettings) -> Session:
     """Return a session without files, as the program creates it."""
     shipped, for_history = load_import_profiles(PACKS_FOLDER), load_history_layouts(PACKS_FOLDER)
-    return Session(settings, CsvReader(), Layouts(settings, shipped, for_history), WRITERS)
+    layouts = Layouts(settings, shipped, for_history)
+    return Session(settings, CsvReader(), layouts, WRITERS, shipped_brands())
 
 
 @pytest.fixture

@@ -112,6 +112,7 @@ from transaction_classification.application.row_payees import (
 )
 from transaction_classification.application.saved_rows import RowsNow, SavedRows
 from transaction_classification.application.settings import Currency, OldRevisionError, Settings
+from transaction_classification.application.suggestions import PayeeSuggestions
 from transaction_classification.application.targets import FileFormat, LinkedTransfers
 from transaction_classification.application.transfers import (
     NumberedTransfer,
@@ -119,6 +120,7 @@ from transaction_classification.application.transfers import (
     TransferAction,
     Transfers,
 )
+from transaction_classification.core.brands import BrandFinder
 from transaction_classification.core.choices import ChoiceEffect
 from transaction_classification.core.cleanup import simple_text
 from transaction_classification.core.numbers import row_number
@@ -324,8 +326,10 @@ class Session:
         reader: FileReader,
         layouts: Layouts,
         writers: Mapping[FileFormat, FileWriter],
+        brands: BrandFinder | None = None,
     ) -> None:
-        """Start without files."""
+        """Start without files. Without brands, only saved payees are suggested."""
+        self._brands = brands
         self._settings = settings
         self._reader = reader
         self.writers = writers
@@ -440,7 +444,10 @@ class Session:
                     self._settings.payee_defaults(),
                     self._settings.rules(),
                 )
-                self._review = Transfers(accounts, payees).add_to(found)
+                self._review = replace(
+                    Transfers(accounts, payees).add_to(found),
+                    suggestions=PayeeSuggestions(payees, self._brands),
+                )
             return self._review
 
     def numbered_transfers(self) -> tuple[NumberedTransfer, ...]:

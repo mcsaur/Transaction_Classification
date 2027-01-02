@@ -192,11 +192,12 @@ def test_long_lists_are_cut_but_the_counts_are_complete(page: TestClient) -> Non
 
 
 def test_matching_changes_nothing(page: TestClient) -> None:
-    open_both(page, "10/02/2026,GROCER,41.23,\n", entry(1, "02", "Grocer", "-41.23"))
+    # No known brand starts like this name, because a row also comes with suggestions.
+    open_both(page, "10/02/2026,ZORBLAT,41.23,\n", entry(1, "02", "Zorblat", "-41.23"))
     before = page.get(PATH).json()
     page.get(HISTORY)
 
     assert page.get(PATH).json() == before
-    # The budget says "Grocer", but nothing is learned before the user agrees.
-    assert "Grocer" not in page.post(f"{PATH}/rows", json={}).text
-    assert "Grocer" not in page.get("/api/v1/payees").text
+    # The budget says "Zorblat", but nothing is learned before the user agrees.
+    assert "Zorblat" not in page.post(f"{PATH}/rows", json={}).text
+    assert "Zorblat" not in page.get("/api/v1/payees").text

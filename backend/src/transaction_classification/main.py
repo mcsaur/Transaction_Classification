@@ -90,10 +90,9 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                             "Your settings were upgraded for this version of the program. "
                             f"A copy from before is here:\n{settings.copy_before_upgrade}"
                         )
-                    _load_brands()  # the page gets them with part 2 of M6-04
                     user_settings = settings.for_user(settings.local_user_id)
                     layouts = Layouts(user_settings, profiles, history_layouts)
-                    session = Session(user_settings, CsvReader(), layouts, WRITERS)
+                    session = Session(user_settings, CsvReader(), layouts, WRITERS, _load_brands())
                     return _serve(
                         page_folder,
                         own_folder,

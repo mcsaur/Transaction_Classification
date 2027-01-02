@@ -140,6 +140,7 @@ def use_everything(browser: Browser) -> None:
             assert AMOUNT in shown
             # A decision with a name that is only for this row, and undoing it.
             found = json.loads(shown)
+            assert found["has_brands"]
             decision = {
                 "row_ids": [found["rows"][0]["id"]],
                 "action": "correct",
@@ -175,10 +176,14 @@ def use_everything(browser: Browser) -> None:
                 status, shown = browser.send("POST", "/session/transfers", body, **as_json, **match)
                 assert status == code
                 assert TEXT not in shown
-            taken = json.dumps({**decision, "payee": {"name": TEXT, "id": TEXT}}).encode()
-            status, shown = browser.send("POST", "/session/decisions", taken, **as_json, **match)
-            assert status == 422
-            assert TEXT not in shown
+            for wrong_part in (
+                {"payee": {"name": TEXT, "id": TEXT}},
+                {"remember": {"kind": "merchant", "merchant_type": TEXT}},
+            ):
+                body = json.dumps({**decision, **wrong_part}).encode()
+                status, shown = browser.send("POST", "/session/decisions", body, **as_json, **match)
+                assert status == 422
+                assert TEXT not in shown
             unknown = json.dumps({"text": TEXT, "state": TEXT}).encode()
             status, shown = browser.send("POST", "/session/rows", unknown, **as_json)
             assert status == 422

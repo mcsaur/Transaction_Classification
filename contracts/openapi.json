@@ -5157,6 +5157,16 @@
               }
             ],
             "title": "Ask Each Time"
+          },
+          "merchant_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MerchantType"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -8810,6 +8820,40 @@
         "title": "PayeeReason",
         "description": "Why a row has its payee, or why it has none. A code never changes its meaning."
       },
+      "PayeeSuggestionAnswer": {
+        "properties": {
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "merchant_types": {
+            "items": {
+              "$ref": "#/components/schemas/MerchantType"
+            },
+            "type": "array",
+            "title": "Merchant Types"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payee_id",
+          "name",
+          "merchant_types"
+        ],
+        "title": "PayeeSuggestionAnswer",
+        "description": "A store that a row may be about. The user chooses, and nothing is saved by it."
+      },
       "PayeeTextAnswer": {
         "properties": {
           "match": {
@@ -9737,6 +9781,13 @@
             ],
             "title": "Suggested Payee"
           },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/PayeeSuggestionAnswer"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          },
           "bank_category": {
             "anyOf": [
               {
@@ -9912,6 +9963,7 @@
           "account_id",
           "bank_payee",
           "suggested_payee",
+          "suggestions",
           "bank_category",
           "state",
           "category",
@@ -10291,6 +10343,10 @@
           "undo_steps": {
             "type": "integer",
             "title": "Undo Steps"
+          },
+          "has_brands": {
+            "type": "boolean",
+            "title": "Has Brands"
           }
         },
         "type": "object",
@@ -10304,7 +10360,8 @@
           "states",
           "transfers",
           "confirmed_before_changeover",
-          "undo_steps"
+          "undo_steps",
+          "has_brands"
         ],
         "title": "RowsAnswer",
         "description": "A part of the rows that were found, by date."

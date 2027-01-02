@@ -4,6 +4,12 @@
 
 `scripts/check.py` needs less time: up to four Python tests run at the same time, with `pytest-xdist`. At most four page tests run at the same time, so that they do not give up waiting on a slow computer.
 
+Second part of M6-04, first half: the API for suggestions. Nothing changes on the page yet; the form follows.
+
+- New: a row about an unknown store comes with up to five saved payees and known brands, each with its merchant types. Nothing is chosen or saved by it.
+- New: an "always" choice for a new payee can save its merchant type too.
+- Owner decisions: saved payees are found like brands and come first, but never people, own accounts, cash or payees that are switched off. A name and its type are shown with a colon.
+
 First part of M6-04: the list of known brands and the search in it. Nothing changes in the program yet; the suggestions in the form follow.
 
 - New: `packs/brands/` with about 3,600 names and their merchant types from the Name Suggestion Index (BSD 3-Clause), and our own short list of online stores and subscriptions. A script makes the long list, and it is run by hand.
