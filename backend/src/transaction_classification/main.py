@@ -10,6 +10,7 @@ from pathlib import Path
 import platformdirs
 import uvicorn
 
+from transaction_classification.adapters.brand_files import load_brand_finder
 from transaction_classification.adapters.csv_reader import CsvReader
 from transaction_classification.adapters.file_writers import WRITERS
 from transaction_classification.adapters.private_folder import create_private_folder
@@ -34,6 +35,7 @@ from transaction_classification.application.layouts import Layouts
 from transaction_classification.application.session import Session
 from transaction_classification.application.settings import Settings
 from transaction_classification.application.targets import TargetProfile
+from transaction_classification.core.brands import BrandFinder
 
 # Never make this a setting: no other computer may reach the program (Security, section 4).
 ADDRESS = "127.0.0.1"
@@ -88,6 +90,7 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
                             "Your settings were upgraded for this version of the program. "
                             f"A copy from before is here:\n{settings.copy_before_upgrade}"
                         )
+                    _load_brands()  # the page gets them with part 2 of M6-04
                     user_settings = settings.for_user(settings.local_user_id)
                     layouts = Layouts(user_settings, profiles, history_layouts)
                     session = Session(user_settings, CsvReader(), layouts, WRITERS)
@@ -115,6 +118,18 @@ def run(page_folder: Path, own_folder: Path, open_browser: Callable[[str], bool]
         return _cannot_start(str(error))
     except KeyboardInterrupt:
         return 0  # Uvicorn stops cleanly on Ctrl+C and then raises it again.
+
+
+def _load_brands() -> BrandFinder | None:
+    """Return the search for known brands, or None. The program is useful without it."""
+    try:
+        return load_brand_finder(PACKS_FOLDER)
+    except ProfileFileError as error:
+        _say(
+            "The list of known brands cannot be used, so the program does not suggest any. "
+            f"Everything else works.\n{error}"
+        )
+        return None
 
 
 def _serve(

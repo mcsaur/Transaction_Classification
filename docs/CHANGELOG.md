@@ -4,6 +4,14 @@
 
 `scripts/check.py` needs less time: up to four Python tests run at the same time, with `pytest-xdist`. At most four page tests run at the same time, so that they do not give up waiting on a slow computer.
 
+First part of M6-04: the list of known brands and the search in it. Nothing changes in the program yet; the suggestions in the form follow.
+
+- New: `packs/brands/` with about 3,600 names and their merchant types from the Name Suggestion Index (BSD 3-Clause), and our own short list of online stores and subscriptions. A script makes the long list, and it is run by hand.
+- New: the search finds names that a bank cut short, and names after the star of a payment service.
+- New: `packs/brands/words.json` has the words that the search uses, in English and French. If a file with brands is damaged, the program starts without them and says so.
+- New rule in AGENTS.md: lists of words, names or brands are data in `packs/`, not code.
+- Owner decisions: well-known brands that are everyday words stay in the list, but only up to two country or company words and one group with a digit can follow them. The same is true for names with up to three letters or digits. If the rest of the text names a type, it comes first.
+
 Fourth and last part of M6-01: rules take effect. There is no page for them yet; it follows with M6-02.
 
 - New: an automatic rule makes rows ready, and one that only suggests fills in the category. Each row names the rule. A rule comes before an "always" choice.

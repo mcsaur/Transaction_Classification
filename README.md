@@ -120,6 +120,8 @@ Questions and ideas are welcome as GitHub issues; [CONTRIBUTING](CONTRIBUTING.md
 
 Copyright 2026 Mark Saur. Licensed under the [Apache License 2.0](LICENSE): you may use, change and share this work, including commercially, if you keep the license and copyright notices and say what you changed.
 
+The list of known brands in `packs/brands/` is made from the [Name Suggestion Index](https://github.com/osmlab/name-suggestion-index) and has its own license, [BSD 3-Clause](packs/brands/LICENSE.name-suggestion-index.md). Brand names belong to their owners, who have nothing to do with this project.
+
 ## Author
 
 Mark Saur ([@mcsaur](https://github.com/mcsaur)). The design documents and the code are written with the help of AI tools; the requirements and decisions are mine.
