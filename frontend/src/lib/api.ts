@@ -63,6 +63,8 @@ export type StarterCategory = components["schemas"]["StarterCategoryAnswer"];
 export type RowsToFind = Partial<components["schemas"]["RowsToFind"]>;
 export type FoundRows = components["schemas"]["RowsAnswer"];
 export type ReviewRow = components["schemas"]["RowAnswer"];
+export type PayeeToTry = components["schemas"]["PayeeToTry"];
+export type RowWithPayee = components["schemas"]["RowWithPayee"];
 /** A budget program, as far as the page needs its profile. */
 export type Target = Pick<
   components["schemas"]["TargetProfile"],
@@ -403,6 +405,18 @@ export async function findRows(
     ...(signal && { signal }),
   });
   return (await answer.json()) as FoundRows;
+}
+
+/** Returns what rows would show with a payee. Changes nothing. */
+export async function tryPayee(
+  wanted: PayeeToTry,
+  signal: AbortSignal,
+): Promise<RowWithPayee[]> {
+  const answer = await ask("/session/try-payee", {
+    ...asPost(wanted),
+    signal,
+  });
+  return (await answer.json()) as RowWithPayee[];
 }
 
 /** Returns every target profile, also those that are off. The shipped ones come first. */

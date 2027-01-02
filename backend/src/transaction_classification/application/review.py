@@ -375,12 +375,17 @@ def review(
     defaults: Sequence[PayeeDefault] = (),
     rules: Sequence[SavedRule] = (),
     payees_of_rules: Mapping[str, Payee] | None = None,
+    chosen_payees: Mapping[str, str | None] | None = None,
 ) -> Review:
     """Find out everything about the rows. The same rows and settings give the same result.
 
     payees_of_rules are the payees that the rules know, by the ID that they have in payees. Without
     it, these are the same.
+
+    chosen_payees are payees that the user tries for some rows, by the ID of the row. They take the
+    place of what the texts find. None is a payee that is not saved.
     """
+    chosen_payees = chosen_payees or {}
     in_use = PayeesInUse(payees, accounts)
     category_of = {one.id: one for one in categories}
     # An unknown one was deleted a moment ago.
@@ -421,6 +426,13 @@ def review(
         if group not in payee_of:
             payee_of[group] = in_use.of(group)
         payee = payee_of[group]
+        if row.id in chosen_payees:
+            tried = chosen_payees[row.id]
+            payee = (
+                RowPayee(PayeeReason.NO_MATCH)
+                if tried is None
+                else RowPayee(PayeeReason.TEXT, (tried,))
+            )
         start = changeover[row.account_id]
         is_before = start is not None and transaction.date < start
         found_type = transaction.type_decision

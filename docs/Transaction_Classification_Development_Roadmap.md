@@ -254,6 +254,7 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 | M6-02 | Rule editor, in three parts: 1. the trial run, 2. the page with the rules and the form, 3. the warning for gaps and overlaps | CE-11; drugstore example |
 | M6-03 | Edit the patterns and the fallback of a saved layout (P0). The mapping screen then also offers "Ask each time" and the suggested kind for a pattern. Warns when the change can move rows to or from `transfer_candidate`, because a linked transfer has another number and would be imported twice (Export Design §3). Columns, dates and amounts follow in M8 | FIN-35; the next file uses the new version |
 | M6-04 | Built-in list of known brands (from M9; owner, 2026-12-31), right after M6-01, in three parts: 1. the list and the search in it (**done**), 2. suggestions in the form of the review (**the API is done**, the form follows), 3. "Suggest merchant types" on the page Payees. See the notes below | FR-042 (P1 part); invented brands in the tests; names that a bank cut short |
+| M6-05 | A category without looking for it, in three parts: 1. the form fills in the category of a chosen payee (**done**), 2. a usual category for each merchant type: saving it, the calculation, merging and archiving, 3. the page for it, with proposals. Parts 2 and 3 follow after M6-04. See the notes below | The form shows the same as the list for each step of ADR-006; "Select all" leaves out rows with a usual category |
 
 **Notes for M6** (owner, 2026-12-31). The rules are in Engine Design §7, the order in ADR-006.
 
@@ -274,6 +275,20 @@ Simplii also offers QFX files (Import Profiles §4). They bring no better store 
 - **Short and common names:** a name of up to four letters must match a whole word, and single everyday words are left out of the list. Changed (owner, 2027-01-01): well-known brands that are an everyday word stay, but only up to two country or company words and one group with a digit can follow them. Names with up to three letters or digits always follow this rule (Engine Design §8.4).
 - **"Suggest merchant types" on the page Payees** (part 3): shows saved payees without a type and the suggested one. The user can change or untick each line, and nothing is saved before a click. If a brand has several types, none is ticked. People and cash are left out.
 - **An online search for stores** as an option is only researched afterwards, as a document with a proposal. OD-33 stays as it is until the owner decides.
+
+**Notes for M6-05** (owner, 2027-01-02).
+
+- **One calculation.** The form asks the program what the rows would show with the chosen payee. It has no order of its own (Engine Design §8.2; part 1, **done**).
+- **A usual category for each merchant type,** one or none, is a setting. It is changed on the page Categories, like the matched bank categories.
+- **The program proposes it** from the saved payees of the type, and saves nothing without a click. It proposes a category if at least three payees of the type have a clear one, and more than half of these have the same. Clear means an "always" choice for money out, or only one possible category. Department stores, online stores and drugstores start with none, because they sell many things.
+- **It is only a suggestion,** never makes a row ready and is not a rule. Its place is after the possible categories of the payee, at the same rank as the matched bank category. If those two differ, both are shown and the user chooses.
+- **The list shows it too.** "Select all" leaves such rows out, and the message says how many rows were left out for this reason. The user can still select them one by one. Once one is confirmed with "always", the store no longer needs the guess.
+- **New payees get it too,** from a brand that was clicked or a merchant type that was chosen.
+- **A refund** gets it if nothing stronger applies. Income and possible transfers never do.
+- **Not for people and payees that are asked about each time.** They only have their own default and the steps before.
+- **An archived category** stays saved but is not suggested, and the form says why. Merging a category moves it.
+- **The form says where the category comes from,** for example "Your usual category for fast food".
+- Part 2 adds the new step to ADR-006 and to Engine Design §8.2.
 
 ## 9. M7 — First release
 
@@ -344,4 +359,4 @@ These are options, not promises. Each starts only when the one before has shown 
 
 1. M5 is done, also the real import into a copy. The owner starts with the real database as in step B7 of the [checklists](First_Import_Checklists.md); a problem found there comes first.
 2. M4 is done, except the replay with real files (M4-04, CE-27). It no longer has to wait, and the owner does it.
-3. M6, rules: M6-01 is done. Of M6-04, part 1 and the API of part 2 are done, and the form is next.
+3. M6, rules: M6-01 is done. Of M6-04, part 1 and the API of part 2 are done, and part 1 of M6-05. Next are the suggestions in the form, then part 3 of M6-04, then parts 2 and 3 of M6-05 (owner, 2027-01-02).

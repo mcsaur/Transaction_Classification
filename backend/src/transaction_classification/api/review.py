@@ -247,6 +247,26 @@ class RowAnswer(TransactionAnswer):
     returned_because: ReturnReason | None
 
 
+class PayeeToTry(BaseModel):
+    """A payee that the user thinks of choosing for rows. Null: one that is not saved."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    row_ids: Annotated[frozenset[Id], Field(min_length=1, max_length=MOST_ROWS)]
+    payee_id: Id | None
+
+
+class RowWithPayee(BaseModel):
+    """What a row would show with the payee. The fields are those of a row."""
+
+    row_id: str
+    category: RowCategoryAnswer
+    as_refund: RowCategoryAnswer | None
+    choice: RowChoiceAnswer | None
+    rule: RowRulesAnswer | None
+    type_with_category: dict[CategoryKind, TransactionType | None]
+
+
 class StateCount(BaseModel):
     """How many open rows are in a state."""
 
@@ -474,6 +494,22 @@ def review_routes(session: Session) -> APIRouter:
             undo_steps=session.undo_steps,
             has_brands=review.suggestions is not None and review.suggestions.has_brands,
         )
+
+    @routes.post("/session/try-payee")
+    def try_payee(wanted: PayeeToTry) -> list[RowWithPayee]:
+        """Return what rows would show with this payee, by date. Changes nothing."""
+        review = session.try_payee(wanted.row_ids, wanted.payee_id)
+        return [
+            RowWithPayee(
+                row_id=one.id,
+                category=_row_category(review, one.category),
+                as_refund=one.as_refund and _row_category(review, one.as_refund),
+                choice=_choice(review, one),
+                rule=_rules(review, one),
+                type_with_category={kind: one.type_with(kind) for kind in CategoryKind},
+            )
+            for one in review.rows
+        ]
 
     @routes.post("/session/decisions")
     def decide_rows(

@@ -738,6 +738,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/try-payee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Payee
+         * @description Return what rows would show with this payee, by date. Changes nothing.
+         */
+        post: operations["try_payee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session/decisions": {
         parameters: {
             query?: never;
@@ -3024,6 +3044,16 @@ export interface components {
             category_ids?: string[];
         };
         /**
+         * PayeeToTry
+         * @description A payee that the user thinks of choosing for rows. Null: one that is not saved.
+         */
+        PayeeToTry: {
+            /** Row Ids */
+            row_ids: string[];
+            /** Payee Id */
+            payee_id: string | null;
+        };
+        /**
          * PlaceNow
          * @description Where the user finds a payee of the budget now. A code never changes its meaning.
          * @enum {string}
@@ -3438,6 +3468,22 @@ export interface components {
             other_account_id: string | null;
             /** Must Be Settled */
             must_be_settled: boolean;
+        };
+        /**
+         * RowWithPayee
+         * @description What a row would show with the payee. The fields are those of a row.
+         */
+        RowWithPayee: {
+            /** Row Id */
+            row_id: string;
+            category: components["schemas"]["RowCategoryAnswer"];
+            as_refund: components["schemas"]["RowCategoryAnswer"] | null;
+            choice: components["schemas"]["RowChoiceAnswer"] | null;
+            rule: components["schemas"]["RowRulesAnswer"] | null;
+            /** Type With Category */
+            type_with_category: {
+                [key: string]: components["schemas"]["TransactionType"] | null;
+            };
         };
         /**
          * RowsAnswer
@@ -6855,6 +6901,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RowsAnswer"];
+                };
+            };
+            /** @description The program refused the request */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    try_payee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayeeToTry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RowWithPayee"][];
                 };
             };
             /** @description The program refused the request */

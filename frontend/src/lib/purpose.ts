@@ -79,20 +79,6 @@ export function answersFor(
   return ANSWERS[direction];
 }
 
-/**
- * Whether the program may suggest the category. A person who is asked about repays something, and
- * that was no gift. The user can still choose it.
- */
-export function maySuggest(
-  { template_key }: Category,
-  rows: ReviewRow[],
-  owner: ChoiceOwner,
-): boolean {
-  const isIn = rows.some((row) => row.type_reason.direction === "money_in");
-  const isAsked = answersFor(rows, owner, null).length > 0;
-  return !(isIn && isAsked && template_key === GIFTS);
-}
-
 function inUse(categories: Category[], key: string | null) {
   return categories.find(
     (one) => key !== null && one.is_active && one.template_key === key,

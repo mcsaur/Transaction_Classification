@@ -3,11 +3,17 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import type { Category, Payee, ReviewRow } from "@/lib/api";
+import type { Category, Payee, ReviewRow, RowWithPayee } from "@/lib/api";
 import { KEEP, refundOf, startValues, typesWith } from "@/lib/correction";
 import { whyNoPurchases } from "@/lib/review";
 
-import { FakeProgram, incompleteRow, openPage, reviewRow } from "./program";
+import {
+  FakeProgram,
+  incompleteRow,
+  openPage,
+  refuse,
+  reviewRow,
+} from "./program";
 
 function category(
   id: string,
@@ -168,6 +174,349 @@ function sent() {
   return program.decisions.map((one) => one.decision);
 }
 
+/** An "always" choice for the payee, as the program sends it. */
+function always(
+  category: string,
+  type: "expense" | "fee" | "refund",
+): Partial<RowWithPayee> {
+  const found = {
+    id: category.toLowerCase(),
+    name: category,
+    parent_name: null,
+  };
+  return {
+    category: {
+      reason: "payee_default",
+      candidates: [found],
+      archived_match: null,
+      day: null,
+    },
+    choice: {
+      id: "choice-1",
+      type,
+      category: found,
+      is_for_account: false,
+      created_on: "2020-12-24",
+      effect: "ready",
+    },
+    type_with_category: {
+      expense: type,
+      income: null,
+      transfer: null,
+      neutral: null,
+    },
+  };
+}
+
+describe("a chosen payee fills in", () => {
+  const ONLY_ONE =
+    "Suggested category: Fun. It is the only one of this payee that suits the type.";
+  const CHOSEN = (category: string, name: string) =>
+    `You chose ${category} for ${name} on 24 December 2020.`;
+
+  test("the category that the list would show, and says why", async () => {
+    await correct(incompleteRow("1"));
+    await choose("Payee", "Example Books");
+    expect(await screen.findByText(ONLY_ONE)).toHaveRole("status");
+    expect(chosen("Category")).toBe("Fun");
+
+    await choose("Payee", "Example Store");
+    expect(await screen.findByText(/^Suggested category: Food/)).toBeVisible();
+    expect(chosen("Category")).toBe("Food");
+    expect(screen.queryByText(ONLY_ONE)).toBeNull();
+
+    await confirm();
+    await screen.findByText("1 row corrected and confirmed.");
+    expect(sent()).toEqual([
+      {
+        row_ids: ["1"],
+        action: "correct",
+        payee: { id: "payee-1" },
+        category_id: "food",
+      },
+    ]);
+  });
+
+  test("nothing if several are possible, and the user chooses", async () => {
+    await correct(incompleteRow("1"));
+    await choose("Payee", "Example Books");
+    await screen.findByText(ONLY_ONE);
+    await choose("Payee", "Example Both");
+    expect(
+      await screen.findByText(
+        "No category yet: several of this payee suit the type (Food, Fun).",
+      ),
+    ).toBeVisible();
+    expect(chosen("Category")).toBe("Choose");
+  });
+
+  test("nothing over the user's own category, and says nothing about it", async () => {
+    await correct(incompleteRow("1"));
+    await choose("Category", "Food");
+    await choose("Payee", "Example Books");
+    await waitFor(() => {
+      expect(program.triedPayees).toEqual(["books"]);
+    });
+    expect(chosen("Category")).toBe("Food");
+    expect(screen.queryByText(ONLY_ONE)).toBeNull();
+  });
+
+  test('the type of an "always" choice, which changes with the payee', async () => {
+    program.withPayee = {
+      books: always("Fun", "fee"),
+      both: always("Food", "refund"),
+    };
+    await correct(incompleteRow("1"));
+    await choose("Payee", "Example Books");
+    expect(
+      await screen.findByText(
+        `${CHOSEN("Fun", "Example Books")} Type: Fee, because of your choice for this payee.`,
+      ),
+    ).toBeVisible();
+    expect(chosen("Type")).toBe("As shown: Fee");
+
+    await choose("Payee", "Example Both");
+    await screen.findByText(/Type: Refund, because of your choice/);
+    expect(chosen("Type")).toBe("As shown: Refund");
+
+    await choose("Payee", "Example Store");
+    await screen.findByText(/^Suggested category: Food/);
+    expect(chosen("Type")).toBe("As shown: Spending");
+    expect(screen.queryByText(/because of/)).toBeNull();
+
+    await choose("Payee", "Example Books");
+    await screen.findByText(/Type: Fee, because of your choice/);
+    await confirm();
+    await screen.findByText("1 row corrected and confirmed.");
+    expect(sent()).toEqual([
+      {
+        row_ids: ["1"],
+        action: "correct",
+        payee: { id: "books" },
+        category_id: "fun",
+        type: "fee",
+      },
+    ]);
+  });
+
+  test("no type over the one that the user chose", async () => {
+    program.withPayee = { books: always("Fun", "fee") };
+    await correct(incompleteRow("1"));
+    await choose("Type", "Spending");
+    await choose("Payee", "Example Books");
+    expect(
+      await screen.findByText(CHOSEN("Fun", "Example Books")),
+    ).toBeVisible();
+    expect(chosen("Type")).toBe("Spending");
+    await confirm();
+    await screen.findByText("1 row corrected and confirmed.");
+    expect(sent()[0]).toMatchObject({ category_id: "fun", type: "expense" });
+  });
+
+  test.each(["Example Store", "Another name, only for this"])(
+    "the bank's type again if the old payee had a choice: %s",
+    async (name) => {
+      const { category, choice, type_with_category } = always("Fun", "fee");
+      await correct(
+        reviewRow("1", {
+          ...(category && { category }),
+          ...(choice && { choice }),
+          ...(type_with_category && { type_with_category }),
+        }),
+      );
+      expect(chosen("Type")).toBe("As shown: Fee");
+      await choose("Payee", "Example Books");
+      program.bankType = { ...reviewRow("1").type_with_category };
+      await choose("Payee", name);
+      expect(
+        await screen.findByText(
+          /Type: Spending, because of the bank's layout\.$/,
+        ),
+      ).toBeVisible();
+      expect(chosen("Type")).toBe("As shown: Spending");
+      if (name !== "Example Store") await enterName("Example Stand");
+      await choose("Category", "Food");
+      await confirm();
+      await screen.findByText("1 row corrected and confirmed.");
+      // The program still knows the row with the old choice.
+      expect(sent()[0]).toMatchObject({ category_id: "food", type: "expense" });
+    },
+  );
+
+  test("only what all rows would get", async () => {
+    await correct(incompleteRow("1"), incompleteRow("2"));
+    await choose("Payee", "Example Books");
+    await screen.findByText(ONLY_ONE);
+    expect(chosen("Category")).toBe("Fun");
+
+    program.onTryPayee = () =>
+      Promise.resolve(
+        Response.json(
+          ["Food", "Fun"].map((name, index) => ({
+            ...incompleteRow(String(index + 1)),
+            row_id: String(index + 1),
+            ...always(name, "expense"),
+          })),
+        ),
+      );
+    await choose("Payee", "Example Both");
+    expect(
+      await screen.findByText(
+        "No category yet: these rows would get different ones with this payee.",
+      ),
+    ).toBeVisible();
+    expect(chosen("Category")).toBe("Choose");
+  });
+
+  test("the offer for a refund, with one click", async () => {
+    const row = incompleteRow("1");
+    await correct({
+      ...moneyIn("1"),
+      type: "unknown",
+      type_reason: { ...row.type_reason, direction: "money_in" },
+    });
+    await choose("Payee", "Example Books");
+    const offer = await screen.findByRole("button", { name: "Refund to Fun" });
+    // The line above does not say it again.
+    expect(screen.queryByText(/If it is a refund/)).toBeNull();
+    await userEvent.click(offer);
+    expect(chosen("Category")).toBe("Fun");
+  });
+
+  test("nothing for a new payee, and does not say so", async () => {
+    await correct(incompleteRow("1"));
+    await choose("Payee", "Another name, only for this");
+    await waitFor(() => {
+      expect(program.triedPayees).toEqual([null]);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(chosen("Category")).toBe("Choose");
+    expect(screen.queryByText(/No category yet/)).toBeNull();
+  });
+
+  test("nothing if a row that the user confirmed has another category", async () => {
+    await correct(
+      incompleteRow("1"),
+      reviewRow("2", {
+        decision: {
+          type: "expense",
+          payee: { id: null, name: "Someone" },
+          category: { id: "food", name: "Food", parent_name: null },
+        },
+      }),
+    );
+    await choose("Payee", "Example Books");
+    await screen.findByText(/these rows would get different ones/);
+    expect(chosen("Category")).toBe("Choose");
+  });
+
+  test("no type if the rows would get different ones", async () => {
+    program.onTryPayee = () =>
+      Promise.resolve(
+        Response.json(
+          (["fee", "refund"] as const).map((type, index) => ({
+            ...incompleteRow(String(index + 1)),
+            row_id: String(index + 1),
+            ...always("Fun", type),
+          })),
+        ),
+      );
+    await correct(incompleteRow("1"), incompleteRow("2"));
+    await choose("Payee", "Example Books");
+    await screen.findByText(/The types follow your choice for this payee\./);
+    await confirm();
+    expect(
+      await screen.findByText(/these rows get different types\. Choose one/),
+    ).toBeVisible();
+    expect(sent()).toEqual([]);
+    await choose("Type", "Fee");
+    await confirm();
+    await screen.findByText("2 rows corrected and confirmed.");
+    expect(sent()[0]).toMatchObject({ category_id: "fun", type: "fee" });
+  });
+
+  test("nothing until the answer is there, and then the message goes", async () => {
+    let answerNow: () => void = () => undefined;
+    program.onTryPayee = (id) =>
+      id === "books"
+        ? new Promise((resolve) => {
+            answerNow = () => {
+              resolve(
+                Response.json([
+                  {
+                    ...incompleteRow("1"),
+                    row_id: "1",
+                    ...always("Fun", "expense"),
+                  },
+                ]),
+              );
+            };
+          })
+        : null;
+    await correct(incompleteRow("1"));
+    await choose("Payee", "Example Store");
+    await screen.findByText(/^Suggested category: Food/);
+    await choose("Payee", "Example Books");
+    // Not the category of the payee before.
+    expect(chosen("Category")).toBe("Choose");
+    await confirm();
+    expect(await screen.findByText("Choose a category.")).toBeVisible();
+    answerNow();
+    await waitFor(() => {
+      expect(chosen("Category")).toBe("Fun");
+    });
+    expect(screen.queryByText("Choose a category.")).toBeNull();
+  });
+
+  test("nothing from a late answer for an earlier payee", async () => {
+    let answerLate: (answer: Response) => void = () => undefined;
+    program.onTryPayee = (id) =>
+      id === "books"
+        ? new Promise((resolve) => {
+            answerLate = resolve;
+          })
+        : null;
+    await correct(incompleteRow("1"));
+    await choose("Payee", "Example Books");
+    expect(chosen("Category")).toBe("Choose");
+    await choose("Payee", "Example Store");
+    await screen.findByText(/^Suggested category: Food/);
+    answerLate(
+      Response.json([
+        { ...incompleteRow("1"), row_id: "1", ...always("Fun", "fee") },
+      ]),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(chosen("Category")).toBe("Food");
+    expect(chosen("Type")).toBe("As shown: Spending");
+  });
+
+  test("nothing if the program does not answer, and the user can still choose", async () => {
+    program.onTryPayee = () => Promise.resolve(refuse(500, "INTERNAL_ERROR"));
+    await correct(incompleteRow("1"));
+    await choose("Payee", "Example Books");
+    const message =
+      "The program could not find out which category fits this payee. Choose one.";
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(chosen("Category")).toBe("Choose");
+    await choose("Category", "Food");
+    expect(screen.queryByText(message)).toBeNull();
+    await confirm();
+    await screen.findByText("1 row corrected and confirmed.");
+    expect(sent()).toHaveLength(1);
+  });
+
+  test("the category for a payee that the form itself preselects", async () => {
+    await correct({
+      ...incompleteRow("1"),
+      suggested_payee: "Example Books",
+    });
+    expect(chosen("Payee")).toBe("Example Books");
+    expect(await screen.findByText(ONLY_ONE)).toBeVisible();
+    expect(chosen("Category")).toBe("Fun");
+  });
+});
+
 describe("one row", () => {
   test("starts with what the row shows, and sends only what is different", async () => {
     await correct(reviewRow("1"));
@@ -278,6 +627,7 @@ describe("one row", () => {
     expect(chosen("Payee")).toBe("As shown: Someone");
     await choose("Payee", "Example Books");
     expect(chosen("Category")).toBe("As shown: Food");
+    expect(program.triedPayees).toEqual([]);
   });
 
   test("the categories of the payee come first, without archived ones", async () => {
@@ -554,8 +904,14 @@ describe("the type", () => {
   test("FIN-27: a repayment becomes a refund, and the form says so before", async () => {
     await correct(moneyIn("1"));
     await choose("Payee", "Example Store");
-    // The only category of this payee suits, because the type follows it.
-    expect(chosen("Category")).toBe("Food");
+    // As in the list: a possible transfer does not become spending by itself.
+    expect(
+      await screen.findByText(
+        "No category yet: no possible category of this payee suits the type.",
+      ),
+    ).toBeVisible();
+    expect(chosen("Category")).toBe("Choose");
+    await choose("Category", "Food");
     expect(
       screen.getByText("The category sets the type: Refund."),
     ).toBeVisible();

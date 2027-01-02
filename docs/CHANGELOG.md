@@ -4,6 +4,13 @@
 
 `scripts/check.py` needs less time: up to four Python tests run at the same time, with `pytest-xdist`. At most four page tests run at the same time, so that they do not give up waiting on a slow computer.
 
+First part of M6-05: the form fills in the category of a chosen payee.
+
+- New: the form shows the category that the list would show with this payee, and says why. An "always" choice fills in its type too. With another payee, both change; what the user chose stays.
+- New in the API: `POST /session/try-payee` says what rows would show with another payee.
+- Changed: the form had its own, shorter calculation. It filled in a category for possible transfers and unknown types, which changed the type. Now it does the same as the list: it fills in nothing there, and offers a refund with one button.
+- Owner decisions: what the form fills in, and the plan for a usual category for each merchant type (parts 2 and 3).
+
 Second part of M6-04, first half: the API for suggestions. Nothing changes on the page yet; the form follows.
 
 - New: a row about an unknown store comes with up to five saved payees and known brands, each with its merchant types. Nothing is chosen or saved by it.
