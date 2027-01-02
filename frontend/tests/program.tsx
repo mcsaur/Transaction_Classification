@@ -41,6 +41,7 @@ import type {
   Preferences,
   Preview,
   ReviewRow,
+  RowWithPayee,
   RowsToFind,
   Session,
   StarterCategory,
@@ -270,6 +271,14 @@ export class FakeProgram {
   onDecide: ((decision: Decision) => Response | undefined) | undefined;
   becameReady = 0;
   onReadRows: (() => Promise<Response>) | null = null;
+  /** What a payee gives instead of its only possible category, by its ID. */
+  withPayee: Partial<Record<string, Partial<RowWithPayee>>> = {};
+  /** The payees that the page asked about. Null: one that is not saved. */
+  readonly triedPayees: (string | null)[] = [];
+  /** The types without the choice of the payee that a row has now. */
+  bankType: ReviewRow["type_with_category"] | null = null;
+  onTryPayee: ((payeeId: string | null) => Promise<Response> | null) | null =
+    null;
   /** The headers and bodies of the opened files. */
   uploads: { name: string | null; type: string | null; body: unknown }[] = [];
   /** Replaces the normal answer to opening a file. */
@@ -376,6 +385,8 @@ export class FakeProgram {
         return this.onReadSession();
       case "POST /api/v1/session/rows":
         return this.findRows(init);
+      case "POST /api/v1/session/try-payee":
+        return this.tryPayee(init);
       case "GET /api/v1/target-profiles":
         return Response.json(this.savedTargets());
       case "POST /api/v1/target-profiles":
@@ -583,6 +594,91 @@ export class FakeProgram {
       { key: definition.key, name: definition.name },
     ];
     return Response.json({}, { status: 201 });
+  }
+
+  /** Simpler than the real calculation: a match of the bank counts if the payee gives nothing. */
+  private async tryPayee(init?: RequestInit): Promise<Response> {
+    const { row_ids, payee_id } = JSON.parse(init?.body as string) as {
+      row_ids: string[];
+      payee_id: string | null;
+    };
+    this.triedPayees.push(payee_id);
+    const answer = await this.onTryPayee?.(payee_id);
+    if (answer) return answer;
+    const payee = this.payees.find((one) => one.id === payee_id);
+    if (!payee && payee_id) return refuse(404, "NOT_FOUND");
+    const rows = this.review.filter((row) => row_ids.includes(row.id));
+    return Response.json(
+      rows.map((row): RowWithPayee => {
+        const { category: before, type_with_category } = row;
+        // What a person repays was no gift.
+        const isRepaid =
+          payee?.kind === "person" &&
+          payee.ask_each_time &&
+          row.type_reason.direction === "money_in";
+        const isGift = (id?: string) =>
+          isRepaid &&
+          this.categories.find((one) => one.id === id)?.template_key ===
+            "gifts.gifts";
+        const suitable = this.categories.filter(
+          (one) =>
+            payee?.category_ids.includes(one.id) &&
+            one.is_active &&
+            !isGift(one.id) &&
+            row.suitable_types[one.kind]?.includes(row.type),
+        );
+        const reason = !payee
+          ? "no_payee"
+          : row.type === "unknown"
+            ? "type_unknown"
+            : payee.category_ids.length === 0
+              ? "none_chosen"
+              : suitable.length === 0
+                ? "none_suitable"
+                : suitable.length === 1
+                  ? "one_possible"
+                  : "several_possible";
+        const isOfBank =
+          suitable.length === 0 &&
+          before.reason === "bank_category" &&
+          !isGift(before.candidates[0]?.id);
+        const ofPayee = this.categories.filter(
+          ({ id, kind, is_active }) =>
+            row.type === "unknown" &&
+            row.type_reason.direction === "money_in" &&
+            payee?.category_ids.includes(id) &&
+            is_active &&
+            kind === "expense" &&
+            !isGift(id),
+        );
+        const asRefund =
+          ofPayee.length === 1
+            ? ofPayee.map(({ id, name }) => ({ id, name, parent_name: null }))
+            : [];
+        return {
+          row_id: row.id,
+          category: isOfBank
+            ? before
+            : {
+                reason,
+                candidates: suitable.map(({ id, name }) => ({
+                  id,
+                  name,
+                  parent_name: null,
+                })),
+                archived_match: before.archived_match,
+                day: null,
+              },
+          as_refund: asRefund[0]
+            ? { ...before, reason: "one_possible", candidates: asRefund }
+            : null,
+          choice: null,
+          rule: null,
+          type_with_category: this.bankType ?? type_with_category,
+          ...(payee && this.withPayee[payee.id]),
+        };
+      }),
+    );
   }
 
   private findRows(init?: RequestInit): Promise<Response> {

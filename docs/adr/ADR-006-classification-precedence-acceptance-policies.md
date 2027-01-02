@@ -31,6 +31,8 @@ A store can sell several kinds of goods, so one category per store is not enough
 
 A condition about something that is missing is never true.
 
+The form for a row uses the same order when the user chooses a payee: it asks the program what the row would show with it (owner, 2027-01-02).
+
 **Among rules** (OD-09; owner, 2026-12-31):
 
 - A rule for one account comes before a general one, then the priority decides: high, normal or low. A lower rule is never tried.
@@ -96,3 +98,4 @@ Test results are recorded here before the gate counts as passed. The owner appro
 - 2026-12-24: Exception for people who are asked about each time, approved by the owner: payments to that person are never used for a refund.
 - 2026-12-24: Owner decision: for the same people, the gift category is never suggested for money in. Their other possible categories still count.
 - 2026-12-31: Owner decision (OD-09): the order among rules, what an automatic rule does for a payee that is asked about each time, the purchase of a refund before a rule, and a rule whose category was archived. No part of this record is open any more.
+- 2027-01-02: Owner decision: the form uses this order for a payee that the user chooses. The order itself is unchanged.

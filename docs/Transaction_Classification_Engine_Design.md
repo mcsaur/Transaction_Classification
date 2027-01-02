@@ -263,6 +263,15 @@ The form asks "What was this for?" with the answers in Taxonomy Design §6.3, an
 1. The payee's possible categories that are in use and suit the type (§4.1). One is suggested; several are shown as a choice.
 2. The bank's category, if the user mapped it to one of their own, and if the payee gives none that suits. It has to suit the type too. If several of the payee suit, the user chooses among them. Good for confirming many rows at once, but never automatic, because banks are sometimes wrong.
 
+**Another payee in the form** (owner, 2027-01-02). If the user chooses a payee, the form fills in the category that the rows would have with it. It is the calculation of the review, with every step of ADR-006, so the list and the form never differ.
+
+- **The type too,** if an "always" choice or default gives one. With another payee, a category and a type that were filled in change back or to the new ones. What the user chose or confirmed stays.
+- **The form says what was filled in and why,** in the words of the list. If several categories are possible or rules disagree, it says so and the user chooses.
+- **Several rows:** the category is filled in only if all of them would get the same one.
+- **A payee that is not saved** has no choices or categories. A rule about something else and the category of the bank still count.
+- **Possible transfers and unknown types** stay as in the list: nothing is filled in that would change the type. If a refund fits, the form offers it with one button.
+- **If the program does not answer,** the category stays empty, and the form says so. The user can still choose and confirm.
+
 **For a refund,** the purchase that it pays back comes first, even before a rule (owner decision, 2026-12-31) and an "always" choice for refunds (owner decision, 2026-12-24, [ADR-006](adr/ADR-006-classification-precedence-acceptance-policies.md)):
 
 - It is a purchase in the open files with the same payee, account and amount, on the day of the refund or before, that is confirmed or ready. One that only has a suggestion does not count. Its category must be for spending and in use.

@@ -286,16 +286,24 @@ test("only a person who is asked about gets the question", async () => {
 });
 
 test.each([
-  ["money_in", ["Presents"], "Choose"],
-  ["money_in", ["Presents", "Food"], "Food"],
-  ["money_out", ["Presents"], "Presents"],
+  ["money_in", ["Presents"], "Choose", []],
+  // The type is not known, so it is only offered, as in the list.
+  ["money_in", ["Presents", "Food"], "Choose", ["Refund to Food"]],
+  ["money_out", ["Presents"], "Presents", []],
 ] as const)(
-  "choosing the friend for %s with the categories %s suggests: %s",
-  async (direction, category_ids, suggested) => {
+  "choosing the friend for %s with the categories %s suggests: %s, offers: %s",
+  async (direction, category_ids, suggested, offered) => {
     program.payees = [{ ...FRIEND, category_ids: [...category_ids] }, STORE];
     await correct(payment(direction, { payee: incompleteRow("1").payee }));
     await choose("Payee", "Example Friend");
-    expect(chosen("Category")).toBe(suggested);
+    await waitFor(() => {
+      expect(chosen("Category")).toBe(suggested);
+      expect(
+        screen
+          .queryAllByRole("button", { name: /^Refund to/ })
+          .map((one) => one.textContent),
+      ).toEqual(offered);
+    });
     // The user can choose it.
     await choose("Category", "Presents");
     expect(chosen("Category")).toBe("Presents");

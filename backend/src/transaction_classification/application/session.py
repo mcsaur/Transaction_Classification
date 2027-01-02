@@ -433,22 +433,39 @@ class Session:
             # than this answer, and a decision based on it is refused.
             revision = self._current()
             if self._review is None or self._review.revision != revision:
-                payees, accounts = self._settings.payees(), self._settings.accounts()
-                found = review(
-                    revision,
-                    self._open_rows(),
-                    payees,
-                    accounts,
-                    self._settings.categories(),
-                    self._settings.bank_categories().mappings,
-                    self._settings.payee_defaults(),
-                    self._settings.rules(),
-                )
-                self._review = replace(
-                    Transfers(accounts, payees).add_to(found),
-                    suggestions=PayeeSuggestions(payees, self._brands),
-                )
+                self._review = self._new_review(revision, {})
             return self._review
+
+    def try_payee(self, row_ids: Collection[str], payee_id: str | None) -> Review:
+        """Return these rows as they would be if they had this payee. Changes nothing.
+
+        Everything else is as in the review, so the category and the reason are the same as for a
+        row that the payee recognizes. None is a payee that is not saved. Rows that are not open any
+        more are left out. Raise PayeeNotFoundError.
+        """
+        with self._lock:
+            if payee_id is not None and all(one.id != payee_id for one in self._settings.payees()):
+                raise PayeeNotFoundError
+            tried = self._new_review(self._current(), dict.fromkeys(row_ids, payee_id))
+            return replace(tried, rows=tuple(one for one in tried.rows if one.id in row_ids))
+
+    def _new_review(self, revision: int, chosen_payees: Mapping[str, str | None]) -> Review:
+        payees, accounts = self._settings.payees(), self._settings.accounts()
+        found = review(
+            revision,
+            self._open_rows(),
+            payees,
+            accounts,
+            self._settings.categories(),
+            self._settings.bank_categories().mappings,
+            self._settings.payee_defaults(),
+            self._settings.rules(),
+            chosen_payees=chosen_payees,
+        )
+        return replace(
+            Transfers(accounts, payees).add_to(found),
+            suggestions=PayeeSuggestions(payees, self._brands),
+        )
 
     def numbered_transfers(self) -> tuple[NumberedTransfer, ...]:
         """Return each settled transfer once, with its number."""

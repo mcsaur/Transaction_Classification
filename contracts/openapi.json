@@ -3150,6 +3150,59 @@
         }
       }
     },
+    "/session/try-payee": {
+      "post": {
+        "summary": "Try Payee",
+        "description": "Return what rows would show with this payee, by date. Changes nothing.",
+        "operationId": "try_payee",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayeeToTry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RowWithPayee"
+                  },
+                  "type": "array",
+                  "title": "Response Try Payee"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The program refused the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/session/decisions": {
       "post": {
         "summary": "Decide Rows",
@@ -9069,6 +9122,43 @@
         "title": "PayeeToChange",
         "description": "What to change. Whatever is left out stays as it is."
       },
+      "PayeeToTry": {
+        "properties": {
+          "row_ids": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "uniqueItems": true,
+            "title": "Row Ids"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "row_ids",
+          "payee_id"
+        ],
+        "title": "PayeeToTry",
+        "description": "A payee that the user thinks of choosing for rows. Null: one that is not saved."
+      },
       "PlaceNow": {
         "type": "string",
         "enum": [
@@ -10289,6 +10379,75 @@
         ],
         "title": "RowTransferAnswer",
         "description": "What is known about the other side of a row that could be a transfer."
+      },
+      "RowWithPayee": {
+        "properties": {
+          "row_id": {
+            "type": "string",
+            "title": "Row Id"
+          },
+          "category": {
+            "$ref": "#/components/schemas/RowCategoryAnswer"
+          },
+          "as_refund": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowCategoryAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowChoiceAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RowRulesAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type_with_category": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TransactionType"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/CategoryKind"
+            },
+            "type": "object",
+            "title": "Type With Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_id",
+          "category",
+          "as_refund",
+          "choice",
+          "rule",
+          "type_with_category"
+        ],
+        "title": "RowWithPayee",
+        "description": "What a row would show with the payee. The fields are those of a row."
       },
       "RowsAnswer": {
         "properties": {

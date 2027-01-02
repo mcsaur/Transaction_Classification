@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -21,13 +21,7 @@ import {
 import { textOf, valuesOfName } from "@/components/text-fields";
 import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/lib/accounts";
-import {
-  ApiError,
-  type Category,
-  type Decision,
-  type Payee,
-  type ReviewRow,
-} from "@/lib/api";
+import { ApiError, type Decision, type Payee, type ReviewRow } from "@/lib/api";
 import { useCategories } from "@/lib/categories";
 import {
   archivedMatchOf,
@@ -67,7 +61,6 @@ import {
   answerOf,
   answersFor,
   isMissing,
-  maySuggest,
   valuesFor,
   type Purpose,
 } from "@/lib/purpose";
@@ -105,6 +98,7 @@ import {
 } from "@/lib/review";
 import { count } from "@/lib/session";
 import { TYPE_NAMES, type TransactionType } from "@/lib/transaction-types";
+import { describeNewType, NOT_SAVED, useTriedPayee } from "@/lib/try-payee";
 import { NOT_REMEMBERED } from "@/lib/transfers";
 
 /** The other rows are only counted, so that the form stays short. */
@@ -174,7 +168,7 @@ export function CorrectForm({
 
   const form = useForm<FormValues>({
     defaultValues: {
-      ...firstValues(before, startsNew, payees, categories),
+      ...firstValues(before, startsNew, payees),
       remember: "just",
       kind: firstKind(before),
       ask_each_time: asksEachTime(firstKind(before), layoutAsks(before)),
@@ -199,17 +193,54 @@ export function CorrectForm({
   const entered = useWatch({ control }) as FormValues;
   const values = { ...entered, ...stillPossible(entered, rows) };
   const possible = startValues(rows);
-  const result = typesWith(rows, values, categories);
+  // What the user confirmed before stays with another payee.
+  const isDecided = rows.every((row) => row.decision);
+  const toTry = isDecided
+    ? null
+    : values.payee === OTHER
+      ? NOT_SAVED
+      : (payees.find((one) => one.id === values.payee) ?? null);
+  const { tried, isError: isNotTried } = useTriedPayee(rows, toTry, revision);
+  // The type can depend on the payee. Everything else about the rows stays as it is.
+  const typed = tried?.rows ?? rows;
+  const result = typesWith(typed, values, categories);
   const problem = result && "problem" in result ? result : null;
   const saved = values.payee === OTHER ? payeeNamed(values.name, payees) : null;
   const ofPayee = categoriesOfPayee(values.payee, rows, payees, categories);
   const [only] = rows.length === 1 ? rows : [];
   const archived = archivedMatchOf(rows);
 
-  const isAsShown =
-    values.payee === KEEP && [KEEP, "refund"].includes(values.type);
+  const filledIn = tried?.category ?? "";
+  const isTried = toTry !== null;
+  useEffect(() => {
+    if (!isTried || isCategoryChosen) return;
+    setValue("category", filledIn);
+    if (filledIn) clearErrors("category");
+  }, [
+    isTried,
+    values.payee,
+    filledIn,
+    isCategoryChosen,
+    setValue,
+    clearErrors,
+  ]);
+  const whatWasFilledIn = [
+    isNotTried &&
+      !isCategoryChosen &&
+      "The program could not find out which category fits this payee. Choose one.",
+    !isCategoryChosen && tried?.why,
+    values.type === KEEP && describeNewType(rows, typed),
+  ].filter(Boolean);
+
+  const mayBeRefund = [KEEP, "refund"].includes(values.type);
+  const isAsShown = values.payee === KEEP && mayBeRefund;
   // Only offered: the bank does not say that these rows are refunds.
-  const refund = isAsShown && values.category === "" ? refundOf(rows) : null;
+  const refund =
+    mayBeRefund && values.category === ""
+      ? values.payee === KEEP
+        ? refundOf(rows)
+        : (tried?.refund ?? null)
+      : null;
 
   // Of another amount, so the program suggests nothing. The user can choose one of them.
   const purchases = isAsShown ? (only?.earlier_purchases ?? []) : [];
@@ -227,7 +258,7 @@ export function CorrectForm({
   const owner = ownerOf(rows, values, payees);
   const types = result && "types" in result ? result.types : [];
   const question = questionFor(
-    rows,
+    typed,
     values,
     types,
     categories,
@@ -248,6 +279,7 @@ export function CorrectForm({
       : null) ??
     whyNotOneText(withoutText(owner), accounts);
   const needsText = withoutText(owner).length > 0;
+  const newType = typeToSend(types, typesWith(rows, values, categories));
   const isDefault = isOnlyDefault(owner, values.ask_each_time);
   const accountIds = new Set(rows.map((row) => row.account_id));
   const [accountId = null] = accountIds.size === 1 ? accountIds : [];
@@ -258,7 +290,14 @@ export function CorrectForm({
   const isNewPayee = values.payee === OTHER && isAlways;
   const newKind = isNewPayee && values.ask_each_time ? values.kind : null;
   const answers = answersFor(rows, owner, newKind);
-  const answer = answerOf(answers, rows, values, types, categories, lastAnswer);
+  const answer = answerOf(
+    answers,
+    typed,
+    values,
+    types,
+    categories,
+    lastAnswer,
+  );
   const noPurchases = isAsShown && only ? whyNoPurchases(only) : null;
 
   function answerWith(purpose: Purpose) {
@@ -279,10 +318,9 @@ export function CorrectForm({
 
   /** Another payee has other categories, so an old suggestion does not stay. */
   function suggestFor(payee: string) {
-    if (isCategoryChosen || rows.every((row) => row.decision)) return;
+    if (isCategoryChosen || isDecided) return;
     clearErrors("category");
-    const chosen = { ...values, payee };
-    setValue("category", categoryFor(chosen, rows, payees, categories));
+    setValue("category", payee === KEEP ? possible.category : "");
   }
 
   /** Fills in the text once. What the user changed stays, also after "just these". */
@@ -301,6 +339,8 @@ export function CorrectForm({
   /** The correction, with what the user says about the other side. */
   function asCorrection(entered: FormValues): Decision | null {
     const decision = asDecision(rows, stillPossible(entered, rows));
+    // The program knows only the type from before, so it has to be said.
+    if (decision && newType?.type) decision.type = newType.type;
     if (!isAsked) return decision;
     return {
       row_ids: rows.map((row) => row.id),
@@ -363,6 +403,13 @@ export function CorrectForm({
         ? { row_ids: rows.map((row) => row.id), action: "confirm" as const }
         : null);
     if (rows.length === 0) return;
+    if (newType && !newType.type) {
+      setError("root", {
+        message:
+          "With this payee, these rows get different types. Choose one type for all of them, or correct them separately.",
+      });
+      return;
+    }
     if (!decision) {
       setError("root", {
         message: "Nothing is different yet. Change something, or cancel.",
@@ -596,7 +643,10 @@ export function CorrectForm({
             note={
               archived &&
               values.category === "" &&
-              suitableFor(values, rows, payees, categories).length === 0
+              // For a saved payee, the line below the fields says it.
+              (values.payee === OTHER ||
+                (["", KEEP].includes(values.payee) &&
+                  rows.every((row) => row.category.candidates.length === 0)))
                 ? describeArchived(archived)
                 : undefined
             }
@@ -647,7 +697,7 @@ export function CorrectForm({
         </div>
         <div className="flex shrink-0 flex-col sm:mt-6.5">
           <NewCategory
-            kind={kindToStartWith(rows, values.type)}
+            kind={kindToStartWith(typed, values.type)}
             note={`The category is saved right away, even if you do not confirm ${rows.length === 1 ? "the row" : "the rows"}. "Undo" does not remove it.`}
             inputId={categoryInput}
             onOpen={() => {
@@ -660,6 +710,9 @@ export function CorrectForm({
           />
         </div>
       </div>
+      <p role="status" className="text-sm break-words empty:hidden">
+        {whatWasFilledIn.join(" ")}
+      </p>
       {refund && (
         <div className="flex flex-col items-start gap-2 text-sm">
           {refund.why && <p>{refund.why}</p>}
@@ -698,7 +751,7 @@ export function CorrectForm({
                 <KeepOption
                   isPossible
                   isChosen
-                  shown={only && TYPE_NAMES[typeOf(only)]}
+                  shown={only && typed[0] && TYPE_NAMES[typeOf(typed[0])]}
                 />
                 {(Object.keys(TYPE_NAMES) as TransactionType[])
                   .filter((type) => type !== "unknown")
@@ -722,7 +775,7 @@ export function CorrectForm({
             ? problem.problem
             : result &&
               "types" in result &&
-              describeTypes(result.types, rows, values.type !== KEEP)}
+              describeTypes(result.types, typed, values.type !== KEEP)}
         </p>
         <p role="status" className="text-sm font-medium text-error">
           {whyNotSaid}
@@ -746,7 +799,7 @@ export function CorrectForm({
           </Button>
         )}
       </div>
-      {result === null && mayBeAsked(rows, values, categories, payees) && (
+      {result === null && mayBeAsked(typed, values, categories, payees) && (
         <p className="text-sm">
           After you choose a category, the program may ask about the other
           account.
@@ -849,59 +902,28 @@ function firstValues(
   rows: ReviewRow[],
   startsNew: boolean,
   payees: Payee[],
-  categories: Category[],
 ): CorrectionValues {
   const start = startValues(rows);
   const payee =
     suggestedPayee(rows, payees)?.id ?? (startsNew ? OTHER : start.payee);
-  if (payee === start.payee) return start;
-  const values = { ...start, payee };
-  return { ...values, category: categoryFor(values, rows, payees, categories) };
+  return payee === start.payee ? start : { ...start, payee, category: "" };
 }
 
-/** The categories of the chosen payee that suit all rows. */
-function suitableFor(
-  values: CorrectionValues,
-  rows: ReviewRow[],
-  payees: Payee[],
-  categories: Category[],
-): Category[] {
-  const owner = ownerOf(rows, values, payees);
-  return categoriesOfPayee(values.payee, rows, payees, categories).filter(
-    (one) => {
-      if (!maySuggest(one, rows, owner)) return false;
-      const types = typesWith(
-        rows,
-        { ...values, category: one.id },
-        categories,
-      );
-      return types && "types" in types;
-    },
-  );
-}
-
-/** The category to start with for the chosen payee, or "" if the user has to choose. */
-function categoryFor(
-  values: CorrectionValues,
-  rows: ReviewRow[],
-  payees: Payee[],
-  categories: Category[],
-): string {
-  const shown = startValues(rows).category;
-  if (values.payee === KEEP) return shown;
-  const suitable = suitableFor(values, rows, payees, categories);
-  const owner = ownerOf(rows, values, payees);
-  // The category of the bank counts for every payee that gives none.
-  const isOfBank = rows.every((row) => {
-    const category = categories.find((one) => one.id === categoryOf(row)?.id);
-    return (
-      row.category.reason === "bank_category" &&
-      (!category || maySuggest(category, rows, owner))
-    );
-  });
-  if (suitable.length === 0 && isOfBank) return shown;
-  const [first] = suitable;
-  return (suitable.length === 1 && first?.id) || "";
+/**
+ * The type to send because another payee gives it, or null if the program decides the same by
+ * itself. Without a type, the rows need different ones, but a correction has only one.
+ */
+function typeToSend(
+  now: TransactionType[],
+  before: ReturnType<typeof typesWith>,
+): { type?: TransactionType } | null {
+  const [type] = now;
+  const isSame =
+    before !== null &&
+    "types" in before &&
+    before.types.every((one, index) => one === now[index]);
+  if (!type || isSame) return null;
+  return now.every((one) => one === type) ? { type } : {};
 }
 
 /** Why the program refused the choice. Nothing was changed, and the form keeps everything. */
